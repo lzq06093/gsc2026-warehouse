@@ -1,0 +1,50 @@
+# P1 T1 v02 review guide
+
+**Prepared for review. MATLAB was not executed.** This build changes only the T1 environment checks, their evidence, tests, documentation and release tooling. It does not advance to T2. All example records use synthetic recall probabilities.
+
+## Scope by finding
+
+| Request | Implementation |
+|---|---|
+| F1 | S1Store writes a versioned active marker before each probe. On recovery a matching result wins. An unreturned optional check becomes unavailable. A required check can retry once, then stops with an error ZIP on a second interruption. The interruption charge is frozen before the two log updates. |
+| F2 | readMemory reads fixed Linux files separately with fopen and fread. parseMemory takes text only. Host, process and cgroup values are distinct. The previous test array is gone. |
+| F3 | S1Store, runS1, s1Budget, s1Failure, s1Summary and s1TestReport isolate the logic used by the entry point. recoveryTest uses temporary folders and stand-in probes. |
+| F4 | data_model.md lists missing decisions and explains empty logical values and append-only ordering. No new business rule was adopted. |
+| F5 | Both suites run via two outputs of evalc. Zero, failed, missing or incomplete results cannot pass. |
+| F6 | Checkpoints load before time accounting. Bad CSV rows produce line-numbered notes. Probe diagnostics survive a later stage error. |
+| F7 | v02 uses a fixed ZIP member timestamp later than v01. Existing archives are retained. |
+| F8 | Python checks quotes and nested delimiters as well as blocks. The minimum original test count is 21. This checker is not a MATLAB parser. |
+| F9 | Optional unavailability goes to notes.txt. Required failures go to errors.txt. Both files travel in the ZIP. |
+| F10 | Startup prints the working folder and code version. |
+| F11 | Cleanup targets only the application's reserved temporary filename pattern. |
+| F12 | The environment record includes validation time and the invalid count over 1,000 synthetic boxes. There is no speed gate. |
+| F13 | README explains the parent directory, repeated runs and the optional Simulink retry. |
+
+## F3 test mapping
+
+The following references are methods of `tests/recoveryTest.m`. They describe authored checks, not execution results.
+
+| Case | Condition | Methods |
+|---|---|---|
+| 1 | Valid matching checkpoint | matchingPass |
+| 2 | Ordinary failure retries | ordinaryFailureRetries |
+| 3 | Other code version | codeMismatch |
+| 4 | Other MATLAB release | releaseMismatch |
+| 5 | Truncation and missing fields | truncatedFile, missingFields |
+| 6 | Required unavailable result | unavailableRequired |
+| 7 | Failure beats pending | failurePrecedesPending |
+| 8 | Pending without failures | pendingContinues |
+| 9 | Optional unavailability | optionalItemsDoNotBlock |
+| 10 | 0, 479 and 480 seconds | sessionBoundary |
+| 11 | 1,680 and 1,800 seconds | stageBoundary, preservesErrorsOnBudgetStop |
+| 12 | Leftover markers, cap, retry, stop and log replay | completedBeforeMarkerRemoval, interruptedSimulinkCompletes, interruptedMemoryCapped, interruptedRequiredRetriesOnce, secondInterruptionStopsAndExports, replayDoesNotChargeTwice |
+| 13 | Invalid row, saved records and ZIP evidence | malformedLogKeepsEvidence |
+| 14 | Optional versus required exception | classifiedExceptions |
+
+Additional checks cover suite results, targeted cleanup, memory units, missing files, cgroup v1 fallback and unlimited values. The original 21 contract tests and transition reference are unchanged.
+
+## Limits of the evidence
+
+The Python pass checks source text, the independent state table and packaging. It cannot confirm MATLAB semantics. A host read denial, a real disconnection, MATLAB Drive rename behavior, actual toolbox availability and scheduling on the Online service require separate verification. The cooperative time check cannot preempt a blocked native operation. Recovery estimates apply to interrupted probes, not to time lost before the initial marker or after its removal.
+
+The result ZIP can contain Linux diagnostic text and stack traces. Keep it private during review. See the [MathWorks evalc reference](https://www.mathworks.com/help/matlab/ref/evalc.html), [temporary folder fixture](https://www.mathworks.com/help/matlab/ref/matlab.unittest.fixtures.temporaryfolderfixture-class.html), [Linux proc documentation](https://www.kernel.org/doc/html/latest/filesystems/proc.html) and [cgroup v2 memory interface](https://www.kernel.org/doc/html/latest/admin-guide/cgroup-v2.html).

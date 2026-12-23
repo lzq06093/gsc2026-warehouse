@@ -51,3 +51,17 @@ A pallet is identified by its palletId and uses its own state list. `rap.nextSta
 ## Open definitions for the reviewer
 
 Planning document 03 §5 does not specify which states a human may choose after Held. No automatic or invented manual edge has been added. It lists recall progress labels but no transition matrix. It requires same-time event priority followed by ID but supplies no priority ranking or payload schema. T1 validates labels and envelope only. It does not sort events, implement manual overrides or simulate the warehouse.
+
+The following items are pending approval and have not been implemented.
+
+- Order record fields and their ownership.
+- The field representing the high-risk classification.
+- Each box's actual placement angle and the reference frame and anchor of `positionMm`.
+- Pallet record fields and whether a pallet containing a Held box can ship.
+- The event ID comparison rule. Lexical order puts `event-10` before `event-2`.
+
+## Safe use of v1 values
+
+Unknown logicals are empty arrays. Concatenating `[boxes.fragile]` silently drops empty entries and can shift values to the wrong boxes. Inspect the corresponding `fragileUnknown`, `uprightOnlyUnknown` or `valuableUnknown` flags first and retain the original indices.
+
+The order of `boxStates`, `palletStates`, `recallStates` and `eventTypes` is frozen from v1. Future approved entries may only be appended. The list order does not define event priority.

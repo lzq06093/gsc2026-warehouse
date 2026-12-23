@@ -1,6 +1,8 @@
 function c = config()
 %CONFIG Shared T1 definitions. Dimensions in mm, mass in kg, time in s.
-c.codeVersion = "v01";
+c.codeVersion = "v02";
+c.s1Jobs = ["environment" "memory" "integerSolver" "statistics" "image" "tests" "simulink"];
+c.optionalProbes = ["memory" "simulink"];
 c.schemaVersion = "v1";
 c.palletSizeMm = [1200 800];
 c.maxHeightMm = 1500;

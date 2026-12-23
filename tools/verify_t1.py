@@ -4,10 +4,11 @@ from __future__ import annotations
 import io
 import json
 import re
+import sys
 import unittest
 import zipfile
 
-from package_t1 import ROOT, FILES, build_bytes, read_member, verify
+from package_t1 import ROOT, FILES, RELEASE, ZIP_TIME, build_bytes, read_member, verify
 from transitions import BOX, PALLET, FIXTURE, reference
 
 
@@ -57,6 +58,41 @@ def matrix(entity, recall=False):
     return [[dst in actual[src] for dst in states] for src in states]
 
 
+def check_delimiters(source, path):
+    """Check this project's line-local MATLAB literals, comments and bracket pairs."""
+    pairs = {")": "(", "]": "[", "}": "{"}
+    stack = []
+    for number, line in enumerate(source.splitlines(), 1):
+        quote = None
+        i = 0
+        while i < len(line):
+            ch = line[i]
+            if quote is not None:
+                if ch == quote:
+                    if line[i + 1:i + 2] == quote:
+                        i += 1
+                    else:
+                        quote = None
+            elif ch == "%" or line.startswith("...", i):
+                break
+            elif ch == "'" and i and (line[i-1].isalnum() or line[i-1] in "_)]}."):
+                pass  # Postfix transpose, including .'
+            elif ch in ("'", '"'):
+                quote = ch
+            elif ch in "([{":
+                stack.append((ch, number, i + 1))
+            elif ch in pairs:
+                if not stack or stack[-1][0] != pairs[ch]:
+                    raise AssertionError(f"{path}:{number}:{i+1}: mismatched {ch}")
+                stack.pop()
+            i += 1
+        if quote is not None:
+            raise AssertionError(f"{path}:{number}: unclosed quote {quote}")
+    if stack:
+        ch, number, column = stack[-1]
+        raise AssertionError(f"{path}:{number}:{column}: unclosed {ch}")
+
+
 class LocalReview(unittest.TestCase):
     def test_reference(self):
         self.assertEqual(json.loads(FIXTURE.read_text(encoding="utf-8")), reference())
@@ -101,33 +137,51 @@ class LocalReview(unittest.TestCase):
     def test_entry_and_s1(self):
         entry = read("START_HERE.m")
         checks = read("src/+rap/probeS1.m")
-        self.assertIn('c.codeVersion = "v01";', read("src/+rap/config.m"))
+        self.assertEqual(constant("codeVersion"), f'"{RELEASE}"')
         self.assertTrue(entry.startswith("function START_HERE()"))
-        jobs = quoted(re.search(r"jobs = \[(.+)\];", entry)[1])
+        self.assertIn("rap.runS1(root,@rap.probeS1)", entry)
+        jobs = quoted(constant("s1Jobs"))
         self.assertEqual(jobs, ["environment", "memory", "integerSolver", "statistics",
                                 "image", "tests", "simulink"])
         self.assertEqual(jobs, re.findall(r'case "(\w+)"', checks))
-        for token in ("whos('probeArray')", "intlinprog(", "normcdf(", "exportgraphics(", "imread(",
-                      "matlab.unittest.TestSuite.fromFile(", "load_system('simulink')",
-                      "close_system('simulink',0)", '["simulink" "memory"]'):
+        self.assertEqual(quoted(constant("optionalProbes")), ["memory", "simulink"])
+        for token in ("rap.readMemory()", "intlinprog(", "normcdf(", "exportgraphics(",
+                      "imread(", "load_system('simulink')", "close_system('simulink',0)",
+                      "[transcript, results] = evalc('run(suite)');"):
             self.assertIn(token, checks)
-        for token in ("Asia/Tokyo", "session_log.csv", "zip(tmp, members, folder)",
-                      "movefile(tmp", 'status = "CONTINUE";', "errors.txt",
-                      "summary.json", "c.reserveSeconds", "x.codeVersion == codeVersion"):
-            self.assertIn(token, entry)
+        self.assertNotIn("probeArray", checks)
+        for name in ("contractsTest", "recoveryTest"):
+            self.assertIn(f"'{name}.m'", checks)
 
     def test_test_inventory(self):
-        code = read("tests/contractsTest.m")
-        suite = code.split("methods (Test)\n", 1)[1].split("\n    end", 1)[0]
-        names = re.findall(r"(?m)^        function (\w+)\(tc\)", suite)
-        self.assertEqual(len(names), 21)
-        self.assertEqual(len(set(names)), len(names))
-        self.assertNotRegex(suite, r"(?m)^\s*(?:for|try|switch|if|while)\b")
-        self.assertNotIn("assume", suite.lower())
+        counts = []
+        for filename in ("tests/contractsTest.m", "tests/recoveryTest.m"):
+            code = read(filename)
+            suite = code.split("methods (Test)\n", 1)[1].split("\n    end", 1)[0]
+            names = re.findall(r"(?m)^        function (\w+)\(tc\)", suite)
+            self.assertTrue(names)
+            self.assertEqual(len(set(names)), len(names))
+            self.assertNotRegex(suite, r"(?m)^\s*(?:for|try|switch|if|while)\b")
+            self.assertNotIn("assume", suite.lower())
+            counts.append(len(names))
+        self.assertGreaterEqual(counts[0], 21)
+        self.assertGreaterEqual(counts[1], 14)
+
+    def test_matlab_delimiters(self):
+        for path in FILES:
+            if path.endswith(".m"):
+                with self.subTest(path=path):
+                    check_delimiters(read(path), path)
+
+    def test_delimiter_checker_itself(self):
+        check_delimiters("x = [f('a''b)', \"c%d\") ...\n 2]; % )\ny = x';", "valid")
+        for damaged in ("f(x", "f(x]", "f('x)", 's = "unfinished', "x = {1 2];"):
+            with self.assertRaises(AssertionError):
+                check_delimiters(damaged, "broken")
 
     def test_matlab_block_balance(self):
         # Only block balance and file naming. This is not a MATLAB syntax check.
-        start = re.compile(r"^(classdef|methods|function|if|for|while|try|switch)\b")
+        start = re.compile(r"^(classdef|methods|properties|function|if|for|while|try|switch)\b")
         for path in FILES:
             if not path.endswith(".m"):
                 continue
@@ -160,6 +214,8 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v01"])
+            self.assertTrue(all(i.date_time == ZIP_TIME[RELEASE] for i in z.infolist()))
             self.assertIn("START_HERE.m", z.namelist())
             self.assertEqual(len(z.namelist()), len(set(z.namelist())))
             for item in z.namelist():
@@ -169,4 +225,6 @@ class LocalReview(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main(verbosity=2)
+    outcome = unittest.main(verbosity=2, exit=False).result
+    print("Text-level checks only. MATLAB was not executed.", file=sys.stderr, flush=True)
+    raise SystemExit(0 if outcome.wasSuccessful() else 1)

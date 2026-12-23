@@ -7,18 +7,31 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "p1_code_v01.zip"
+RELEASE = "v02"
+NAME = f"p1_code_{RELEASE}.zip"
+# ZIP clocks have two-second resolution. Fixed JST wall times keep rebuilds identical.
+ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0)}
 FILES = (
     "START_HERE.m",
     "README.md",
     "src/+rap/config.m",
     "src/+rap/nextStates.m",
     "src/+rap/probeS1.m",
+    "src/+rap/S1Store.m",
+    "src/+rap/runS1.m",
+    "src/+rap/s1Budget.m",
+    "src/+rap/s1Failure.m",
+    "src/+rap/s1Summary.m",
+    "src/+rap/s1TestReport.m",
+    "src/+rap/parseMemory.m",
+    "src/+rap/readMemory.m",
     "src/+rap/validateBox.m",
     "src/+rap/validateEvent.m",
     "tests/contractsTest.m",
+    "tests/recoveryTest.m",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
+    "docs/review_v02.md",
     "docs/genai/log.md",
     "tools/transitions.py",
     "tools/verify_t1.py",
@@ -40,7 +53,7 @@ def build_bytes():
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, "w") as z:
         for name in FILES:
-            item = zipfile.ZipInfo(name, (2026, 12, 24, 0, 0, 0))
+            item = zipfile.ZipInfo(name, ZIP_TIME[RELEASE])
             item.create_system = 3
             item.external_attr = 0o100644 << 16
             z.writestr(item, read_member(name), compress_type=zipfile.ZIP_DEFLATED)

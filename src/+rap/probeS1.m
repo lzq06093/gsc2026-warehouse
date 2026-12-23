@@ -1,6 +1,6 @@
 function record = probeS1(name, folder)
 %PROBES1 Return one independent S1 result for MATLAB Online.
-% An unavailable memory figure or Simulink library is reported explicitly.
+% Optional probes report unavailability without blocking the stage.
 record = struct('name',name,'status',"failed",'diagnostic',"",'details',struct());
 start = tic;
 try
@@ -13,15 +13,15 @@ try
             if isMATLABReleaseOlderThan("R2025a")
                 error('rap:OldRelease','T1 targets MATLAB R2025a or newer.');
             end
+            record.details.validationTiming = boxTiming();
         case "memory"
-            record.details = memoryCheck();
-            record.status = "unavailable";
-            record.diagnostic = "MATLAB Online does not expose the account RAM limit via memory(). " + ...
-                "Only the allocated test array was measured. See memory.mat.";
-            record.seconds = toc(start);
-            fprintf('  memory: quota unknown / 容量不明, test array %d bytes\n', ...
-                record.details.arrayBytes);
-            return
+            record.details = rap.readMemory();
+            if ~record.details.hasHostFigures
+                record.status = rap.s1Failure(name);
+                record.diagnostic = "MemTotal or MemAvailable could not be read. See memory.mat.";
+                record.seconds = toc(start);
+                return
+            end
         case "integerSolver"
             % The LP relaxation would choose 0.5. The integer optimum is 1.
             opts = optimoptions('intlinprog','Display','off','MaxTime',30);
@@ -54,21 +54,41 @@ try
     end
     record.status = "passed";
 catch ex
-    if ismember(name,["simulink" "memory"])
-        record.status = "unavailable";
-    end
+    record.status = rap.s1Failure(name);
     record.diagnostic = string(getReport(ex,'extended','hyperlinks','off'));
 end
 record.seconds = toc(start);
 fprintf('  %s: %s\n', name, record.status);
 end
 
-function info = memoryCheck()
-% memory() is unsupported in MATLAB Online. Measure only our own variable.
-probeArray = ones(1024,1024,'double');
-entry = whos('probeArray');
-info = struct('arrayBytes',entry.bytes,'arrayClass',entry.class, ...
-    'arraySize',size(probeArray),'quotaKnown',false,'availableRAMKnown',false);
+function info = boxTiming()
+% Informational only. Do not impose a throughput requirement.
+info = struct('count',1000,'seconds',NaN,'diagnostic',"");
+try
+    absent = string(missing);
+    b = struct('boxId',"T1",'orderId',"sample",'sellerId',absent, ...
+        'productId',absent,'lotId',absent,'destination',absent, ...
+        'storageConditions',absent,'robotId',absent,'palletId',absent, ...
+        'lengthMm',600,'widthMm',400,'heightMm',200,'weightKg',1, ...
+        'allowedRotationsDeg',[0 90],'deadlineS',NaN,'maxLoadKg',NaN, ...
+        'recallProbability',0.03,'isSyntheticRecall',true,'state',"Received", ...
+        'recallState',"None",'positionMm',NaN(1,3),'fragile',false(0,0), ...
+        'fragileUnknown',true,'uprightOnly',false(0,0),'uprightOnlyUnknown',true, ...
+        'valuable',false(0,0),'valuableUnknown',true);
+    boxes = repmat(b,1,info.count);
+    for k = 1:info.count
+        boxes(k).boxId = "box-" + string(k);
+    end
+    timer = tic;
+    invalid = 0;
+    for k = 1:info.count
+        invalid = invalid + ~isempty(rap.validateBox(boxes(k)));
+    end
+    info.seconds = toc(timer);
+    info.invalid = invalid;
+catch ex
+    info.diagnostic = string(getReport(ex,'extended','hyperlinks','off'));
+end
 end
 
 function info = imageCheck(folder)
@@ -79,7 +99,7 @@ plot(ax,0:3,[0 1 4 9],'-o','LineWidth',1.5);
 title(ax,'S1 graphics check | synthetic recall probabilities');
 xlabel(ax,'Sample index');
 ylabel(ax,'Index squared');
-tmp = [tempname(folder) '.png'];
+tmp = rap.S1Store.temporary(folder,'.png');
 exportgraphics(ax,tmp,'Resolution',100);
 pixels = imread(tmp);
 if isempty(pixels) || min(pixels(:)) == max(pixels(:))
@@ -91,21 +111,14 @@ end
 
 function info = runT1Tests()
 root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
-file = fullfile(root,'tests','contractsTest.m');
-suite = matlab.unittest.TestSuite.fromFile(file);
-if isempty(suite)
-    error('rap:MissingTests','No T1 tests found.');
+contracts = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','contractsTest.m'));
+recovery = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','recoveryTest.m'));
+if isempty(contracts) || isempty(recovery)
+    error('rap:MissingTests','Both T1 suites must contain tests.');
 end
-transcript = evalc('results = run(suite);');
-info = struct();
-info.transcript = string(transcript);
-info.names = string({results.Name});
-info.total = numel(results);
-info.passed = nnz([results.Passed]);
-info.failed = nnz([results.Failed]);
-info.incomplete = nnz([results.Incomplete]);
-info.allPassed = info.total == numel(suite) && info.total > 0 && ...
-    info.passed == info.total && info.failed == 0 && info.incomplete == 0;
+suite = [reshape(contracts,1,[]) reshape(recovery,1,[])];
+[transcript, results] = evalc('run(suite)');
+info = rap.s1TestReport(results,numel(suite),transcript);
 end
 
 function info = libraryCheck()
