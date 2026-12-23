@@ -7,11 +7,11 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v03"
+RELEASE = "v04"
 NAME = f"p1_code_{RELEASE}.zip"
 # ZIP clocks have two-second resolution. Fixed JST wall times keep rebuilds identical.
 ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
-            "v03": (2026, 12, 24, 2, 27, 0)}
+            "v03": (2026, 12, 24, 2, 27, 0), "v04": (2026, 12, 24, 4, 0, 0)}
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -33,11 +33,12 @@ FILES = (
     "tests/recoveryTest.m",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v03.md",
+    "docs/review_v04.md",
     "docs/genai/log.md",
     "tools/transitions.py",
     "tools/verify_t1.py",
     "tools/package_t1.py",
+    "tools/run_local.py",
 )
 
 
@@ -46,6 +47,8 @@ def read_member(member):
     if path.resolve(strict=True) != path or path.stat().st_size > 128 * 1024:
         raise ValueError(f"Refusing redirected or oversized member {member}")
     content = path.read_bytes()
+    if b"\r" in content:
+        raise ValueError(f"Carriage return in {member}. Use LF line endings.")
     if not content.decode("utf-8").strip() or b"\0" in content:
         raise ValueError(f"Not a nonempty UTF-8 source file: {member}")
     return content

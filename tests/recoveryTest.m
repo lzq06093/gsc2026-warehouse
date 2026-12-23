@@ -344,6 +344,26 @@ classdef recoveryTest < matlab.unittest.TestCase
             tc.verifyFalse(b.sessionLimitKnown);
             tc.verifyNumElements(fieldnames(b.readDiagnostics),5);
         end
+
+        function memoryRecordHasCommonFields(tc)
+            info = rap.readMemory();
+            names = {'units','scope','memTotalBytes','memAvailableBytes', ...
+                'sessionLimitKnown','sessionLimitBytes','hasHostFigures'};
+            tc.assertTrue(all(isfield(info,names)));
+            tc.verifyClass(info.hasHostFigures,'logical');
+            tc.verifySize(info.hasHostFigures,[1 1]);
+        end
+
+        function summaryNamesPlatform(tc)
+            [summary,archive] = rap.runS1(tc.Store.Root,@fakeSuccess);
+            saved = jsondecode(fileread(fullfile(tc.Store.Folder,'summary.json')));
+            tc.verifyEqual(summary.platform,computer);
+            tc.verifyEqual(summary.matlabVersion,version);
+            tc.verifyEqual(saved.platform,computer);
+            tc.verifyEqual(saved.matlabVersion,version);
+            tc.verifyTrue(contains(archive,['_' computer '_']));
+            tc.verifyTrue(isfile(fullfile(tc.Store.Root,archive)));
+        end
     end
 end
 

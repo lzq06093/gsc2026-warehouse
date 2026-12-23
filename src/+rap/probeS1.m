@@ -1,5 +1,5 @@
 function record = probeS1(name, folder)
-%PROBES1 Return one independent S1 result for MATLAB Online.
+%PROBES1 Return one independent S1 result.
 % Optional probes report unavailability without blocking the stage.
 record = struct('name',name,'status',"failed",'diagnostic',"",'details',struct());
 start = tic;
@@ -18,7 +18,7 @@ try
             record.details = rap.readMemory();
             if ~record.details.hasHostFigures
                 record.status = rap.s1Failure(name);
-                record.diagnostic = "MemTotal or MemAvailable could not be read. See memory.mat.";
+                record.diagnostic = "Total or available memory could not be read. See memory.mat.";
                 record.seconds = toc(start);
                 return
             end
@@ -129,9 +129,6 @@ end
 
 function info = libraryCheck()
 % S1 startup check only. Never build or simulate a model.
-if ispc || ismac
-    error('rap:OnlineOnly','This optional check is intended for MATLAB Online.');
-end
 alreadyOpen = bdIsLoaded('simulink');
 if ~alreadyOpen
     load_system('simulink');

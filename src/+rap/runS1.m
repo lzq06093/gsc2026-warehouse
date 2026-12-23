@@ -70,7 +70,7 @@ notes = notes + warnings;
 summary = struct('codeVersion',c.codeVersion,'stage','S1', ...
     'startedJST',rap.S1Store.stamp(started),'status',status,'attempted',attempts, ...
     'reused',reused,'remaining',remaining,'reviewRequired',true, ...
-    'matlabVersion',version,'priorSeconds',spent,'logWarnings',warnings);
+    'matlabVersion',version,'platform',computer,'priorSeconds',spent,'logWarnings',warnings);
 summary.probes = data;
 summary.secondsBeforeExport = toc(timer);
 store.logSession(started,rap.S1Store.nowJST(),attempts,reused,remaining, ...
@@ -90,7 +90,7 @@ end
 function archive = exportResults(store,summary,errors,notes)
 folder = store.Folder;
 id = char(datetime('now','TimeZone','Asia/Tokyo','Format','yyyyMMdd_HHmmss_SSS'));
-archive = ['results_' char(store.Code) '_' id '_JST.zip'];
+archive = ['results_' char(store.Code) '_' summary.platform '_' id '_JST.zip'];
 rap.S1Store.writeText(fullfile(folder,'summary.json'), ...
     [jsonencode(summary,'PrettyPrint',true) newline]);
 if strlength(errors) == 0

@@ -1,5 +1,5 @@
 classdef S1Store
-    %S1STORE Versioned T1 checkpoints for one writer in MATLAB Online.
+    %S1STORE Versioned T1 checkpoints for one writer.
     properties (SetAccess = private)
         Root
         Folder

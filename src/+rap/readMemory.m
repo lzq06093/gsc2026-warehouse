@@ -1,5 +1,26 @@
 function info = readMemory(reader)
-%READMEMORY Read only the fixed memory sources. Failures are independent.
+%READMEMORY Use Windows counters by default on Windows. Injected readers
+% always exercise the same text path, regardless of the host platform.
+if nargin == 0 && ispc
+    info = struct('source',"MATLAB memory on Windows",'units',"bytes", ...
+        'scope',"Host and MATLAB process snapshot. No account quota inferred.", ...
+        'memTotalBytes',NaN,'memAvailableBytes',NaN,'sessionLimitKnown',false, ...
+        'sessionLimitBytes',NaN,'hasHostFigures',false,'readDiagnostics',struct());
+    try
+        [user,host] = memory();
+        total = host.PhysicalMemory.Total;
+        available = host.PhysicalMemory.Available;
+        info.matlabReservedBytes = user.MemUsedMATLAB;
+        info.availableArrayBytes = user.MemAvailableAllArrays;
+        info.hasHostFigures = isfinite(total) && total > 0 && ...
+            isfinite(available) && available >= 0 && available <= total;
+        info.memTotalBytes = total;
+        info.memAvailableBytes = available;
+    catch ex
+        info.readDiagnostics.memory = string(ex.message);
+    end
+    return
+end
 if nargin == 0
     reader = @rap.readTextFile;
 end

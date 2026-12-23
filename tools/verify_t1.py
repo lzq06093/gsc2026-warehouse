@@ -1,13 +1,20 @@
 """Offline contract and packaging checks. These do not execute MATLAB."""
 from __future__ import annotations
 
+from copy import deepcopy
+import hashlib
 import io
 import json
+from pathlib import Path
 import re
 import sys
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 import zipfile
 
+import package_t1
+import run_local
 from package_t1 import (ROOT, FILES, RELEASE, ZIP_TIME, build_bytes,
                         missing_matlab_files, read_member, verify)
 from transitions import BOX, PALLET, FIXTURE, reference
@@ -154,6 +161,7 @@ class LocalReview(unittest.TestCase):
         jobs = quoted(constant("s1Jobs"))
         self.assertEqual(jobs, ["environment", "memory", "integerSolver", "statistics",
                                 "image", "tests", "simulink"])
+        self.assertEqual(jobs, list(run_local.JOBS))
         self.assertEqual(jobs, re.findall(r'case "(\w+)"', checks))
         self.assertEqual(quoted(constant("optionalProbes")), ["memory", "simulink"])
         for token in ("rap.readMemory()", "intlinprog(", "normcdf(", "exportgraphics(",
@@ -172,11 +180,41 @@ class LocalReview(unittest.TestCase):
             names = re.findall(r"(?m)^        function (\w+)\(tc\)", suite)
             self.assertTrue(names)
             self.assertEqual(len(set(names)), len(names))
+            if filename == "tests/recoveryTest.m":
+                self.assertIn("memoryRecordHasCommonFields", names)
+                self.assertIn("summaryNamesPlatform", names)
             self.assertNotRegex(suite, r"(?m)^\s*(?:for|try|switch|if|while)\b")
             self.assertNotIn("assume", suite.lower())
             counts.append(len(names))
-        self.assertGreaterEqual(counts[0], 21)
-        self.assertGreaterEqual(counts[1], 14)
+        self.assertGreaterEqual(counts[0], 27)
+        self.assertGreaterEqual(counts[1], 34)
+        self.assertEqual(sum(counts), run_local.expected_tests())
+
+    def test_platform_independent_entry(self):
+        entry = read("START_HERE.m")
+        for path in ("START_HERE.m", "src/+rap/probeS1.m"):
+            self.assertNotRegex(read(path), r"(?i)\b(?:ispc|ismac|isunix)\b")
+        self.assertGreater(entry.index("rap:IncompleteS1"), entry.index("rap.runS1("))
+        self.assertIn('summary.status ~= "COMPLETE"', entry)
+        self.assertIn("'platform',computer", read("src/+rap/runS1.m"))
+        self.assertIn("summary.platform", read("src/+rap/runS1.m"))
+        self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
+        self.assertIn("tools/run_local.py", FILES)
+        self.assertIn("docs/review_v04.md", FILES)
+        self.assertNotIn("docs/review_v03.md", FILES)
+
+    def test_rejects_carriage_returns(self):
+        with TemporaryDirectory(dir=ROOT, prefix="t1-text-") as folder:
+            base = Path(folder).resolve()
+            self.assertEqual(base.parent, ROOT)
+            member = "example.m"
+            with patch.object(package_t1, "ROOT", base):
+                for raw in (b"one\r\ntwo\n", b"one\rtwo"):
+                    with self.subTest(raw=raw):
+                        (base / member).write_bytes(raw)
+                        with self.assertRaisesRegex(ValueError, r"Carriage return.*example\.m"):
+                            read_member(member)
+                        self.assertEqual((base / member).read_bytes(), raw)
 
     def test_matlab_delimiters(self):
         for path in FILES:
@@ -213,6 +251,7 @@ class LocalReview(unittest.TestCase):
         for member in FILES:
             if member.endswith(".m"):
                 code = read(member)
+                self.assertNotRegex(code, r"(?i)OnlineOnly|WindowsOnly")
                 self.assertNotRegex(code, r"\b(?:parfor|parpool|mex|codegen|system|webwrite|"
                                     r"webread|new_system|sim|rng|loadBedBpp|splitOrders)\b")
                 self.assertNotIn("bed-bpp_v1", code)
@@ -225,7 +264,10 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
+            self.assertEqual(RELEASE, "v04")
+            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 24, 4, 0, 0))
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v02"])
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v03"])
             self.assertTrue(all(i.date_time == ZIP_TIME[RELEASE] for i in z.infolist()))
             self.assertIn("START_HERE.m", z.namelist())
             self.assertEqual(len(z.namelist()), len(set(z.namelist())))
@@ -233,6 +275,176 @@ class LocalReview(unittest.TestCase):
                 self.assertNotRegex(item, r"(^[/.]|\\|:|\.\.|^data/|^out/|^inbox/|^dist/|"
                                     r"^AGENTS\.md|bed-bpp_v1\.json|\.mat$|\.zip$)")
                 self.assertEqual(z.read(item), (ROOT / item).read_bytes())
+
+
+def synthetic_summary(n):
+    probes = {name: dict(name=name, status="passed", diagnostic="", details={})
+              for name in run_local.JOBS}
+    probes["environment"]["details"] = {
+        "products": [{"Name": "MATLAB"}, {"Name": run_local.STATS}],
+        "validationTiming": {"count": 1000, "invalid": 0},
+    }
+    probes["tests"]["details"] = dict(total=n, passed=n, failed=0, incomplete=0)
+    return dict(codeVersion=RELEASE, stage="S1", status="COMPLETE", reused=0,
+                platform="SYNTHETIC", matlabVersion="fixture", probes=list(probes.values()))
+
+
+class DevelopmentChecks(unittest.TestCase):
+    """All inputs are synthetic. No launcher or MATLAB process is used."""
+
+    def setUp(self):
+        self.n = run_local.expected_tests()
+        self.base = synthetic_summary(self.n)
+
+    def test_all_eleven_decisions(self):
+        cases = [
+            ("all pass", True),
+            ("missing toolbox and normcdf", True),
+            ("toolbox listed", False),
+            ("unrelated statistics error", False),
+            ("one test failed", False),
+            ("too few tests", False),
+            ("integer solver failed", False),
+            ("invalid timing boxes", False),
+            ("simulink unavailable", True),
+            ("probe not run", False),
+            ("reused check", False),
+        ]
+        for index, (case, expected) in enumerate(cases, 1):
+            with self.subTest(row=index, case=case):
+                summary = deepcopy(self.base)
+                probes = {p["name"]: p for p in summary["probes"]}
+                env = probes["environment"]["details"]
+                tests = probes["tests"]["details"]
+                if index in (2, 3, 4):
+                    summary["status"] = "ERROR"
+                    probes["statistics"].update(status="failed", diagnostic="Undefined normcdf")
+                    if index != 3:
+                        env["products"] = [{"Name": "MATLAB"}]
+                    if index == 4:
+                        probes["statistics"]["diagnostic"] = "Unexpected numerical error"
+                elif index == 5:
+                    summary["status"] = "ERROR"
+                    probes["tests"]["status"] = "failed"
+                    tests.update(passed=self.n-1, failed=1)
+                elif index == 6:
+                    tests.update(total=self.n-1, passed=self.n-1)
+                elif index == 7:
+                    summary["status"] = "ERROR"
+                    probes["integerSolver"]["status"] = "failed"
+                elif index == 8:
+                    env["validationTiming"]["invalid"] = 1
+                elif index == 9:
+                    probes["simulink"]["status"] = "unavailable"
+                elif index == 10:
+                    summary["status"] = "CONTINUE"
+                    summary["probes"][-1] = []
+                elif index == 11:
+                    summary["reused"] = 1
+                result = run_local.judge(summary, RELEASE, self.n)
+                self.assertIs(result["local_dev_check"], expected)
+                self.assertEqual(bool(result["reasons"]), not expected)
+                self.assertEqual(result["s1_complete"], summary["status"] == "COMPLETE")
+                if index == 2:
+                    self.assertEqual(result["missing_toolboxes"], [run_local.STATS])
+                if index == 9:
+                    self.assertEqual(result["optional"]["simulink"], "unavailable")
+
+    def test_missing_or_ambiguous_evidence(self):
+        for value in (None, {}, [], "invalid"):
+            self.assertFalse(run_local.judge(value, RELEASE, self.n)["local_dev_check"])
+        for field, value in (("codeVersion", "v03"), ("stage", "S2"), ("reused", False),
+                             ("reused", None), ("probes", None), ("probes", [{}])):
+            with self.subTest(field=field, value=value):
+                summary = dict(self.base, **{field: value})
+                self.assertFalse(run_local.judge(summary, RELEASE, self.n)["local_dev_check"])
+        s = deepcopy(self.base)
+        s["probes"][-1] = s["probes"][0]
+        self.assertFalse(run_local.judge(s, RELEASE, self.n)["local_dev_check"])
+        for field, value in (("total", self.n + 1), ("passed", self.n - 1), ("failed", 1),
+                             ("incomplete", 1), ("incomplete", False)):
+            with self.subTest(count=field, value=value):
+                s = deepcopy(self.base)
+                s["probes"][5]["details"][field] = value
+                self.assertFalse(run_local.judge(s, RELEASE, self.n)["local_dev_check"])
+        s = deepcopy(self.base)
+        s["probes"][0]["details"]["validationTiming"].pop("invalid")
+        self.assertFalse(run_local.judge(s, RELEASE, self.n)["local_dev_check"])
+        s["probes"][0]["details"]["validationTiming"]["invalid"] = False
+        s["probes"][5]["details"]["incomplete"] = 1
+        self.assertGreaterEqual(len(run_local.judge(s, RELEASE, self.n)["reasons"]), 2)
+
+    def test_statistics_inventory_shapes(self):
+        s = deepcopy(self.base)
+        s["status"] = "ERROR"
+        s["probes"][3].update(status="failed", diagnostic="Undefined normcdf")
+        s["probes"][1]["status"] = "unavailable"
+        env = s["probes"][0]["details"]
+        del env["products"]
+        self.assertFalse(run_local.judge(s, RELEASE, self.n)["local_dev_check"])
+        for products in (None, [], {}, [{"Name": ""}], [{"Name": "MATLAB"}, None],
+                         {"Name": run_local.STATS}, "unknown"):
+            with self.subTest(products=products):
+                env["products"] = products
+                verdict = run_local.judge(s, RELEASE, self.n)
+                self.assertFalse(verdict["local_dev_check"])
+                self.assertFalse(verdict["missing_toolboxes"])
+        env["products"] = {"Name": "MATLAB"}
+        result = run_local.judge(s, RELEASE, self.n)
+        self.assertTrue(result["local_dev_check"])
+        self.assertFalse(result["s1_complete"])
+        self.assertEqual(result["optional"]["memory"], "unavailable")
+
+    def test_collect_synthetic_results(self):
+        with TemporaryDirectory(dir=ROOT, prefix="t1-collect-") as folder:
+            code = Path(folder).resolve()
+            self.assertEqual(code.parent, ROOT)
+            self.assertTrue(run_local.collect_result(code)[2])
+            result = code / "results_v04_SYNTHETIC_20261224_040000_000_JST.zip"
+            result.write_bytes(b"corrupt input")
+            self.assertTrue(run_local.collect_result(code)[2])
+            raw = json.dumps(self.base).encode()
+            with zipfile.ZipFile(result, "w") as z:
+                z.writestr("summary.json", raw)
+            self.assertTrue(run_local.collect_result(code)[2])
+            saved = code / "out" / "S1" / RELEASE / "summary.json"
+            saved.parent.mkdir(parents=True)
+            saved.write_bytes(b"{}")
+            self.assertTrue(run_local.collect_result(code)[2])
+            saved.write_bytes(raw)
+            self.assertEqual(run_local.collect_result(code), (result, self.base, []))
+            (code / "results_v04_SYNTHETIC_20261224_040000_001_JST.zip").write_bytes(b"")
+            self.assertTrue(run_local.collect_result(code)[2])
+
+    def test_evidence_pack_and_non_overwrite(self):
+        with TemporaryDirectory(dir=ROOT, prefix="t1-pack-") as folder:
+            base = Path(folder).resolve()
+            self.assertEqual(base.parent, ROOT)
+            output = base / "bundles"
+            log, record, result = base / "batch.log", base / "run.json", base / "result.zip"
+            log.write_bytes(b"fixture log")
+            record.write_text('{"official":false}', encoding="utf-8")
+            with zipfile.ZipFile(result, "w") as z:
+                z.writestr("summary.json", json.dumps(self.base))
+            first = run_local.pack(output, result, record, log)
+            self.assertEqual(first.name, "T1_v04_local_results.zip")
+            original = first.read_bytes()
+            second = run_local.pack(output, None, record, log)
+            self.assertEqual(second.name, "T1_v04_local_results_2.zip")
+            self.assertEqual(first.read_bytes(), original)
+            for path, extra in ((first, result.name), (second, "NO_RESULT_ZIP.txt")):
+                with self.subTest(bundle=path.name), zipfile.ZipFile(path) as z:
+                    self.assertIsNone(z.testzip())
+                    members = [log.name, record.name, extra]
+                    self.assertCountEqual(z.namelist(), members + ["SHA256SUMS.txt"])
+                    self.assertEqual(z.read(log.name), log.read_bytes())
+                    self.assertEqual(z.read(record.name), record.read_bytes())
+                    if path == first:
+                        self.assertEqual(z.read(extra), result.read_bytes())
+                    else:
+                        self.assertTrue(z.read(extra).strip())
+                    expected = [hashlib.sha256(z.read(n)).hexdigest() + "  " + n for n in members]
+                    self.assertCountEqual(z.read("SHA256SUMS.txt").decode().splitlines(), expected)
 
 
 if __name__ == "__main__":
