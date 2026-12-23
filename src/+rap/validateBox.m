@@ -21,6 +21,7 @@ check("recallProbability", @(x) finiteScalar(x) && x >= 0 && x < 1, ...
     "expected finite double in [0,1)");
 check("isSyntheticRecall", @(x) islogical(x) && isscalar(x) && x, ...
     "P1 requires the logical value true");
+check("isHighRisk", @(x) islogical(x) && isscalar(x), "expected scalar logical");
 check("state", @(x) memberOf(x, c.boxStates), "unknown box state");
 check("recallState", @(x) memberOf(x, c.recallStates), "unknown recall state");
 check("positionMm", @validPosition, "expected a finite 1-by-3 row or NaN(1,3)");

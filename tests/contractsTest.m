@@ -106,6 +106,43 @@ classdef contractsTest < matlab.unittest.TestCase
             tc.verifyTrue(hasIssue(b,"isSyntheticRecall"));
         end
 
+        function highRiskAcceptsBothLogicalValues(tc)
+            b = exampleBox();
+            b.isHighRisk = true;
+            tc.verifyEmpty(rap.validateBox(b));
+            b.isHighRisk = false;
+            tc.verifyEmpty(rap.validateBox(b));
+        end
+
+        function highRiskIsRequired(tc)
+            b = rmfield(exampleBox(),'isHighRisk');
+            tc.verifyTrue(hasIssue(b,"isHighRisk"));
+        end
+
+        function highRiskRejectsNumber(tc)
+            b = exampleBox();
+            b.isHighRisk = 1;
+            tc.verifyTrue(hasIssue(b,"isHighRisk"));
+        end
+
+        function highRiskRejectsString(tc)
+            b = exampleBox();
+            b.isHighRisk = "true";
+            tc.verifyTrue(hasIssue(b,"isHighRisk"));
+        end
+
+        function highRiskRejectsEmptyLogical(tc)
+            b = exampleBox();
+            b.isHighRisk = false(0,0);
+            tc.verifyTrue(hasIssue(b,"isHighRisk"));
+        end
+
+        function highRiskRejectsLogicalVector(tc)
+            b = exampleBox();
+            b.isHighRisk = [true false];
+            tc.verifyTrue(hasIssue(b,"isHighRisk"));
+        end
+
         function timeAndPosition(tc)
             b = exampleBox();
             b.deadlineS = -1;
@@ -199,7 +236,7 @@ b = struct('boxId',"box-01",'orderId',"order-01",'sellerId',unknown, ...
     'storageConditions',unknown,'robotId',unknown,'palletId',unknown, ...
     'lengthMm',600,'widthMm',400,'heightMm',200,'weightKg',7.5, ...
     'allowedRotationsDeg',[0 90],'deadlineS',NaN,'maxLoadKg',NaN, ...
-    'recallProbability',0.03,'isSyntheticRecall',true, ...
+    'recallProbability',0.03,'isSyntheticRecall',true,'isHighRisk',false, ...
     'state',"Received",'recallState',"None",'positionMm',NaN(1,3), ...
     'fragile',false(0,0),'fragileUnknown',true, ...
     'uprightOnly',true,'uprightOnlyUnknown',false, ...

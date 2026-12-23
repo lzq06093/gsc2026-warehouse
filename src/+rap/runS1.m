@@ -106,6 +106,9 @@ rap.S1Store.writeText(fullfile(folder,'notes.txt'),notes);
 
 % Only include known evidence files. Never zip the working directory.
 members = {'session_log.csv','summary.json','errors.txt','notes.txt'};
+if isfile(store.Marker)
+    members{end+1} = 'active.mat';
+end
 history = dir(fullfile(folder,'diagnostics_*.txt'));
 for j = 1:numel(history)
     if ~history(j).isdir && ~isempty(regexp(history(j).name, ...

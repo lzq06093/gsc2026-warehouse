@@ -1,8 +1,21 @@
-# P1 T1 v02 review guide
+# P1 T1 v03 review guide
 
 **Prepared for review. MATLAB was not executed.** This build changes only the T1 environment checks, their evidence, tests, documentation and release tooling. It does not advance to T2. All example records use synthetic recall probabilities.
 
-## Scope by finding
+## v03 changes from Online v02 (7a66d04)
+
+| Item | Review target |
+|---|---|
+| G1 | `rap.readTextFile` preserves line endings and empty input. It accepts EOF code -4 and keeps the error path for other read failures. Five temporary-file tests cover this behavior and the meminfo parser. Source and test MATLAB files must all be in the release list. |
+| G3 | A residual `active.mat` is included in the results ZIP. `remainingMarkerIsArchived` exercises the error case with an unrecognized marker. |
+| G4, G5 | The repository tracks the ignore rules and uses a repository-local commit email. Neither configuration is part of the code ZIP. |
+| G6 | Code, checkpoints, archive names and ZIP timestamps refer to v03. The box schema remains v1. |
+| G7 | Both sample boxes include `isHighRisk`. Six contract tests cover two valid logical values, absence and four invalid representations. Invalid timing samples produce a diagnostic without a speed or acceptance threshold. |
+| G8 | Order fields are documented for T2 only. The rules for unknown logicals are mandatory. The outstanding definitions are listed in [the data contract](data_model.md). |
+
+G2 was withdrawn. The S1Store log writer is unchanged. The two MATLAB suites contain 27 contract tests and 32 recovery tests. All 59 await MATLAB Online execution.
+
+## Preserved v02 behavior
 
 | Request | Implementation |
 |---|---|

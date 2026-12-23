@@ -7,10 +7,11 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v02"
+RELEASE = "v03"
 NAME = f"p1_code_{RELEASE}.zip"
 # ZIP clocks have two-second resolution. Fixed JST wall times keep rebuilds identical.
-ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0)}
+ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
+            "v03": (2026, 12, 24, 2, 27, 0)}
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -25,13 +26,14 @@ FILES = (
     "src/+rap/s1TestReport.m",
     "src/+rap/parseMemory.m",
     "src/+rap/readMemory.m",
+    "src/+rap/readTextFile.m",
     "src/+rap/validateBox.m",
     "src/+rap/validateEvent.m",
     "tests/contractsTest.m",
     "tests/recoveryTest.m",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v02.md",
+    "docs/review_v03.md",
     "docs/genai/log.md",
     "tools/transitions.py",
     "tools/verify_t1.py",
@@ -49,7 +51,17 @@ def read_member(member):
     return content
 
 
+def missing_matlab_files():
+    sources = {p.relative_to(ROOT).as_posix()
+               for folder in ("src", "tests")
+               for p in (ROOT / folder).rglob("*.m") if p.is_file()}
+    return sorted(sources.difference(FILES))
+
+
 def build_bytes():
+    missing = missing_matlab_files()
+    if missing:
+        raise ValueError(f"MATLAB files missing from the release allowlist: {missing}")
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, "w") as z:
         for name in FILES:

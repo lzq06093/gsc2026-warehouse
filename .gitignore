@@ -1,0 +1,10 @@
+/data/
+/inbox/
+/dist/
+/out/
+__pycache__/
+*.asv
+*.autosave
+slprj/
+/AGENTS.md
+/.learnings/

@@ -260,6 +260,55 @@ classdef recoveryTest < matlab.unittest.TestCase
             tc.verifyTrue(isfile(tc.Store.Marker));
         end
 
+        function remainingMarkerIsArchived(tc)
+            marker = struct('name',"unrecognized",'codeVersion',tc.Store.Code);
+            markerCopy(tc.Store,marker);
+            [report,archive] = rap.runS1(tc.Store.Root,@mustNotRun);
+            tc.verifyEqual(report.status,"ERROR");
+            tc.verifyEqual(report.attempted,0);
+            dest = fullfile(tc.Store.Root,'inspect');
+            unzip(fullfile(tc.Store.Root,archive),dest);
+            tc.assertTrue(isfile(fullfile(dest,'active.mat')));
+            saved = load(fullfile(dest,'active.mat'),'record');
+            tc.verifyEqual(saved.record,marker);
+            tc.verifyTrue(isfile(tc.Store.Marker));
+        end
+
+        function textWithFinalNewline(tc)
+            file = fullfile(tc.Store.Folder,'terminated.txt');
+            expected = "first" + newline + "second" + newline;
+            rap.S1Store.writeText(file,expected);
+            tc.verifyEqual(rap.readTextFile(file),expected);
+        end
+
+        function textWithoutFinalNewline(tc)
+            file = fullfile(tc.Store.Folder,'unterminated.txt');
+            expected = "first" + newline + "second";
+            rap.S1Store.writeText(file,expected);
+            tc.verifyEqual(rap.readTextFile(file),expected);
+        end
+
+        function emptyTextFile(tc)
+            file = fullfile(tc.Store.Folder,'empty.txt');
+            rap.S1Store.writeText(file,"");
+            tc.verifyEqual(rap.readTextFile(file),"");
+        end
+
+        function missingTextFile(tc)
+            file = fullfile(tc.Store.Folder,'absent.txt');
+            tc.verifyError(@() rap.readTextFile(file),'rap:MemoryRead');
+        end
+
+        function meminfoFromRealFile(tc)
+            file = fullfile(tc.Store.Folder,'meminfo');
+            rap.S1Store.writeText(file,sprintf('MemTotal: 4096 kB\nMemAvailable: 1234 kB\nSwapTotal: 7 kB\n'));
+            raw = rap.readTextFile(file);
+            info = rap.parseMemory(raw,"","","","");
+            tc.verifyTrue(info.hasHostFigures);
+            tc.verifyEqual([info.memTotalBytes info.memAvailableBytes info.swapTotalBytes], ...
+                [4194304 1263616 7168],'AbsTol',1e-8);
+        end
+
         function memoryUnitsAndSources(tc)
             a = sprintf('MemTotal: 1024 kB\nMemAvailable: 300 kB\nSwapTotal: 0 kB\n');
             b = sprintf('VmRSS:%c11 kB\nVmHWM: 22 kB\n',9);

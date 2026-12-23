@@ -8,7 +8,8 @@ import sys
 import unittest
 import zipfile
 
-from package_t1 import ROOT, FILES, RELEASE, ZIP_TIME, build_bytes, read_member, verify
+from package_t1 import (ROOT, FILES, RELEASE, ZIP_TIME, build_bytes,
+                        missing_matlab_files, read_member, verify)
 from transitions import BOX, PALLET, FIXTURE, reference
 
 
@@ -121,10 +122,15 @@ class LocalReview(unittest.TestCase):
             heightMm weightKg allowedRotationsDeg destination deadlineS fragile
             fragileUnknown maxLoadKg uprightOnly uprightOnlyUnknown valuable
             valuableUnknown storageConditions recallProbability isSyntheticRecall
-            recallState state positionMm robotId palletId""".split())
+            isHighRisk recallState state positionMm robotId palletId""".split())
         test = read("tests/contractsTest.m")
         example = test.split("function b = exampleBox()", 1)[1].split("\nend", 1)[0]
-        self.assertEqual(set(re.findall(r"'(\w+)'", example)), expected)
+        probe = read("src/+rap/probeS1.m")
+        timing = probe.split("function info = boxTiming()", 1)[1].split("boxes = repmat", 1)[0]
+        for origin, sample in (("exampleBox", example), ("boxTiming", timing)):
+            with self.subTest(origin=origin):
+                fields = sample.split("b = struct(", 1)[1].split(");", 1)[0]
+                self.assertCountEqual(re.findall(r"'(\w+)'\s*,", fields), expected)
         validator = read("src/+rap/validateBox.m")
         for key in expected:
             self.assertIn('"' + key.removesuffix("Unknown") + '"', validator)
@@ -133,6 +139,11 @@ class LocalReview(unittest.TestCase):
         self.assertIn("isfinite(x)", validator)
         self.assertEqual(len(set(quoted(constant("eventTypes")))), 11)
         self.assertEqual(len(set(quoted(constant("recallStates")))), 5)
+
+    def test_matlab_manifest(self):
+        self.assertEqual(missing_matlab_files(), [])
+        self.assertIn("src/+rap/readTextFile.m", FILES)
+        self.assertIn("@rap.readTextFile", read("src/+rap/readMemory.m"))
 
     def test_entry_and_s1(self):
         entry = read("START_HERE.m")
@@ -214,7 +225,7 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v01"])
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v02"])
             self.assertTrue(all(i.date_time == ZIP_TIME[RELEASE] for i in z.infolist()))
             self.assertIn("START_HERE.m", z.namelist())
             self.assertEqual(len(z.namelist()), len(set(z.namelist())))

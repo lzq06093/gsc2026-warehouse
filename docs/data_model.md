@@ -20,6 +20,7 @@ Units are mm, kg and elapsed simulation seconds. Recall values in P1 are **synth
 | fragile, uprightOnly, valuable | Known values are scalar logicals. For an unknown value use an empty 0-by-0 logical and set the paired marker to true. |
 | fragileUnknown, uprightOnlyUnknown, valuableUnknown | Required scalar logicals. Unknown and known false are distinct. |
 | recallProbability, isSyntheticRecall | Real finite double in [0,1) and logical true for P1 synthetic recall probabilities. |
+| isHighRisk | Required scalar logical. Both true and false are valid. P1 generates this flag together with the synthetic recall probability. T1 checks presence and type only. |
 | recallState | One of None, Requested, InProgress, Completed, HandedToHuman. |
 | state | One box state listed below. |
 | positionMm | Real 1-by-3 double [x y z], either all finite or all NaN for unknown. |
@@ -54,14 +55,25 @@ Planning document 03 §5 does not specify which states a human may choose after 
 
 The following items are pending approval and have not been implemented.
 
-- Order record fields and their ownership.
-- The field representing the high-risk classification.
 - Each box's actual placement angle and the reference frame and anchor of `positionMm`.
 - Pallet record fields and whether a pallet containing a Held box can ship.
 - The event ID comparison rule. Lexical order puts `event-10` before `event-2`.
 
-## Safe use of v1 values
+## Approved on 2026-12-24, not yet implemented
 
-Unknown logicals are empty arrays. Concatenating `[boxes.fragile]` silently drops empty entries and can shift values to the wrong boxes. Inspect the corresponding `fragileUnknown`, `uprightOnlyUnknown` or `valuableUnknown` flags first and retain the original indices.
+The order record is reserved for T2. It has four fields.
+
+| Field | Meaning |
+|---|---|
+| `orderId` | Top-level key in the input JSON |
+| `destination` | Delivery destination |
+| `boxes` | Array of box structs |
+| `schemaVersion` | Record schema version |
+
+## Mandatory handling of unknown logicals, approved on 2026-12-24
+
+Before any batch calculation, check the matching `fragileUnknown`, `uprightOnlyUnknown` or `valuableUnknown` flag and preserve the original box indices. Direct concatenation with `[boxes.fragile]`, `[boxes.uprightOnly]` or `[boxes.valuable]` is prohibited. Empty logical arrays would disappear and shift the remaining values to the wrong boxes.
+
+## List ordering
 
 The order of `boxStates`, `palletStates`, `recallStates` and `eventTypes` is frozen from v1. Future approved entries may only be appended. The list order does not define event priority.
