@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "cdd2b889b1755cca5",
-      "sha256": "dd2b889b1755cca5e1bcdf0a69eb5d11f3a311aca765bb5040a6ba666d995601",
+      "computeVersion": "cfbee560d22e76fa4",
+      "sha256": "fbee560d22e76fa47d09b1e1a3a076e39c57e29958291cc3cf780dd2f1d82448",
       "files": [
         "START_HERE.m",
         "src/+rap/StageStore.m",
@@ -27,6 +27,7 @@
         "src/+rap/boxOrder.m",
         "src/+rap/candidates.m",
         "src/+rap/checkPlan.m",
+        "src/+rap/compareSmall.m",
         "src/+rap/config.m",
         "src/+rap/defaultStage.m",
         "src/+rap/dispatchStage.m",
@@ -48,6 +49,7 @@
         "src/+rap/runStage.m",
         "src/+rap/sampling.m",
         "src/+rap/seededOrder.m",
+        "src/+rap/smallExact.m",
         "src/+rap/solverResult.m",
         "src/+rap/splitOrders.m",
         "src/+rap/stageBudget.m",
@@ -69,11 +71,13 @@
         "tests/fixtures/orders_small.json",
         "tests/fixtures/packing_expected.json",
         "tests/fixtures/plans_expected.json",
+        "tests/fixtures/small_expected.json",
         "tests/fixtures/split_cases.json",
         "tests/fixtures/transitions.json",
         "tests/methodsTest.m",
         "tests/packingTest.m",
-        "tests/recoveryTest.m"
+        "tests/recoveryTest.m",
+        "tests/smallExactTest.m"
       ]
     },
     "S2": {

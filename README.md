@@ -1,8 +1,8 @@
-# Recall-aware palletizing • P1 T5 • v13
+# Recall-aware palletizing • P1 T5 • v14
 
-S1 checks the environment and runs six MATLAB suites on synthetic examples. S2 checks the independently supplied BED-BPP dataset, order grouping and **synthetic recall probabilities**. Only these two stages are registered. Local runs provide development evidence. Formal validation is separate.
+S1 checks the environment and runs seven MATLAB suites on synthetic examples. S2 checks the independently supplied BED-BPP dataset, order grouping and **synthetic recall probabilities**. Only these two stages are registered. Local runs provide development evidence. Formal validation is separate.
 
-[Review guide](docs/review_v13.md) · [Computation versions](docs/computation_versions.md) · [Record and checkpoint formats](docs/data_model.md) · [Stage dependencies](stage_versions.json) · [AI work log](docs/genai/log.md)
+[Review guide](docs/review_v14.md) · [Computation versions](docs/computation_versions.md) · [Record and checkpoint formats](docs/data_model.md) · [Stage dependencies](stage_versions.json) · [AI work log](docs/genai/log.md)
 
 ## Offline checks
 
@@ -14,6 +14,23 @@ py -3.13 -B tools/verify_t1.py
 ~~~
 
 The first command checks the independent transition table. The second checks the source, assertions, computation versions, framework version and deterministic code ZIP in memory. Synthetic inputs exercise both the decision rules and the launcher's main function. No MATLAB process starts during these checks. Scratch files stay under `out/`. Keep UTF-8 source with LF endings.
+
+## Small-grid lower bound
+
+For a valid order of one to six boxes, with horizontal dimensions in multiples of 400 mm and heights in multiples of 300 mm, run the comparison from the extracted project root.
+
+~~~matlab
+addpath('src')
+[row,exact] = rap.compareSmall(order,30);
+disp(row)
+disp(exact.seconds)
+~~~
+
+For just the integer program, call `exact = rap.smallExact(order)`. The default solver limit is 30 seconds. The optional second comparison output exposes the same solve for inspection.
+
+The minimum is a **lower bound** for stable single-pallet plans on the same grid. The model enforces contact area but omits the inherited support polygon. The method side uses the full stability check. Only B0 and the eight M1R settings that use one pallet are eligible. A missing comparison has a NaN gap. A timed-out run supplies no exact cost.
+
+The seventh S1 suite checks 30 fixed cases with synthetic recall probabilities. Run `python -B tools/reference_small.py` to verify the independent exhaustive answers. The optional `--write` regenerates only `tests/fixtures/small_expected.json` from the fixed stream. See [the model](docs/data_model.md#small-grid-lower-bound) and [the sampling and audit procedure](docs/review_v14.md).
 
 ## Run one method setting
 
@@ -30,7 +47,7 @@ disp(result)
 
 `sequence` lets you inspect the order before packing. The runner computes that sequence internally, uses the two position weights, audits the completed plan and evaluates ERC only if the audit succeeds. Inspect `result.issueCount` before using the cost. Each result describes one order and setting.
 
-See [loading and settings](docs/data_model.md#loading-and-method-settings) for the five method families, rounding rule and result fields. Run `python -B tools/reference_methods.py` to compare the synthetic methods fixture byte for byte. The optional `--write` flag regenerates only `tests/fixtures/methods_expected.json`. S1 runs the sixth suite on synthetic inputs. Method tuning, small exact solutions and dataset comparisons are outside this release.
+See [loading and settings](docs/data_model.md#loading-and-method-settings) for the five method families, rounding rule and result fields. Run `python -B tools/reference_methods.py` to compare the synthetic methods fixture byte for byte. The optional `--write` flag regenerates only `tests/fixtures/methods_expected.json`. S1 runs the sixth suite on synthetic inputs. Method tuning and dataset comparisons are outside this release.
 
 ## Pack and audit one order
 
@@ -46,7 +63,7 @@ assert(isempty(issues),strjoin(issues,newline))
 
 The example uses input order. A real call must supply the complete permutation. The default planner chooses the first stable candidate in height order. It continues after each miss and carries deferred boxes, in order, to another empty pallet. For one pass only, call `[placed,angles,indices,rest] = rap.packPallet(order.boxes,sequence)`.
 
-The [section 6.5 records](docs/data_model.md#placement-and-pallet-records) keep planned coordinates separate from the box ledger. The independent checker returns a column of diagnostic strings. The [review guide](docs/review_v13.md) describes the checks and synthetic fixtures. S1 exercises these functions without an external data file.
+The [section 6.5 records](docs/data_model.md#placement-and-pallet-records) keep planned coordinates separate from the box ledger. The independent checker returns a column of diagnostic strings. The [review guide](docs/review_v14.md) describes the checks and synthetic fixtures. S1 exercises these functions without an external data file.
 
 ## Expected restacking cost (ERC)
 
@@ -60,7 +77,7 @@ weighted = rap.packOrder(order,sequence,weights);
 
 The first weight scales the additional expected moves. The second penalizes differences in high-risk flags down the stack. Both `rap.packOrder` and `rap.packPallet` accept the optional last argument. Omitting it or passing `[0 0]` preserves the previous height-only policy. Direct calls use the supplied loading sequence. The method runner derives it from the order and the chosen share. Neither weights nor ERC are stored in the plan.
 
-See the [cost and scoring definitions](docs/data_model.md#expected-restacking-cost) and [review guide](docs/review_v13.md). Run `python -B tools/reference_erc.py` for the independent exact comparisons. Its `--write` option regenerates only `tests/fixtures/erc_expected.json`. The S1 tests include all previous packing examples.
+See the [cost and scoring definitions](docs/data_model.md#expected-restacking-cost) and [review guide](docs/review_v14.md). Run `python -B tools/reference_erc.py` for the independent exact comparisons. Its `--write` option regenerates only `tests/fixtures/erc_expected.json`. The S1 tests include all previous packing examples.
 
 ## Candidate positions and support
 
@@ -76,7 +93,7 @@ rows = rap.candidates(a,[600 400 200],[0 90],10,5);
 
 The list contains eight candidates. The box directly above the first box has full contact and passes the center check. In general, call `rap.supportPolygon` on a candidate's first six columns before accepting it. The list filters on physical contact area and leaves the inherited support check to the caller.
 
-S1 includes `tests/packingTest.m`. Run `python -B tools/reference_packing.py` to reproduce the synthetic answers in memory and compare every byte. The `--write` option regenerates only `plans_expected.json`. The geometry fixture remains frozen. See the [review guide](docs/review_v13.md) for the independent algorithms and timing method.
+S1 includes `tests/packingTest.m`. Run `python -B tools/reference_packing.py` to reproduce the synthetic answers in memory and compare every byte. The `--write` option regenerates only `plans_expected.json`. The geometry fixture remains frozen. See the [review guide](docs/review_v14.md) for the independent algorithms and timing method.
 
 ## Order data and grouping
 
@@ -117,16 +134,16 @@ S2 checks the input size, SHA-256, ten Python reference counts and the digest of
 
 S2 records the MATLAB status in `s2_complete`. Its `local_dev_check` requires both fresh checks to pass, with the allowed fields, matching reference counts, ordered ID lists and risk summaries. The maximum absolute mean error must be at most 1e-12. Each read has its own measured duration. Stop and report a read over ten minutes or insufficient memory. A fresh explicit S2 run records `previousStagesComplete` without using it as a pass criterion.
 
-The launcher records the MATLAB exit code separately. Its own exit code is 0 for development success, 1 for failure (including evidence failure), or 2 for an argument or host error before launch. The launcher retains its T2 filename prefix. Each attempted run preserves a result bundle under `dist/T2_v13_S1_local_results.zip` or `dist/T2_v13_S2_local_results.zip`, adding a numeric suffix to avoid overwriting. It contains the stage ZIP or a missing-result notice, a batch log, the JSON record with `official: false` and SHA256SUMS.txt. Inspect private paths before sharing. Never distribute the run folder or preferences.
+The launcher records the MATLAB exit code separately. Its own exit code is 0 for development success, 1 for failure (including evidence failure), or 2 for an argument or host error before launch. The launcher retains its T2 filename prefix. Each attempted run preserves a result bundle under `dist/T2_v14_S1_local_results.zip` or `dist/T2_v14_S2_local_results.zip`, adding a numeric suffix to avoid overwriting. It contains the stage ZIP or a missing-result notice, a batch log, the JSON record with `official: false` and SHA256SUMS.txt. Inspect private paths before sharing. Never distribute the run folder or preferences.
 
-After development acceptance, `py -3.13 -B tools/package_t1.py` writes `dist/p1_code_v13.zip`. Compare its SHA-256 with `codeZipSha256` in the run record. Retain all earlier bundles.
+After development acceptance, `py -3.13 -B tools/package_t1.py` writes `dist/p1_code_v14.zip`. Compare its SHA-256 with `codeZipSha256` in the run record. Retain all earlier bundles.
 
 ## Direct use in MATLAB R2025a or later
 
 Extract the code ZIP to a new project folder for the first run. Keep that folder for recovery. Do not mix legacy logs without a computation version into a new workspace. Use one writer at a time.
 
 ~~~matlab
-unzip('p1_code_v13.zip','p1')
+unzip('p1_code_v14.zip','p1')
 cd p1
 START_HERE
 ~~~
@@ -136,14 +153,14 @@ START_HERE
 
 When running S2 directly in MATLAB, if `out/S2/<computeVersion>/resource_stop.txt` remains, investigate and resolve the resource problem, then delete that marker so S2 can read the data again. The Windows launcher uses a fresh run folder each time.
 
-The result is `results_v13_<stage>_<platform>_<timestamp>_JST.zip`. After export, any status other than `COMPLETE` raises `rap:IncompleteStage`. For `CONTINUE`, run the same entry point in the same folder to resume. For `ERROR`, preserve the ZIP and diagnostics for review. If startup or export fails, preserve the partial output and error. After `COMPLETE`, inspect optional results.
+The result is `results_v14_<stage>_<platform>_<timestamp>_JST.zip`. After export, any status other than `COMPLETE` raises `rap:IncompleteStage`. For `CONTINUE`, run the same entry point in the same folder to resume. For `ERROR`, preserve the ZIP and diagnostics for review. If startup or export fails, preserve the partial output and error. After `COMPLETE`, inspect optional results.
 
 ## What S1 records
 
 1. MATLAB release and product inventory via `ver`. A product entry alone cannot demonstrate a usable license. The environment check times 1,000 calls to `rap.validateBox` on synthetic records. Invalid records are reported. S1 has no speed threshold.
 2. Optional memory observations in bytes. Windows uses `memory()` for a snapshot of the host and process. Other platforms try fixed Linux files via `rap.readTextFile`. Injected readers always use that text path. Host totals do not establish an account quota. A finite cgroup limit may be shared. Missing host figures leave the probe unavailable with diagnostics.
 3. An integer problem with relaxed optimum 0.5, integer optimum 1 and a 30-second solver limit. A separate statistics check evaluates `normcdf(0)`. These require Optimization Toolbox and Statistics and Machine Learning Toolbox respectively.
-4. Off-screen PNG export and readback, followed by the contracts, recovery, data, packing, ERC and methods suites. The launcher derives the expected count from all six source files. The report contains names, counts and a transcript.
+4. Off-screen PNG export and readback, followed by the contracts, recovery, data, packing, ERC, methods and small-grid suites. The launcher derives the expected count from all seven source files. The report contains names, counts and a transcript.
 5. An optional Simulink library startup check runs last. It leaves an existing library open. No model is built or simulated. Startup failure is reported as `unavailable`.
 
 

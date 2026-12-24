@@ -2,7 +2,7 @@
 
 ## Stage evidence
 
-The record schema stays at v1. S1 checks the environment and runs the contracts, recovery, data, packing, ERC and methods suites. S2 reads orders from a separately supplied source.
+The record schema stays at v1. S1 checks the environment and runs the contracts, recovery, data, packing, ERC, methods and small-grid suites. S2 reads orders from a separately supplied source.
 
 | Location | Contents |
 |---|---|
@@ -153,7 +153,7 @@ The v10 functions share a temporary geometric representation. The planner writes
 - `[polygon,ratio,ok] = rap.supportPolygon(placed,polygons,box)` takes a matching m-by-1 cell column of inherited support polygons and one 1-by-6 proposed box. Keep each polygon paired with its row when reordering. Start with `cell(0,1)`.
 - Each polygon is a k-by-2 matrix of x,y coordinates in the same frame. Vertices run counterclockwise from the lexicographically smallest pair, with no closing duplicate or collinear intermediate point. A degenerate hull gives `zeros(0,2)` and a false verdict. The ratio is a scalar fraction of actual contact area. Preserve the polygon and ratio even when the center fails.
 
-The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v13.md) for the independent audit.
+The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v14.md) for the independent audit.
 
 ## Placement and pallet records
 
@@ -188,7 +188,7 @@ Derive each rotated span from the angle and the original dimensions. There is no
 | `totalWeightKg` | Scalar double, the sum of box masses in loading order, excluding pallet tare. |
 | `topMm` | Scalar double, the maximum box top elevation above the deck in mm. |
 
-The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v13.md#diagnostic-order).
+The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v14.md#diagnostic-order).
 
 ## Expected restacking cost
 
@@ -262,3 +262,59 @@ M1R-1 shares numeric values with M1-4. M1R-2 shares them with M1-8. Keep all fou
 | `issueCount` | Number of diagnostic messages returned by `rap.checkPlan` |
 
 A nonzero issue count preserves the plan and skips cost evaluation. Invalid inputs and individually unplaceable boxes still raise their specified errors. Timings are kept outside the result.
+
+## Small-grid lower bound
+
+The single-pallet grid has three by two horizontal cells of 400 mm per side and five 300 mm layers. The model requires the configured 80% contact fraction and omits the inherited support polygon. Its minimum is a **lower bound** on stable single-pallet cost on this grid. A minimizing placement may fail the center test. Equality with the bound is not a requirement for M1R.
+
+### Binary model
+
+The input contains one to six boxes. Enumerate all in-bounds poses using only allowed angles, merging identical orientations of a square. Use three families of binary variables.
+
+| Variable | Meaning and conditions |
+|---|---|
+| x(j,q) | Select pose q of box j. Each box selects exactly one pose. Each of the 30 volume cells can belong to at most one selected pose. |
+| y(i,j) | Box i must lift through j, directly or indirectly. For a shared column and a horizontal cut separating i below j, force y(i,j) to one. A gap does not remove the edge. Enforce y(i,k) >= y(i,j) + y(j,k) - 1 for distinct indices. |
+| w(j,S) | Select lower set S from all subsets of the other boxes. Select exactly one S per box j. For every i distinct from j, y(i,j) equals the sum of w(j,S) over S containing i. |
+
+Deck poses have full contact. Otherwise require at least `ceil(0.80 * areaInCells)` footprint cells to be covered by tops at the same elevation. On this grid areas 1, 2, 3 and 4 require every cell. A six-cell footprint requires five. A single-pallet mass above 1000 kg is infeasible.
+
+For each j and S precompute the coefficient from the synthetic recall probabilities. Minimize
+
+~~~text
+sum over j,S of w(j,S) * (1 - p(j)) * (1 - product over i in S of (1 - p(i)))
+~~~
+
+All logic uses the grid defined above. The model also enforces vertical precedence of related boxes, opposite-direction exclusion, a direction for each shared column and the equivalence of deck placement and an empty lower set. Reflecting both horizontal axes independently permits the first box center to lie in the lower-left quadrant without changing any attainable cost. Each additional condition preserves the minimum.
+
+### Solver result
+
+`exact = rap.smallExact(order,maxSeconds)` uses a finite positive solver limit of 30 seconds by default. Invalid orders, counts, dimensions or limits raise `rap:SmallExactInput`. The result is a scalar struct in the following field order.
+
+| Field | Meaning |
+|---|---|
+| status | `"optimal"` for exit flag 1, `"infeasible"` for -2 or a failed capacity precheck, `"timeout"` for 0 or 2 |
+| erc | ERC recomputed from recovered placements, or NaN without an optimum |
+| placed | n-by-6 double rows [x y z dx dy h] in mm, indexed by input box, or 0-by-6 |
+| rotationsDeg | n-by-1 double angles in input order, or 0-by-1 |
+| seconds | Elapsed time of the solver call, excluding model construction and comparison |
+| variableCount | Number of binary variables |
+| constraintCount | Number of inequality and equality rows, excluding simple variable bounds |
+
+The two counts and seconds are zero when an overweight order or lack of an individual pose proves infeasibility before model construction. The solver uses zero relative gap, 1e-9 absolute gap and 1e-9 constraint tolerance. Unexpected exit flags raise `rap:ExactSolver`. Round the selected binary solution and recheck the model, pose count, allowed spans, bounds, collisions and physical contact. Recompute the objective using `rap.blockers` and `rap.erc`. A failed check or disagreement above 1e-6 raises `rap:ExactSolver`. A time-limited incumbent is never reported as an optimum.
+
+### Single-pallet comparison
+
+`row = rap.compareSmall(order,maxSeconds)` considers B0 followed by M1R-1 through M1R-8. Keep only audited single-pallet plans. The smallest ERC wins and the earlier setting wins a tie. The optional second output is the original solver result for the same call.
+
+| Field | Meaning |
+|---|---|
+| orderId | Input order ID |
+| boxCount | Number of input boxes |
+| status | Status returned by the grid solver |
+| exactErc | Grid lower bound when optimal, otherwise NaN |
+| configId | Winning single-pallet configuration ID, or the empty string |
+| methodErc | Winning ERC, or NaN without an eligible plan |
+| gap | methodErc minus exactErc, or NaN if either value is unavailable |
+
+A gap below -1e-6 raises `rap:ExactBound`. Report absolute gaps within 1e-6 as zero. Keep solver status and method availability separate.

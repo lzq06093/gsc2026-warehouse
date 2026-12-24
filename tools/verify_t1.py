@@ -22,6 +22,7 @@ import reference_orders
 import reference_packing as packing
 import reference_erc as erc
 import reference_methods as methods
+import reference_small as small
 import run_local
 import windows_job
 from package_t1 import (ROOT, FILES, RELEASE, ZIP_TIME, build_bytes,
@@ -229,7 +230,8 @@ class LocalReview(unittest.TestCase):
                       "[transcript, results] = evalc('run(suite)');"):
             self.assertIn(token, checks)
         self.assertNotIn("probeArray", checks)
-        for name in ("contractsTest", "recoveryTest", "dataTest", "packingTest", "ercTest", "methodsTest"):
+        for name in ("contractsTest", "recoveryTest", "dataTest", "packingTest", "ercTest", "methodsTest",
+                     "smallExactTest"):
             self.assertIn(f"'{name}.m'", checks)
             variable = "methodsSuite" if name == "methodsTest" else name.removesuffix("Test")
             self.assertIn(f"reshape({variable},1,[])", checks)
@@ -238,7 +240,8 @@ class LocalReview(unittest.TestCase):
     def test_test_inventory(self):
         counts = []
         for filename in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
-                         "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m"):
+                         "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
+                         "tests/smallExactTest.m"):
             code = read(filename)
             names = check_methods(code, filename)
             self.assertTrue(names)
@@ -262,6 +265,7 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(sum(counts[:3]), 121)
         self.assertEqual(sum(counts[:4]), 152)
         self.assertEqual(sum(counts[:5]), 168)
+        self.assertEqual(sum(counts[:6]), 183)
         self.assertEqual(sum(counts), run_local.expected_tests())
 
     def test_empty_or_commented_assertions_rejected(self):
@@ -294,7 +298,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v13.md", FILES)
+        self.assertIn("docs/review_v14.md", FILES)
+        self.assertNotIn("docs/review_v13.md", FILES)
         self.assertNotIn("docs/review_v12.md", FILES)
         self.assertNotIn("docs/review_v11.md", FILES)
         self.assertNotIn("docs/review_v10.md", FILES)
@@ -393,8 +398,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v13")
-            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 29, 12, 0, 0))
+            self.assertEqual(RELEASE, "v14")
+            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 30, 12, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v13"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v12"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v11"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v10"])
@@ -511,6 +517,113 @@ def plan_checker_dependencies():
             raise ValueError(f"Indirect dispatch in {path}")
         pending.extend(re.findall(r"\brap\s*\.\s*(\w+)", code))
     return visited
+
+
+def check_exact_options(source):
+    # Inspect the actual options assignment and its use, ignoring comments.
+    active = package_t1.mask_matlab(source)
+    start = re.search(r"(?m)^options\s*=\s*optimoptions\(", active)
+    if not start:
+        raise ValueError("Missing integer solver options")
+    end = active.index(";", start.end())
+    options = re.sub(r"\.\.\.[^\n]*\n", "", source[start.end():end])
+    if not re.match(r"\s*'intlinprog'\s*,", options):
+        raise ValueError("Wrong solver")
+    for name, value in (("RelativeGapTolerance", "0"), ("AbsoluteGapTolerance", "1e-9"),
+                        ("ConstraintTolerance", "1e-9")):
+        values = re.findall(rf"'{name}'\s*,\s*([^,\s)]+)", options)
+        if values != [value]:
+            raise ValueError(f"Missing or incorrect {name}")
+    tail = active[end:]
+    if re.search(r"\boptions(?:\.\w+)?\s*=", tail) or not re.search(
+            r"\bintlinprog\([^;]*,\s*options\s*\);", tail):
+        raise ValueError("Unverified options passed to intlinprog")
+
+
+class SmallChecks(unittest.TestCase):
+    def test_precision_and_solver_use(self):
+        source = read("src/+rap/smallExact.m")
+        check_exact_options(source)
+        for name in ("RelativeGapTolerance", "AbsoluteGapTolerance", "ConstraintTolerance"):
+            broken = re.sub(rf"'{name}',[^,)]+", f"'{name}',1e-4", source)
+            with self.subTest(setting=name), self.assertRaisesRegex(ValueError, name):
+                check_exact_options(broken)
+        with self.assertRaises(ValueError):
+            check_exact_options(source.replace(",[],options);", ",[],[]);"))
+        for token in ("rap.blockers(", "rap.erc(", "rap:SmallExactInput", "rap:ExactSolver"):
+            self.assertIn(token, source)
+        self.assertNotIn("rap.supportPolygon", source)
+        compare = read("src/+rap/compareSmall.m")
+        for token in ("rap.runConfig(", "rap.smallExact(", "rap:ExactBound", "palletCount == 1"):
+            self.assertIn(token, compare)
+
+    def test_fixed_sample_and_release(self):
+        path = "tests/fixtures/small_expected.json"
+        spec = package_t1.load_manifest()["stages"]
+        self.assertEqual(list(spec), ["S1", "S2"])
+        for name in ("src/+rap/smallExact.m", "src/+rap/compareSmall.m", "tests/smallExactTest.m", path):
+            self.assertIn(name, FILES)
+            self.assertIn(name, spec["S1"]["files"])
+            self.assertNotIn(name, spec["S2"]["files"])
+        self.assertIn("tools/reference_small.py", FILES)
+        payload = read_member(path)
+        self.assertLessEqual(len(payload), 128*1024)
+        self.assertEqual(payload, small.expected_bytes())
+        self.assertEqual(hashlib.sha256(payload).hexdigest(),
+                         "5b75c10da6ff23abaeb54484207476ac8a83ec469f5f1d3e71fd1ef582405134")
+        cases = json.loads(payload)["cases"]
+        self.assertEqual(small.SEED, 20270901)
+        self.assertEqual([len(c["boxes"]) for c in cases], [3]*5+[4]*7+[5]*8+[6]*10)
+        # Replay the single stream and verify every skipped draw, without solving.
+        stream = iter(reference_orders.seeded_order(30000, 20270901))
+        draw = 0
+        for i, c in enumerate(cases, 1):
+            self.assertEqual(c["caseId"], i)
+            while draw < c["draw"]:
+                draw += 1
+                trial = []
+                for _ in c["boxes"]:
+                    a, b, h, r = (next(stream)-1 for _ in range(4))
+                    trial.append([1+a % 3, 1+b % 2, 1+h % 2, 20 if r % 10 < 3 else 1])
+                mixed = len({b[3] for b in trial}) > 1
+                volume = sum(x*y*z for x, y, z, _ in trial)
+                self.assertEqual(mixed and 12 <= volume <= 30, draw == c["draw"])
+            self.assertEqual(trial, c["boxes"])
+            if c["configId"]:
+                self.assertEqual(c["status"], "optimal")
+                self.assertAlmostEqual(c["methodErc"]-c["exactErc"], c["gap"], delta=1e-12)
+                self.assertGreaterEqual(c["gap"], 0)
+            else:
+                self.assertIsNone(c["gap"])
+                self.assertIsNone(c["methodErc"])
+
+    def test_exhaustive_worked_values(self):
+        worked = small.worked()
+        self.assertEqual([small.exhaustive(b) for b in worked],
+                         [small.F("0.008"), small.F("0.090528182"), None, small.F("0.5244")])
+        self.assertEqual([small.comparison(b) for b in worked],
+                         [("M1R-3", small.F("0.008")), ("M1R-3", small.F("0.090528182")),
+                          ("", None), ("B0", small.F("0.646"))])
+        self.assertEqual(list(small.method_runs(worked[-1]))[-6:],
+                         [(f"M1R-{j}", 2, small.F("0.16")) for j in range(3, 9)])
+
+    def test_small_mutation_witnesses(self):
+        witnesses = small.mutation_witnesses()
+        self.assertEqual(set(witnesses), {"no_support", "full_support", "half_support", "direct",
+                                          "omit_own", "four_layers", "no_turn"})
+        for name, case in witnesses.items():
+            self.assertIsNotNone(case, name)
+
+    def test_small_suite(self):
+        path = "tests/smallExactTest.m"
+        text = read(path)
+        required = """twoFullLayers fiveFullLayers sixFullLayers excludeCheaperTwoPalletPlans
+            singleBoxAndTurnRestrictions weightLimit invalidSmallOrders invalidTimeLimits
+            threeThroughFiveBoxes sixBoxes""".split()
+        self.assertTrue(set(required).issubset(check_methods(text, path)))
+        for token in ("V14_SMALL_GAP", "compareCases(tc.Cases,1:20)", "compareCases(tc.Cases,21:30)",
+                      "rap.compareSmall(order,30)", "exact.seconds"):
+            self.assertIn(token, text)
 
 
 class MethodChecks(unittest.TestCase):
@@ -683,7 +796,12 @@ class PlanChecks(unittest.TestCase):
             "src/+rap/candidates.m": "f204b0fe881a2f3fa6d35209d3a0e47ac846ef4d747601878909857b7d0b0797",
             "src/+rap/supportPolygon.m": "fdc913b4fa404704a4c51244e17cc76ec4aa70092ccf49dcb8a69fac7ff9195a",
             "tests/fixtures/packing_expected.json": "effbcf78305ee479ce041a282a8097dc7b8e84590b35f3b40c021bc8ed11c738",
-            "src/+rap/probeS1.m": "fa4bd9d90fdb9c4eed32159a9ed2a35da294e563c22810dc6e4c78f611acf7cf",
+            "src/+rap/probeS1.m": "c0efa67021df93a3359d0587814f19c8d7ac0d4e6c64cf71e6adb9c543f8551d",
+            "src/+rap/boxOrder.m": "bb6797d0a57383c3a07138609c24d17895cf4d453dcf3a51769f2a81c31ac003",
+            "src/+rap/methodConfigs.m": "7c14d4d0acc973eea458d97d25f19b7fad8be12feb84f78cd61ef48a177d9270",
+            "src/+rap/runConfig.m": "434f291389982be22b8a0769e59c0f214848dbf7ec21ec6c0e2878d72e0b8d21",
+            "tests/methodsTest.m": "80456a4dedfebf718a2beda1e5472bfa6287a735512f54252c6911840b57b8f0",
+            "tests/fixtures/methods_expected.json": "2605f0e5a5bfd900fb5715869869fa6d9e3076ad84a1949e27da1deeb85d5ecd",
             "src/+rap/checkPlan.m": "058f73d2ef2139604902272b47ebbced31cccf90b5adeaabfe7f6971e300a5ec",
             "tests/packingTest.m": "3ca77bf90fdfeaa37d62d56913b1419a75298121e60eb02a12dd1ad1c2178a26",
             "tests/fixtures/plans_expected.json": "9284e8372ffe4d7b28ffab8d5941b7abe804faf92f3156772825fdc4b06be714",

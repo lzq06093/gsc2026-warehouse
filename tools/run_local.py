@@ -36,7 +36,8 @@ def expected_tests():
     """Count only test methods, excluding fixtures and local helper functions."""
     total = 0
     for member in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
-                   "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m"):
+                   "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
+                   "tests/smallExactTest.m"):
         source = read_member(member).decode("utf-8")
         blocks = re.findall(r"(?ms)^    methods \(Test\)\n(.*?)^    end$", source)
         count = sum(len(re.findall(r"(?m)^        function \w+\(tc\)", b)) for b in blocks)
