@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "ca6978884ad8cb57e",
-      "sha256": "a6978884ad8cb57eda03054f1a14ed464fc7f3b061de9eaab3805f2e74385928",
+      "computeVersion": "c5f25e9cb1c9a6b14",
+      "sha256": "5f25e9cb1c9a6b14e206ff915327163d7409415d5079e563af8ccffadffb1954",
       "files": [
         "START_HERE.m",
         "src/+rap/StageStore.m",
@@ -39,6 +39,7 @@
         "src/+rap/stageTestReport.m",
         "src/+rap/validateBox.m",
         "src/+rap/validateEvent.m",
+        "src/+rap/validateOrder.m",
         "tests/contractsTest.m",
         "tests/fixtures/transitions.json",
         "tests/recoveryTest.m"

@@ -9,12 +9,13 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v06"
+RELEASE = "v07"
 NAME = f"p1_code_{RELEASE}.zip"
 # ZIP clocks have two-second resolution. Fixed JST wall times keep rebuilds identical.
 ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v03": (2026, 12, 24, 2, 27, 0), "v04": (2026, 12, 24, 4, 0, 0),
-            "v05": (2026, 12, 24, 12, 34, 0), "v06": (2026, 12, 24, 14, 0, 0)}
+            "v05": (2026, 12, 24, 12, 34, 0), "v06": (2026, 12, 24, 14, 0, 0),
+            "v07": (2026, 12, 24, 17, 0, 0)}
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -39,11 +40,13 @@ FILES = (
     "src/+rap/readTextFile.m",
     "src/+rap/validateBox.m",
     "src/+rap/validateEvent.m",
+    "src/+rap/validateOrder.m",
     "tests/contractsTest.m",
     "tests/recoveryTest.m",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v06.md",
+    "docs/review_v07.md",
+    "docs/computation_versions.md",
     "docs/genai/log.md",
     "tools/transitions.py",
     "tools/verify_t1.py",
@@ -82,6 +85,111 @@ def missing_source_files():
     sources.update(p.relative_to(ROOT).as_posix()
                    for p in (ROOT / "tests").rglob("*") if p.is_file())
     return sorted(sources.difference(FILES))
+
+
+def source_layout_errors():
+    allowed_source = r"src/\+rap/[A-Za-z]\w*\.m"
+    invalid = {p.relative_to(ROOT).as_posix()
+               for p in (ROOT / "src").rglob("*") if p.is_file()
+               and not re.fullmatch(allowed_source, p.relative_to(ROOT).as_posix(), re.ASCII)}
+    invalid.update(p for p in FILES if p.lower().endswith(".m") and not re.fullmatch(
+        rf"START_HERE\.m|{allowed_source}|tests/[A-Za-z]\w*\.m", p, re.ASCII))
+    return [f"C1: file location not allowed: {p}" for p in sorted(invalid)]
+
+
+def mask_matlab(source):
+    """Mask comments and literal contents, preserving offsets and physical lines."""
+    result, depth = [], 0
+    for line in source.splitlines(keepends=True):
+        marker = line.strip()
+        if marker == "%{":
+            depth += 1
+        if depth:
+            result.append("".join("\n" if ch == "\n" else " " for ch in line))
+            if marker == "%}":
+                depth -= 1
+            continue
+        masked, i = list(line), 0
+        while i < len(line):
+            ch = line[i]
+            if ch == "%" or line.startswith("...", i):
+                continuation = ch != "%"
+                for j in range(i, len(line)):
+                    if continuation or line[j] != "\n":
+                        masked[j] = " "
+                break
+            if ch == "'" and i and (line[i-1].isalnum() or line[i-1] in "_)]}.'"):
+                i += 1
+                continue
+            if ch in ("'", '"'):
+                quote = ch
+                i += 1
+                while i < len(line):
+                    if line[i] == quote:
+                        if line[i+1:i+2] == quote:
+                            masked[i:i+2] = ["_", "_"]
+                            i += 2
+                            continue
+                        break
+                    if line[i] != "\n":
+                        masked[i] = "_"
+                    i += 1
+            i += 1
+        result.append("".join(masked))
+    return "".join(result)
+
+
+FLAG = re.compile(r"[\[\](){}]|\.\s*(fragile|uprightOnly|valuable)\b")
+
+
+def flag_concatenations(source):
+    code, stack, hits = mask_matlab(source), [], []
+    for match in FLAG.finditer(code):
+        token = match[0]
+        if match[1]:
+            if stack and stack[-1][1]:
+                hits.append((source.count("\n", 0, match.start()) + 1, match[1]))
+        elif token == "[":
+            stack.append((token, True))
+        elif token == "{":
+            stack.append((token, False))
+        elif token == "(":
+            before = code[max(0, match.start() - 80):match.start()]
+            if not stack or stack[-1][0] != "[":
+                before = before.rstrip()
+            if re.search(r"(?<![\w.])(?:vertcat|horzcat|cat)$", before):
+                joins = True
+            elif re.search(r"[\w)\]}'.]$", before):
+                joins = False
+            else:
+                joins = bool(stack and stack[-1][1])
+            stack.append((token, joins))
+        elif stack:
+            stack.pop()
+    return hits
+
+
+def flag_concatenation_errors():
+    return [f"C2: {member}:{line}: direct concatenation of {field}"
+            for member in FILES if member.lower().endswith(".m") and (ROOT / member).is_file()
+            for line, field in flag_concatenations(read_member(member).decode("utf-8"))]
+
+
+NON_ENGLISH = re.compile(
+    r"[\u2e80-\u9fff\uf900-\ufaff\ufe30-\ufe4f\uff00-\uffef"
+    r"\U0001aff0-\U0001b16f\U00020000-\U0003ffff]")
+
+
+def documentation_errors():
+    errors = []
+    for member in FILES:
+        if member.lower().endswith(".md") and (ROOT / member).is_file():
+            text = read_member(member).decode("utf-8")
+            match = NON_ENGLISH.search(text)
+            if match:
+                line = text.count("\n", 0, match.start()) + 1
+                errors.append(f"C3: {member}:{line}: Chinese or Japanese character")
+    return errors
 
 
 def stage_digest(files, revision=None):
@@ -210,6 +318,9 @@ def dependency_errors(name, spec):
 def stage_versions():
     manifest = load_manifest()
     errors = [f"Source missing from release allowlist: {p}" for p in missing_source_files()]
+    errors.extend(source_layout_errors())
+    errors.extend(flag_concatenation_errors())
+    errors.extend(documentation_errors())
     if manifest["framework"]["files"] != list(FRAMEWORK_FILES):
         errors.append("framework: incomplete or unordered dependency list")
     registered = {f"src/+rap/stage{n}.m" for n in manifest["stages"]}
