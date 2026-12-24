@@ -2,7 +2,7 @@
 
 ## Stage evidence
 
-The record schema stays at v1. S1 checks the environment and runs the contracts, recovery, data and packing suites. S2 reads orders from a separately supplied source.
+The record schema stays at v1. S1 checks the environment and runs the contracts, recovery, data, packing and ERC suites. S2 reads orders from a separately supplied source.
 
 | Location | Contents |
 |---|---|
@@ -33,7 +33,7 @@ Units are mm, kg and elapsed simulation seconds. Recall values in P1 are **synth
 | fragile, uprightOnly, valuable | Known values are scalar logicals. For an unknown value use an empty 0-by-0 logical and set the paired marker to true. |
 | fragileUnknown, uprightOnlyUnknown, valuableUnknown | Required scalar logicals. Unknown and known false are distinct. |
 | recallProbability, isSyntheticRecall | Real finite double in [0,1) and logical true for P1 synthetic recall probabilities. |
-| isHighRisk | Required scalar logical. Both true and false are valid. P1 generates this flag together with the synthetic recall probability. T1 checks presence and type only. |
+| isHighRisk | Required scalar logical. Both true and false are valid. P1 generates this flag together with the synthetic recall probabilities. T1 checks presence and type only. |
 | recallState | One of None, Requested, InProgress, Completed, HandedToHuman. |
 | state | One box state listed below. |
 | positionMm | Real 1-by-3 double [x y z], either all finite or all NaN for unknown. |
@@ -132,7 +132,7 @@ All P1 rates are **synthetic recall probabilities**. Use that label on subsequen
 
 ## S2 evidence
 
-Each probe records `readSeconds` for its independent load. Neither checkpoint stores compact columns, materialized boxes or individual probabilities.
+Each probe records `readSeconds` for its independent load. Neither checkpoint stores compact columns, materialized boxes or individual synthetic recall probabilities.
 
 | Probe | Fields |
 |---|---|
@@ -145,7 +145,7 @@ For each of the first 250 orders, validate the entire record, check its mean aga
 
 ## Numeric packing geometry
 
-The v10 functions share a temporary geometric representation. The v11 planner writes its results into the separate section 6.5 records. These calls leave the order and box records unchanged.
+The v10 functions share a temporary geometric representation. The planner writes its results into the separate section 6.5 records. These calls leave the order and box records unchanged.
 
 - `placed` contains m rows of `[x y z dx dy h]` in mm. The first three coordinates give the bottom corner nearest the pallet origin. The last three give the horizontal spans after rotation and the height. Start with `zeros(0,6)`.
 - All numeric inputs are finite real doubles. Dimensions and the incoming weight must be positive. The existing load must be nonnegative. Invalid inputs raise `rap:PlacementInput`. The caller supplies a consistent existing stack. Neither function checks for conflicts between previously placed boxes.
@@ -153,7 +153,7 @@ The v10 functions share a temporary geometric representation. The v11 planner wr
 - `[polygon,ratio,ok] = rap.supportPolygon(placed,polygons,box)` takes a matching m-by-1 cell column of inherited support polygons and one 1-by-6 proposed box. Keep each polygon paired with its row when reordering. Start with `cell(0,1)`.
 - Each polygon is a k-by-2 matrix of x,y coordinates in the same frame. Vertices run counterclockwise from the lexicographically smallest pair, with no closing duplicate or collinear intermediate point. A degenerate hull gives `zeros(0,2)` and a false verdict. The ratio is a scalar fraction of actual contact area. Preserve the polygon and ratio even when the center fails.
 
-The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v11.md) for the independent audit.
+The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v12.md) for the independent audit.
 
 ## Placement and pallet records
 
@@ -188,4 +188,38 @@ Derive each rotated span from the angle and the original dimensions. There is no
 | `totalWeightKg` | Scalar double, the sum of box masses in loading order, excluding pallet tare. |
 | `topMm` | Scalar double, the maximum box top elevation above the deck in mm. |
 
-The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v11.md#diagnostic-order).
+The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v12.md#diagnostic-order).
+
+## Expected restacking cost
+
+All values of p in this model are **synthetic recall probabilities**. Each restacking move costs one unit. A box recalled itself does not incur a restacking charge.
+
+### Direction of the blocker matrix
+
+`D = rap.blockers(placed)` returns an m-by-m logical matrix, including the 0-by-0 empty case. Row i is the box being lifted. Column j is a box that must first be moved. Thus `D(i,j)` means i belongs to the lower set D(j). This direction is independent of input row order.
+
+For a direct edge, the bottom of j is at or above the top of i within the configured vertical tolerance, and the overlap on each horizontal axis exceeds that tolerance. An intervening gap still obstructs vertical removal. Transitive closure adds indirect edges. Each lower box occurs at most once in a column, including when several paths lead to it.
+
+### Cost on a pallet and across a plan
+
+`[total,each] = rap.erc(D,p)` takes a column of m finite values in [0,1). A malformed matrix or incompatible risk input raises `rap:RiskInput`. For each column j, use
+
+~~~text
+each(j) = (1 - p(j)) * (1 - product over i with D(i,j) of (1 - p(i)))
+total   = sum over j of each(j)
+~~~
+
+Start each product at 1 and multiply one factor at a time in ascending order of p(i). An empty lower set costs zero. `each` is an m-by-1 column. `[total,perPallet] = rap.planErc(order,plan)` calls `rap.checkPlan` before any cost calculation. Any issue raises `rap:InvalidPlan`. On success it rebuilds rotated dimensions by box ID, evaluates each pallet independently, and returns a 1-by-k row in pallet order and its sum.
+
+### Candidate scores
+
+`[ranked,deltaErc,mixed,score] = rap.rankCandidates(rows,placed,D,risk,own,weights)` takes the candidate rows, the existing stack and its blocker matrix. Each of the m rows of `risk` and the single row of `own` contains a synthetic recall value and a 0 or 1 high-risk flag. The two columns correspond to `recallProbability` and `isHighRisk`.
+
+The lower set of the incoming box is the union of all directly obstructed lower boxes and their ancestors. A top-down addition leaves previous charges unchanged. The increment is the new box's own charge. Count one mixed pair for each member of this set whose flag differs from the incoming flag.
+
+~~~text
+weights = [lambda mu]
+score   = ((z + h) + lambda * deltaErc) + mu * mixed
+~~~
+
+Both weights are finite nonnegative values in mm, supplied as a 1-by-2 row. Invalid weights raise `rap:ScoreWeights`. Sort ascending by score, z, x+y, x, then rotation angle. The three numeric output columns follow the reordered rows. Use the first candidate that passes the inherited support test. An omitted weight argument to either packing function is equivalent to `[0 0]`. The records in section 6.5 retain their existing fields.

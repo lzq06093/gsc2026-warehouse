@@ -127,10 +127,12 @@ contracts = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','contractsT
 recovery = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','recoveryTest.m'));
 data = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','dataTest.m'));
 packing = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','packingTest.m'));
-if isempty(contracts) || isempty(recovery) || isempty(data) || isempty(packing)
-    error('rap:MissingTests','All four project suites must contain tests.');
+erc = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','ercTest.m'));
+if isempty(contracts) || isempty(recovery) || isempty(data) || isempty(packing) || isempty(erc)
+    error('rap:MissingTests','All five project suites must contain tests.');
 end
-suite = [reshape(contracts,1,[]) reshape(recovery,1,[]) reshape(data,1,[]) reshape(packing,1,[])];
+suite = [reshape(contracts,1,[]) reshape(recovery,1,[]) reshape(data,1,[]) ...
+    reshape(packing,1,[]) reshape(erc,1,[])];
 [transcript, results] = evalc('run(suite)');
 info = rap.stageTestReport(results,numel(suite),transcript);
 end

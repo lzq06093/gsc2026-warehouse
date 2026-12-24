@@ -20,6 +20,7 @@ import zipfile
 import package_t1
 import reference_orders
 import reference_packing as packing
+import reference_erc as erc
 import run_local
 import windows_job
 from package_t1 import (ROOT, FILES, RELEASE, ZIP_TIME, build_bytes,
@@ -227,14 +228,14 @@ class LocalReview(unittest.TestCase):
                       "[transcript, results] = evalc('run(suite)');"):
             self.assertIn(token, checks)
         self.assertNotIn("probeArray", checks)
-        for name in ("contractsTest", "recoveryTest", "dataTest", "packingTest"):
+        for name in ("contractsTest", "recoveryTest", "dataTest", "packingTest", "ercTest"):
             self.assertIn(f"'{name}.m'", checks)
             self.assertIn(f"reshape({name.removesuffix('Test')},1,[])", checks)
 
     def test_test_inventory(self):
         counts = []
         for filename in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
-                         "tests/packingTest.m"):
+                         "tests/packingTest.m", "tests/ercTest.m"):
             code = read(filename)
             names = check_methods(code, filename)
             self.assertTrue(names)
@@ -256,6 +257,7 @@ class LocalReview(unittest.TestCase):
         # Preserve the historical inventories independently of the current total.
         self.assertEqual(sum(counts[:2]), 93)
         self.assertEqual(sum(counts[:3]), 121)
+        self.assertEqual(sum(counts[:4]), 152)
         self.assertEqual(sum(counts), run_local.expected_tests())
 
     def test_empty_or_commented_assertions_rejected(self):
@@ -288,7 +290,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v11.md", FILES)
+        self.assertIn("docs/review_v12.md", FILES)
+        self.assertNotIn("docs/review_v11.md", FILES)
         self.assertNotIn("docs/review_v10.md", FILES)
         self.assertNotIn("docs/review_v09.md", FILES)
         self.assertNotIn("docs/review_v08.md", FILES)
@@ -385,8 +388,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v11")
-            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 27, 12, 0, 0))
+            self.assertEqual(RELEASE, "v12")
+            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 28, 12, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v11"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v10"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v09"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v08"])
@@ -503,6 +507,64 @@ def plan_checker_dependencies():
     return visited
 
 
+class ErcChecks(unittest.TestCase):
+    def test_release_and_fifth_suite(self):
+        manifest = package_t1.load_manifest()
+        self.assertEqual(list(manifest["stages"]), ["S1", "S2"])
+        self.assertEqual(manifest["framework"]["version"], "fb74aeca1d133477c")
+        self.assertEqual(manifest["stages"]["S2"]["computeVersion"], "c9c8fe0401de9e053")
+        for member in ("src/+rap/blockers.m", "src/+rap/erc.m", "src/+rap/planErc.m",
+                       "src/+rap/rankCandidates.m", "tests/ercTest.m", "tests/fixtures/erc_expected.json"):
+            self.assertIn(member, FILES)
+            self.assertIn(member, manifest["stages"]["S1"]["files"])
+            self.assertNotIn(member, manifest["stages"]["S2"]["files"])
+        self.assertIn("tools/reference_erc.py", FILES)
+        inventory = check_methods(read("tests/ercTest.m"), "tests/ercTest.m")
+        required = """fourBoxExample interveningGap reverseRiskOrder sixCandidates scoreTieAndSwitch
+            stabilityAfterRanking emptyAndTolerance enumerationAndPermutations allRankings weightedOrders
+            previousPlansPreserved productOrderAndSharedPaths invalidProbabilities invalidRankInputs
+            invalidWeightsAndPlan timedOrders""".split()
+        self.assertTrue(set(required).issubset(inventory))
+        self.assertIn("rap.checkPlan(order,plan)", read("src/+rap/planErc.m"))
+        self.assertIn("rap.rankCandidates(", read("src/+rap/packPallet.m"))
+        for token in ("V12_PACK_ORDER", "timeWeighted(43,20261230)", "timeWeighted(90,20261231)",
+                      "rap.assignRecall(n,0.03,100001)", "[0 0;2000 0;0 100]"):
+            self.assertIn(token, read("tests/ercTest.m"))
+
+    def test_exact_reference_bytes_and_coverage(self):
+        fixture = read_member("tests/fixtures/erc_expected.json")
+        self.assertLessEqual(len(fixture), 128*1024)
+        self.assertEqual(fixture, erc.expected_bytes())
+        counts = erc.coverage()
+        self.assertEqual(counts["graphs"], 50)
+        for key, minimum in dict(indirect=15, gaps=15, rankings=12, indirectRanks=6, mixedRanks=6,
+                                 orders=16, lambdaOnly=4, muOnly=4, both=4, lambdaChanged=4,
+                                 muChanged=4, centerSkips=4, multi=3).items():
+            self.assertGreaterEqual(counts[key], minimum, key)
+        for case in erc.lift_cases():
+            self.assertTrue(1 <= len(case["placed"]) <= 12)
+            self.assertEqual(case["total"], sum(case["each"]))
+            self.assertTrue(all(isinstance(x, erc.F) for x in case["each"]))
+        for case in erc.rank_cases():
+            self.assertTrue(1 <= len(case["rows"]) <= 100)
+            self.assertCountEqual(case["rows"], case["ranked"])
+            scores = case["score"]
+            self.assertTrue(all(a == b or b-a > erc.F(1, 10**6) for a, b in zip(scores, scores[1:])))
+        for case in erc.order_cases():
+            self.assertTrue(1 <= len(case["boxes"]) <= 40)
+            self.assertEqual(len(case["perPallet"]), len(case["plan"]["pallets"]))
+            self.assertEqual(case["total"], sum(case["perPallet"]))
+            self.assertEqual(packing.audit_plan(case["boxes"], case["plan"]), [])
+
+    def test_all_ten_wrong_rules_change_outputs(self):
+        witnesses = erc.mutation_witnesses()
+        self.assertEqual(set(witnesses), {"direct", "contact", "reverse", "no_own", "addition",
+                                          "direct_mixed", "same_flag", "swap", "lowest", "no_z"})
+        for rule, changed in witnesses.items():
+            with self.subTest(rule=rule):
+                self.assertGreater(changed, 0)
+
+
 class PlanChecks(unittest.TestCase):
     def test_checker_independence(self):
         self.assertEqual(plan_checker_dependencies(), {"checkPlan", "config", "validateOrder", "validateBox"})
@@ -522,7 +584,10 @@ class PlanChecks(unittest.TestCase):
             "src/+rap/candidates.m": "f204b0fe881a2f3fa6d35209d3a0e47ac846ef4d747601878909857b7d0b0797",
             "src/+rap/supportPolygon.m": "fdc913b4fa404704a4c51244e17cc76ec4aa70092ccf49dcb8a69fac7ff9195a",
             "tests/fixtures/packing_expected.json": "effbcf78305ee479ce041a282a8097dc7b8e84590b35f3b40c021bc8ed11c738",
-            "src/+rap/probeS1.m": "71209bec88a2fd66d8bb45688f4fb0f01e7bdf41ab1b15bac488757f62a493bc",
+            "src/+rap/probeS1.m": "e3b7ce01869a14731a0f2343d0ef9f33967b3a17f340871fb4fa1ab7258a0b04",
+            "src/+rap/checkPlan.m": "058f73d2ef2139604902272b47ebbced31cccf90b5adeaabfe7f6971e300a5ec",
+            "tests/packingTest.m": "3ca77bf90fdfeaa37d62d56913b1419a75298121e60eb02a12dd1ad1c2178a26",
+            "tests/fixtures/plans_expected.json": "9284e8372ffe4d7b28ffab8d5941b7abe804faf92f3156772825fdc4b06be714",
         }
         for member, digest in frozen.items():
             self.assertEqual(hashlib.sha256(read_member(member)).hexdigest(), digest, member)

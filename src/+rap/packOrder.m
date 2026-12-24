@@ -1,8 +1,11 @@
-function plan = packOrder(order, sequence)
+function plan = packOrder(order, sequence, weights)
 %PACKORDER Produce section 6.5 records for one complete, prescribed loading order.
 issues = rap.validateOrder(order);
 if ~isempty(issues)
     error('rap:InvalidOrder','%s',strjoin(issues,newline));
+end
+if nargin < 3
+    weights = [0 0];
 end
 boxes = order.boxes;
 n = numel(boxes);
@@ -27,7 +30,7 @@ remaining = double(sequence(:));
 count = 0;
 offset = 0;
 while ~isempty(remaining)
-    [placed,angles,indices,remaining] = rap.packPallet(boxes,remaining);
+    [placed,angles,indices,remaining] = rap.packPallet(boxes,remaining,weights);
     if isempty(indices)
         error('rap:BoxTooLarge','Box %s cannot start a pallet.',boxes(remaining(1)).boxId);
     end
