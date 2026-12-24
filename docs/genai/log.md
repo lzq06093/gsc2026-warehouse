@@ -101,3 +101,21 @@ Clarification of the v13 phrase "approved postponement rule": the v13 brief spec
 |---|---|---|---|---|---|---|
 | 2026-12-25 02:55:28 to 02:56:57 | OpenAI Codex and local MATLAB R2025a (25.1.0.2943329) | v13 local S1 | Run six suites and time all 33 settings once on each of two orders with synthetic recall probabilities. | The local development check passed. Statistics and Machine Learning Toolbox was absent, normcdf failed and S1 remained at ERROR. | 183 passed, 0 failed, 0 incomplete. Claude verified the bundle without rerunning MATLAB. SHA-256 for `dist/T2_v13_S1_local_results.zip` was `5c904be210e912c0ad2a2e5dc58ccbb8403f99d9ae522cb35c02e28b80210214`. The 43-box median was 84.6 ms and maximum was 106.5 ms (B2-4). The 90-box median was 235.7 ms and maximum was 269.6 ms (B1-7). Times included packing, audit and ERC. Both synthetic tests were below the 3 s planning estimate. Timing on real orders remains for T6. | b51c7d8 |
 | 2026-12-25 03:14 | OpenAI Codex (GPT-6) | P1 T5 v14 | Compute the one-pallet grid lower bound and compare B0 and the eight M1R settings. | Preserve the 80% contact requirement and omit inherited polygon checks from the lower bound. Compare only stable single-pallet plans. | Both offline checks and 10 standalone MATLAB tests passed. Exhaustive enumeration covered 30 fixed examples with synthetic recall probabilities. Each of seven incorrect rules changed an answer. Record the final S1 run separately. | 19d67f4 |
+
+### v14 execution follow-up and v15 implementation (JST)
+
+| Date and time | Tool | Purpose | Request summary | Decision | Verification | Related commit |
+|---|---|---|---|---|---|---|
+| 2026-12-25 03:14:37 to 03:16:11 | OpenAI Codex and local MATLAB R2025a (25.1.0.2943329) | v14 local S1 | Run seven suites including 30 small-grid cases with synthetic recall probabilities. | The development check passed. The statistics probe failed because Statistics and Machine Learning Toolbox was absent and normcdf was unavailable. S1 remained at ERROR. | 193 passed, 0 failed, 0 incomplete. Claude verified the bundle without rerunning MATLAB. SHA-256 for `dist/T2_v14_S1_local_results.zip` was `5f97daa5adcac970acddddc319cd1ec5cdb7bc373f74eb10b7d3a7a13952aed7`. All 30 cases finished within 30 s each, with a 2.40 s maximum and 12.71 s total solver time. | ccee2ec |
+| 2026-12-25 03:35 | OpenAI Codex (GPT-6) | P1 T6 v15 | Implement tuning and paired comparisons with synthetic inputs only. | Use the seven v15 conventions and keep settings unfrozen. | Both offline checks and 14 standalone MATLAB tests passed after correcting the test reader for nested ID arrays. Reference values and tolerances stayed unchanged. All twelve incorrect rules changed answers. Record final S1 separately. | 16aa903 |
+
+For the v14 examples, B0 or M1R matched the minimum within 1e-6 in 18 cases. Four had a positive gap. In four more, the minimum was available but all nine settings used multiple pallets. Four were infeasible on one pallet. No case timed out.
+
+| Case | Boxes | Minimum ERC | Configuration | Method ERC | Gap |
+|---|---|---|---|---|---|
+| 18 | 5 | 0.592496 | B0 | 0.836400 | 0.243904 |
+| 22 | 6 | 0.078709 | M1R-1 | 1.021601 | 0.942892 |
+| 28 | 6 | 0.027800 | M1R-1 | 0.035800 | 0.008000 |
+| 29 | 6 | 0.426779 | M1R-1 | 0.996337 | 0.569557 |
+
+Claude separately confirmed that a minimizing placement in each of these four cases passed the complete stability audit, including the support polygon. The methods missed a better stable placement in these cases. The grid model remains a lower bound in general. These synthetic results do not establish performance on real orders.
