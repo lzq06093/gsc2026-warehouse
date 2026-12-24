@@ -39,7 +39,7 @@ All times use JST (UTC+9). T1 work is local to t1-online-s1. T2 work is local to
 
 | Date and time | Tool | Purpose | Request summary | Decision | Verification | Related commit |
 |---|---|---|---|---|---|---|
-| 2026-12-24 15:51 | OpenAI Codex | TASK-1F2750 v07 | Add C1-C3 checker rules, order validation and English documentation using the frozen execution packet. | Register only S1. Append 16 contract tests; preserve the original 77 methods. Reuse repository tools and Python standard library, with no new dependencies. | MATLAB code and 93 tests written, not executed in MATLAB. Offline command results are recorded in the Hub delivery. | Pending Hub commit |
+| 2026-12-24 15:51 | OpenAI Codex | TASK-1F2750 v07 | Add C1-C3 checker rules, order validation and English documentation using the frozen execution packet. | Register only S1. Append 16 contract tests; preserve the original 77 methods. Reuse repository tools and Python standard library, with no new dependencies. | MATLAB code and 93 tests written, not executed in MATLAB. Offline command results are recorded in the Hub delivery. | 1cb1552 |
 
 ### v07 implementation notes
 
@@ -48,3 +48,12 @@ The checker now rejects unsupported source locations, direct concatenation of un
 [ERR-20261224-PATCH] A combined delete-and-add patch targeting the same file was rejected before writing. Replaced it with a direct ASCII-only Python write and reread the file. No additional file was modified. Lessons remain here because .learnings is outside the task allowlist.
 
 [ERR-20261224-INVENTORY] The first auxiliary preservation script counted setup methods as tests (28 and 52) and failed its 77-test assertion. The method-byte comparison itself succeeded. Corrected the count to use check_methods(), restricted to methods (Test), then repeated the preservation checks. The actual inventory is 27 original contract tests plus 50 original recovery tests, with 16 contract tests added.
+
+### v08 order reading and grouping
+
+| Date and time | Tool | Purpose | Request summary | Decision | Verification | Related commit |
+|---|---|---|---|---|---|---|
+| 2026-12-24 20:59 | OpenAI Codex (GPT-6) | P1 T2 v08 | Implement compact BED-BPP columns, deterministic selection and a standalone MATLAB data suite from the supplied brief. | Keep only S1 registered. Preserve the 93 existing tests byte for byte. Include 18 standalone data tests in the dependency digest, outside the S1 count. | Windows, Python 3.13.15. The independent transition check and all 56 offline tests passed. The 93 S1 and 18 standalone MATLAB tests were not executed for v08. | 795c5ea |
+| 2026-12-24 20:59 | OpenAI Codex (GPT-6) | Independent reference and mutation checks | Exercise synthetic orders only. | Use test groups of 2, 3 and 4 with the production defaults unchanged. Hash sorted IDs as ASCII joined by LF without a trailing LF. | Reference bytes matched. All 22 wrong rules changed the answer. Six forbidden generator names were rejected individually. The counts-only CLI was checked on synthetic input. No real data was read. | 795c5ea |
+
+Implementation note: the first file creation helper expected a specific child exit code for an absent file. PowerShell returned a different nonzero status. No source file was written by that attempt. New files were added directly and the final manifest was checked against the allowlist.
