@@ -1,6 +1,6 @@
 # Generative AI work log
 
-All times use JST (UTC+9). Commits are local to branch t1-online-s1.
+All times use JST (UTC+9). T1 work is local to t1-online-s1. T2 work is local to t2-data-s2.
 
 | Date and time | Tool | Purpose | Request summary | Decision | Verification | Related commit |
 |---|---|---|---|---|---|---|
@@ -21,3 +21,6 @@ All times use JST (UTC+9). Commits are local to branch t1-online-s1.
 | 2026-12-24 03:36 | OpenAI Codex (GPT-6) | T1 v04 phase 1, draft 2 | Implement H1 through H8 from ba26389. Use the supplied Claude Opus 5.6 (claude-opus-5-6) review and plan as reference. | Kept the original S1 rules and separated Windows development evidence from official results. | Compared the scope and changes with the task sheet using Git and PowerShell. No branch merge or MATLAB execution. | c1f3141 |
 | 2026-12-24 03:36 | OpenAI Codex (GPT-6) | H1 through H5 | Support both memory paths, name the platform and report incomplete S1 after ZIP export. Add two recovery tests. | Kept the checkpoint and CSV formats. | Python 3.13 source comparison found all 59 prior tests unchanged. The 27 contract and 34 recovery tests await MATLAB execution. | c1f3141 |
 | 2026-12-24 03:36 | OpenAI Codex (GPT-6) | H6 through H8 | Write the fresh-run launcher and update packaging, offline checks and review guidance. | Count tests from source and keep the statistics exception confined to development checks. | Python 3.13 checked 100 box pairs and 32 pallet/context pairs. All 20 offline tests passed, including the 11 synthetic decisions. The launcher entry point was not run. No release ZIP was written. | c1f3141 |
+| 2026-12-24 12:44 | OpenAI Codex (GPT-6) | T2 v05 phase 1, K1 to K4 | Follow the supplied Claude brief and v04 review. Separate stage selection, computation identity, recovery and reporting. | Register only S1. Keep the stage criteria and all unapproved definitions unchanged. | Compared the 61 prior methods with 7cbb38f after reversing six renames and the authorized codeMismatch field change. Added 12 MATLAB methods. | 3628ac0 |
+| 2026-12-24 12:44 | OpenAI Codex (GPT-6) | K5 and K6 | Bound the local Windows run to a private job and cover the review gaps. | Keep launch and cleanup separate from the stage verdict. | Python 3.13 checked job priority and timeout with disposable processes. A separate witness completed normally. Launcher tests used stand-ins. Ten injected changes in a temporary copy were detected. | 3628ac0 |
+| 2026-12-24 12:44 | OpenAI Codex (GPT-6) | K7 and review | Update instructions, stage dependency manifest, formats and review mapping. | Keep v04 artifacts and the earlier guide. Preserve the distinction between local and official evidence. | The transition reference and 26 offline tests passed. MATLAB run evidence belongs in the separate local results bundle. Formal validation remains pending. | 3628ac0 |
