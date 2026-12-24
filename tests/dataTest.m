@@ -1,5 +1,5 @@
 classdef dataTest < matlab.unittest.TestCase
-    % Synthetic inputs only. No stage invokes this suite in v08.
+    % Synthetic inputs only. Run this suite in S1.
     properties
         Folder
         Fixtures
@@ -198,6 +198,100 @@ classdef dataTest < matlab.unittest.TestCase
             tc.verifyEqual(sort(fieldnames(r.gate1)),fields);
             tc.verifyEqual(sort(fieldnames(r.final)),fields);
         end
+
+        function recallReferenceVectors(tc)
+            [errors,matched] = compareRecall(tc.Expected.recall);
+            tc.verifySize(errors,[48 1]);
+            tc.verifyTrue(all(errors <= 1e-15));
+            tc.verifyTrue(all(matched));
+        end
+
+        function recallKnownSelections(tc)
+            [a,ha] = rap.assignRecall(1,0.03,100001);
+            [b,hb] = rap.assignRecall(10,0.03,100001);
+            [c,hc] = rap.assignRecall(30,0.03,100001);
+            tc.verifyEqual(find(ha),1);
+            tc.verifyEqual(a,0.03,'AbsTol',1e-15);
+            tc.verifyEqual(find(hb),[6;10]);
+            tc.verifyEqual(b(~hb),repmat(0.00625,8,1),'AbsTol',1e-15);
+            tc.verifyEqual(b(hb),[0.125;0.125],'AbsTol',1e-15);
+            tc.verifyEqual(find(hc),[14;17;22;24;30]);
+            tc.verifyEqual(c(~hc),repmat(0.0072,25,1),'AbsTol',1e-15);
+            tc.verifyEqual(c(hc),repmat(0.144,5,1),'AbsTol',1e-15);
+        end
+
+        function recallSeedDeterminesPositions(tc)
+            [a,ha] = rap.assignRecall(30,0.03,100001);
+            [b,hb] = rap.assignRecall(30,0.03,100001);
+            [c,hc] = rap.assignRecall(30,0.03,100002);
+            tc.verifyEqual(a,b);
+            tc.verifyEqual(ha,hb);
+            tc.verifyNotEqual(a,c);
+            tc.verifyNotEqual(ha,hc);
+        end
+
+        function recallRejectsBadCountsAndSeeds(tc)
+            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall(0,0.03,1)));
+            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall(1.5,0.03,1)));
+            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall(1000001,0.03,1)));
+            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall([1 2],0.03,1)));
+            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall(1,0.03,0)));
+            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall(1,0.03,4294944443)));
+            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall(1,0.03,1.5)));
+            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall(1,0.03,NaN)));
+        end
+
+        function recallRejectsBadMeans(tc)
+            tc.verifyError(@() rap.assignRecall(1,0,1),'rap:RecallRate');
+            tc.verifyError(@() rap.assignRecall(1,1,1),'rap:RecallRate');
+            tc.verifyError(@() rap.assignRecall(1,NaN,1),'rap:RecallRate');
+            tc.verifyError(@() rap.assignRecall(1,Inf,1),'rap:RecallRate');
+            tc.verifyError(@() rap.assignRecall(1,0.1i,1),'rap:RecallRate');
+            tc.verifyError(@() rap.assignRecall(1,single(0.03),1),'rap:RecallRate');
+            tc.verifyError(@() rap.assignRecall(1,[0.01 0.03],1),'rap:RecallRate');
+            tc.verifyError(@() rap.assignRecall(9,0.2,1),'rap:RecallRate');
+        end
+
+        function allSmallOrdersMatchCompactInput(tc)
+            data = rap.loadBedBpp(fullfile(tc.Fixtures,'orders_small.json'));
+            valid = compareSmallOrders(data);
+            tc.verifyEqual(valid,true(numel(data.orderId),1));
+        end
+
+        function orderIdentifiersKeepLeadingZeros(tc)
+            data = rap.loadBedBpp(fullfile(tc.Fixtures,'orders_small.json'));
+            data.orderId(1) = "00100001";
+            order = rap.makeOrder(data,"00100001",1,0.03);
+            tc.verifyEqual(order.boxes(1).boxId,"00100001-001");
+            tc.verifyEqual(order.boxes(3).boxId,"00100001-003");
+            tc.verifyEqual(order.boxes(3).orderId,order.orderId);
+            tc.verifyEqual(sort(fieldnames(order)),sort({'orderId';'destination';'boxes';'schemaVersion'}));
+        end
+
+        function unknownMaterialFieldsStayUnknown(tc)
+            data = splitInput(tc);
+            order = rap.makeOrder(data,data.orderId(1),1,0.03);
+            tc.verifyTrue(all(arrayfun(@unknownsIntact,order.boxes)));
+        end
+
+        function shuffledRankSelectsNextSeed(tc)
+            data = splitInput(tc);
+            a = rap.makeOrder(data,"91000001",1,0.03);
+            b = rap.makeOrder(data,"91000001",2,0.03);
+            [p,high] = rap.assignRecall(10,0.03,100002);
+            tc.verifyEqual(find([a.boxes.isHighRisk]),[6 10]);
+            tc.verifyEqual(find([b.boxes.isHighRisk]),[1 6]);
+            tc.verifyEqual([b.boxes.isHighRisk],high.');
+            tc.verifyEqual([b.boxes.recallProbability],p.');
+            tc.verifyTrue(isequaln(a,rap.makeOrder(data,"91000001",1,0.03)));
+        end
+
+        function orderRequiresUniqueMatch(tc)
+            data = splitInput(tc);
+            tc.verifyError(@() rap.makeOrder(data,"99999999",1,0.03),'rap:UnknownOrder');
+            data.orderId(2) = data.orderId(1);
+            tc.verifyError(@() rap.makeOrder(data,data.orderId(1),1,0.03),'rap:UnknownOrder');
+        end
     end
 end
 
@@ -232,4 +326,48 @@ end
 function settings = smallGroups(tc)
 settings = rap.sampling();
 settings.groupSizes = reshape(tc.Expected.groupSizes,1,[]);
+end
+
+function [errors,matched] = compareRecall(cases)
+errors = zeros(numel(cases),1);
+matched = false(numel(cases),1);
+for i = 1:numel(cases)
+    item = cases(i);
+    [p,h] = rap.assignRecall(item.n,item.meanRate,item.seed);
+    errors(i) = max(abs(p-item.probability(:)));
+    matched(i) = isa(p,'double') && islogical(h) && isequal(size(p),[item.n 1]) && ...
+        isequal(h,item.isHighRisk(:)) && all(p > 0 & p < 1) && ...
+        abs(mean(p)-item.meanRate) <= 1e-12;
+end
+end
+
+function valid = compareSmallOrders(data)
+valid = false(size(data.orderId));
+for i = 1:numel(data.orderId)
+    order = rap.makeOrder(data,data.orderId(i),i,0.10);
+    valid(i) = isempty(rap.validateOrder(order)) && order.orderId == data.orderId(i) && ...
+        order.destination == data.destination(i) && isequal(size(order.boxes),[1 data.boxCount(i)]) && ...
+        abs(mean([order.boxes.recallProbability])-0.10) <= 1e-12;
+    for j = 1:data.boxCount(i)
+        b = order.boxes(j);
+        row = data.firstBox(i)+j-1;
+        valid(i) = valid(i) && b.boxId == string(sprintf('%s-%03d',order.orderId,j)) && ...
+            b.orderId == order.orderId && b.productId == data.articles(data.articleIndex(row)) && ...
+            b.destination == order.destination && isequal([b.lengthMm b.widthMm b.heightMm],data.dimensionsMm(row,:)) && ...
+            b.weightKg == data.weightKg(row) && isequal(b.allowedRotationsDeg,[0 90]) && ...
+            b.isSyntheticRecall && unknownsIntact(b);
+    end
+end
+end
+
+function ok = unknownsIntact(b)
+ok = b.state == "Received" && b.recallState == "None" && isequaln(b.positionMm,NaN(1,3)) && ...
+    isnan(b.deadlineS) && isnan(b.maxLoadKg);
+for field = ["sellerId" "lotId" "storageConditions" "robotId" "palletId"]
+    ok = ok && isstring(b.(field)) && isscalar(b.(field)) && ismissing(b.(field));
+end
+for field = ["fragile" "uprightOnly" "valuable"]
+    ok = ok && islogical(b.(field)) && isequal(size(b.(field)),[0 0]) && ...
+        isequal(b.(field+"Unknown"),true);
+end
 end

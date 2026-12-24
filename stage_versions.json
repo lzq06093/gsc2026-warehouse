@@ -17,18 +17,21 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "ccc240c158212a3db",
-      "sha256": "cc240c158212a3db5be750f5396e7bb14e44badadd7e76b2462dfb3f7dffd720",
+      "computeVersion": "c7208da8d78868091",
+      "sha256": "7208da8d7886809117cabdb949499046493b0791da77c8678c1d46ea29383ede",
       "files": [
         "START_HERE.m",
         "src/+rap/StageStore.m",
+        "src/+rap/assignRecall.m",
         "src/+rap/config.m",
         "src/+rap/defaultStage.m",
         "src/+rap/dispatchStage.m",
         "src/+rap/loadBedBpp.m",
+        "src/+rap/makeOrder.m",
         "src/+rap/nextStates.m",
         "src/+rap/parseMemory.m",
         "src/+rap/probeS1.m",
+        "src/+rap/probeS2.m",
         "src/+rap/readMemory.m",
         "src/+rap/readTextFile.m",
         "src/+rap/runStage.m",
@@ -39,6 +42,7 @@
         "src/+rap/stageBudget.m",
         "src/+rap/stageFailure.m",
         "src/+rap/stageS1.m",
+        "src/+rap/stageS2.m",
         "src/+rap/stageSummary.m",
         "src/+rap/stageTestReport.m",
         "src/+rap/validateBox.m",
@@ -51,6 +55,24 @@
         "tests/fixtures/split_cases.json",
         "tests/fixtures/transitions.json",
         "tests/recoveryTest.m"
+      ]
+    },
+    "S2": {
+      "revision": 1,
+      "computeVersion": "c9c8fe0401de9e053",
+      "sha256": "9c8fe0401de9e05371743d274f23d130f202384337c97ea72f6e16b73a2ebd07",
+      "files": [
+        "src/+rap/assignRecall.m",
+        "src/+rap/config.m",
+        "src/+rap/loadBedBpp.m",
+        "src/+rap/makeOrder.m",
+        "src/+rap/probeS2.m",
+        "src/+rap/sampling.m",
+        "src/+rap/seededOrder.m",
+        "src/+rap/splitOrders.m",
+        "src/+rap/stageS2.m",
+        "src/+rap/validateBox.m",
+        "src/+rap/validateOrder.m"
       ]
     }
   }

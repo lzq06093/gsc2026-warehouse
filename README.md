@@ -1,8 +1,8 @@
-# Recall-aware palletizing • P1 T2 • v08
+# Recall-aware palletizing • P1 T2 • v09
 
-This release implements the stage framework. **S1 is the only registered stage.** It checks the environment and the v1 record contracts with synthetic examples. It needs no dataset. The standalone BED-BPP reader and grouping functions use synthetic fixtures for this review. No stage reads order data in v08. Local development evidence is kept separate from formal validation, which remains pending.
+S1 checks the environment and runs three MATLAB suites on synthetic examples. S2 checks the independently supplied BED-BPP dataset, order grouping and **synthetic recall probabilities**. Only these two stages are registered. Local runs provide development evidence. Formal validation is separate.
 
-[Review guide](docs/review_v08.md) · [Computation versions](docs/computation_versions.md) · [Record and checkpoint formats](docs/data_model.md) · [Stage dependencies](stage_versions.json) · [AI work log](docs/genai/log.md)
+[Review guide](docs/review_v09.md) · [Computation versions](docs/computation_versions.md) · [Record and checkpoint formats](docs/data_model.md) · [Stage dependencies](stage_versions.json) · [AI work log](docs/genai/log.md)
 
 ## Offline checks
 
@@ -21,9 +21,18 @@ Use `rap.loadBedBpp(file, expectedBytes)` to read compact order and box columns.
 
 The offline checker recomputes the synthetic answers, compares the bytes, tests both shuffle vectors and checks that individual incorrect rules change the result. Run `python -B tools/reference_orders.py` to compare the fixture alone. Use `--write` only when deliberately regenerating its expected answers.
 
-**MATLAB execution status for v08**
+S1 now includes `tests/dataTest.m` alongside the contract and recovery suites. The small split fixture uses groups of 2, 3 and 4. Production group sizes are 50, 200 and 500. All probabilities are synthetic. Label any later chart that uses these values “synthetic recall probabilities”.
 
-The 93 S1 methods and the separate tests in `tests/dataTest.m` have not been executed in MATLAB. No stage runs `dataTest.m` until S2 is registered. It is included in the computation digest and excluded from the S1 test count. The small split fixture uses groups of 2, 3 and 4. The production settings remain 50, 200 and 500.
+For context, the v08 standalone tests ran on MATLAB R2025a (25.1.0.2943329) on 2026-12-25 JST. At 00:14 the 18 data tests passed. At 00:16 all 93 contract and recovery tests passed. The [work log](docs/genai/log.md) links these runs to the v08 commit. Review the separate run evidence for this release.
+
+## S2 dataset and citation
+
+Obtain the original JSON from [the BED-BPP distributor](https://floriankagerer.github.io/dataset/). The repository and ZIPs do not distribute the dataset. Cite [Kagerer et al. (2023), *IJRR* 42(11)](https://doi.org/10.1177/02783649231193048).
+
+- Expected size: 78,279,099 bytes.
+- SHA-256: `6ecc91d92b9ce88de113ac66c45a450ac3eec303018f14cd73e4bd0eaf8eb3cc`.
+- For the Windows launcher put the file under `data/raw/bed-bpp_v1.json` in the project. S1 needs no data file.
+- For direct MATLAB use place `p1_data/bed-bpp_v1.json` next to the extracted `p1` folder. Verify the file size and digest before direct use.
 
 ## Windows development run
 
@@ -31,42 +40,51 @@ Run from the project root. Omit `--exe` if the desired executable is on the sear
 
 ~~~powershell
 py -3.13 -B tools/run_local.py --stage S1 --exe "<path to matlab.exe>"
+py -3.13 -B tools/run_local.py --stage S2 --exe "<path to matlab.exe>"
 ~~~
 
 Each run builds and checks the ZIP in memory, extracts a fresh copy under `out/local/<JST run ID>/p1` and creates private temporary and preference folders. The launcher clears MATLABPATH and requests hidden, below-normal execution. An unnamed Windows Job Object owns the new process before it starts running. Failure to set `KILL_ON_JOB_CLOSE` prevents launch. When the launcher process exits, closing the job stops its process tree. After a normal process exit, the launcher clears this setting before closing the job. A timeout (default 1,200 seconds, adjustable via `--timeout-seconds`) stops only its process tree. Python remains outside that job to record failure and preserve evidence. The launcher always starts from scratch.
 
-The JSON record has two independent decisions.
+S1 records two independent decisions.
 
 - **`s1_complete`** requires S1 to report `COMPLETE` for the current release. Statistics remains mandatory. Missing Statistics and Machine Learning Toolbox leaves S1 at `ERROR`.
 - **`local_dev_check`** requires all seven fresh S1 results, zero reuse, passed environment, integer solver, image and test probes, zero invalid timing boxes and all source tests passed with none failed or incomplete. A failed statistics probe is accepted for development only when a readable product inventory excludes Statistics and Machine Learning Toolbox and the diagnostic contains `normcdf`. Memory and Simulink may be unavailable. A timeout always fails the local check, even if a result already exists.
 
-The launcher records the MATLAB exit code separately. Its own exit code is 0 for development success, 1 for failure (including evidence failure), or 2 for an argument or host error before launch. Each attempted run preserves a result bundle under `dist/T2_v08_S1_local_results.zip`, adding a numeric suffix to avoid overwriting. It contains the stage ZIP or a missing-result notice, a batch log, the JSON record with `official: false` and SHA256SUMS.txt. Inspect private paths before sharing. Never distribute the run folder or preferences.
+S2 checks the input size, SHA-256, ten Python reference counts and the digest of the sorted unique IDs before launching MATLAB. It uses a hard link in the run folder when available, falling back to a copy. The staged file and the original after execution must have the expected digest. Treat both paths as read-only.
 
-After development acceptance, `py -3.13 -B tools/package_t1.py` writes `dist/p1_code_v08.zip`. Compare its SHA-256 with `codeZipSha256` in the run record. Retain all earlier bundles.
+S2 records the MATLAB status in `s2_complete`. Its `local_dev_check` requires both fresh checks to pass, with the allowed fields, matching reference counts, ordered ID lists and risk summaries. The maximum absolute mean error must be at most 1e-12. Each read has its own measured duration. Stop and report a read over ten minutes or insufficient memory. A fresh explicit S2 run records `previousStagesComplete` without using it as a pass criterion.
+
+The launcher records the MATLAB exit code separately. Its own exit code is 0 for development success, 1 for failure (including evidence failure), or 2 for an argument or host error before launch. Each attempted run preserves a result bundle under `dist/T2_v09_S1_local_results.zip` or `dist/T2_v09_S2_local_results.zip`, adding a numeric suffix to avoid overwriting. It contains the stage ZIP or a missing-result notice, a batch log, the JSON record with `official: false` and SHA256SUMS.txt. Inspect private paths before sharing. Never distribute the run folder or preferences.
+
+After development acceptance, `py -3.13 -B tools/package_t1.py` writes `dist/p1_code_v09.zip`. Compare its SHA-256 with `codeZipSha256` in the run record. Retain all earlier bundles.
 
 ## Direct use in MATLAB R2025a or later
 
 Extract the code ZIP to a new project folder for the first run. Keep that folder for recovery. Do not mix legacy logs without a computation version into a new workspace. Use one writer at a time.
 
 ~~~matlab
-unzip('p1_code_v08.zip','p1')
+unzip('p1_code_v09.zip','p1')
 cd p1
 START_HERE
 ~~~
 
 - `START_HERE` inspects stages in registry order. It runs only the first unfinished stage and then returns. If all stages have completed it reports that nothing remains. Completion requires a matching successful summary, its result ZIP, usable checkpoints with matching attempts and no unresolved marker.
-- `START_HERE("S1")` explicitly selects a stage for development. It records whether its predecessors have completed. Selection never changes the pass criteria.
+- `START_HERE("S1")` or `START_HERE("S2")` explicitly selects a stage for development. It records whether its predecessors have completed. Selection never changes the pass criteria.
 
-The result is `results_v08_<stage>_<platform>_<timestamp>_JST.zip`. After export, any status other than `COMPLETE` raises `rap:IncompleteStage`. For `CONTINUE`, run the same entry point in the same folder to resume. For `ERROR`, preserve the ZIP and diagnostics for review. If startup or export fails, preserve the partial output and error. After `COMPLETE`, inspect optional results.
+The result is `results_v09_<stage>_<platform>_<timestamp>_JST.zip`. After export, any status other than `COMPLETE` raises `rap:IncompleteStage`. For `CONTINUE`, run the same entry point in the same folder to resume. For `ERROR`, preserve the ZIP and diagnostics for review. If startup or export fails, preserve the partial output and error. After `COMPLETE`, inspect optional results.
 
 ## What S1 records
 
 1. MATLAB release and product inventory via `ver`. A product entry alone cannot demonstrate a usable license. The environment check times 1,000 calls to `rap.validateBox` on synthetic records. Invalid records are reported. S1 has no speed threshold.
 2. Optional memory observations in bytes. Windows uses `memory()` for a snapshot of the host and process. Other platforms try fixed Linux files via `rap.readTextFile`. Injected readers always use that text path. Host totals do not establish an account quota. A finite cgroup limit may be shared. Missing host figures leave the probe unavailable with diagnostics.
 3. An integer problem with relaxed optimum 0.5, integer optimum 1 and a 30-second solver limit. A separate statistics check evaluates `normcdf(0)`. These require Optimization Toolbox and Statistics and Machine Learning Toolbox respectively.
-4. Off-screen PNG export and readback, then both T1 test suites. The report includes names, counts and a transcript. The source contains 43 contract tests and 50 recovery and framework tests.
+4. Off-screen PNG export and readback, followed by the contracts, recovery and data suites. The launcher derives the expected count from all three source files. The report contains names, counts and a transcript.
 5. An optional Simulink library startup check runs last. It leaves an existing library open. No model is built or simulated. Startup failure is reported as `unavailable`.
 
+
+## What S2 records
+
+The required `data` and `recall` checks each load the JSON independently. The first checks dataset totals and records sorted unique IDs and three shuffled ID lists. The second builds, validates and regenerates orders only for ranks 1 through 250 at a synthetic mean of 0.03. It retains aggregate counts, mean error and two rank-ordered vectors. For the final 500 it retains only the ID list. See [S2 evidence](docs/data_model.md#s2-evidence) for the exact fields.
 
 ## Checkpoints and computation versions
 
@@ -75,8 +93,8 @@ Checkpoints and the cumulative budget belong to `out/<stage>/<computeVersion>/`.
 Each stage writes `active.mat` before each probe and removes it after committing that probe. After an interrupted call, rerun `START_HERE`. A matching completed record wins. Otherwise the next session charges at most 900 seconds in both logs. Optional probes become unavailable after an interruption. A required probe can retry once if time permits. A second interruption creates a persistent failed result and stops this version for review. A normal returned error remains retryable. Only reserved temporary files matching `rap<stage>tmp_<token>` with a known extension are cleaned up. Use a new working folder for a clean rerun.
 
 
-S1 checks time between probes. It reserves two minutes of each ten-minute session and stops before the 30-minute cumulative limit. Corrupt log rows are flagged and excluded, which can understate usage. A blocked native operation can outlast a cooperative check. The Windows launcher has its own independent timeout.
+S1 and S2 each check time between probes. Each reserves two minutes of each ten-minute session and stops before the 30-minute cumulative limit. Corrupt log rows are flagged and excluded, which can understate usage. A blocked native operation can outlast a cooperative check. The Windows launcher has its own independent timeout.
 
-Follow [the version update procedure](docs/computation_versions.md#updating-computation-versions) and [rerun rules](docs/computation_versions.md#when-a-rerun-is-required) when changing MATLAB, tests, fixtures or settings. Shared definitions live in `config.m`, S1 settings in `stageS1.m`, and stage registration in `stageRegistry.m`.
+Follow [the version update procedure](docs/computation_versions.md#updating-computation-versions) and [rerun rules](docs/computation_versions.md#when-a-rerun-is-required) when changing MATLAB, tests, fixtures or settings. Shared definitions live in `config.m`, stage settings in `stageS1.m` and `stageS2.m`, and stage registration in `stageRegistry.m`.
 
 The Windows process-tree check, `tools/check_windows_job.py`, has been written but has not been run; it is separate from offline acceptance. No formal run is claimed.

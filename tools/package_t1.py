@@ -9,13 +9,14 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v08"
+RELEASE = "v09"
 NAME = f"p1_code_{RELEASE}.zip"
 # ZIP clocks have two-second resolution. Fixed JST wall times keep rebuilds identical.
 ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v03": (2026, 12, 24, 2, 27, 0), "v04": (2026, 12, 24, 4, 0, 0),
             "v05": (2026, 12, 24, 12, 34, 0), "v06": (2026, 12, 24, 14, 0, 0),
-            "v07": (2026, 12, 24, 17, 0, 0), "v08": (2026, 12, 24, 18, 0, 0)}
+            "v07": (2026, 12, 24, 17, 0, 0), "v08": (2026, 12, 24, 18, 0, 0),
+            "v09": (2026, 12, 25, 12, 0, 0)}
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -24,6 +25,10 @@ FILES = (
     "src/+rap/config.m",
     "src/+rap/stageRegistry.m",
     "src/+rap/stageS1.m",
+    "src/+rap/stageS2.m",
+    "src/+rap/probeS2.m",
+    "src/+rap/assignRecall.m",
+    "src/+rap/makeOrder.m",
     "src/+rap/defaultStage.m",
     "src/+rap/dispatchStage.m",
     "src/+rap/solverResult.m",
@@ -53,7 +58,7 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v08.md",
+    "docs/review_v09.md",
     "docs/computation_versions.md",
     "docs/genai/log.md",
     "tools/transitions.py",
@@ -116,10 +121,44 @@ def sampling_errors():
         if member.startswith("src/"):
             for hit in re.finditer(r"\b(?:rand|randn|randi|randperm|rng|RandStream)\b", text, re.I):
                 errors.append(f"{member}: forbidden random function {hit[0]}")
+        if member != "src/+rap/probeS2.m" and "bed-bpp_v1" in text.lower():
+            errors.append(f"{member}: dataset name outside probeS2")
         for name in ("loadBedBpp", "splitOrders"):
-            if member not in (f"src/+rap/{name}.m", "tests/dataTest.m"):
+            if member not in (f"src/+rap/{name}.m", "tests/dataTest.m", "src/+rap/probeS2.m"):
                 if re.search(rf"\b{name}\b", text, re.I):
                     errors.append(f"{member}: forbidden reference to {name}")
+        if member == "src/+rap/probeS2.m":
+            errors.extend(probe_output_errors(text))
+    return errors
+
+
+def probe_output_errors(text):
+    """Check the restricted S2 data flow in the source before packaging."""
+    code = mask_matlab(text)
+    errors = []
+    # Only this projection may reference the held-out group. The record builder
+    # must be called from the helper receiving the two development vectors.
+    projection = r"\bdetails\.finalIds\s*=\s*groups\.final\.orderId\s*;"
+    other, count = re.subn(projection, "", code)
+    calls = re.findall(r"\brap\s*\.\s*makeOrder\s*\(([^;]*)\)\s*;", code)
+    if (count != 1 or re.search(r"\.\s*final\b", other, re.I)
+            or not re.search(r"\bids\s*=\s*\[groups\.tuning\.orderId;\s*groups\.gate1\.orderId\];", code)
+            or not re.search(r"\branks\s*=\s*\[groups\.tuning\.shuffledIndex;\s*groups\.gate1\.shuffledIndex\];", code)
+            or len(calls) != 2 or any(re.sub(r"\s", "", c) != "orders,ids(i),ranks(i),0.03" for c in calls)):
+        errors.append("probeS2: unsafe final group access or unexpected order construction")
+    allowed = set("""readSeconds orderCount boxCount articleCount dimensionCount
+        minBoxCount maxBoxCount rollcontainerCount euroPalletCount eligibleCount uniqueCount
+        uniqueIds tuningIds gate1Ids finalIds checkedOrders checkedBoxes maxMeanError
+        highRiskCounts highRiskSequenceSums""".split())
+    written = set(re.findall(r"\bdetails\s*\.\s*(\w+)(?:\([^)]*\))?\s*=(?!=)", code))
+    # Only aggregate reductions may read these arrays in an exported assignment.
+    reduced = re.sub(r"numel\((?:orders\.articles|order\.boxes)\)|"
+                     r"size\(unique\(orders\.dimensionsMm,'_+'\),1\)", "scalar", code)
+    if (written != allowed or re.search(r"\bdetails\s*\.\s*\(", code)
+            or re.search(r"\bdetails\s*=(?!=)(?!\s*details\s*;)", code)
+            or re.search(r"\bdetails\.\w+\s*=\s*(?:orders|order|repeated|groups|ids|ranks)\s*;", code)
+            or re.search(r"\bdetails\.\w+[^;=]*=[^;]*\.(?:boxes|dimensionsMm|weightKg|articles|articleIndex)\b", reduced)):
+        errors.append("probeS2: unexpected result field or box payload")
     return errors
 
 

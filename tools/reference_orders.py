@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 from dataclasses import dataclass
+from decimal import Decimal, ROUND_HALF_UP, ROUND_DOWN
+from fractions import Fraction
 import hashlib
 import json
 import math
@@ -173,28 +175,110 @@ def split_answer(document, rules):
     return answer
 
 
-def expected_bytes(rules=Rules()):
+@dataclass(frozen=True)
+class RecallRules:
+    percent: int = 15
+    round_down: bool = False
+    at_least_one: bool = True
+    ratio: int = 20
+    normalize: bool = True
+    from_end: bool = False
+    seed_offset: int = 0
+
+
+def recall(n, mean_rate, seed, rules=RecallRules()):
+    """Apportion a fixed total probability mass using rational box weights."""
+    target = Decimal(n) * rules.percent / 100
+    how = ROUND_DOWN if rules.round_down else ROUND_HALF_UP
+    count = int(target.to_integral_value(rounding=how))
+    if rules.at_least_one:
+        count = max(1, count)
+    permutation = seeded_order(n, seed + rules.seed_offset)
+    if rules.from_end:
+        permutation.reverse()
+    selected = set(permutation[:count])
+    flags = [i in selected for i in range(1, n+1)]
+    weights = [rules.ratio if flag else 1 for flag in flags]
+    unit = Fraction(str(mean_rate))
+    if rules.normalize:
+        unit *= Fraction(n, sum(weights))
+    return [float(unit * w) for w in weights], flags
+
+
+def recall_cases(rules=RecallRules()):
+    cases = []
+    for n in (1, 3, 10, 30, 50, 70, 90, 123):
+        for rate in (0.01, 0.03, 0.10):
+            for seed in (100001, 100250):
+                probabilities, flags = recall(n, rate, seed, rules)
+                cases.append(dict(n=n, meanRate=rate, seed=seed, probability=probabilities,
+                                  isHighRisk=flags))
+    return cases
+
+
+def expected_bytes(rules=Rules(), recall_rules=RecallRules()):
     answer = {
         "small": small_answer(read(FIXTURES / "orders_small.json"), rules),
         "shuffle": check_vectors(),
         "groupSizes": TEST_SIZES,
         "split": split_answer(read(FIXTURES / "split_cases.json"), rules),
     }
-    return (json.dumps(answer, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    # Keep the v08 sections and write each new vector on one line.
+    prefix = json.dumps(answer, indent=2, ensure_ascii=False).removesuffix("\n}")
+    rows = [json.dumps(item, separators=(",", ":")) for item in recall_cases(recall_rules)]
+    return (prefix + ',\n  "recall": [\n    ' + ',\n    '.join(rows) + '\n  ]\n}\n').encode("utf-8")
+
+
+def ids_digest(ids):
+    return hashlib.sha256("\n".join(ids).encode("ascii")).hexdigest()
+
+
+def dataset_counts(document, counts):
+    articles, sizes = set(), set()
+    lengths = []
+    targets = []
+    for order in document.values():
+        items = order["item_sequence"]
+        lengths.append(len(items))
+        targets.append(order["properties"]["target"])
+        for box in items.values():
+            articles.add(box["article"])
+            sizes.add(dimensions(box))
+    return dict(orderCount=len(document), boxCount=sum(lengths), articleCount=len(articles),
+                dimensionCount=len(sizes), minBoxCount=min(lengths), maxBoxCount=max(lengths),
+                rollcontainerCount=targets.count("rollcontainer"),
+                euroPalletCount=targets.count("euro-pallet"),
+                eligibleCount=counts["eligible"], uniqueCount=counts["unique"])
+
+
+def s2_answers(document):
+    """Return only the allowed counts, IDs and development-order statistics."""
+    counts, ids = select(document, Rules())
+    data = dataset_counts(document, counts)
+    if len(ids) < 750:
+        raise ValueError("Too few distinct orders for S2")
+    chosen = [ids[i-1] for i in seeded_order(len(ids), SEED)[:750]]
+    data.update(uniqueIds=ids, tuningIds=chosen[:50], gate1Ids=chosen[50:250],
+                finalIds=chosen[250:])
+    high_counts, high_sums = [], []
+    total = 0
+    max_error = 0.0
+    for rank, key in enumerate(chosen[:250], 1):
+        n = len(document[key]["item_sequence"])
+        probabilities, flags = recall(n, 0.03, 100000 + rank)
+        total += n
+        max_error = max(max_error, abs(math.fsum(probabilities) / n - 0.03))
+        high_counts.append(sum(flags))
+        high_sums.append(sum(i for i, high in enumerate(flags, 1) if high))
+    return {"data": data, "recall": dict(checkedOrders=len(high_counts), checkedBoxes=total,
+            maxMeanError=max_error, highRiskCounts=high_counts, highRiskSequenceSums=high_sums)}
 
 
 def raw_counts(document):
     counts, ids = select(document, Rules())
-    articles, sizes = set(), set()
-    boxes = 0
-    for order in document.values():
-        for box in order["item_sequence"].values():
-            boxes += 1
-            articles.add(box["article"])
-            sizes.add(dimensions(box))
-    digest = hashlib.sha256("\n".join(ids).encode("ascii")).hexdigest()
-    return dict(orders=len(document), boxes=boxes, articles=len(articles),
-                dimensions=len(sizes), **counts, uniqueIdsSha256=digest)
+    totals = dataset_counts(document, counts)
+    return dict(orders=len(document), boxes=totals["boxCount"], articles=totals["articleCount"],
+                dimensions=totals["dimensionCount"], **counts, uniqueIdsSha256=ids_digest(ids))
 
 
 def main():

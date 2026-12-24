@@ -2,7 +2,7 @@
 
 ## Stage evidence
 
-The record schema stays at v1. Only S1 is registered. The framework does not consume orders.
+The record schema stays at v1. S1 checks the environment and test suites. S2 reads orders from a separately supplied source.
 
 | Location | Contents |
 |---|---|
@@ -74,7 +74,7 @@ The following items are pending approval and have not been implemented.
 
 ## Order
 
-`rap.validateOrder(order)` is implemented in v07. It returns a column string array of all errors, empty for a valid record, without changing the input or throwing for invalid record representations. It has been written but not executed in MATLAB. The input must be one scalar struct with these required fields.
+`rap.validateOrder(order)` is implemented in v07. It returns a column string array of all errors, empty for a valid record, without changing the input or throwing for invalid record representations. The input must be one scalar struct with these required fields.
 
 | Field | Representation and validation |
 |---|---|
@@ -85,7 +85,7 @@ The following items are pending approval and have not been implemented.
 
 Each box must pass `rap.validateBox`. Its errors are prefixed with its linear position, for example `boxes(2).lengthMm: expected positive finite double`. Each box's `orderId` must match the order. Box IDs must be unique; `string(missing)` is an error because uniqueness cannot be checked. Duplicate reports identify the first occurrence, starting with the second occurrence. IDs are compared exactly without trimming or coercion.
 
-If the order's own ID is invalid, report that error without cascading per-box mismatch errors. Absent, blank or incorrectly typed box IDs and order IDs are reported by `validateBox` without duplicate diagnostics. A missing-string box order ID is a mismatch. Extra fields are accepted. No rule requires box and order destinations to match. The standalone reader and grouping functions use a separate compact representation. Recall generation and S2 remain outside this release.
+If the order's own ID is invalid, report that error without cascading per-box mismatch errors. Absent, blank or incorrectly typed box IDs and order IDs are reported by `validateBox` without duplicate diagnostics. A missing-string box order ID is a mismatch. Extra fields are accepted. No rule requires box and order destinations to match. The reader and grouping functions use a compact representation. S2 materializes only one development order at a time for validation and comparison.
 
 ## Mandatory handling of unknown logicals, approved on 2026-12-24
 
@@ -123,3 +123,22 @@ The loader sizes the columns before filling them. The row for a box is `firstBox
 Within each box count, compare each order's sorted multiset of (longer side, shorter side, height) triples at full numeric precision. Retain the lowest ID per multiset. A weight or article change cannot distinguish otherwise identical eligible orders. `counts.unique` is the length of the ascending column `uniqueIds`.
 
 The permutation uses seed 20261230 with 1,000 discarded outputs. Allocate shuffled ranks 1 through 50 to `tuning`, 51 through 250 to `gate1` and 251 through 750 to `final` by default. Each group has only `orderId` and `shuffledIndex` columns. Indices are one-based positions after shuffling. A shortfall raises `rap:TooFewOrders` with the required and available counts. No final group contents are returned or summarized.
+
+## Synthetic recall probabilities
+
+All P1 rates are **synthetic recall probabilities**. Use that label on subsequent charts. For an order of n boxes, choose the first k positions of the seeded permutation, where k is the larger of 1 and floor((15n + 50)/100). The low rate is the target mean times n divided by (n + 19k). The high rate is 20 times the low rate. Both outputs follow box sequence order. Each assigned value must be strictly between zero and one and the absolute mean error must be at most 1e-12.
+
+`rap.makeOrder` requires exactly one matching order ID. The seed is 100000 plus the one-based shuffled rank. Each box ID appends a hyphen and the zero-padded three-digit sequence to the original ID. Boxes form a row in sequence order. Article names become product IDs. Dimensions and mass retain input order and units. Rotations come from the shared configuration. Each box starts in Received with recall state None and unknown position. Missing identifiers and storage conditions use missing strings. Deadline and maximum load use NaN. All three material flags use empty logicals with true unknown markers.
+
+## S2 evidence
+
+Each probe records `readSeconds` for its independent load. Neither checkpoint stores compact columns, materialized boxes or individual probabilities.
+
+| Probe | Fields |
+|---|---|
+| data | `orderCount`, `boxCount`, `articleCount`, `dimensionCount` (original dimension order), `minBoxCount`, `maxBoxCount`, `rollcontainerCount`, `euroPalletCount`, `eligibleCount`, `uniqueCount` |
+| data | `uniqueIds` in ascending order and `tuningIds`, `gate1Ids`, `finalIds` in shuffled order |
+| recall | `checkedOrders`, `checkedBoxes`, `maxMeanError` for tuning and gate1 only |
+| recall | `highRiskCounts` and `highRiskSequenceSums`, each a 250-by-1 vector indexed by shuffled rank |
+
+For each of the first 250 orders, validate the entire record, check its mean against 0.03 and compare a second generation with `isequaln`. The final group is restricted to its ID list. The external JSON is excluded from the code digest and from both archives. The local launcher checks its SHA-256 before and after a run.

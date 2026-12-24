@@ -211,7 +211,7 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(constant("name"), '"S1"')
         self.assertIn("c.stages(1).computeVersion = versions.S1;", read("src/+rap/stageRegistry.m"))
         self.assertEqual(constant("probe"), "@rap.probeS1")
-        self.assertEqual(list(run_local.JUDGES), ["S1"])
+        self.assertEqual(list(run_local.JUDGES), ["S1", "S2"])
         self.assertTrue(entry.startswith("function START_HERE(stageName)"))
         self.assertIn("rap.dispatchStage(root,stageName,rap.stageRegistry())", entry)
         self.assertIn("rap.runStage(root,stage.probe", read("src/+rap/dispatchStage.m"))
@@ -226,12 +226,12 @@ class LocalReview(unittest.TestCase):
                       "[transcript, results] = evalc('run(suite)');"):
             self.assertIn(token, checks)
         self.assertNotIn("probeArray", checks)
-        for name in ("contractsTest", "recoveryTest"):
+        for name in ("contractsTest", "recoveryTest", "dataTest"):
             self.assertIn(f"'{name}.m'", checks)
 
     def test_test_inventory(self):
         counts = []
-        for filename in ("tests/contractsTest.m", "tests/recoveryTest.m"):
+        for filename in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m"):
             code = read(filename)
             names = check_methods(code, filename)
             self.assertTrue(names)
@@ -262,7 +262,7 @@ class LocalReview(unittest.TestCase):
 
     def test_version_binding(self):
         versions = package_t1.stage_versions()
-        self.assertEqual(list(versions), ["S1"])
+        self.assertEqual(list(versions), ["S1", "S2"])
         real = package_t1.read_member
         for path in ("src/+rap/solverResult.m", "tests/contractsTest.m"):
             def changed(name):
@@ -282,7 +282,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v08.md", FILES)
+        self.assertIn("docs/review_v09.md", FILES)
+        self.assertNotIn("docs/review_v08.md", FILES)
         self.assertNotIn("docs/review_v07.md", FILES)
         self.assertIn("docs/computation_versions.md", FILES)
         self.assertNotIn("docs/review_v06.md", FILES)
@@ -365,7 +366,8 @@ class LocalReview(unittest.TestCase):
                 self.assertNotRegex(code, r"(?i)OnlineOnly|WindowsOnly")
                 self.assertNotRegex(code, r"\b(?:parfor|parpool|mex|codegen|system|webwrite|"
                                     r"webread|new_system|sim|rng)\b")
-                self.assertNotIn("bed-bpp_v1", code)
+                if member != "src/+rap/probeS2.m":
+                    self.assertNotIn("bed-bpp_v1", code)
                 self.assertNotRegex(code, r"[A-Z]:[\\/]")
                 if not member.endswith("probeS1.m"):
                     self.assertNotRegex(code, r"\b(?:load_system|close_system|bdIsLoaded)\(")
@@ -375,8 +377,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v08")
-            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 24, 18, 0, 0))
+            self.assertEqual(RELEASE, "v09")
+            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 25, 12, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v08"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v07"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v06"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v05"])
@@ -469,27 +472,43 @@ def dependency_fixture():
 
 
 class OrderChecks(unittest.TestCase):
-    def test_frozen_s1_suites_and_standalone_data_tests(self):
+    def test_frozen_suites_and_data_test_integration(self):
         suites = {
             "tests/contractsTest.m": "78ab02a0071698ee8563afa5b484724dee816c42063d46f65f17b381b867fe9f",
             "tests/recoveryTest.m": "c3ae9767b04b8262f9a63d9a4ddabcb787338893d70c0cf18646b99af209156f",
         }
         for name, digest in suites.items():
             self.assertEqual(hashlib.sha256(read_member(name)).hexdigest(), digest, name)
-        self.assertEqual(run_local.expected_tests(), 93)
-        self.assertNotIn("dataTest", read("src/+rap/probeS1.m"))
+        probe = read_member("src/+rap/probeS1.m")
+        # Delimit by the next local function, since the collector has an inner if/end.
+        outside, matched = re.subn(
+            rb"(?ms)^function info = runProjectTests\(\)\n.*?(?=^function info = libraryCheck\(\))",
+            b"", probe)
+        self.assertEqual(matched, 1)
+        self.assertEqual(hashlib.sha256(outside).hexdigest(),
+                         "6439902417c7de3ed623363f6e642f6d581b6bd29d3d6aacbc42e827b9fcc2eb")
+        self.assertIn(b"reshape(data,1,[])", probe)
         name = "tests/dataTest.m"
         methods = check_methods(read(name), name)
         self.assertEqual(len(methods), len(set(methods)))
+        first = read_member(name).split(b"    methods (Test)\n", 1)[1]
+        first = first.split(b"\n\n        function recallReferenceVectors(tc)", 1)[0]
+        self.assertEqual(hashlib.sha256(first).hexdigest(),
+                         "5b4c54814d94ab2dda63e427339b7e0466dd47388407517c26d3e9bdd1c9bd8b")
+        self.assertEqual(run_local.expected_tests(), 93 + len(methods))
         required = """allCompactColumnsMatchReference missingInput wrongByteCount
             missingBoxField invalidNumbers invalidText missingSequenceNumber
             keyAndSequenceDisagree invalidOrderIdAndKeyAliases singleOrderAndBox
             shuffleReferenceVectors invalidShuffleInputs defaultSettingsAndShortfall
             survivorsMatchReference groupsMatchReference groupsDisjointRanksConsecutive
-            deterministicGroups noBoxPayload""".split()
+            deterministicGroups noBoxPayload recallReferenceVectors recallKnownSelections
+            recallSeedDeterminesPositions recallRejectsBadCountsAndSeeds recallRejectsBadMeans
+            allSmallOrdersMatchCompactInput orderIdentifiersKeepLeadingZeros
+            unknownMaterialFieldsStayUnknown shuffledRankSelectsNextSeed orderRequiresUniqueMatch""".split()
         self.assertTrue(set(required).issubset(methods))
         self.assertEqual(package_t1.load_manifest()["framework"]["version"], "fb74aeca1d133477c")
-        for file in ("loadBedBpp", "sampling", "seededOrder", "splitOrders"):
+        for file in ("loadBedBpp", "sampling", "seededOrder", "splitOrders", "assignRecall",
+                     "makeOrder", "stageS2", "probeS2"):
             self.assertIn(f"src/+rap/{file}.m", FILES)
         self.assertIn("tools/reference_orders.py", FILES)
         self.assertIn(name, FILES)
@@ -562,6 +581,66 @@ class OrderChecks(unittest.TestCase):
                     fixture.refresh()
                     with self.assertRaisesRegex(ValueError, f"forbidden reference to {name}"):
                         package_t1.stage_versions()
+
+
+
+    def test_recall_grid_and_alternative_rules(self):
+        answer = json.loads(read_member("tests/fixtures/orders_expected.json"))
+        grid = answer["recall"]
+        self.assertEqual(len(grid), 48)
+        self.assertEqual({(r["n"], r["meanRate"], r["seed"]) for r in grid},
+                         {(n, rate, seed) for n in (1, 3, 10, 30, 50, 70, 90, 123)
+                          for rate in (0.01, 0.03, 0.10) for seed in (100001, 100250)})
+        for case in grid:
+            with self.subTest(n=case["n"], rate=case["meanRate"], seed=case["seed"]):
+                n, p, flags = case["n"], case["probability"], case["isHighRisk"]
+                self.assertEqual(len(p), n)
+                self.assertEqual(len(flags), n)
+                self.assertEqual(sum(flags), max(1, (15*n+50)//100))
+                self.assertTrue(all(0 < x < 1 for x in p))
+                self.assertAlmostEqual(sum(p)/n, case["meanRate"], delta=1e-12)
+        for n, positions, low, high in [(1, [1], None, .03), (10, [6, 10], .00625, .125),
+                                         (30, [14, 17, 22, 24, 30], .0072, .144)]:
+            p, flags = reference_orders.recall(n, .03, 100001)
+            self.assertEqual([j for j, v in enumerate(flags, 1) if v], positions)
+            self.assertEqual(p, [high if j in positions else low for j in range(1, n+1)])
+        for mutation in (dict(percent=14), dict(percent=16), dict(round_down=True),
+                         dict(at_least_one=False), dict(ratio=19), dict(ratio=21),
+                         dict(normalize=False), dict(from_end=True), dict(seed_offset=1)):
+            with self.subTest(mutation=mutation):
+                rules = reference_orders.RecallRules(**mutation)
+                self.assertNotEqual(reference_orders.recall_cases(rules), grid)
+
+    def test_s2_settings_and_output_boundary(self):
+        s1 = read("src/+rap/stageS1.m")
+        s2 = read("src/+rap/stageS2.m")
+        fields = r"(?m)^stage\.(\w+)\s*="
+        self.assertEqual(re.findall(fields, s2), re.findall(fields, s1))
+        self.assertIn('stage.jobs = ["data" "recall"];', s2)
+        self.assertIn('stage.optionalProbes = strings(1,0);', s2)
+        self.assertIn('stage.probe = @rap.probeS2;', s2)
+        for line in s1.splitlines():
+            if "Seconds =" in line:
+                self.assertIn(line, s2)
+        probe = read("src/+rap/probeS2.m")
+        self.assertIn("rap.loadBedBpp(file,78279099)", probe)
+        self.assertIn("rap.splitOrders(orders)", probe)
+        self.assertEqual(package_t1.probe_output_errors(probe), [])
+        for damaged in (probe.replace("groups.gate1.orderId", "groups.final.orderId"),
+                        probe.replace("ids(i),ranks(i)", "groups.final.orderId(i),ranks(i)"),
+                        probe + "\ndetails.boxes = order.boxes;\n",
+                        probe + "\nrecord.details = orders;\n",
+                        probe + "\ndetails.tuningIds = orders.dimensionsMm;\n",
+                        probe + "\ndetails.articles = orders.articles;\n"):
+            self.assertTrue(package_t1.probe_output_errors(damaged))
+        for member in ("src/+rap/shared.m", "START_HERE.m", "tests/dataTest.m"):
+            with self.subTest(file=member), dependency_fixture() as fixture:
+                if member not in fixture.files:
+                    fixture.add_file(member, "")
+                fixture.write(member, "% bed-bpp_v1.json\n")
+                fixture.refresh()
+                with self.assertRaisesRegex(ValueError, "dataset name outside probeS2"):
+                    package_t1.stage_versions()
 
 
 class DependencyChecks(unittest.TestCase):
@@ -1032,10 +1111,11 @@ class BatchDouble:
         if self.summary is None:
             return
         raw = json.dumps(self.summary).encode()
-        folder = self.cwd / "out" / "S1" / self.summary["computeVersion"]
+        stage = self.cmd[-1].split("'")[1]
+        folder = self.cwd / "out" / stage / self.summary["computeVersion"]
         folder.mkdir(parents=True)
         (folder / "summary.json").write_bytes(raw)
-        result = self.cwd / f"results_{RELEASE}_S1_SYNTHETIC_20261224_123400_000_JST.zip"
+        result = self.cwd / f"results_{RELEASE}_{stage}_SYNTHETIC_20261224_123400_000_JST.zip"
         with zipfile.ZipFile(result, "w") as z:
             z.writestr("summary.json", raw)
 
@@ -1053,6 +1133,183 @@ class BatchDouble:
 
     def close(self, handle):
         self.events.append(("close", handle))
+
+
+class S2Checks(unittest.TestCase):
+    """No raw inputs. Both the reference and launcher use disposable synthetic data."""
+
+    @classmethod
+    def setUpClass(cls):
+        # Distinct footprints make 750 known eligible IDs without copying any real inputs.
+        doc = {}
+        for i in range(750):
+            items = {str(j): {"sequence": j, "article": "sample-one", "length/mm": 300+i,
+                              "width/mm": 180, "height/mm": 100, "weight/kg": 5}
+                     for j in range(1, 11)}
+            doc[str(92000000+i)] = {"properties": {"target": "euro-pallet"}, "item_sequence": items}
+        with patch.object(reference_orders, "recall", wraps=reference_orders.recall) as generate:
+            cls.expected = reference_orders.s2_answers(doc)
+            cls.recall_seeds = [call.args[2] for call in generate.call_args_list]
+        cls.version = package_t1.stage_versions()["S2"]
+        cls.template = dict(codeVersion=RELEASE, computeVersion=cls.version, stage="S2",
+                            status="COMPLETE", previousStagesComplete=False, reused=0,
+                            probes=[dict(name=name, status="passed", details=dict(data, readSeconds=1.25))
+                                    for name, data in cls.expected.items()])
+
+    def setUp(self):
+        self.s = deepcopy(self.template)
+
+    def verdict(self):
+        return run_local.judge(self.s, RELEASE, self.expected, "S2")
+
+    def test_s2_oracle_and_prior_stage(self):
+        self.assertEqual(self.recall_seeds, list(range(100001, 100251)))
+        counts = self.expected["recall"]
+        self.assertEqual(counts["checkedOrders"], 250)
+        self.assertEqual(counts["checkedBoxes"], 2500)
+        self.assertEqual(counts["highRiskCounts"], [2]*250)
+        self.assertEqual(counts["highRiskSequenceSums"][0], 16)
+        data = self.expected["data"]
+        self.assertEqual([len(data[f]) for f in ("tuningIds", "gate1Ids", "finalIds")], [50, 200, 500])
+        self.assertEqual(sorted(data["tuningIds"]+data["gate1Ids"]+data["finalIds"]), data["uniqueIds"])
+        for prior in (False, True):
+            self.s["previousStagesComplete"] = prior
+            self.assertTrue(self.verdict()["local_dev_check"])
+            self.assertIs(self.verdict()["previousStagesComplete"], prior)
+
+    def test_s2_each_scalar_and_each_risk_entry(self):
+        for row in self.s["probes"]:
+            details = row["details"]
+            for key, original in list(details.items()):
+                if isinstance(original, list):
+                    if key in ("highRiskCounts", "highRiskSequenceSums"):
+                        for index in range(len(original)):
+                            with self.subTest(key=key, index=index):
+                                original[index] += 1
+                                self.assertFalse(self.verdict()["local_dev_check"])
+                                original[index] -= 1
+                    else:
+                        with self.subTest(ids=key):
+                            details[key] = list(reversed(original))
+                            self.assertFalse(self.verdict()["local_dev_check"])
+                            details[key] = original
+                else:
+                    with self.subTest(probe=row["name"], scalar=key):
+                        details[key] = 601 if key == "readSeconds" else original + 1
+                        self.assertFalse(self.verdict()["local_dev_check"])
+                        details[key] = original
+                with self.subTest(missing=key):
+                    del details[key]
+                    self.assertFalse(self.verdict()["local_dev_check"])
+                    details[key] = original
+            details["unapproved"] = 1
+            self.assertFalse(self.verdict()["local_dev_check"])
+            del details["unapproved"]
+        self.assertTrue(self.verdict()["local_dev_check"])
+
+    def test_s2_reuse_missing_extra_and_malformed(self):
+        rows = self.s["probes"]
+        for field, value in (("reused", 1), ("reused", False), ("stage", "S1"),
+                             ("status", "ERROR"), ("codeVersion", "v08"), ("probes", []),
+                             ("probes", rows[:1]), ("probes", rows+[rows[0]]),
+                             ("probes", [rows[0], rows[0]]), ("probes", [[], rows[1]])):
+            with self.subTest(field=field):
+                wrong = dict(self.s, **{field: value})
+                self.assertFalse(run_local.judge_s2(wrong, RELEASE, self.expected)["local_dev_check"])
+        for row in rows:
+            row["status"] = "failed"
+            self.assertFalse(self.verdict()["local_dev_check"])
+            row["status"] = "passed"
+        details = rows[1]["details"]
+        for value in (-1, 1.01e-12, float("nan"), False, None):
+            details["maxMeanError"] = value
+            self.assertFalse(self.verdict()["local_dev_check"])
+        details["maxMeanError"] = 1e-12
+        self.assertTrue(self.verdict()["local_dev_check"])
+        details["highRiskCounts"].pop()
+        self.assertFalse(self.verdict()["local_dev_check"])
+
+    def test_s2_link_and_copy(self):
+        with scratch("stage-data") as folder:
+            base = Path(folder).resolve()
+            small = base / "synthetic.json"
+            small.write_bytes(b'{"example":1}')
+            with patch.object(run_local, "DATA_SHA256", run_local.file_digest(small)):
+                linked, copied = base / "a", base / "b"
+                linked.mkdir()
+                copied.mkdir()
+                self.assertEqual(run_local.stage_data(small, linked), "hardlink")
+                with patch.object(Path, "hardlink_to", side_effect=OSError("fixture")):
+                    self.assertEqual(run_local.stage_data(small, copied), "copy")
+                for case in (linked, copied):
+                    path = case / "p1_data" / run_local.DATA_NAME
+                    self.assertEqual(path.samefile(small), case == linked)
+                    self.assertEqual(path.read_bytes(), small.read_bytes())
+
+    def exercise(self, *, fault="", timeout=False, change=False):
+        with scratch("s2-launch") as folder:
+            base = Path(folder).resolve()
+            exe = base / "matlab.exe"
+            exe.write_bytes(b"fixture")
+            source = base / "data" / "raw" / run_local.DATA_NAME
+            source.parent.mkdir(parents=True)
+            raw = b'{"fixture":1}'
+            if fault != "missing":
+                source.write_bytes(raw + b" " if fault == "size" else raw)
+            digest = "0"*64 if fault == "digest" else hashlib.sha256(raw).hexdigest()
+            counts = {k: self.expected["data"][k] for k in run_local.REQUIRED_COUNTS}
+            if fault == "counts":
+                counts["orderCount"] += 1
+            id_hash = reference_orders.ids_digest(self.expected["data"]["uniqueIds"])
+            api = BatchDouble(self.s, timeout=timeout)
+            resume = api.resume
+
+            def run_fixture(thread):
+                self.assertEqual((api.cwd.parent/"p1_data"/run_local.DATA_NAME).read_bytes(), raw)
+                resume(thread)
+                if change:
+                    source.write_bytes(b'{"fixture":2}')
+
+            with (patch.object(run_local, "ROOT", base),
+                  patch.object(run_local, "DATA_BYTES", len(raw)),
+                  patch.object(run_local, "DATA_SHA256", digest),
+                  patch.object(run_local, "REQUIRED_COUNTS", counts),
+                  patch.object(run_local, "IDS_SHA256", "0"*64 if fault == "ids" else id_hash),
+                  patch.object(reference_orders, "s2_answers", return_value=self.expected),
+                  patch.object(run_local, "windows_host", return_value=True),
+                  patch.object(windows_job, "WindowsAPI", return_value=api),
+                  patch.object(api, "resume", side_effect=run_fixture),
+                  redirect_stdout(io.StringIO())):
+                rc = run_local.main(["--exe", str(exe), "--stage", "S2"])
+            good = not (fault or timeout or change)
+            self.assertEqual(rc, 0 if good else 1)
+            if fault:
+                self.assertEqual(api.events, [])
+            else:
+                self.assertEqual(api.cmd[-1], "START_HERE('S2')")
+            with zipfile.ZipFile(base / "dist" / f"T2_{RELEASE}_S2_local_results.zip") as z:
+                self.assertIsNone(z.testzip())
+                self.assertNotIn(run_local.DATA_NAME, z.namelist())
+                proof = json.loads(z.read(next(f for f in z.namelist() if f.endswith(".json"))))
+                self.assertIs(proof["official"], False)
+                self.assertIs(proof["local_dev_check"], good)
+                self.assertEqual(bool(proof["reasons"]), not good)
+                self.assertIs(proof["timed_out"], timeout)
+                if change:
+                    self.assertNotEqual(proof["inputSha256Before"], proof["inputSha256After"])
+                if good:
+                    self.assertEqual(proof["inputSha256Before"], proof["inputSha256After"])
+                    self.assertFalse(proof["previousStagesComplete"])
+
+    def test_s2_invalid_input_never_launches(self):
+        for fault in ("missing", "size", "digest", "counts", "ids"):
+            with self.subTest(fault=fault):
+                self.exercise(fault=fault)
+
+    def test_s2_launcher_success_timeout_and_changed_source(self):
+        self.exercise()
+        self.exercise(timeout=True)
+        self.exercise(change=True)
 
 
 class LauncherChecks(unittest.TestCase):

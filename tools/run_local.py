@@ -17,6 +17,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from package_t1 import FILES, RELEASE, ROOT, build_bytes, read_member, verify, stage_versions
 from windows_job import run_batch
+import reference_orders
 
 JST = timezone(timedelta(hours=9))
 JOBS = ("environment", "memory", "integerSolver", "statistics", "image", "tests", "simulink")
@@ -34,7 +35,7 @@ def sha(data):
 def expected_tests():
     """Count only test methods, excluding fixtures and local helper functions."""
     total = 0
-    for member in ("tests/contractsTest.m", "tests/recoveryTest.m"):
+    for member in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m"):
         source = read_member(member).decode("utf-8")
         blocks = re.findall(r"(?ms)^    methods \(Test\)\n(.*?)^    end$", source)
         count = sum(len(re.findall(r"(?m)^        function \w+\(tc\)", b)) for b in blocks)
@@ -134,7 +135,109 @@ def judge_s1(summary, version, expected_tests):
                 missing_toolboxes=missing, optional=optional)
 
 
-JUDGES = {"S1": judge_s1}
+DATA_NAME = "bed-bpp_v1.json"
+DATA_BYTES = 78279099
+DATA_SHA256 = "6ecc91d92b9ce88de113ac66c45a450ac3eec303018f14cd73e4bd0eaf8eb3cc"
+IDS_SHA256 = "4c8da4547189266fe0af28756c579862f81576c0141efac68a79cdd21feac961"
+REQUIRED_COUNTS = dict(orderCount=10003, boxCount=428718, articleCount=2621,
+                       dimensionCount=974, minBoxCount=14, maxBoxCount=123,
+                       rollcontainerCount=5471, euroPalletCount=4532,
+                       eligibleCount=4437, uniqueCount=2467)
+
+
+class InputError(ValueError):
+    """A data check failed. Keep paths and input values out of the run record."""
+
+
+def file_digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def preflight(source):
+    if not source.is_file() or source.resolve() != source:
+        raise InputError("Missing or redirected S2 input.")
+    if source.stat().st_size != DATA_BYTES:
+        raise InputError("S2 input size mismatch.")
+    raw = source.read_bytes()
+    if sha(raw) != DATA_SHA256:
+        raise InputError("S2 input SHA-256 mismatch.")
+    expected = reference_orders.s2_answers(json.loads(raw))
+    data = expected["data"]
+    for key, target in REQUIRED_COUNTS.items():
+        if not _number_equals(data.get(key), target):
+            raise InputError(f"Python reference mismatch: {key}.")
+    if reference_orders.ids_digest(data["uniqueIds"]) != IDS_SHA256:
+        raise InputError("Python reference mismatch: uniqueIds SHA-256.")
+    return expected
+
+
+def stage_data(source, case):
+    destination = case / "p1_data" / DATA_NAME
+    destination.parent.mkdir()
+    try:
+        destination.hardlink_to(source)
+        method = "hardlink"
+    except OSError:
+        with source.open("rb") as original, destination.open("xb") as copy:
+            shutil.copyfileobj(original, copy)
+        method = "copy"
+    if file_digest(destination) != DATA_SHA256:
+        raise InputError("Staged input SHA-256 mismatch.")
+    return method
+
+
+def equal_value(actual, expected):
+    if isinstance(expected, list):
+        return (isinstance(actual, list) and len(actual) == len(expected)
+                and all(equal_value(a, b) for a, b in zip(actual, expected)))
+    if type(expected) in (int, float):
+        return _number_equals(actual, expected)
+    return type(actual) is type(expected) and actual == expected
+
+
+def bounded(value, limit):
+    return type(value) in (int, float) and 0 <= value <= limit
+
+
+def judge_s2(summary, version, expected):
+    """Compare fresh MATLAB aggregates and ordered vectors with the independent oracle."""
+    summary = _object(summary)
+    complete = (version == RELEASE and summary.get("codeVersion") == version
+                and summary.get("stage") == "S2" and summary.get("status") == "COMPLETE")
+    reasons = []
+    if not complete:
+        reasons.append("Expected a complete S2 summary for this release.")
+    if not _number_equals(summary.get("reused"), 0):
+        reasons.append("Expected zero reused S2 checks.")
+    rows = summary.get("probes")
+    rows = rows if isinstance(rows, list) else []
+    if len(rows) != 2:
+        reasons.append("Expected exactly two S2 checks.")
+    for name in ("data", "recall"):
+        matches = [row for row in rows if _object(row).get("name") == name]
+        if len(matches) != 1 or matches[0].get("status") != "passed":
+            reasons.append(f"{name}: missing, duplicated or failed.")
+            continue
+        details = _object(matches[0].get("details"))
+        target = _object(_object(expected).get(name))
+        if not target or set(details) != set(target) | {"readSeconds"}:
+            reasons.append(f"{name}: unexpected or missing detail fields.")
+            continue
+        if not bounded(details["readSeconds"], 600):
+            reasons.append(f"{name}: invalid read duration or exceeded ten minutes.")
+        for key, value in target.items():
+            if key == "maxMeanError":
+                valid = bounded(details[key], 1e-12)
+            else:
+                valid = equal_value(details[key], value)
+            if not valid:
+                reasons.append(f"{name}.{key}: reference mismatch.")
+    return dict(s2_complete=complete, local_dev_check=not reasons, reasons=reasons,
+                previousStagesComplete=summary.get("previousStagesComplete"))
+
+
+JUDGES = {"S1": judge_s1, "S2": judge_s2}
 
 
 def judge(summary, version, expected_tests, stage="S1"):
@@ -244,6 +347,8 @@ def main(argv=None):
     problems = []
     timed_out = False
     compute_version = None
+    reference = placement = original_after = None
+    source = ROOT / "data" / "raw" / DATA_NAME
     timer = time.perf_counter()
     with log.open("xb") as output:
         try:
@@ -251,25 +356,41 @@ def main(argv=None):
             verify(binary)
             code_hash = sha(binary)
             compute_version = stage_versions()[args.stage]
-            count = expected_tests()
             code = ready(case, binary)
+            if args.stage == "S2":
+                reference = preflight(source)
+                placement = stage_data(source, case)
+            else:
+                count = expected_tests()
             env = os.environ.copy()
             env.update(TEMP=str(case / "tmp"), TMP=str(case / "tmp"),
                        MATLAB_PREFDIR=str(case / "prefs"))
             env.pop("MATLABPATH", None)
             cmd = [str(exe), "-wait", "-sd", str(code), "-batch", f"START_HERE('{args.stage}')"]
             rc, timed_out = run_batch(cmd, code, env, output, args.timeout_seconds)
+        except InputError as exc:
+            problems.append(str(exc))
+            output.write((problems[-1] + "\n").encode("utf-8"))
         except Exception as exc:
             system_code = getattr(exc, "winerror", None)
             problems.append(f"Preparation or MATLAB launch failed ({type(exc).__name__}, "
                             f"Windows error {system_code}).")
             output.write((problems[-1] + "\n").encode("utf-8"))
+        finally:
+            if args.stage == "S2" and reference is not None:
+                try:
+                    original_after = file_digest(source)
+                except OSError:
+                    original_after = None
     if not problems:
         archive, summary, problems = collect_result(case / "p1", args.stage, compute_version)
+    if reference is not None and original_after != DATA_SHA256:
+        problems.append("Original S2 input changed or could not be verified after the run.")
 
-    verdict = judge(summary, RELEASE, count, args.stage)
+    verdict = judge(summary, RELEASE, reference if args.stage == "S2" else count, args.stage)
     if timed_out:
         problems.append(f"Batch timed out after {args.timeout_seconds} seconds.")
+    if problems:
         verdict["local_dev_check"] = False
     verdict["reasons"] = problems + verdict["reasons"]
     fields = _object(summary)
@@ -281,6 +402,10 @@ def main(argv=None):
                  codeVersion=RELEASE, codeZipSha256=code_hash, expected_tests=count,
                  evidence="local development check", official=False,
                  result_zip=archive.name if archive else None, **verdict)
+    if args.stage == "S2":
+        proof.update(inputPlacement=placement,
+                     inputSha256Before=DATA_SHA256 if reference is not None else None,
+                     inputSha256After=original_after)
     print(json.dumps(proof, ensure_ascii=False, indent=2))
     try:
         record.write_text(json.dumps(proof, indent=2) + "\n", encoding="utf-8")
