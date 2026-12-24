@@ -57,3 +57,10 @@ The checker now rejects unsupported source locations, direct concatenation of un
 | 2026-12-24 20:59 | OpenAI Codex (GPT-6) | Independent reference and mutation checks | Exercise synthetic orders only. | Use test groups of 2, 3 and 4 with the production defaults unchanged. Hash sorted IDs as ASCII joined by LF without a trailing LF. | Reference bytes matched. All 22 wrong rules changed the answer. Six forbidden generator names were rejected individually. The counts-only CLI was checked on synthetic input. No real data was read. | 795c5ea |
 
 Implementation note: the first file creation helper expected a specific child exit code for an absent file. PowerShell returned a different nonzero status. No source file was written by that attempt. New files were added directly and the final manifest was checked against the allowlist.
+
+### v08 execution follow-up and v09 implementation
+
+| Date and time | Tool | Purpose | Request summary | Decision | Verification | Related commit |
+|---|---|---|---|---|---|---|
+| 2026-12-25 00:14 and 00:16 | OpenAI Codex and local MATLAB R2025a (25.1.0.2943329) | v08 local unit tests | Run the standalone data suite, then the original two suites. | Use the same v08 sources in both batches. | At 00:14 all 18 dataTest methods passed. At 00:16 all 93 contractsTest and recoveryTest methods passed. All 111 passed with no failures or incomplete tests. | 3eea7e8 |
+| 2026-12-25 01:42 | OpenAI Codex (GPT-6) | P1 T2 v09 | Implement synthetic recall probabilities, single-order records, S2 and independent checks. | Use only tuning and gate1 for order materialization. Keep final IDs separate. Integrate the three suites in S1. | The collector preservation check uses the next function declaration as its boundary so an inner end cannot truncate the comparison. Report execution evidence separately. | 0a45e46 |
