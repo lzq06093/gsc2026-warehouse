@@ -18,6 +18,7 @@ from unittest.mock import patch
 import zipfile
 
 import package_t1
+import reference_orders
 import run_local
 import windows_job
 from package_t1 import (ROOT, FILES, RELEASE, ZIP_TIME, build_bytes,
@@ -281,7 +282,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v07.md", FILES)
+        self.assertIn("docs/review_v08.md", FILES)
+        self.assertNotIn("docs/review_v07.md", FILES)
         self.assertIn("docs/computation_versions.md", FILES)
         self.assertNotIn("docs/review_v06.md", FILES)
         self.assertNotIn("docs/review_v05.md", FILES)
@@ -356,12 +358,13 @@ class LocalReview(unittest.TestCase):
             self.assertFalse(stack, (path, stack))
 
     def test_t1_boundary(self):
+        self.assertEqual(package_t1.sampling_errors(), [])
         for member in FILES:
             if member.endswith(".m"):
                 code = read(member)
                 self.assertNotRegex(code, r"(?i)OnlineOnly|WindowsOnly")
                 self.assertNotRegex(code, r"\b(?:parfor|parpool|mex|codegen|system|webwrite|"
-                                    r"webread|new_system|sim|rng|loadBedBpp|splitOrders)\b")
+                                    r"webread|new_system|sim|rng)\b")
                 self.assertNotIn("bed-bpp_v1", code)
                 self.assertNotRegex(code, r"[A-Z]:[\\/]")
                 if not member.endswith("probeS1.m"):
@@ -372,8 +375,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v07")
-            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 24, 17, 0, 0))
+            self.assertEqual(RELEASE, "v08")
+            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 24, 18, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v07"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v06"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v05"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v01"])
@@ -462,6 +466,102 @@ def dependency_fixture():
             fixture.refresh()
             package_t1.stage_versions()  # Every scenario starts from a valid project.
             yield fixture
+
+
+class OrderChecks(unittest.TestCase):
+    def test_frozen_s1_suites_and_standalone_data_tests(self):
+        suites = {
+            "tests/contractsTest.m": "78ab02a0071698ee8563afa5b484724dee816c42063d46f65f17b381b867fe9f",
+            "tests/recoveryTest.m": "c3ae9767b04b8262f9a63d9a4ddabcb787338893d70c0cf18646b99af209156f",
+        }
+        for name, digest in suites.items():
+            self.assertEqual(hashlib.sha256(read_member(name)).hexdigest(), digest, name)
+        self.assertEqual(run_local.expected_tests(), 93)
+        self.assertNotIn("dataTest", read("src/+rap/probeS1.m"))
+        name = "tests/dataTest.m"
+        methods = check_methods(read(name), name)
+        self.assertEqual(len(methods), len(set(methods)))
+        required = """allCompactColumnsMatchReference missingInput wrongByteCount
+            missingBoxField invalidNumbers invalidText missingSequenceNumber
+            keyAndSequenceDisagree invalidOrderIdAndKeyAliases singleOrderAndBox
+            shuffleReferenceVectors invalidShuffleInputs defaultSettingsAndShortfall
+            survivorsMatchReference groupsMatchReference groupsDisjointRanksConsecutive
+            deterministicGroups noBoxPayload""".split()
+        self.assertTrue(set(required).issubset(methods))
+        self.assertEqual(package_t1.load_manifest()["framework"]["version"], "fb74aeca1d133477c")
+        for file in ("loadBedBpp", "sampling", "seededOrder", "splitOrders"):
+            self.assertIn(f"src/+rap/{file}.m", FILES)
+        self.assertIn("tools/reference_orders.py", FILES)
+        self.assertIn(name, FILES)
+
+    def test_reference_bytes_and_fixture_scope(self):
+        for file in ("orders_small.json", "split_cases.json", "orders_expected.json"):
+            path = f"tests/fixtures/{file}"
+            self.assertIn(path, FILES)
+            self.assertLessEqual(len(read_member(path)), 128 * 1024)
+        for file in ("orders_small.json", "split_cases.json"):
+            doc = json.loads(read_member(f"tests/fixtures/{file}"))
+            for order_id, row in doc.items():
+                self.assertRegex(order_id, r"^9[0-9]{7}$")
+                self.assertTrue(all(b["article"].startswith("sample-")
+                                    for b in row["item_sequence"].values()))
+        small = json.loads(read_member("tests/fixtures/orders_small.json"))
+        self.assertIn(len(small), range(3, 6))
+        self.assertNotEqual(list(small), sorted(small))
+        self.assertLess(len({r["properties"]["id"] for r in small.values()}), len(small))
+        self.assertTrue(any([b["sequence"] for b in r["item_sequence"].values()]
+                            != list(range(1, len(r["item_sequence"]) + 1)) for r in small.values()))
+        self.assertEqual(reference_orders.expected_bytes(),
+                         read_member("tests/fixtures/orders_expected.json"))
+        self.assertEqual(reference_orders.seeded_order(10, 20261230), [1,6,4,8,2,10,5,3,9,7])
+        self.assertEqual(reference_orders.seeded_order(10, 1), [4,2,5,6,8,9,3,7,10,1])
+        answer = json.loads(read_member("tests/fixtures/orders_expected.json"))
+        groups = [answer["split"][k] for k in ("tuning", "gate1", "final")]
+        ids = [v for g in groups for v in g["orderId"]]
+        ranks = [v for g in groups for v in g["shuffledIndex"]]
+        self.assertEqual([len(g["orderId"]) for g in groups], answer["groupSizes"])
+        self.assertEqual(len(set(ids)), len(ids))
+        self.assertEqual(ranks, list(range(1, len(ids)+1)))
+        self.assertLessEqual(set(ids), set(answer["split"]["uniqueIds"]))
+
+    def test_wrong_rules_change_the_answer(self):
+        good = read_member("tests/fixtures/orders_expected.json")
+        defaults = reference_orders.Rules()
+        cases = {
+            "use_property_id": [True], "file_order": [True], "any_target": [True],
+            "minimum": [9, 11], "maximum": [89, 91], "height": [1499, 1501],
+            "weight": [999, 1001], "long_side": [1199, 1201], "short_side": [799, 801],
+            "rotation": [False], "deduplicate": [False], "normalize": [False],
+            "sort_boxes": [False], "include_height": [False], "whole_mm": [True],
+            "keep_largest": [True],
+        }
+        for key, values in cases.items():
+            for value in values:
+                with self.subTest(rule=key, wrong=value):
+                    self.assertNotEqual(getattr(defaults, key), value)
+                    bad = reference_orders.Rules(**{key: value})
+                    self.assertNotEqual(good, reference_orders.expected_bytes(bad))
+
+    def test_reject_each_random_function(self):
+        for name in ("rand", "randn", "randi", "randperm", "rng", "RandStream"):
+            with self.subTest(token=name), dependency_fixture() as fixture:
+                member = "src/+rap/shared.m"
+                fixture.write(member, f"function shared()\n{name}(1);\nend\n")
+                fixture.refresh()
+                with self.assertRaisesRegex(ValueError, rf"forbidden random function {name}\b"):
+                    package_t1.stage_versions()
+
+    def test_data_references_stay_local(self):
+        for name, other in (("loadBedBpp", "splitOrders"), ("splitOrders", "loadBedBpp")):
+            for file in ("START_HERE.m", "src/+rap/shared.m", "tests/otherTest.m",
+                         f"src/+rap/{other}.m"):
+                with self.subTest(name=name, file=file), dependency_fixture() as fixture:
+                    if file not in fixture.files:
+                        fixture.add_file(file, "")
+                    fixture.write(file, f"rap.{name}();\n")
+                    fixture.refresh()
+                    with self.assertRaisesRegex(ValueError, f"forbidden reference to {name}"):
+                        package_t1.stage_versions()
 
 
 class DependencyChecks(unittest.TestCase):

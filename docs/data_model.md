@@ -85,7 +85,7 @@ The following items are pending approval and have not been implemented.
 
 Each box must pass `rap.validateBox`. Its errors are prefixed with its linear position, for example `boxes(2).lengthMm: expected positive finite double`. Each box's `orderId` must match the order. Box IDs must be unique; `string(missing)` is an error because uniqueness cannot be checked. Duplicate reports identify the first occurrence, starting with the second occurrence. IDs are compared exactly without trimming or coercion.
 
-If the order's own ID is invalid, report that error without cascading per-box mismatch errors. Absent, blank or incorrectly typed box IDs and order IDs are reported by `validateBox` without duplicate diagnostics. A missing-string box order ID is a mismatch. Extra fields are accepted. No rule requires box and order destinations to match. Data reading, grouping, recall generation and S2 remain outside this release.
+If the order's own ID is invalid, report that error without cascading per-box mismatch errors. Absent, blank or incorrectly typed box IDs and order IDs are reported by `validateBox` without duplicate diagnostics. A missing-string box order ID is a mismatch. Extra fields are accepted. No rule requires box and order destinations to match. The standalone reader and grouping functions use a separate compact representation. Recall generation and S2 remain outside this release.
 
 ## Mandatory handling of unknown logicals, approved on 2026-12-24
 
@@ -98,3 +98,28 @@ The order of `boxStates`, `palletStates`, `recallStates` and `eventTypes` is fro
 ## Rerun rules
 
 See [computation versions and recovery](computation_versions.md#when-a-rerun-is-required). The session_log.csv columns remain unchanged.
+
+## Compact BED-BPP input
+
+`rap.loadBedBpp(file, expectedBytes)` reads UTF-8 JSON. A missing input or a size mismatch raises `rap:DataFile`. Missing required fields, invalid measurements and inconsistent sequences raise `rap:DataFormat`. Diagnostics identify the order and box key when available. The optional size argument is a byte count. The loader neither prints data nor writes output.
+
+The top-level eight-digit key is the order ID. It stays text, including leading zeros. Identifiers inside properties are never used for order identity. The destination comes from `properties.target`. Each `item_sequence` key must match its positive integer sequence in 1 through the order's box count. Article and target must be nonblank text. Each dimension and weight must be a positive finite real number.
+
+| Field | Shape | Meaning |
+|---|---|---|
+| orderId, destination | N by 1 string | N orders, ascending by ID |
+| boxCount, firstBox | N by 1 double | Number of boxes and one-based starting row |
+| articles | K by 1 string | K distinct article names, sorted |
+| articleIndex | M by 1 double | One-based article index for each of M boxes |
+| dimensionsMm | M by 3 double | Length, width, height in millimetres, retaining original orientation |
+| weightKg | M by 1 double | Box mass in kilograms |
+
+The loader sizes the columns before filling them. The row for a box is `firstBox(i) + sequence - 1`. The compact output has no per-box structures.
+
+## Order selection
+
+`counts.destination` counts exact destination matches. `counts.eligible` also requires 10 through 90 boxes and a valid individual fit for every box. Horizontal rotation is allowed. The longer side, shorter side, height and weight limits come from `rap.config()` and are inclusive. No additional tolerance is applied.
+
+Within each box count, compare each order's sorted multiset of (longer side, shorter side, height) triples at full numeric precision. Retain the lowest ID per multiset. A weight or article change cannot distinguish otherwise identical eligible orders. `counts.unique` is the length of the ascending column `uniqueIds`.
+
+The permutation uses seed 20261230 with 1,000 discarded outputs. Allocate shuffled ranks 1 through 50 to `tuning`, 51 through 250 to `gate1` and 251 through 750 to `final` by default. Each group has only `orderId` and `shuffledIndex` columns. Indices are one-based positions after shuffling. A shortfall raises `rap:TooFewOrders` with the required and available counts. No final group contents are returned or summarized.

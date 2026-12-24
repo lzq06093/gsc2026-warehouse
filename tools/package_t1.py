@@ -9,13 +9,13 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v07"
+RELEASE = "v08"
 NAME = f"p1_code_{RELEASE}.zip"
 # ZIP clocks have two-second resolution. Fixed JST wall times keep rebuilds identical.
 ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v03": (2026, 12, 24, 2, 27, 0), "v04": (2026, 12, 24, 4, 0, 0),
             "v05": (2026, 12, 24, 12, 34, 0), "v06": (2026, 12, 24, 14, 0, 0),
-            "v07": (2026, 12, 24, 17, 0, 0)}
+            "v07": (2026, 12, 24, 17, 0, 0), "v08": (2026, 12, 24, 18, 0, 0)}
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -41,14 +41,23 @@ FILES = (
     "src/+rap/validateBox.m",
     "src/+rap/validateEvent.m",
     "src/+rap/validateOrder.m",
+    "src/+rap/loadBedBpp.m",
+    "src/+rap/sampling.m",
+    "src/+rap/seededOrder.m",
+    "src/+rap/splitOrders.m",
     "tests/contractsTest.m",
     "tests/recoveryTest.m",
+    "tests/dataTest.m",
+    "tests/fixtures/orders_small.json",
+    "tests/fixtures/split_cases.json",
+    "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v07.md",
+    "docs/review_v08.md",
     "docs/computation_versions.md",
     "docs/genai/log.md",
     "tools/transitions.py",
+    "tools/reference_orders.py",
     "tools/verify_t1.py",
     "tools/package_t1.py",
     "tools/run_local.py",
@@ -95,6 +104,23 @@ def source_layout_errors():
     invalid.update(p for p in FILES if p.lower().endswith(".m") and not re.fullmatch(
         rf"START_HERE\.m|{allowed_source}|tests/[A-Za-z]\w*\.m", p, re.ASCII))
     return [f"C1: file location not allowed: {p}" for p in sorted(invalid)]
+
+
+def sampling_errors():
+    """Keep calls to the new data functions out of all registered stages."""
+    errors = []
+    for member in FILES:
+        if not member.endswith(".m") or not (ROOT / member).is_file():
+            continue
+        text = read_member(member).decode("utf-8")
+        if member.startswith("src/"):
+            for hit in re.finditer(r"\b(?:rand|randn|randi|randperm|rng|RandStream)\b", text, re.I):
+                errors.append(f"{member}: forbidden random function {hit[0]}")
+        for name in ("loadBedBpp", "splitOrders"):
+            if member not in (f"src/+rap/{name}.m", "tests/dataTest.m"):
+                if re.search(rf"\b{name}\b", text, re.I):
+                    errors.append(f"{member}: forbidden reference to {name}")
+    return errors
 
 
 def mask_matlab(source):
@@ -319,6 +345,7 @@ def stage_versions():
     manifest = load_manifest()
     errors = [f"Source missing from release allowlist: {p}" for p in missing_source_files()]
     errors.extend(source_layout_errors())
+    errors.extend(sampling_errors())
     errors.extend(flag_concatenation_errors())
     errors.extend(documentation_errors())
     if manifest["framework"]["files"] != list(FRAMEWORK_FILES):

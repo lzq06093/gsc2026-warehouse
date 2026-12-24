@@ -17,21 +17,25 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c5f25e9cb1c9a6b14",
-      "sha256": "5f25e9cb1c9a6b14e206ff915327163d7409415d5079e563af8ccffadffb1954",
+      "computeVersion": "ccc240c158212a3db",
+      "sha256": "cc240c158212a3db5be750f5396e7bb14e44badadd7e76b2462dfb3f7dffd720",
       "files": [
         "START_HERE.m",
         "src/+rap/StageStore.m",
         "src/+rap/config.m",
         "src/+rap/defaultStage.m",
         "src/+rap/dispatchStage.m",
+        "src/+rap/loadBedBpp.m",
         "src/+rap/nextStates.m",
         "src/+rap/parseMemory.m",
         "src/+rap/probeS1.m",
         "src/+rap/readMemory.m",
         "src/+rap/readTextFile.m",
         "src/+rap/runStage.m",
+        "src/+rap/sampling.m",
+        "src/+rap/seededOrder.m",
         "src/+rap/solverResult.m",
+        "src/+rap/splitOrders.m",
         "src/+rap/stageBudget.m",
         "src/+rap/stageFailure.m",
         "src/+rap/stageS1.m",
@@ -41,6 +45,10 @@
         "src/+rap/validateEvent.m",
         "src/+rap/validateOrder.m",
         "tests/contractsTest.m",
+        "tests/dataTest.m",
+        "tests/fixtures/orders_expected.json",
+        "tests/fixtures/orders_small.json",
+        "tests/fixtures/split_cases.json",
         "tests/fixtures/transitions.json",
         "tests/recoveryTest.m"
       ]

@@ -1,0 +1,30 @@
+{
+  "90000009": {
+    "properties": {"id":"shared","order_nr":"also-shared","type":"sample","target":"euro-pallet"},
+    "item_sequence": {
+      "2": {"article":"sample-a","id":"b2","product_group":"g","length/mm":201.5,"width/mm":301,"height/mm":401,"weight/kg":2.5,"sequence":2},
+      "1": {"article":"sample-z","id":"b1","product_group":"g","length/mm":200,"width/mm":600,"height/mm":50,"weight/kg":0.25,"sequence":1}
+    }
+  },
+  "90000001": {
+    "properties": {"id":"shared","order_nr":"also-shared","type":"sample","target":"euro-pallet"},
+    "item_sequence": {
+      "3": {"article":"sample-k","id":"b3","product_group":"g","length/mm":420,"width/mm":410,"height/mm":400,"weight/kg":12,"sequence":3},
+      "2": {"article":"sample-a","id":"b2","product_group":"g","length/mm":300,"width/mm":700,"height/mm":110,"weight/kg":8,"sequence":2},
+      "1": {"article":"sample-k","id":"b1","product_group":"g","length/mm":600,"width/mm":400,"height/mm":90,"weight/kg":9.75,"sequence":1}
+    }
+  },
+  "90000005": {
+    "properties": {"id":"shared","order_nr":"also-shared","type":"sample","target":"other-pallet"},
+    "item_sequence": {
+      "1": {"article":"sample-a","id":"b1","product_group":"g","length/mm":70,"width/mm":80,"height/mm":90,"weight/kg":19,"sequence":1}
+    }
+  },
+  "90000003": {
+    "properties": {"id":"shared","order_nr":"also-shared","type":"sample","target":"euro-pallet"},
+    "item_sequence": {
+      "1": {"article":"sample-b","id":"b1","product_group":"g","length/mm":900,"width/mm":500,"height/mm":100,"weight/kg":20,"sequence":1},
+      "2": {"article":"sample-b","id":"b2","product_group":"g","length/mm":900,"width/mm":400,"height/mm":200,"weight/kg":10,"sequence":2}
+    }
+  }
+}
