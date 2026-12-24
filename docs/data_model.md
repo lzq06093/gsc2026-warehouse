@@ -2,7 +2,7 @@
 
 ## Stage evidence
 
-The record schema stays at v1. S1 checks the environment and test suites. S2 reads orders from a separately supplied source.
+The record schema stays at v1. S1 checks the environment and runs the contracts, recovery, data and packing suites. S2 reads orders from a separately supplied source.
 
 | Location | Contents |
 |---|---|
@@ -142,3 +142,15 @@ Each probe records `readSeconds` for its independent load. Neither checkpoint st
 | recall | `highRiskCounts` and `highRiskSequenceSums`, each a 250-by-1 vector indexed by shuffled rank |
 
 For each of the first 250 orders, validate the entire record, check its mean against 0.03 and compare a second generation with `isequaln`. The final group is restricted to its ID list. The external JSON is excluded from the code digest and from both archives. The local launcher checks its SHA-256 before and after a run.
+
+## Numeric packing geometry
+
+The v10 functions share a temporary geometric representation. The pending placement, pallet and event definitions above remain open. These calls leave the order and box records unchanged.
+
+- `placed` contains m rows of `[x y z dx dy h]` in mm. The first three coordinates give the bottom corner nearest the pallet origin. The last three give the horizontal spans after rotation and the height. Start with `zeros(0,6)`.
+- All numeric inputs are finite real doubles. Dimensions and the incoming weight must be positive. The existing load must be nonnegative. Invalid inputs raise `rap:PlacementInput`. The caller supplies a consistent existing stack. Neither function checks for conflicts between previously placed boxes.
+- `rap.candidates(placed,sizeMm,rotationsDeg,loadKg,weightKg)` takes a row of original length, width and height, a nonempty row of distinct allowed horizontal angles, and two scalar masses in kg. It returns K rows of `[x y z dx dy h rotationDeg]` ordered by ascending top height, z, x+y, x and angle. The empty result is `zeros(0,7)`. A square with both angles allowed uses zero degrees.
+- `[polygon,ratio,ok] = rap.supportPolygon(placed,polygons,box)` takes a matching m-by-1 cell column of inherited support polygons and one 1-by-6 proposed box. Keep each polygon paired with its row when reordering. Start with `cell(0,1)`.
+- Each polygon is a k-by-2 matrix of x,y coordinates in the same frame. Vertices run counterclockwise from the lexicographically smallest pair, with no closing duplicate or collinear intermediate point. A degenerate hull gives `zeros(0,2)` and a false verdict. The ratio is a scalar fraction of actual contact area. Preserve the polygon and ratio even when the center fails.
+
+The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [geometry review](review_v10.md) for construction details.

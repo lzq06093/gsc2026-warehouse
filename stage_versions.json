@@ -17,12 +17,13 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c7208da8d78868091",
-      "sha256": "7208da8d7886809117cabdb949499046493b0791da77c8678c1d46ea29383ede",
+      "computeVersion": "c1f8143d99d7eb7e1",
+      "sha256": "1f8143d99d7eb7e16a5f2e475178887769528b5c46f18222fa3ed1bf520939c6",
       "files": [
         "START_HERE.m",
         "src/+rap/StageStore.m",
         "src/+rap/assignRecall.m",
+        "src/+rap/candidates.m",
         "src/+rap/config.m",
         "src/+rap/defaultStage.m",
         "src/+rap/dispatchStage.m",
@@ -45,6 +46,7 @@
         "src/+rap/stageS2.m",
         "src/+rap/stageSummary.m",
         "src/+rap/stageTestReport.m",
+        "src/+rap/supportPolygon.m",
         "src/+rap/validateBox.m",
         "src/+rap/validateEvent.m",
         "src/+rap/validateOrder.m",
@@ -52,8 +54,10 @@
         "tests/dataTest.m",
         "tests/fixtures/orders_expected.json",
         "tests/fixtures/orders_small.json",
+        "tests/fixtures/packing_expected.json",
         "tests/fixtures/split_cases.json",
         "tests/fixtures/transitions.json",
+        "tests/packingTest.m",
         "tests/recoveryTest.m"
       ]
     },

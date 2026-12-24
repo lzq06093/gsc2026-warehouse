@@ -19,6 +19,7 @@ import zipfile
 
 import package_t1
 import reference_orders
+import reference_packing as packing
 import run_local
 import windows_job
 from package_t1 import (ROOT, FILES, RELEASE, ZIP_TIME, build_bytes,
@@ -226,12 +227,14 @@ class LocalReview(unittest.TestCase):
                       "[transcript, results] = evalc('run(suite)');"):
             self.assertIn(token, checks)
         self.assertNotIn("probeArray", checks)
-        for name in ("contractsTest", "recoveryTest", "dataTest"):
+        for name in ("contractsTest", "recoveryTest", "dataTest", "packingTest"):
             self.assertIn(f"'{name}.m'", checks)
+            self.assertIn(f"reshape({name.removesuffix('Test')},1,[])", checks)
 
     def test_test_inventory(self):
         counts = []
-        for filename in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m"):
+        for filename in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
+                         "tests/packingTest.m"):
             code = read(filename)
             names = check_methods(code, filename)
             self.assertTrue(names)
@@ -250,6 +253,9 @@ class LocalReview(unittest.TestCase):
         self.assertTrue(set(order_names).issubset(check_methods(
             read("tests/contractsTest.m"), "tests/contractsTest.m")))
         self.assertGreaterEqual(counts[1], 50)
+        # Preserve the historical inventories independently of the current total.
+        self.assertEqual(sum(counts[:2]), 93)
+        self.assertEqual(sum(counts[:3]), 121)
         self.assertEqual(sum(counts), run_local.expected_tests())
 
     def test_empty_or_commented_assertions_rejected(self):
@@ -282,7 +288,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v09.md", FILES)
+        self.assertIn("docs/review_v10.md", FILES)
+        self.assertNotIn("docs/review_v09.md", FILES)
         self.assertNotIn("docs/review_v08.md", FILES)
         self.assertNotIn("docs/review_v07.md", FILES)
         self.assertIn("docs/computation_versions.md", FILES)
@@ -377,8 +384,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v09")
-            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 25, 12, 0, 0))
+            self.assertEqual(RELEASE, "v10")
+            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 26, 12, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v09"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v08"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v07"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v06"])
@@ -471,9 +479,101 @@ def dependency_fixture():
             yield fixture
 
 
+class PackingChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.cases = packing.support_cases()
+        cls.grids = [(args, packing.candidates(*args)) for args in packing.candidate_inputs()]
+
+    def test_geometry_archive_and_frozen_versions(self):
+        spec = package_t1.load_manifest()
+        self.assertEqual(list(spec["stages"]), ["S1", "S2"])
+        self.assertEqual(spec["framework"]["version"], "fb74aeca1d133477c")
+        self.assertEqual(spec["stages"]["S2"]["computeVersion"], "c9c8fe0401de9e053")
+        for member in ("src/+rap/candidates.m", "src/+rap/supportPolygon.m",
+                       "tests/packingTest.m", "tests/fixtures/packing_expected.json"):
+            self.assertIn(member, FILES)
+            self.assertIn(member, spec["stages"]["S1"]["files"])
+            self.assertNotIn(member, spec["stages"]["S2"]["files"])
+        self.assertIn("tools/reference_packing.py", FILES)
+        fixture = read_member("tests/fixtures/packing_expected.json")
+        self.assertLessEqual(len(fixture), 128*1024)
+        self.assertEqual(fixture, packing.expected_bytes())
+        methods = check_methods(read("tests/packingTest.m"), "tests/packingTest.m")
+        required = """inheritedOverhang diagonalSupport candidateCountsAndLeadingRows heightLimit
+            noPlacedBoxes squareAngleAndDeferredStability supportAndContactThresholds
+            centerClearanceAndDegenerateHull canonicalVertices exactSupportFixtures
+            exactCandidateFixtures invalidSupportRows invalidPolygonInputs
+            invalidCandidateGeometry invalidRotationsAndWeights candidateTimingNinety""".split()
+        self.assertTrue(set(required).issubset(methods))
+        self.assertIn("V10_CANDIDATES_90", read("tests/packingTest.m"))
+        self.assertNotIn("rap.supportPolygon", read("src/+rap/candidates.m"))
+        for member in ("src/+rap/candidates.m", "src/+rap/supportPolygon.m"):
+            self.assertIn("rap.config()", read(member))
+            self.assertIn("rap:PlacementInput", read(member))
+
+    def test_support_coverage_and_output_format(self):
+        self.assertGreaterEqual(len(self.cases), 60)
+        counts = packing.coverage(self.cases)
+        for category in ("pass", "area", "center", "both"):
+            self.assertGreaterEqual(counts[category], 5)
+        self.assertGreaterEqual(counts["diagonal"], 10)
+        for index, (placed, box, poly, ratio, ok, stable) in enumerate(self.cases):
+            with self.subTest(case=index):
+                self.assertGreaterEqual(len({b[2] for b in (*placed, box)}), 3)
+                self.assertTrue(all(type(x) is int for b in (*placed, box) for x in b))
+                self.assertTrue(packing.clear_of_edges(box, poly))
+                self.assertIsInstance(ratio, packing.F)
+                self.assertEqual(ok, ratio >= packing.MINIMUM and stable)
+                if poly:
+                    self.assertGreaterEqual(len(poly), 3)
+                    self.assertEqual(poly[0], min(poly))
+                    self.assertTrue(all(packing.turn(poly[j-2], poly[j-1], poly[j]) > 0
+                                        for j in range(len(poly))))
+
+    def test_each_wrong_support_rule_changes_a_verdict(self):
+        mutations = (dict(top_only=True), dict(direct_only=True), dict(center=False),
+                     dict(ratio=False), dict(minimum=packing.F(79, 100)),
+                     dict(minimum=packing.F(81, 100)), dict(strict=True))
+        for mutation in mutations:
+            with self.subTest(mutation=mutation):
+                wrong = packing.SupportRules(**mutation)
+                self.assertTrue(any(
+                    packing.support(p, packing.prefix_polygons(p), box, wrong)[2] != ok
+                    for p, box, _, _, ok, _ in self.cases))
+
+    def test_candidate_coverage_and_examples(self):
+        self.assertGreaterEqual(len(self.grids), 20)
+        self.assertEqual({len(args[0]) for args, _ in self.grids}, set(range(13)))
+        self.assertTrue(any(not rows and args[3]+args[4] > packing.WEIGHT and
+                            packing.candidates(*args, packing.CandidateRules(weight=False))
+                            for args, rows in self.grids))
+        self.assertTrue(any(not rows and packing.candidates(
+            *args, packing.CandidateRules(height=packing.HEIGHT+1)) for args, rows in self.grids))
+        for args, rows in self.grids:
+            self.assertEqual(len(set(rows)), len(rows))
+            self.assertTrue(all(type(x) is int for row in (*args[0], args[1]) for x in row))
+        p = ((0, 0, 0, 600, 400, 200),)
+        counts = [len(packing.candidates(p, size, (0, 90), 10, 5))
+                  for size in ((600, 400, 200), (400, 400, 200), (300, 200, 150), (500, 300, 250))]
+        self.assertEqual(counts, [8, 8, 32, 22])
+
+    def test_each_wrong_candidate_rule_changes_the_list(self):
+        mutations = [{axis: i} for axis in ("omit_x", "omit_y") for i in range(6)]
+        mutations.extend((dict(lowest=True), dict(skip_quarter_turn=True), dict(height=1499),
+                          dict(height=1501), dict(weight=False), dict(x_first=True),
+                          dict(angle_key=False)))
+        for mutation in mutations:
+            with self.subTest(mutation=mutation):
+                wrong = packing.CandidateRules(**mutation)
+                self.assertTrue(any(packing.candidates(*args, wrong) != rows
+                                    for args, rows in self.grids))
+
+
 class OrderChecks(unittest.TestCase):
     def test_frozen_suites_and_data_test_integration(self):
         suites = {
+            "tests/dataTest.m": "b70f4eb94e1213feb52a534769d59f47c6b3f1cf873e3042d8a909fbaa4a5c91",
             "tests/contractsTest.m": "78ab02a0071698ee8563afa5b484724dee816c42063d46f65f17b381b867fe9f",
             "tests/recoveryTest.m": "c3ae9767b04b8262f9a63d9a4ddabcb787338893d70c0cf18646b99af209156f",
         }
@@ -495,7 +595,7 @@ class OrderChecks(unittest.TestCase):
         first = first.split(b"\n\n        function recallReferenceVectors(tc)", 1)[0]
         self.assertEqual(hashlib.sha256(first).hexdigest(),
                          "5b4c54814d94ab2dda63e427339b7e0466dd47388407517c26d3e9bdd1c9bd8b")
-        self.assertEqual(run_local.expected_tests(), 93 + len(methods))
+        self.assertIn(b"reshape(packing,1,[])", probe)
         required = """allCompactColumnsMatchReference missingInput wrongByteCount
             missingBoxField invalidNumbers invalidText missingSequenceNumber
             keyAndSequenceDisagree invalidOrderIdAndKeyAliases singleOrderAndBox

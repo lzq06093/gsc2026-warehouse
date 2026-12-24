@@ -9,20 +9,22 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v09"
+RELEASE = "v10"
 NAME = f"p1_code_{RELEASE}.zip"
 # ZIP clocks have two-second resolution. Fixed JST wall times keep rebuilds identical.
 ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v03": (2026, 12, 24, 2, 27, 0), "v04": (2026, 12, 24, 4, 0, 0),
             "v05": (2026, 12, 24, 12, 34, 0), "v06": (2026, 12, 24, 14, 0, 0),
             "v07": (2026, 12, 24, 17, 0, 0), "v08": (2026, 12, 24, 18, 0, 0),
-            "v09": (2026, 12, 25, 12, 0, 0)}
+            "v09": (2026, 12, 25, 12, 0, 0), "v10": (2026, 12, 26, 12, 0, 0)}
 FILES = (
     "START_HERE.m",
     "README.md",
     "stage_versions.json",
     "src/+rap/codeVersion.m",
     "src/+rap/config.m",
+    "src/+rap/candidates.m",
+    "src/+rap/supportPolygon.m",
     "src/+rap/stageRegistry.m",
     "src/+rap/stageS1.m",
     "src/+rap/stageS2.m",
@@ -53,16 +55,19 @@ FILES = (
     "tests/contractsTest.m",
     "tests/recoveryTest.m",
     "tests/dataTest.m",
+    "tests/packingTest.m",
+    "tests/fixtures/packing_expected.json",
     "tests/fixtures/orders_small.json",
     "tests/fixtures/split_cases.json",
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v09.md",
+    "docs/review_v10.md",
     "docs/computation_versions.md",
     "docs/genai/log.md",
     "tools/transitions.py",
     "tools/reference_orders.py",
+    "tools/reference_packing.py",
     "tools/verify_t1.py",
     "tools/package_t1.py",
     "tools/run_local.py",
