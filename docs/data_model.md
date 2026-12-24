@@ -2,7 +2,7 @@
 
 ## Stage evidence
 
-The record schema stays at v1. S1 checks the environment and runs the contracts, recovery, data, packing, ERC, methods, small-grid and comparison suites. S2 reads orders from a separately supplied source.
+The record schema stays at v1. S1 checks the environment and runs the contracts, recovery, data, packing, ERC, methods, small-grid, comparison and stage-run suites. S2 reads orders from a separately supplied source. S4 and S5 use the tuning prefix with synthetic recall probabilities.
 
 | Location | Contents |
 |---|---|
@@ -153,7 +153,7 @@ The v10 functions share a temporary geometric representation. The planner writes
 - `[polygon,ratio,ok] = rap.supportPolygon(placed,polygons,box)` takes a matching m-by-1 cell column of inherited support polygons and one 1-by-6 proposed box. Keep each polygon paired with its row when reordering. Start with `cell(0,1)`.
 - Each polygon is a k-by-2 matrix of x,y coordinates in the same frame. Vertices run counterclockwise from the lexicographically smallest pair, with no closing duplicate or collinear intermediate point. A degenerate hull gives `zeros(0,2)` and a false verdict. The ratio is a scalar fraction of actual contact area. Preserve the polygon and ratio even when the center fails.
 
-The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v15.md) for the independent audit.
+The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v16.md) for the independent audit.
 
 ## Placement and pallet records
 
@@ -188,7 +188,7 @@ Derive each rotated span from the angle and the original dimensions. There is no
 | `totalWeightKg` | Scalar double, the sum of box masses in loading order, excluding pallet tare. |
 | `topMm` | Scalar double, the maximum box top elevation above the deck in mm. |
 
-The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v15.md#diagnostic-order).
+The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v16.md#diagnostic-order).
 
 ## Expected restacking cost
 
@@ -382,3 +382,48 @@ The n-by-1 columns of `orders` in order are `orderId`, `simpleConfigId`, `simple
 `[low,high] = rap.bootstrapMean(d)` and `[low,high] = rap.tInterval(d)` take a finite real n-by-k numeric matrix with n at least two and k positive. Return two 1-by-k rows. Invalid differences raise `rap:DifferenceTable`.
 
 The paired bootstrap uses a local MRG32k3a stream with seed 20270108 and a 1000-word warm-up. Resample whole orders with replacement. The four columns share one index matrix. The optional third output exposes the generated words and indices for reproducibility checks. The reference t interval uses the sample standard deviation with denominator n-1. With `x = betaincinv(0.05,(n-1)/2,0.5)`, use `sqrt((n-1)*(1-x)/x)` times the sample standard deviation divided by the square root of n as the half-width. Constant columns have zero width.
+
+## Timing, tuning and frozen settings
+
+The v16 registry is S1, S2, S4, S5 in that order. S1 includes the full suite assigned to S3 in instruction 06. The existing B1 and M1R postponement rule `max(1, floor(theta*k+0.5))` for positive theta and positive high-risk count k still awaits user approval. Step one permits only synthetic tuning and an explicit timing run through `run_local.py --stage S4` on the external orders. Real tuning and freezing require separate authorization.
+
+### Order-level functions
+
+- `rap.tuningOrders(count)` returns a 1-by-count row for integer counts 1 through 50. Read the same size-checked input as S2, split with `rap.splitOrders` and use the requested prefix of `groups.tuning`. Construct each order with `rap.makeOrder`, its shuffled index and mean 0.03. Retain the compact input and requested orders in memory for the MATLAB session. Never serialize an order cache.
+- `row = rap.runSettings(order,configs)` preserves configuration order. Its scalar fields in order are `orderId`, `boxCount`, `highRiskCount` and `highRiskSequenceSum` (sum of one-based positions of flagged boxes). The next five fields are 1-by-m rows in order, `configId`, `pallets`, `erc`, `issueCounts` and `seconds`. Each setting is evaluated once.
+- `runs = rap.collectRuns(rows)` preserves order and assembles the [v15 run table](#tuning-and-paired-comparisons). It checks row consistency and calls `rap.gateSettings`. Duplicate orders, different settings, nonfinite measurements and nonzero issue counts raise `rap:RunTable`.
+
+### Stages and evidence
+
+`rap.stageS4()` and `rap.stageS5()` each specify a 600-second session and 120-second reserve. Their cumulative limits are 1,800 and 7,200 seconds respectively. The probes `rap.probeS4(name,folder,source)` and `rap.probeS5(name,folder,source)` default to `@rap.tuningOrders`. Tests supply synthetic orders instead. Any setting with issues fails its order. In S5 the issue diagnostic gives only the affected count.
+
+S4 names the first ten tuning orders `o01` through `o10`. The source timer includes initial reading, grouping and materialization as well as subsequent cache access. Sum `readSeconds` over the ten checks. For mean measured seconds t, `judge_s4` reports t, the maximum, estimated S5 seconds `1650*t + sum(readSeconds)` and estimated S5 plus S6 hours `5050*t/3600`. The decision is `proceed` if t is at most 3, `review_speed_once` if t exceeds 3 but is at most 6, and `stop` above 6. This is a report only.
+
+S5 checkpoints `o01` through `o50` hold the full rows for all 33 settings. Recovery in the same folder reuses compatible completed orders. The final `tune` probe reads all 50 named records from that folder. Each must have passed for S5 with the current computation version, MATLAB version and platform. Missing or incompatible records fail the probe. It passes the collected table to `rap.tuneSettings` and returns `simpleRule` and `choices` as defined above.
+
+For both stages the launcher applies S2 input checks before staging and verifies the input again afterwards. Independent Python checks require fresh results in order, exact field sets and configuration IDs, matching identities and risk summaries, positive measured times and zero issues. S5 requires positive integer pallet counts and finite nonnegative ERC. `judge_s5` recomputes the choices with `reference_compare.tune`, including the first tied group, every tie count, all group means and the simple rule. Mean tolerance is 1e-9.
+
+### Seven conventions specified by the v16 task brief
+
+The following seven decisions come from the **v16 task brief**. Instruction 06 leaves them open.
+
+1. Time only the call to `rap.runConfig`, including sequencing, packing, checks and ERC.
+2. Measure all 33 settings per order in S4 and average all 330 calls.
+3. Run one additional untimed B0 warm-up before measuring each S4 order.
+4. Exclude `pallets` and `erc` from S4 results and logs. S4 details keep the other seven row fields and append `readSeconds`.
+5. Flag possible continuation if the estimated S5 duration exceeds 400 seconds.
+6. Use exactly the ordered `config/frozen_p1.json` schema in the table below.
+7. Refuse to overwrite different settings, even with `--write`. Identical input yields identical bytes.
+
+| Fields in file order | Value or source |
+|---|---|
+| `schema` | `"frozen_p1/1"` |
+| `codeVersion`, `codeZipSha256`, `computeVersion`, `matlabVersion`, `platform` | Verified S5 run record |
+| `resultBundleSha256`, `dataSha256` | SHA-256 of the entire result bundle and original input |
+| `orderCount`, `orderIdsSha256` | 50 and the `reference_orders.ids_digest` of the ordered IDs, without the IDs themselves |
+| `meanRecallRate`, `recallLabel` | 0.03 and `"synthetic recall probabilities"` |
+| `palletLimit` | `"B0 pallets + 1"` |
+| `simpleRule` | `"B1"` or `"B2"` |
+| `methods` | B1, B2, M1, M1R in order. Each entry contains `method`, `configIds`, `meanErc` and `tiedCount` in order. |
+
+`tools/freeze_p1.py` verifies the bundle checksums and run record, requires a successful local development verdict and rechecks the S5 evidence against the independent input reference. Its default mode compares any existing file without writing.

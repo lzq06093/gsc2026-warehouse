@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v15"
+RELEASE = "v16"
 NAME = f"p1_code_{RELEASE}.zip"
 # ZIP clocks have two-second resolution. Fixed JST wall times keep rebuilds identical.
 ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
@@ -19,7 +19,7 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v09": (2026, 12, 25, 12, 0, 0), "v10": (2026, 12, 26, 12, 0, 0),
             "v11": (2026, 12, 27, 12, 0, 0), "v12": (2026, 12, 28, 12, 0, 0),
             "v13": (2026, 12, 29, 12, 0, 0), "v14": (2026, 12, 30, 12, 0, 0),
-            "v15": (2026, 12, 31, 12, 0, 0)}
+            "v15": (2026, 12, 31, 12, 0, 0), "v16": (2027, 1, 1, 12, 0, 0)}
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -50,6 +50,13 @@ FILES = (
     "src/+rap/stageS1.m",
     "src/+rap/stageS2.m",
     "src/+rap/probeS2.m",
+    "src/+rap/stageS4.m",
+    "src/+rap/stageS5.m",
+    "src/+rap/probeS4.m",
+    "src/+rap/probeS5.m",
+    "src/+rap/runSettings.m",
+    "src/+rap/collectRuns.m",
+    "src/+rap/tuningOrders.m",
     "src/+rap/assignRecall.m",
     "src/+rap/makeOrder.m",
     "src/+rap/defaultStage.m",
@@ -85,6 +92,7 @@ FILES = (
     "tests/fixtures/small_expected.json",
     "tests/compareTest.m",
     "tests/fixtures/compare_expected.json",
+    "tests/stageRunTest.m",
     "tests/fixtures/packing_expected.json",
     "tests/fixtures/plans_expected.json",
     "tests/fixtures/orders_small.json",
@@ -92,7 +100,7 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v15.md",
+    "docs/review_v16.md",
     "docs/computation_versions.md",
     "docs/genai/log.md",
     "tools/transitions.py",
@@ -105,6 +113,7 @@ FILES = (
     "tools/verify_t1.py",
     "tools/package_t1.py",
     "tools/run_local.py",
+    "tools/freeze_p1.py",
     "tools/windows_job.py",
     "tools/check_windows_job.py",
 )
@@ -151,8 +160,9 @@ def source_layout_errors():
 
 
 def sampling_errors():
-    """Keep calls to the new data functions out of all registered stages."""
+    """Only S2 and the tuning prefix reader may access the external dataset."""
     errors = []
+    readers = ("src/+rap/probeS2.m", "src/+rap/tuningOrders.m")
     for member in FILES:
         if not member.endswith(".m") or not (ROOT / member).is_file():
             continue
@@ -160,14 +170,35 @@ def sampling_errors():
         if member.startswith("src/"):
             for hit in re.finditer(r"\b(?:rand|randn|randi|randperm|rng|RandStream)\b", text, re.I):
                 errors.append(f"{member}: forbidden random function {hit[0]}")
-        if member != "src/+rap/probeS2.m" and "bed-bpp_v1" in text.lower():
-            errors.append(f"{member}: dataset name outside probeS2")
+        if member not in readers and ("bed-bpp_v1" in text.lower() or "p1_data" in text.lower()):
+            errors.append(f"{member}: dataset name outside probeS2 or tuningOrders")
         for name in ("loadBedBpp", "splitOrders"):
-            if member not in (f"src/+rap/{name}.m", "tests/dataTest.m", "src/+rap/probeS2.m"):
+            if member not in (f"src/+rap/{name}.m", "tests/dataTest.m", *readers):
                 if re.search(rf"\b{name}\b", text, re.I):
                     errors.append(f"{member}: forbidden reference to {name}")
+        if member == "src/+rap/tuningOrders.m":
+            errors.extend(tuning_source_errors(text))
+        elif member not in ("src/+rap/probeS4.m", "src/+rap/probeS5.m") and re.search(
+                r"\btuningOrders\b", text, re.I):
+            errors.append(f"{member}: forbidden tuning reader call")
         if member == "src/+rap/probeS2.m":
             errors.extend(probe_output_errors(text))
+    return errors
+
+
+def tuning_source_errors(text):
+    code = mask_matlab(text)
+    errors = []
+    if re.search(r"\b(?:gate1|final)\b", text, re.I) or re.findall(
+            r"\bgroups\s*\.\s*(\w+)", code) != ["tuning"]:
+        errors.append("tuningOrders: only the tuning group is permitted")
+    for required in ("rap.loadBedBpp(file,78279099)", "rap.splitOrders(data)",
+                     "rap.makeOrder(compact,tuning.orderId(k),tuning.shuffledIndex(k),0.03)"):
+        if code.count(required) != 1:
+            errors.append("tuningOrders: unexpected read, split, rank or recall rate")
+    # Pin the complete reviewed reader as well, including path and cache handling.
+    if hashlib.sha256(text.encode()).hexdigest() != "478c49e4c40588756d5bd52de1b3b464af38274f31ccaba5f55a9032a312a360":
+        errors.append("tuningOrders: reader changed, review data access before updating its digest")
     return errors
 
 

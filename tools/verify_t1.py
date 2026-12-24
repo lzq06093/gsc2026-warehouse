@@ -24,6 +24,7 @@ import reference_erc as erc
 import reference_methods as methods
 import reference_small as small
 import reference_compare as comparison
+import freeze_p1
 import run_local
 import windows_job
 from package_t1 import (ROOT, FILES, RELEASE, ZIP_TIME, build_bytes,
@@ -216,7 +217,7 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(constant("name"), '"S1"')
         self.assertIn("c.stages(1).computeVersion = versions.S1;", read("src/+rap/stageRegistry.m"))
         self.assertEqual(constant("probe"), "@rap.probeS1")
-        self.assertEqual(list(run_local.JUDGES), ["S1", "S2"])
+        self.assertEqual(list(run_local.JUDGES), ["S1", "S2", "S4", "S5"])
         self.assertTrue(entry.startswith("function START_HERE(stageName)"))
         self.assertIn("rap.dispatchStage(root,stageName,rap.stageRegistry())", entry)
         self.assertIn("rap.runStage(root,stage.probe", read("src/+rap/dispatchStage.m"))
@@ -232,7 +233,7 @@ class LocalReview(unittest.TestCase):
             self.assertIn(token, checks)
         self.assertNotIn("probeArray", checks)
         for name in ("contractsTest", "recoveryTest", "dataTest", "packingTest", "ercTest", "methodsTest",
-                     "smallExactTest", "compareTest"):
+                     "smallExactTest", "compareTest", "stageRunTest"):
             self.assertIn(f"'{name}.m'", checks)
             variable = "methodsSuite" if name == "methodsTest" else name.removesuffix("Test")
             self.assertIn(f"reshape({variable},1,[])", checks)
@@ -242,7 +243,7 @@ class LocalReview(unittest.TestCase):
         counts = []
         for filename in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
                          "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
-                         "tests/smallExactTest.m", "tests/compareTest.m"):
+                         "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m"):
             code = read(filename)
             names = check_methods(code, filename)
             self.assertTrue(names)
@@ -268,6 +269,7 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(sum(counts[:5]), 168)
         self.assertEqual(sum(counts[:6]), 183)
         self.assertEqual(sum(counts[:7]), 193)
+        self.assertEqual(sum(counts[:8]), 207)
         self.assertEqual(sum(counts), run_local.expected_tests())
 
     def test_empty_or_commented_assertions_rejected(self):
@@ -280,7 +282,7 @@ class LocalReview(unittest.TestCase):
 
     def test_version_binding(self):
         versions = package_t1.stage_versions()
-        self.assertEqual(list(versions), ["S1", "S2"])
+        self.assertEqual(list(versions), ["S1", "S2", "S4", "S5"])
         real = package_t1.read_member
         for path in ("src/+rap/solverResult.m", "tests/contractsTest.m"):
             def changed(name):
@@ -300,7 +302,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v15.md", FILES)
+        self.assertIn("docs/review_v16.md", FILES)
+        self.assertNotIn("docs/review_v15.md", FILES)
         self.assertNotIn("docs/review_v14.md", FILES)
         self.assertNotIn("docs/review_v13.md", FILES)
         self.assertNotIn("docs/review_v12.md", FILES)
@@ -390,7 +393,7 @@ class LocalReview(unittest.TestCase):
                 self.assertNotRegex(code, r"(?i)OnlineOnly|WindowsOnly")
                 self.assertNotRegex(code, r"\b(?:parfor|parpool|mex|codegen|system|webwrite|"
                                     r"webread|new_system|sim|rng)\b")
-                if member != "src/+rap/probeS2.m":
+                if member not in ("src/+rap/probeS2.m", "src/+rap/tuningOrders.m"):
                     self.assertNotIn("bed-bpp_v1", code)
                 self.assertNotRegex(code, r"[A-Z]:[\\/]")
                 if not member.endswith("probeS1.m"):
@@ -401,8 +404,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v15")
-            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 31, 12, 0, 0))
+            self.assertEqual(RELEASE, "v16")
+            self.assertEqual(ZIP_TIME[RELEASE], (2027, 1, 1, 12, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v15"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v14"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v13"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v12"])
@@ -547,7 +551,7 @@ def check_exact_options(source):
 class ComparisonChecks(unittest.TestCase):
     def test_eighth_suite_and_dependencies(self):
         spec = package_t1.load_manifest()
-        self.assertEqual(list(spec["stages"]), ["S1", "S2"])
+        self.assertEqual(list(spec["stages"]), ["S1", "S2", "S4", "S5"])
         self.assertEqual(spec["framework"]["version"], "fb74aeca1d133477c")
         self.assertEqual(spec["stages"]["S2"]["computeVersion"], "c9c8fe0401de9e053")
         names = ("gateSettings", "pickPlan", "tuneSettings", "comparePlans", "bootstrapMean", "tInterval")
@@ -654,7 +658,7 @@ class SmallChecks(unittest.TestCase):
     def test_fixed_sample_and_release(self):
         path = "tests/fixtures/small_expected.json"
         spec = package_t1.load_manifest()["stages"]
-        self.assertEqual(list(spec), ["S1", "S2"])
+        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5"])
         for name in ("src/+rap/smallExact.m", "src/+rap/compareSmall.m", "tests/smallExactTest.m", path):
             self.assertIn(name, FILES)
             self.assertIn(name, spec["S1"]["files"])
@@ -723,7 +727,7 @@ class SmallChecks(unittest.TestCase):
 class MethodChecks(unittest.TestCase):
     def test_methods_release_and_frozen_code(self):
         spec = package_t1.load_manifest()["stages"]
-        self.assertEqual(list(spec), ["S1", "S2"])
+        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5"])
         for path in ("src/+rap/boxOrder.m", "src/+rap/methodConfigs.m", "src/+rap/runConfig.m",
                      "tests/methodsTest.m", "tests/fixtures/methods_expected.json"):
             self.assertIn(path, FILES)
@@ -816,7 +820,7 @@ class MethodChecks(unittest.TestCase):
 class ErcChecks(unittest.TestCase):
     def test_release_and_fifth_suite(self):
         manifest = package_t1.load_manifest()
-        self.assertEqual(list(manifest["stages"]), ["S1", "S2"])
+        self.assertEqual(list(manifest["stages"]), ["S1", "S2", "S4", "S5"])
         self.assertEqual(manifest["framework"]["version"], "fb74aeca1d133477c")
         self.assertEqual(manifest["stages"]["S2"]["computeVersion"], "c9c8fe0401de9e053")
         for member in ("src/+rap/blockers.m", "src/+rap/erc.m", "src/+rap/planErc.m",
@@ -890,7 +894,16 @@ class PlanChecks(unittest.TestCase):
             "src/+rap/candidates.m": "f204b0fe881a2f3fa6d35209d3a0e47ac846ef4d747601878909857b7d0b0797",
             "src/+rap/supportPolygon.m": "fdc913b4fa404704a4c51244e17cc76ec4aa70092ccf49dcb8a69fac7ff9195a",
             "tests/fixtures/packing_expected.json": "effbcf78305ee479ce041a282a8097dc7b8e84590b35f3b40c021bc8ed11c738",
-            "src/+rap/probeS1.m": "0efcd2b3e47fbf746db105996ddb3bd96940ba75bd10a92dc7bdf8fe1e9fb2c3",
+            "src/+rap/probeS1.m": "f28c6899b83577a1298a282e19839bbdbf8fe12bb1bd46b1a9e34bc99614f9e5",
+            "src/+rap/tuningOrders.m": "478c49e4c40588756d5bd52de1b3b464af38274f31ccaba5f55a9032a312a360",
+            "src/+rap/gateSettings.m": "546069c408c5c09c68a78ff6f63bba0b7e69ae49c88eef9f51a29699066dc64c",
+            "src/+rap/pickPlan.m": "75edef238c9d09f87dd3ed1f39f730c5c18f703b9b1795e9fa1e374b0aadf510",
+            "src/+rap/tuneSettings.m": "f8322842d7cf239b2429913edcc8c3f9543440db6722741f4c8e75609835ab9a",
+            "src/+rap/bootstrapMean.m": "c0f9bc0c0623a87ea6f6bc17e2ba9ea801553d015cd64a28fc1976def4cc8742",
+            "src/+rap/tInterval.m": "4d5ed3d8c8eceeed2513708e3f7b23d77ab6e128f3fea98ad2480ab5307c4ca8",
+            "src/+rap/comparePlans.m": "860169d3c93fa53d3cde3a1f56adaf2a1e86cf3b772e856230e86c31cf829952",
+            "tests/compareTest.m": "6727a07b9b42f6d3e7140488bd70def73db551fb4cd72a235b153d0eb8fceaf6",
+            "tests/fixtures/compare_expected.json": "c107db290015fd1c6c522d69b0df7d452a52c71ec368ac32b48856f08af9b95e",
             "src/+rap/smallExact.m": "fa27084807f206b819ee1c8c60c17f7b694d90f14bffe437df593214a0c59b42",
             "src/+rap/compareSmall.m": "4943948f7cc4e7d99787de539884e143b47ee56bb6cacb4ab018788df8cb0105",
             "tests/smallExactTest.m": "6f624ee54a02467fd46265afa8064720bc2376387031723827e330e451cdfd74",
@@ -975,7 +988,7 @@ class PackingChecks(unittest.TestCase):
 
     def test_geometry_archive_and_frozen_versions(self):
         spec = package_t1.load_manifest()
-        self.assertEqual(list(spec["stages"]), ["S1", "S2"])
+        self.assertEqual(list(spec["stages"]), ["S1", "S2", "S4", "S5"])
         self.assertEqual(spec["framework"]["version"], "fb74aeca1d133477c")
         self.assertEqual(spec["stages"]["S2"]["computeVersion"], "c9c8fe0401de9e053")
         for member in ("src/+rap/candidates.m", "src/+rap/supportPolygon.m",
@@ -1898,6 +1911,269 @@ class S2Checks(unittest.TestCase):
         self.exercise()
         self.exercise(timeout=True)
         self.exercise(change=True)
+
+
+def tuning_fixture(stage):
+    prefix = 10 if stage == "S4" else 50
+    spec = package_t1.load_manifest()
+    shared = dict(codeVersion=RELEASE, stage=stage, computeVersion=spec["stages"][stage]["computeVersion"],
+                  platform="SYNTHETIC", matlabVersion="fixture", frameworkVersion=spec["framework"]["version"])
+    summary = dict(shared, selectionMode="explicit", previousStagesComplete=False, startedJST="fixture",
+                   status="COMPLETE", attempted=prefix+int(stage == "S5"), reused=0, remaining=0,
+                   reviewRequired=True, priorSeconds=0, logWarnings="", probes=[], secondsBeforeExport=1,
+                   resultZip=f"results_{RELEASE}_{stage}_SYNTHETIC_20261224_123400_000_JST.zip")
+    expected = {"orders": []}
+
+    def append(name, details):
+        summary["probes"].append(dict(shared, name=name, status="passed", diagnostic="", seconds=1,
+                                      checkedJST="fixture", attemptId=name, interruptions=0,
+                                      halted=False, details=details))
+
+    for i, values in enumerate(comparison.formula(prefix), 1):
+        size = 10+i
+        _, flags = reference_orders.recall(size, 0.03, 100000+i)
+        target = dict(orderId=f"fixture-{i}", boxCount=size, highRiskCount=sum(flags),
+                      highRiskSequenceSum=sum(k for k, f in enumerate(flags, 1) if f))
+        expected["orders"].append(target)
+        details = dict(target, configId=list(comparison.LABELS), issueCounts=[0]*33, seconds=[0.1]*33)
+        if stage == "S4":
+            details.update(readSeconds=2 if i == 1 else 0)
+        else:
+            details.update(pallets=[x for x, _ in values], erc=[float(y) for _, y in values])
+        append(f"o{i:02d}", details)
+    if stage == "S5":
+        answer = json.loads(read_member("tests/fixtures/compare_expected.json"))["formulaTune"]
+        choices = [dict(method=family, configIds=answer["selected"][j], meanErc=answer["meanErc"][j],
+                        tiedCount=answer["tiedCount"][j],
+                        allMeans=[v/answer["units"] for v in answer["allMeans"][j]])
+                   for j, family in enumerate(comparison.FAMILIES)]
+        append("tune", dict(simpleRule=answer["simpleRule"], choices=choices))
+    return summary, expected
+
+
+class StageRunChecks(unittest.TestCase):
+    def test_registration_and_reader_boundary(self):
+        spec = package_t1.load_manifest()["stages"]
+        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5"])
+        for stage in ("S4", "S5"):
+            self.assertEqual(package_t1.dependency_errors(stage, spec[stage]), [])
+            for name in ("runSettings", "tuningOrders", "runConfig", "stage"+stage, "probe"+stage):
+                self.assertIn("src/+rap/"+name+".m", spec[stage]["files"])
+        for name in ("tuneSettings", "collectRuns"):
+            self.assertIn("src/+rap/"+name+".m", spec["S5"]["files"])
+            self.assertNotIn("src/+rap/"+name+".m", spec["S4"]["files"])
+        self.assertIn("tools/freeze_p1.py", FILES)
+        self.assertNotIn("config/frozen_p1.json", FILES)
+        f = "tests/stageRunTest.m"
+        self.assertIn(f, spec["S1"]["files"])
+        names = """registryAndBudgets settingsMatchPlans collectInInputOrder rejectUnusableRows timingProjection
+                   tuneFormulaCheckpoints rejectMissingAndFailed rejectIncompatibleMetadata resumeAndCompareFresh"""
+        self.assertTrue(set(names.split()).issubset(check_methods(read(f), f)))
+        reader = read("src/+rap/tuningOrders.m")
+        self.assertEqual(package_t1.tuning_source_errors(reader), [])
+        for old, bad in (("groups.tuning", "groups.gate1"), ("groups.tuning", "groups.final"),
+                         (",0.03)", ",0.01)"), ("shuffledIndex(k)", "shuffledIndex(k)+1")):
+            self.assertTrue(package_t1.tuning_source_errors(reader.replace(old, bad)))
+        for token in ("rap.loadBedBpp(file,1)", "rap.splitOrders(x)", "rap.tuningOrders(50)", "p1_data"):
+            with dependency_fixture() as f:
+                f.write("src/+rap/shared.m", token+";\n")
+                f.refresh()
+                with self.assertRaisesRegex(ValueError, "forbidden|dataset name"):
+                    package_t1.stage_versions()
+
+    def test_timing_boundaries(self):
+        summary, expected = tuning_fixture("S4")
+        for seconds, decision in ((3, "proceed"), (3.0000001, "review_speed_once"),
+                                  (6, "review_speed_once"), (6.0000001, "stop"), (0.1, "proceed")):
+            for probe in summary["probes"]:
+                probe["details"]["seconds"] = [seconds]*33
+            result = run_local.judge_s4(summary, RELEASE, expected)
+            self.assertTrue(result["local_dev_check"], result)
+            self.assertEqual(result["decision"], decision)
+            self.assertEqual(result["maxSeconds"], seconds)
+            self.assertAlmostEqual(result["meanSeconds"], seconds)
+            self.assertAlmostEqual(result["estimatedS5Seconds"], seconds*1650+2)
+            self.assertAlmostEqual(result["estimatedS5S6Hours"], seconds*5050/3600)
+            self.assertEqual(result["s5MayNeedContinuation"], seconds*1650+2 > 400)
+        summary["probes"][-1]["details"]["seconds"][-1] = 1
+        result = run_local.judge_s4(summary, RELEASE, expected)
+        self.assertAlmostEqual(result["meanSeconds"], (329*0.1+1)/330)
+        self.assertEqual(result["maxSeconds"], 1)
+
+    def test_reject_mutated_rows(self):
+        for stage in ("S4", "S5"):
+            summary, expected = tuning_fixture(stage)
+            def judge(value):
+                return run_local.judge(value, RELEASE, expected, stage)["local_dev_check"]
+            self.assertTrue(judge(summary))
+            probes = summary["probes"]
+            for invalid in (None, dict(summary, reused=1), dict(summary, status="CONTINUE"),
+                            dict(summary, probes=probes[1:]), dict(summary, probes=probes+[probes[0]]),
+                            dict(summary, probes=[probes[1], probes[0]]+probes[2:])):
+                self.assertFalse(judge(invalid))
+            wrong = deepcopy(summary)
+            wrong["probes"][0]["details"], wrong["probes"][1]["details"] = (
+                wrong["probes"][1]["details"], wrong["probes"][0]["details"])
+            self.assertFalse(judge(wrong))
+            bad_fields = dict(orderId="different", highRiskCount=0, highRiskSequenceSum=-1, boxCount=0,
+                              issueCounts=[0]*32+[1], seconds=[0.1]*32+[0], extra=1,
+                              configId=list(reversed(comparison.LABELS)), pallets=[1]*32+[0],
+                              erc=[0]*32+[None])
+            if stage == "S4":
+                bad_fields.update(readSeconds=-1)
+            for key, value in bad_fields.items():
+                with self.subTest(stage=stage, field=key):
+                    wrong = deepcopy(summary)
+                    wrong["probes"][0]["details"][key] = value
+                    self.assertFalse(judge(wrong))
+            for key in probes[0]["details"]:
+                wrong = deepcopy(summary)
+                del wrong["probes"][0]["details"][key]
+                self.assertFalse(judge(wrong))
+            for key, value in (("status", "failed"), ("stage", "S2"), ("platform", "other"),
+                               ("computeVersion", "old"), ("extra", 1), ("name", "o02")):
+                wrong = deepcopy(summary)
+                wrong["probes"][0][key] = value
+                self.assertFalse(judge(wrong))
+            # Change only the shuffle rank used to assign risk.
+            bad = deepcopy(summary)
+            details = bad["probes"][0]["details"]
+            _, high = reference_orders.recall(details["boxCount"], 0.03, 100002)
+            shifted = sum(i for i, flag in enumerate(high, 1) if flag)
+            self.assertNotEqual(shifted, details["highRiskSequenceSum"])
+            details["highRiskSequenceSum"] = shifted
+            self.assertFalse(judge(bad))
+
+    def test_reject_mutated_tune(self):
+        summary, expected = tuning_fixture("S5")
+        for field, value in (("configIds", ["M1-2", "M1-6", "M1-7", "M1-8"]),
+                             ("meanErc", 0.5), ("tiedCount", 1), ("method", "B1"),
+                             ("allMeans", [0]*70), ("extra", True)):
+            wrong = deepcopy(summary)
+            choice = wrong["probes"][-1]["details"]["choices"][2]
+            if field == "configIds":
+                self.assertEqual(choice["allMeans"][comparison.COMBINATIONS.index((2, 6, 7, 8))],
+                                 choice["meanErc"])
+            choice[field] = value
+            self.assertFalse(run_local.judge_s5(wrong, RELEASE, expected)["local_dev_check"])
+        for key in ("simpleRule", "choices", "extra"):
+            wrong = deepcopy(summary)
+            wrong["probes"][-1]["details"][key] = "B1"
+            self.assertFalse(run_local.judge_s5(wrong, RELEASE, expected)["local_dev_check"])
+
+    def test_prefix_oracle(self):
+        # Exercise the real preflight algorithm on disposable synthetic inputs.
+        doc = {str(93000000+i): {"properties": {"target": "euro-pallet"},
+               "item_sequence": {str(j): {"sequence": j, "article": "sample", "length/mm": 250+i,
+                                "width/mm": 180, "height/mm": 100, "weight/kg": 5} for j in range(1, 11)}}
+               for i in range(750)}
+        payload = json.dumps(doc).encode()
+        data = reference_orders.s2_answers(doc)["data"]
+        expected_counts = {k: data[k] for k in run_local.REQUIRED_COUNTS}
+        with scratch("prefix") as folder, patch.object(run_local, "DATA_BYTES", len(payload)), \
+                patch.object(run_local, "DATA_SHA256", run_local.sha(payload)), \
+                patch.object(run_local, "REQUIRED_COUNTS", expected_counts), \
+                patch.object(run_local, "IDS_SHA256", reference_orders.ids_digest(data["uniqueIds"])), \
+                patch.object(reference_orders, "s2_answers", side_effect=AssertionError("S2 called")):
+            source = Path(folder).resolve()/"input.json"
+            source.write_bytes(payload)
+            for stage, count in (("S4", 10), ("S5", 50)):
+                with patch.object(reference_orders, "recall", wraps=reference_orders.recall) as generate:
+                    rows = run_local.preflight(source, stage)["orders"]
+                self.assertEqual([r["orderId"] for r in rows], data["tuningIds"][:count])
+                self.assertEqual([c.args[2] for c in generate.call_args_list], list(range(100001, 100001+count)))
+                self.assertTrue(all(r["boxCount"] == 10 for r in rows))
+            source.write_bytes(payload[:-1]+b"!")
+            with self.assertRaises(run_local.InputError):
+                run_local.preflight(source, "S4")
+
+    def test_launch_and_freeze_in_scratch(self):
+        for stage in ("S4", "S5"):
+            with self.subTest(stage=stage), scratch("synthetic-stage") as folder:
+                base = Path(folder).resolve()
+                summary, expected = tuning_fixture(stage)
+                exe = base/"matlab.exe"
+                exe.write_bytes(b"fixture")
+                source = base/"data"/"raw"/run_local.DATA_NAME
+                source.parent.mkdir(parents=True)
+                raw = b'{"synthetic":true}'
+                source.write_bytes(raw)
+                api = BatchDouble(summary)
+                with patch.object(run_local, "ROOT", base), patch.object(freeze_p1, "ROOT", base), \
+                        patch.object(run_local, "DATA_SHA256", run_local.sha(raw)), \
+                        patch.object(run_local, "preflight", return_value=expected) as before, \
+                        patch.object(run_local, "windows_host", return_value=True), \
+                        patch.object(windows_job, "WindowsAPI", return_value=api), redirect_stdout(io.StringIO()):
+                    rc = run_local.main(["--exe", str(exe), "--stage", stage])
+                    self.assertEqual(rc, 0)
+                    before.assert_called_once_with(source, stage)
+                    self.assertEqual(api.cmd[-1], f"START_HERE('{stage}')")
+                    self.assertEqual((api.cwd.parent/"p1_data"/source.name).read_bytes(), raw)
+                    bundle = base/"dist"/f"T2_{RELEASE}_{stage}_local_results.zip"
+                    with zipfile.ZipFile(bundle) as z:
+                        items = {name: z.read(name) for name in z.namelist()}
+                    key = next(k for k in items if k.endswith(".json"))
+                    proof = json.loads(items[key])
+                    self.assertEqual(proof["inputSha256Before"], run_local.sha(raw))
+                    self.assertEqual(proof["inputSha256After"], run_local.sha(raw))
+                    if stage == "S4":
+                        with self.assertRaises(ValueError):
+                            freeze_p1.freeze(bundle, True)
+                        continue
+                    self.exercise_freeze(base, bundle, items, key, expected)
+
+    def exercise_freeze(self, base, bundle, items, key, expected):
+        destination = base/"config"/"frozen_p1.json"
+        cli = ["--bundle", str(bundle)]
+        freeze_p1.main(cli)
+        self.assertFalse(destination.exists())
+        freeze_p1.main(cli+["--write"])
+        first = destination.read_bytes()
+        frozen = json.loads(first)
+        self.assertEqual(list(frozen), """schema codeVersion codeZipSha256 computeVersion matlabVersion platform
+            resultBundleSha256 dataSha256 orderCount orderIdsSha256 meanRecallRate recallLabel palletLimit
+            simpleRule methods""".split())
+        self.assertEqual(frozen["schema"], "frozen_p1/1")
+        self.assertEqual(frozen["orderCount"], 50)
+        self.assertEqual(frozen["resultBundleSha256"], run_local.file_digest(bundle))
+        self.assertEqual(frozen["dataSha256"], run_local.DATA_SHA256)
+        self.assertEqual(frozen["meanRecallRate"], 0.03)
+        self.assertEqual(frozen["recallLabel"], "synthetic recall probabilities")
+        self.assertEqual(frozen["palletLimit"], "B0 pallets + 1")
+        self.assertEqual(frozen["simpleRule"], "B2")
+        self.assertEqual([m["tiedCount"] for m in frozen["methods"]], [1, 1, 5, 1])
+        self.assertEqual([m["method"] for m in frozen["methods"]], list(comparison.FAMILIES))
+        self.assertTrue(all(list(m) == ["method", "configIds", "meanErc", "tiedCount"]
+                            for m in frozen["methods"]))
+        ids = [r["orderId"] for r in expected["orders"]]
+        self.assertEqual(frozen["orderIdsSha256"], reference_orders.ids_digest(ids))
+        self.assertFalse(any(name.encode() in first for name in ids))
+        freeze_p1.main(cli+["--write"])
+        freeze_p1.main(cli)
+        self.assertEqual(destination.read_bytes(), first)
+        proof = json.loads(items[key])
+        for change in ("checksum", "verdict", "reference"):
+            data = items.copy()
+            if change == "checksum":
+                data[key] += b" "
+            elif change == "verdict":
+                data[key] = json.dumps(dict(proof, local_dev_check=False)).encode()
+                data["SHA256SUMS.txt"] = "".join(run_local.sha(v)+"  "+k+"\n"
+                    for k, v in data.items() if k != "SHA256SUMS.txt").encode()
+            else:
+                expected["orders"][0]["highRiskSequenceSum"] += 1
+            bad = base/(change+".zip")
+            with zipfile.ZipFile(bad, "x") as z:
+                for k, v in data.items():
+                    z.writestr(k, v)
+            with self.assertRaises(ValueError):
+                freeze_p1.frozen_bytes(bad)
+        expected["orders"][0]["highRiskSequenceSum"] -= 1
+        destination.write_bytes(b"keep this synthetic file")
+        for write in (True, False):
+            with self.assertRaises(ValueError):
+                freeze_p1.freeze(bundle, write)
+            self.assertEqual(destination.read_bytes(), b"keep this synthetic file")
 
 
 class LauncherChecks(unittest.TestCase):

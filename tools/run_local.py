@@ -3,6 +3,8 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone, timedelta
+from fractions import Fraction
+import math
 import hashlib
 import io
 import itertools
@@ -17,7 +19,9 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from package_t1 import FILES, RELEASE, ROOT, build_bytes, read_member, verify, stage_versions
 from windows_job import run_batch
+from package_t1 import load_manifest
 import reference_orders
+import reference_compare
 
 JST = timezone(timedelta(hours=9))
 JOBS = ("environment", "memory", "integerSolver", "statistics", "image", "tests", "simulink")
@@ -37,7 +41,7 @@ def expected_tests():
     total = 0
     for member in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
                    "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
-                   "tests/smallExactTest.m", "tests/compareTest.m"):
+                   "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m"):
         source = read_member(member).decode("utf-8")
         blocks = re.findall(r"(?ms)^    methods \(Test\)\n(.*?)^    end$", source)
         count = sum(len(re.findall(r"(?m)^        function \w+\(tc\)", b)) for b in blocks)
@@ -156,21 +160,26 @@ def file_digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def preflight(source):
+def preflight(source, stage="S2"):
     if not source.is_file() or source.resolve() != source:
-        raise InputError("Missing or redirected S2 input.")
+        raise InputError("Missing or redirected stage input.")
     if source.stat().st_size != DATA_BYTES:
-        raise InputError("S2 input size mismatch.")
+        raise InputError("Stage input size mismatch.")
     raw = source.read_bytes()
     if sha(raw) != DATA_SHA256:
-        raise InputError("S2 input SHA-256 mismatch.")
-    expected = reference_orders.s2_answers(json.loads(raw))
+        raise InputError("Stage input SHA-256 mismatch.")
+    if stage == "S2":
+        expected = reference_orders.s2_answers(json.loads(raw))
+    else:
+        expected = tuning_reference(json.loads(raw), {"S4": 10, "S5": 50}[stage])
     data = expected["data"]
     for key, target in REQUIRED_COUNTS.items():
         if not _number_equals(data.get(key), target):
             raise InputError(f"Python reference mismatch: {key}.")
     if reference_orders.ids_digest(data["uniqueIds"]) != IDS_SHA256:
         raise InputError("Python reference mismatch: uniqueIds SHA-256.")
+    if stage != "S2":
+        return {"orders": expected["orders"]}
     return expected
 
 
@@ -239,7 +248,158 @@ def judge_s2(summary, version, expected):
                 previousStagesComplete=summary.get("previousStagesComplete"))
 
 
-JUDGES = {"S1": judge_s1, "S2": judge_s2}
+def tuning_reference(document, count):
+    """Apply the S2 selection checks but only derive risks for the requested prefix."""
+    counts, ids = reference_orders.select(document, reference_orders.Rules())
+    data = reference_orders.dataset_counts(document, counts)
+    data["uniqueIds"] = ids
+    if len(ids) < 750:
+        raise InputError("Too few distinct eligible orders.")
+    expected = []
+    permutation = reference_orders.seeded_order(len(ids), reference_orders.SEED)
+    for rank, position in enumerate(permutation[:count], 1):
+        key = ids[position-1]
+        n = len(document[key]["item_sequence"])
+        _, high = reference_orders.recall(n, 0.03, 100000+rank)
+        expected.append(dict(orderId=key, boxCount=n, highRiskCount=sum(high),
+                             highRiskSequenceSum=sum(i for i, flag in enumerate(high, 1) if flag)))
+    return {"data": data, "orders": expected}
+
+
+def number(value):
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def vector(value, size, test):
+    return isinstance(value, list) and len(value) == size and all(test(x) for x in value)
+
+
+def same_mean(value, expected):
+    return number(value) and value >= 0 and abs(value-float(expected)) <= 1e-9
+
+
+def tuning_matches(details, rows):
+    if set(_object(details)) != {"simpleRule", "choices"}:
+        return False
+    choices = details["choices"]
+    if not isinstance(choices, list) or len(choices) != 4:
+        return False
+    table = [tuple((int(a), Fraction(str(b))) for a, b in zip(r["pallets"], r["erc"], strict=True))
+             for r in rows]
+    simple, oracle = reference_compare.tune(table)
+    if details["simpleRule"] != reference_compare.FAMILIES[simple]:
+        return False
+    for item, expected in zip(choices, oracle, strict=True):
+        if set(_object(item)) != {"method", "configIds", "meanErc", "tiedCount", "allMeans"}:
+            return False
+        ids = [reference_compare.LABELS[i] for i in expected["cols"]]
+        means = item["allMeans"]
+        if (item["method"] != expected["method"] or item["configIds"] != ids
+                or not _number_equals(item["tiedCount"], expected["ties"])
+                or not same_mean(item["meanErc"], expected["mean"])
+                or not vector(means, 70, number)
+                or not all(same_mean(x, y) for x, y in zip(means, expected["all"], strict=True))):
+            return False
+    return True
+
+
+SUMMARY_FIELDS = set("""codeVersion computeVersion stage selectionMode previousStagesComplete
+    startedJST status attempted reused remaining reviewRequired matlabVersion platform
+    frameworkVersion priorSeconds logWarnings probes secondsBeforeExport resultZip""".split())
+RECORD_FIELDS = set("""name status diagnostic details seconds stage computeVersion codeVersion
+    matlabVersion platform frameworkVersion checkedJST attemptId interruptions halted""".split())
+IDENTITY = ("orderId", "boxCount", "highRiskCount", "highRiskSequenceSum")
+
+
+def check_tuning_stage(summary, version, expected, stage):
+    """Check the complete evidence, returning only counts and timings to the caller."""
+    timing = stage == "S4"
+    count = 10 if timing else 50
+    jobs = [f"o{i:02d}" for i in range(1, count+1)]+([] if timing else ["tune"])
+    manifest = load_manifest()
+    if (set(_object(summary)) != SUMMARY_FIELDS or version != RELEASE or summary["codeVersion"] != version
+            or summary["stage"] != stage or summary["status"] != "COMPLETE"
+            or summary["computeVersion"] != manifest["stages"][stage]["computeVersion"]
+            or summary["frameworkVersion"] != manifest["framework"]["version"]
+            or not _number_equals(summary["reused"], 0) or not _number_equals(summary["remaining"], 0)
+            or not _number_equals(summary["attempted"], len(jobs))
+            or not _number_equals(summary["priorSeconds"], 0)
+            or not all(isinstance(summary[k], str) and summary[k] for k in ("platform", "matlabVersion"))):
+        raise ValueError("Expected a complete, fresh stage from this release.")
+    probes = summary["probes"]
+    if not isinstance(probes, list) or len(probes) != len(jobs):
+        raise ValueError("Incorrect number of checks.")
+    targets = _object(expected).get("orders")
+    if not isinstance(targets, list) or len(targets) != count:
+        raise ValueError("Missing independent input checks.")
+    fields = set(IDENTITY) | {"configId", "issueCounts", "seconds"}
+    fields |= {"readSeconds"} if timing else {"pallets", "erc"}
+    rows = []
+    attempts = set()
+    for index, (name, probe) in enumerate(zip(jobs, probes, strict=True)):
+        if (set(_object(probe)) != RECORD_FIELDS or probe["name"] != name or probe["status"] != "passed"
+                or probe["halted"] is not False or not _number_equals(probe["interruptions"], 0)
+                or not isinstance(probe["attemptId"], str) or not probe["attemptId"]
+                or probe["attemptId"] in attempts or probe["diagnostic"] != ""
+                or not number(probe["seconds"]) or probe["seconds"] < 0
+                or any(probe[k] != summary[k] for k in ("stage", "codeVersion", "computeVersion",
+                                                        "frameworkVersion", "matlabVersion", "platform"))):
+            raise ValueError("Invalid checkpoint identity, order or status.")
+        attempts.add(probe["attemptId"])
+        details = probe["details"]
+        if name == "tune":
+            if not tuning_matches(details, rows):
+                raise ValueError("Tuning differs from the independent reference.")
+            continue
+        target = targets[index]
+        if (set(_object(details)) != fields or set(_object(target)) != set(IDENTITY)
+                or any(not equal_value(details[k], target[k]) for k in IDENTITY)
+                or details["configId"] != list(reference_compare.LABELS)
+                or not vector(details["issueCounts"], 33, lambda x: _number_equals(x, 0))
+                or not vector(details["seconds"], 33, lambda x: number(x) and x > 0)):
+            raise ValueError("Invalid order identity, risk totals, fields, settings or timing.")
+        if timing:
+            if not bounded(details["readSeconds"], 600):
+                raise ValueError("Invalid source duration.")
+        elif (not vector(details["pallets"], 33, lambda x: number(x) and x > 0 and x == int(x))
+              or not vector(details["erc"], 33, lambda x: number(x) and x >= 0)):
+            raise ValueError("Invalid tuning measurements.")
+        rows.append(details)
+    return rows
+
+
+def judge_tuning(summary, version, expected, stage):
+    verdict = {stage.lower()+"_complete": False, "local_dev_check": False, "reasons": [],
+               "previousStagesComplete": _object(summary).get("previousStagesComplete")}
+    try:
+        rows = check_tuning_stage(summary, version, expected, stage)
+        if stage == "S4":
+            times = [x for row in rows for x in row["seconds"]]
+            mean = math.fsum(times)/len(times)
+            read = math.fsum(row["readSeconds"] for row in rows)
+            estimate = mean*1650+read
+            decision = "proceed" if mean <= 3 else "review_speed_once" if mean <= 6 else "stop"
+            verdict.update(meanSeconds=mean, maxSeconds=max(times), readSeconds=read,
+                           estimatedS5Seconds=estimate, estimatedS5S6Hours=mean*5050/3600,
+                           decision=decision, s5MayNeedContinuation=estimate > 400)
+    except (TypeError, ValueError, ArithmeticError, KeyError, IndexError) as exc:
+        verdict["reasons"].append(f"{stage}: {exc}" if type(exc) is ValueError
+                                  else f"{stage}: malformed evidence.")
+        return verdict
+    verdict[stage.lower()+"_complete"] = True
+    verdict["local_dev_check"] = True
+    return verdict
+
+
+def judge_s4(summary, version, expected):
+    return judge_tuning(summary, version, expected, "S4")
+
+
+def judge_s5(summary, version, expected):
+    return judge_tuning(summary, version, expected, "S5")
+
+
+JUDGES = {"S1": judge_s1, "S2": judge_s2, "S4": judge_s4, "S5": judge_s5}
 
 
 def judge(summary, version, expected_tests, stage="S1"):
@@ -359,8 +519,8 @@ def main(argv=None):
             code_hash = sha(binary)
             compute_version = stage_versions()[args.stage]
             code = ready(case, binary)
-            if args.stage == "S2":
-                reference = preflight(source)
+            if args.stage != "S1":
+                reference = preflight(source) if args.stage == "S2" else preflight(source, args.stage)
                 placement = stage_data(source, case)
             else:
                 count = expected_tests()
@@ -379,7 +539,7 @@ def main(argv=None):
                             f"Windows error {system_code}).")
             output.write((problems[-1] + "\n").encode("utf-8"))
         finally:
-            if args.stage == "S2" and reference is not None:
+            if args.stage != "S1" and reference is not None:
                 try:
                     original_after = file_digest(source)
                 except OSError:
@@ -387,9 +547,9 @@ def main(argv=None):
     if not problems:
         archive, summary, problems = collect_result(case / "p1", args.stage, compute_version)
     if reference is not None and original_after != DATA_SHA256:
-        problems.append("Original S2 input changed or could not be verified after the run.")
+        problems.append("Original stage input changed or could not be verified after the run.")
 
-    verdict = judge(summary, RELEASE, reference if args.stage == "S2" else count, args.stage)
+    verdict = judge(summary, RELEASE, reference if args.stage != "S1" else count, args.stage)
     if timed_out:
         problems.append(f"Batch timed out after {args.timeout_seconds} seconds.")
     if problems:
@@ -404,7 +564,7 @@ def main(argv=None):
                  codeVersion=RELEASE, codeZipSha256=code_hash, expected_tests=count,
                  evidence="local development check", official=False,
                  result_zip=archive.name if archive else None, **verdict)
-    if args.stage == "S2":
+    if args.stage != "S1":
         proof.update(inputPlacement=placement,
                      inputSha256Before=DATA_SHA256 if reference is not None else None,
                      inputSha256After=original_after)
