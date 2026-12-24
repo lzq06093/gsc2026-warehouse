@@ -4,22 +4,25 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import re
 from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v05"
+RELEASE = "v06"
 NAME = f"p1_code_{RELEASE}.zip"
 # ZIP clocks have two-second resolution. Fixed JST wall times keep rebuilds identical.
 ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v03": (2026, 12, 24, 2, 27, 0), "v04": (2026, 12, 24, 4, 0, 0),
-            "v05": (2026, 12, 24, 12, 34, 0)}
+            "v05": (2026, 12, 24, 12, 34, 0), "v06": (2026, 12, 24, 14, 0, 0)}
 FILES = (
     "START_HERE.m",
     "README.md",
     "stage_versions.json",
     "src/+rap/codeVersion.m",
     "src/+rap/config.m",
+    "src/+rap/stageRegistry.m",
+    "src/+rap/stageS1.m",
     "src/+rap/defaultStage.m",
     "src/+rap/dispatchStage.m",
     "src/+rap/solverResult.m",
@@ -40,13 +43,14 @@ FILES = (
     "tests/recoveryTest.m",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v05.md",
+    "docs/review_v06.md",
     "docs/genai/log.md",
     "tools/transitions.py",
     "tools/verify_t1.py",
     "tools/package_t1.py",
     "tools/run_local.py",
     "tools/windows_job.py",
+    "tools/check_windows_job.py",
 )
 
 
@@ -62,54 +66,203 @@ def read_member(member):
     return content
 
 
-def missing_matlab_files():
+FRAMEWORK_FILES = tuple(sorted((
+    "START_HERE.m", "src/+rap/StageStore.m", "src/+rap/runStage.m",
+    "src/+rap/dispatchStage.m", "src/+rap/defaultStage.m", "src/+rap/stageBudget.m",
+    "src/+rap/stageFailure.m", "src/+rap/stageSummary.m", "src/+rap/stageTestReport.m",
+)))
+LABEL_FILES = {"src/+rap/codeVersion.m", "src/+rap/stageRegistry.m"}
+STAGE_FIELDS = {"name", "jobs", "optionalProbes", "sessionSeconds", "reserveSeconds",
+                "stageSeconds", "probe"}
+
+
+def missing_source_files():
     sources = {p.relative_to(ROOT).as_posix()
-               for folder in ("src", "tests")
-               for p in (ROOT / folder).rglob("*.m") if p.is_file()}
+               for p in (ROOT / "src").rglob("*.m") if p.is_file()}
+    sources.update(p.relative_to(ROOT).as_posix()
+                   for p in (ROOT / "tests").rglob("*") if p.is_file())
     return sorted(sources.difference(FILES))
 
 
-def stage_digest(files):
-    """Hash unambiguous length-prefixed paths and exact file bytes, in manifest order."""
+def stage_digest(files, revision=None):
+    """Hash length-prefixed revision, paths and exact file bytes in manifest order."""
     digest = hashlib.sha256()
+
+    def add(part):
+        digest.update(len(part).to_bytes(8, "big"))
+        digest.update(part)
+
+    if revision is not None:
+        if type(revision) is not int or revision < 1:
+            raise ValueError("revision must be a positive integer")
+        add(b"revision")
+        add(str(revision).encode("ascii"))
     for member in files:
-        for part in (member.encode("utf-8"), read_member(member)):
-            digest.update(len(part).to_bytes(8, "big"))
-            digest.update(part)
+        add(member.encode("utf-8"))
+        add(read_member(member))
     return digest.hexdigest()
 
 
-def stage_versions():
+def computation_files():
+    return sorted(p for p in FILES if (p.endswith(".m") or p.startswith("tests/"))
+                  and p not in LABEL_FILES)
+
+
+def load_manifest():
     manifest = json.loads(read_member("stage_versions.json"))
-    if set(manifest) != {"S1"}:
-        raise ValueError("Expected only the implemented S1 stage")
-    # All executable MATLAB sources and fixtures currently affect S1.
-    dependencies = sorted(p for p in FILES if (p.endswith(".m") or p.startswith("tests/"))
-                          and p != "src/+rap/codeVersion.m")
-    labels = read_member("src/+rap/codeVersion.m").decode("utf-8")
-    for name, spec in manifest.items():
-        if spec["files"] != dependencies:
-            raise ValueError(f"{name}: incomplete or unordered dependency list")
-        digest = stage_digest(spec["files"])
-        required = "c" + digest[:16]
-        if (spec["sha256"] != digest or spec["computeVersion"] != required or
-                f'versions.{name} = "{required}";' not in labels):
-            raise ValueError(f"{name}: dependencies changed. Bump computeVersion to "
-                             f"{required} and update stage_versions.json (SHA-256 {digest}).")
-    # No executable behavior is allowed in the only excluded MATLAB file.
-    body = [s.strip() for s in labels.splitlines() if s.strip() and not s.lstrip().startswith("%")]
-    expected = ["function [value,versions] = codeVersion()", f'value = "{RELEASE}";',
-                *(f'versions.{n} = "{v["computeVersion"]}";' for n, v in manifest.items()), "end"]
-    if body != expected:
-        raise ValueError("S1: unexpected content in codeVersion.m")
-    return {k: v["computeVersion"] for k, v in manifest.items()}
+    errors = []
+    if not isinstance(manifest, dict) or set(manifest) != {"framework", "stages"}:
+        raise ValueError("Expected framework and stages in stage_versions.json")
+    stages, framework = manifest["stages"], manifest["framework"]
+    if not isinstance(stages, dict) or not stages or next(iter(stages)) != "S1":
+        errors.append("stages: S1 must be registered first")
+    if not isinstance(framework, dict):
+        errors.append("framework: expected an object")
+    specs = [("framework", framework, {"version", "sha256", "files"})]
+    if isinstance(stages, dict):
+        specs.extend((name, spec, {"revision", "computeVersion", "sha256", "files"})
+                     for name, spec in stages.items())
+    for name, spec, keys in specs:
+        if "revision" in keys and not re.fullmatch(r"[A-Z][A-Za-z0-9_]*", name):
+            errors.append(f"{name}: invalid stage name")
+        if not isinstance(spec, dict) or set(spec) != keys:
+            errors.append(f"{name}: expected keys {sorted(keys)}")
+            continue
+        files = spec["files"]
+        if (not isinstance(files, list) or not all(isinstance(p, str) for p in files)
+                or files != sorted(set(files))):
+            errors.append(f"{name}: files must be sorted unique paths")
+        elif any(p not in FILES for p in files):
+            errors.extend(f"{name}: file not in release allowlist: {p}"
+                          for p in files if p not in FILES)
+        for key in keys - {"files", "revision"}:
+            if not isinstance(spec[key], str):
+                errors.append(f"{name}: {key} must be text")
+        if "revision" in keys and (type(spec["revision"]) is not int or spec["revision"] < 1):
+            errors.append(f"{name}: revision must be a positive integer")
+    if errors:
+        raise ValueError("\n".join(errors))
+    return manifest
+
+
+def computed_versions(manifest=None):
+    """Calculate expected labels without requiring the stored labels to be current."""
+    if manifest is None:
+        manifest = load_manifest()
+    framework = stage_digest(manifest["framework"]["files"])
+    result = {"framework": {"version": "f" + framework[:16], "sha256": framework},
+              "stages": {}}
+    for name, spec in manifest["stages"].items():
+        digest = stage_digest(spec["files"], spec["revision"])
+        result["stages"][name] = {"computeVersion": "c" + digest[:16], "sha256": digest}
+    return result
+
+
+def code_version_text(manifest):
+    return ("function [value,versions,framework] = codeVersion()\n"
+            "%CODEVERSION Release and computation labels only. Keep all logic in hashed files.\n"
+            f'value = "{RELEASE}";\n'
+            + "".join(f'versions.{n} = "{s["computeVersion"]}";\n'
+                      for n, s in manifest["stages"].items())
+            + f'framework = "{manifest["framework"]["version"]}";\nend\n')
+
+
+def stage_registry_text(manifest):
+    names = list(manifest["stages"])
+    return ("function c = stageRegistry()\n"
+            "%STAGEREGISTRY Registered stages in execution order; labels only.\n"
+            "[c.codeVersion,versions] = rap.codeVersion();\n"
+            + "c.stages = [" + ",".join(f"rap.stage{n}()" for n in names) + "];\n"
+            + "".join(f"c.stages({i}).computeVersion = versions.{n};\n"
+                      for i, n in enumerate(names, 1))
+            + "c.s1Jobs = c.stages(1).jobs;\nend\n")
+
+
+def dependency_errors(name, spec):
+    """Conservative static closure: literal rap references only, no dynamic dispatch."""
+    errors, seen = [], set()
+    entry = f"src/+rap/stage{name}.m"
+    pending = [entry]
+    excluded = set(FRAMEWORK_FILES) | LABEL_FILES
+    while pending:
+        member = pending.pop()
+        if member in seen or member in excluded:
+            continue
+        seen.add(member)
+        if member not in FILES or not (ROOT / member).is_file():
+            errors.append(f"{name}: missing or case-mismatched dependency {member}")
+            continue
+        text = read_member(member).decode("utf-8")
+        if re.search(r"\bimport\s+rap\b|\b(?:str2func|feval|eval|evalc|evalin)\b", text):
+            errors.append(f"{name}: dynamic dependency in {member}")
+        pending.extend(f"src/+rap/{ref}.m" for ref in
+                       re.findall(r"\brap\s*\.\s*(\w+)", text))
+    for member in sorted(seen - set(spec["files"])):
+        errors.append(f"{name}: dependency omitted: {member}")
+    for member in spec["files"]:
+        if member in excluded:
+            errors.append(f"{name}: framework or label dependency forbidden: {member}")
+        elif member.endswith(".m") and member not in seen:
+            errors.append(f"{name}: unreachable computation dependency: {member}")
+    return errors
+
+
+def stage_versions():
+    manifest = load_manifest()
+    errors = [f"Source missing from release allowlist: {p}" for p in missing_source_files()]
+    if manifest["framework"]["files"] != list(FRAMEWORK_FILES):
+        errors.append("framework: incomplete or unordered dependency list")
+    registered = {f"src/+rap/stage{n}.m" for n in manifest["stages"]}
+    for member in FILES:
+        if (re.fullmatch(r"src/\+rap/stage[A-Z]\w*\.m", member)
+                and member not in registered and member not in FRAMEWORK_FILES
+                and member not in LABEL_FILES):
+            errors.append(f"Unregistered stage file: {member}")
+    for name, spec in manifest["stages"].items():
+        member = f"src/+rap/stage{name}.m"
+        if member not in FILES or not (ROOT / member).is_file():
+            errors.append(f"{name}: missing stage settings {member}")
+        else:
+            text = read_member(member).decode("utf-8")
+            fields = re.findall(r"(?m)^stage\.(\w+)\s*=", text)
+            if set(fields) != STAGE_FIELDS or len(fields) != len(STAGE_FIELDS):
+                errors.append(f"{name}: {member} must define exactly seven stage fields")
+            if not re.search(rf'^stage\.name = "{name}";$', text, re.M):
+                errors.append(f"{name}: name mismatch in {member}")
+        if name == "S1":
+            if spec["files"] != computation_files():
+                errors.append("S1: incomplete or unordered dependency list")
+        else:
+            errors.extend(dependency_errors(name, spec))
+    try:
+        expected = computed_versions(manifest)
+    except (OSError, ValueError) as exc:
+        errors.append(str(exc))
+        expected = None
+    if expected is not None:
+        for name, spec in manifest["stages"].items():
+            correct = expected["stages"][name]
+            if any(spec[key] != value for key, value in correct.items()):
+                errors.append(f'{name}: dependencies changed. Bump computeVersion to '
+                              f'{correct["computeVersion"]} (SHA-256 {correct["sha256"]}).')
+        correct = expected["framework"]
+        if any(manifest["framework"][key] != value for key, value in correct.items()):
+            errors.append(f'framework: dependencies changed. Bump version to '
+                          f'{correct["version"]} (SHA-256 {correct["sha256"]}).')
+    for member, text in (("src/+rap/codeVersion.m", code_version_text(manifest)),
+                         ("src/+rap/stageRegistry.m", stage_registry_text(manifest))):
+        if read_member(member).decode("utf-8") != text:
+            errors.append(f"Unexpected content in {member}")
+    if errors:
+        raise ValueError("\n".join(errors))
+    return {k: v["computeVersion"] for k, v in manifest["stages"].items()}
 
 
 def build_bytes():
     stage_versions()
-    missing = missing_matlab_files()
+    missing = missing_source_files()
     if missing:
-        raise ValueError(f"MATLAB files missing from the release allowlist: {missing}")
+        raise ValueError(f"Source files missing from the release allowlist: {missing}")
     stream = io.BytesIO()
     with zipfile.ZipFile(stream, "w") as z:
         for name in FILES:

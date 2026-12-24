@@ -1,9 +1,11 @@
 """Offline contract and packaging checks. These do not execute MATLAB."""
 from __future__ import annotations
 
-from contextlib import redirect_stdout
+from contextlib import contextmanager, redirect_stdout
 from copy import deepcopy
 import hashlib
+import ast
+import ctypes as ct
 import io
 import json
 import os
@@ -19,7 +21,7 @@ import package_t1
 import run_local
 import windows_job
 from package_t1 import (ROOT, FILES, RELEASE, ZIP_TIME, build_bytes,
-                        missing_matlab_files, read_member, verify)
+                        missing_source_files, read_member, verify)
 from transitions import BOX, PALLET, FIXTURE, reference
 
 
@@ -31,8 +33,23 @@ def quoted(text):
     return re.findall(r'"([^"]+)"', text)
 
 
+def check_documentation():
+    for member in FILES:
+        if member.endswith(".md") and re.search(r"\?{3,}", read(member)):
+            raise ValueError(f"{member}: consecutive question marks in documentation")
+    guide = "docs/review_v06.md"
+    anchor = "updating-computation-versions"
+    if f"({guide}#{anchor})" not in read("README.md"):
+        raise ValueError(f"README.md: missing version update link to {guide}#{anchor}")
+    if not re.search(r"(?m)^## Updating computation versions$", read(guide)):
+        raise ValueError(f"{guide}: missing heading for #{anchor}")
+
+
 def constant(name):
-    match = re.search(rf"^c\.(?:stages\(1\)\.)?{name}\s*=\s*([^;]+);", read("src/+rap/config.m"), re.M)
+    settings = {"name", "jobs", "optionalProbes", "sessionSeconds", "reserveSeconds",
+                "stageSeconds", "probe"}
+    origin = "src/+rap/stageS1.m" if name in settings else "src/+rap/config.m"
+    match = re.search(rf"^(?:c|stage)\.{name}\s*=\s*([^;]+);", read(origin), re.M)
     if not match:
         raise AssertionError("Missing constant " + name)
     return match[1].replace("...", "")
@@ -181,7 +198,7 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(len(set(quoted(constant("recallStates")))), 5)
 
     def test_matlab_manifest(self):
-        self.assertEqual(missing_matlab_files(), [])
+        self.assertEqual(missing_source_files(), [])
         self.assertIn("src/+rap/readTextFile.m", FILES)
         self.assertIn("@rap.readTextFile", read("src/+rap/readMemory.m"))
 
@@ -189,13 +206,13 @@ class LocalReview(unittest.TestCase):
         entry = read("START_HERE.m")
         checks = read("src/+rap/probeS1.m")
         self.assertIn(f'value = "{RELEASE}";', read("src/+rap/codeVersion.m"))
-        self.assertIn("[c.codeVersion,versions] = rap.codeVersion();", read("src/+rap/config.m"))
+        self.assertIn("[c.codeVersion,versions] = rap.codeVersion();", read("src/+rap/stageRegistry.m"))
         self.assertEqual(constant("name"), '"S1"')
-        self.assertEqual(constant("computeVersion"), "versions.S1")
+        self.assertIn("c.stages(1).computeVersion = versions.S1;", read("src/+rap/stageRegistry.m"))
         self.assertEqual(constant("probe"), "@rap.probeS1")
         self.assertEqual(list(run_local.JUDGES), ["S1"])
         self.assertTrue(entry.startswith("function START_HERE(stageName)"))
-        self.assertIn("rap.dispatchStage(root,stageName,rap.config())", entry)
+        self.assertIn("rap.dispatchStage(root,stageName,rap.stageRegistry())", entry)
         self.assertIn("rap.runStage(root,stage.probe", read("src/+rap/dispatchStage.m"))
         jobs = quoted(constant("jobs"))
         self.assertEqual(jobs, ["environment", "memory", "integerSolver", "statistics",
@@ -223,7 +240,7 @@ class LocalReview(unittest.TestCase):
                 self.assertIn("summaryNamesPlatform", names)
             counts.append(len(names))
         self.assertGreaterEqual(counts[0], 27)
-        self.assertGreaterEqual(counts[1], 46)
+        self.assertGreaterEqual(counts[1], 50)
         self.assertEqual(sum(counts), run_local.expected_tests())
 
     def test_empty_or_commented_assertions_rejected(self):
@@ -256,7 +273,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v05.md", FILES)
+        self.assertIn("docs/review_v06.md", FILES)
+        self.assertNotIn("docs/review_v05.md", FILES)
         self.assertNotIn("docs/review_v04.md", FILES)
         self.assertNotIn("docs/review_v03.md", FILES)
 
@@ -272,6 +290,29 @@ class LocalReview(unittest.TestCase):
                         with self.assertRaisesRegex(ValueError, r"Carriage return.*example\.m"):
                             read_member(member)
                         self.assertEqual((base / member).read_bytes(), raw)
+
+    def test_documentation_integrity(self):
+        check_documentation()
+
+    def test_documentation_damage_rejected(self):
+        original = read
+        for member in FILES:
+            if not member.endswith(".md"):
+                continue
+            def damaged(path):
+                return original(path) + ("\n???\n" if path == member else "")
+            with self.subTest(member=member), patch(__name__ + ".read", damaged):
+                with self.assertRaisesRegex(ValueError, re.escape(member)):
+                    check_documentation()
+        for member, old, new in (
+                ("docs/review_v06.md", "## Updating computation versions", "## Renamed heading"),
+                ("README.md", "#updating-computation-versions", "#broken-anchor")):
+            def damaged(path):
+                text = original(path)
+                return text.replace(old, new) if path == member else text
+            with self.subTest(member=member), patch(__name__ + ".read", damaged):
+                with self.assertRaisesRegex(ValueError, re.escape(member)):
+                    check_documentation()
 
     def test_matlab_delimiters(self):
         for path in FILES:
@@ -321,8 +362,10 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v05")
-            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 24, 12, 34, 0))
+            self.assertEqual(RELEASE, "v06")
+            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 24, 14, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v05"])
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v01"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v04"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v02"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v03"])
@@ -333,6 +376,240 @@ class LocalReview(unittest.TestCase):
                 self.assertNotRegex(item, r"(^[/.]|\\|:|\.\.|^data/|^out/|^inbox/|^dist/|"
                                     r"^AGENTS\.md|bed-bpp_v1\.json|\.mat$|\.zip$)")
                 self.assertEqual(z.read(item), (ROOT / item).read_bytes())
+
+
+class DependencyFixture:
+    """Small complete project, existing only inside a disposable scratch directory."""
+    def __init__(self, root):
+        self.root = root
+        self.files = list(package_t1.FRAMEWORK_FILES) + list(sorted(package_t1.LABEL_FILES))
+        self.files += ["stage_versions.json", "tests/fixtures/input.json", "README.md", "tools/tool.py"]
+        self.manifest = {"framework": {"version": "pending", "sha256": "pending",
+                                        "files": list(package_t1.FRAMEWORK_FILES)}, "stages": {}}
+        for member in self.files:
+            self.write(member, "% fixture\n" if member.endswith(".m") else "fixture\n")
+        self.add_file("src/+rap/shared.m", "function shared()\nend\n")
+        for name in ("S1", "S2", "S3"):
+            self.add_stage(name)
+
+    def write(self, member, text):
+        file = self.root / member
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8", newline="\n")
+
+    def add_file(self, member, text):
+        self.files.append(member)
+        self.write(member, text)
+
+    def add_stage(self, name):
+        own = f"src/+rap/own{name}.m"
+        self.add_file(own, f"function own{name}()\nrap.shared();\nend\n")
+        entry = f"src/+rap/stage{name}.m"
+        self.add_file(entry, f'''function stage = stage{name}()
+stage.name = "{name}";
+stage.jobs = "job";
+stage.optionalProbes = strings(1,0);
+stage.sessionSeconds = 600;
+stage.reserveSeconds = 120;
+stage.stageSeconds = 1800;
+stage.probe = @rap.own{name};
+end
+''')
+        self.manifest["stages"][name] = {"revision": 1, "computeVersion": "pending",
+                                          "sha256": "pending",
+                                          "files": sorted([entry, own, "src/+rap/shared.m"])}
+
+    def refresh(self):
+        self.manifest["stages"]["S1"]["files"] = package_t1.computation_files()
+        versions = package_t1.computed_versions(self.manifest)
+        self.manifest["framework"].update(versions["framework"])
+        for name, values in versions["stages"].items():
+            self.manifest["stages"][name].update(values)
+        self.save()
+        self.write("src/+rap/codeVersion.m", package_t1.code_version_text(self.manifest))
+        self.write("src/+rap/stageRegistry.m", package_t1.stage_registry_text(self.manifest))
+
+    def save(self):
+        self.write("stage_versions.json", json.dumps(self.manifest, indent=2) + "\n")
+
+    def labels(self):
+        versions = package_t1.computed_versions(self.manifest)
+        return {"framework": versions["framework"]["version"],
+                **{n: v["computeVersion"] for n, v in versions["stages"].items()}}
+
+    def change(self, member):
+        file = self.root / member
+        self.write(member, file.read_text(encoding="utf-8") + "\n% changed\n")
+
+
+@contextmanager
+def dependency_fixture():
+    with scratch("dependencies") as folder:
+        root = Path(folder).resolve()
+        fixture = DependencyFixture(root)
+        with patch.object(package_t1, "ROOT", root), patch.object(package_t1, "FILES", fixture.files):
+            fixture.refresh()
+            package_t1.stage_versions()  # Every scenario starts from a valid project.
+            yield fixture
+
+
+class DependencyChecks(unittest.TestCase):
+    def changes(self, fixture, before):
+        after = fixture.labels()
+        return {n for n in before if before[n] != after[n]}
+
+    def test_chapter4_register_stage(self):
+        with dependency_fixture() as f:
+            before = f.labels()
+            f.add_stage("S4")
+            f.manifest["stages"]["S1"]["files"] = package_t1.computation_files()
+            self.assertEqual(self.changes(f, before), {"S1"})
+            self.assertEqual(set(f.labels()) - set(before), {"S4"})
+            f.refresh()
+            self.assertEqual(set(package_t1.stage_versions()), {"S1", "S2", "S3", "S4"})
+
+    def test_chapter4_framework_only(self):
+        for member in package_t1.FRAMEWORK_FILES:
+            with self.subTest(member=member), dependency_fixture() as f:
+                before = f.labels()
+                f.change(member)
+                self.assertEqual(self.changes(f, before), {"S1", "framework"})
+                with self.assertRaises(ValueError) as caught:
+                    package_t1.stage_versions()
+                self.assertRegex(str(caught.exception), "S1.*computeVersion")
+                self.assertRegex(str(caught.exception), "framework:.*version")
+                f.refresh()
+                package_t1.stage_versions()
+
+    def test_chapter4_own_computation(self):
+        with dependency_fixture() as f:
+            before = f.labels()
+            f.change("src/+rap/ownS2.m")
+            self.assertEqual(self.changes(f, before), {"S1", "S2"})
+            f.refresh()
+            package_t1.stage_versions()
+
+    def test_chapter4_shared_computation(self):
+        with dependency_fixture() as f:
+            before = f.labels()
+            f.change("src/+rap/shared.m")
+            self.assertEqual(self.changes(f, before), {"S1", "S2", "S3"})
+            f.refresh()
+            package_t1.stage_versions()
+
+    def test_chapter4_omitted_dependency(self):
+        with dependency_fixture() as f:
+            f.manifest["stages"]["S2"]["files"].remove("src/+rap/shared.m")
+            f.refresh()  # Even updated hashes cannot hide an incomplete closure.
+            with self.assertRaisesRegex(ValueError, r"S2:.*src/\+rap/shared\.m"):
+                package_t1.stage_versions()
+
+    def test_chapter4_registry_extra_code(self):
+        for mutation in (lambda text: text + "extra = 1;\n",
+                         lambda text: text.replace("c.s1Jobs =", "extra = 1; c.s1Jobs ="),
+                         lambda text: "%{\n" + text + "%}\n"):
+            with dependency_fixture() as f:
+                member = "src/+rap/stageRegistry.m"
+                f.write(member, mutation((f.root / member).read_text(encoding="utf-8")))
+                with self.assertRaisesRegex(ValueError, "stageRegistry.m"):
+                    package_t1.stage_versions()
+
+    def test_chapter4_revision(self):
+        for name in ("S1", "S2"):
+            with self.subTest(stage=name), dependency_fixture() as f:
+                before = f.labels()
+                f.manifest["stages"][name]["revision"] += 1
+                self.assertEqual(self.changes(f, before), {name})
+                f.refresh()
+                package_t1.stage_versions()
+        for value in (0, -1, True, 1.0, "1"):
+            with self.subTest(value=value), dependency_fixture() as f:
+                f.manifest["stages"]["S2"]["revision"] = value
+                f.save()
+                with self.assertRaisesRegex(ValueError, "S2: revision"):
+                    package_t1.stage_versions()
+
+    def test_chapter4_unlisted_fixture(self):
+        with dependency_fixture() as f:
+            f.write("tests/fixtures/unlisted.json", "{}\n")
+            for check in (package_t1.stage_versions, package_t1.build_bytes):
+                with self.assertRaisesRegex(ValueError, "tests/fixtures/unlisted.json"):
+                    check()
+
+    def test_chapter4_docs_and_python(self):
+        for member in ("README.md", "tools/tool.py"):
+            with self.subTest(member=member), dependency_fixture() as f:
+                before = f.labels()
+                f.change(member)
+                self.assertEqual(self.changes(f, before), set())
+                package_t1.stage_versions()
+
+    def test_forbidden_and_unreachable_dependencies(self):
+        for member in ("START_HERE.m", "src/+rap/codeVersion.m", "src/+rap/ownS3.m"):
+            with self.subTest(member=member), dependency_fixture() as f:
+                spec = f.manifest["stages"]["S2"]
+                spec["files"] = sorted(spec["files"] + [member])
+                f.refresh()
+                with self.assertRaises(ValueError) as caught:
+                    package_t1.stage_versions()
+                self.assertIn("S2:", str(caught.exception))
+                self.assertIn(member, str(caught.exception))
+
+    def test_missing_case_and_dynamic_references(self):
+        for text, expected in (("rap.missing();", "missing.m"),
+                               ("rap.Shared();", "Shared.m"),
+                               ("import rap.*", "dynamic"),
+                               ("feval('x');", "dynamic"),
+                               ("str2func('x');", "dynamic"),
+                               ("eval('x');", "dynamic"),
+                               ("evalc('x');", "dynamic"),
+                               ("evalin('base','x');", "dynamic")):
+            with self.subTest(text=text), dependency_fixture() as f:
+                f.write("src/+rap/ownS2.m", "rap.shared();\n" + text + "\n")
+                f.refresh()
+                with self.assertRaises(ValueError) as caught:
+                    package_t1.stage_versions()
+                self.assertIn("S2:", str(caught.exception))
+                self.assertIn(expected, str(caught.exception))
+
+    def test_manifest_types_and_stage_contract(self):
+        for action in (lambda m: m["stages"]["S2"].pop("files"),
+                       lambda m: m["stages"]["S2"].update(files=True),
+                       lambda m: m.update(framework=None),
+                       lambda m: m.update(stages=[]),
+                       lambda m: m["framework"].update(version=3),
+                       lambda m: m["stages"].update(framework=m["stages"]["S2"])):
+            with dependency_fixture() as f:
+                action(f.manifest)
+                f.save()
+                with self.assertRaises(ValueError):
+                    package_t1.stage_versions()
+        for member, text, expected in (
+                ("src/+rap/stageS2.m", 'stage.name = "wrong";\n', "S2:"),
+                ("src/+rap/stageUnused.m", "% unregistered\n", "Unregistered stage"),
+                ("src/+rap/codeVersion.m", "%{\nlabel = 1;\n%}\n", "codeVersion.m")):
+            with dependency_fixture() as f:
+                if member not in f.files:
+                    f.add_file(member, text)
+                else:
+                    f.write(member, text)
+                # Bind all content hashes without repairing the tested label or settings.
+                f.manifest["stages"]["S1"]["files"] = package_t1.computation_files()
+                versions = package_t1.computed_versions(f.manifest)
+                f.manifest["framework"].update(versions["framework"])
+                for name, values in versions["stages"].items():
+                    f.manifest["stages"][name].update(values)
+                f.save()
+                with self.assertRaisesRegex(ValueError, expected):
+                    package_t1.stage_versions()
+
+    def test_windows_layout_and_manual_check_syntax(self):
+        if ct.sizeof(ct.c_void_p) == 8:
+            self.assertEqual(ct.sizeof(windows_job.JOBOBJECT_BASIC_LIMIT_INFORMATION), 64)
+            self.assertEqual(ct.sizeof(windows_job.JOBOBJECT_EXTENDED_LIMIT_INFORMATION), 144)
+        self.assertEqual(windows_job.JOBOBJECT_BASIC_LIMIT_INFORMATION.LimitFlags.offset, 16)
+        ast.parse(read("tools/check_windows_job.py"), filename="tools/check_windows_job.py")
+        self.assertEqual(set(run_local.JUDGES), set(package_t1.stage_versions()))
 
 
 def synthetic_summary(n):
@@ -468,7 +745,7 @@ class DevelopmentChecks(unittest.TestCase):
             code = Path(folder).resolve()
             self.assertEqual(code.parent, ROOT / "out")
             self.assertTrue(run_local.collect_result(code, "S1", self.base["computeVersion"])[2])
-            result = code / "results_v05_S1_SYNTHETIC_20261224_040000_000_JST.zip"
+            result = code / f"results_{RELEASE}_S1_SYNTHETIC_20261224_040000_000_JST.zip"
             result.write_bytes(b"corrupt input")
             self.assertTrue(run_local.collect_result(code, "S1", self.base["computeVersion"])[2])
             raw = json.dumps(self.base).encode()
@@ -481,7 +758,7 @@ class DevelopmentChecks(unittest.TestCase):
             self.assertTrue(run_local.collect_result(code, "S1", self.base["computeVersion"])[2])
             saved.write_bytes(raw)
             self.assertEqual(run_local.collect_result(code, "S1", self.base["computeVersion"]), (result, self.base, []))
-            (code / "results_v05_S1_SYNTHETIC_20261224_040000_001_JST.zip").write_bytes(b"")
+            (code / f"results_{RELEASE}_S1_SYNTHETIC_20261224_040000_001_JST.zip").write_bytes(b"")
             self.assertTrue(run_local.collect_result(code, "S1", self.base["computeVersion"])[2])
 
     def test_evidence_pack_and_non_overwrite(self):
@@ -495,10 +772,10 @@ class DevelopmentChecks(unittest.TestCase):
             with zipfile.ZipFile(result, "w") as z:
                 z.writestr("summary.json", json.dumps(self.base))
             first = run_local.pack(output, result, record, log, "S1")
-            self.assertEqual(first.name, "T2_v05_S1_local_results.zip")
+            self.assertEqual(first.name, f"T2_{RELEASE}_S1_local_results.zip")
             original = first.read_bytes()
             second = run_local.pack(output, None, record, log, "S1")
-            self.assertEqual(second.name, "T2_v05_S1_local_results_2.zip")
+            self.assertEqual(second.name, f"T2_{RELEASE}_S1_local_results_2.zip")
             self.assertEqual(first.read_bytes(), original)
             for path, extra in ((first, result.name), (second, "NO_RESULT_ZIP.txt")):
                 with self.subTest(bundle=path.name), zipfile.ZipFile(path) as z:
@@ -528,7 +805,11 @@ class BatchDouble:
     def new_job(self):
         return self.job
 
+    def kill_on_close(self, job, enabled):
+        self.events.append(("kill_on_close", job, enabled))
+
     def launch(self, cmd, cwd, env, log, flags):
+        self.events.append(("launch",))
         self.cmd, self.cwd, self.env, self.flags = cmd, cwd, env, flags
         self.log = Path(log.name)
         return self.process, self.thread
@@ -587,7 +868,8 @@ class LauncherChecks(unittest.TestCase):
             for key, target in (("TEMP", "tmp"), ("TMP", "tmp"), ("MATLAB_PREFDIR", "prefs")):
                 self.assertEqual(Path(api.env[key]), case / target)
                 self.assertTrue((case / target).is_dir())
-            self.assertEqual(api.events[:2], [("attach", api.job, api.process),
+            self.assertEqual(api.events[:4], [("kill_on_close", api.job, True), ("launch",),
+                                             ("attach", api.job, api.process),
                                              ("resume", api.thread)])
             self.assertEqual(api.events[-3:], [("close", api.thread), ("close", api.process),
                                               ("close", api.job)])
@@ -600,7 +882,7 @@ class LauncherChecks(unittest.TestCase):
             self.assertEqual(proof["stage"], "S1")
             self.assertIs(proof["local_dev_check"], expected == 0)
             self.assertEqual(proof["codeZipSha256"], hashlib.sha256(build_bytes()).hexdigest())
-            with zipfile.ZipFile(base / "dist" / "T2_v05_S1_local_results.zip") as z:
+            with zipfile.ZipFile(base / "dist" / f"T2_{RELEASE}_S1_local_results.zip") as z:
                 self.assertIsNone(z.testzip())
                 self.assertEqual(z.read(records[0].name), records[0].read_bytes())
                 self.assertIn(api.log.name, z.namelist())
@@ -618,7 +900,8 @@ class LauncherChecks(unittest.TestCase):
         self.assertFalse(proof["s1_complete"])
         self.assertEqual(proof["matlab_exit"], 1)
         self.assertFalse(proof["timed_out"])
-        self.assertEqual(api.events[2:-3], [("wait", api.process, 1200000)])
+        self.assertEqual(api.events[4:-3], [("wait", api.process, 1200000),
+                                                 ("kill_on_close", api.job, False)])
 
     def test_failed_check_overrides_process_success(self):
         s = synthetic_summary(run_local.expected_tests())
@@ -634,12 +917,63 @@ class LauncherChecks(unittest.TestCase):
             with self.subTest(has_result=s is not None):
                 api = BatchDouble(s, timeout=True)
                 proof = self.exercise(api, ["--timeout-seconds", "3"], 1)
-                self.assertEqual(api.events[2:-3], [("wait", api.process, 3000),
+                self.assertEqual(api.events[4:-3], [("wait", api.process, 3000),
                                                     ("terminate", api.job),
                                                     ("wait", api.process, 10000)])
                 self.assertTrue(proof["timed_out"])
                 self.assertIn("timed out", " ".join(proof["reasons"]))
                 self.assertEqual(proof["matlab_exit"], 124)
+
+
+    def test_setting_failure_prevents_launch(self):
+        api = BatchDouble(None)
+        with scratch("setting") as folder, open(Path(folder) / "log.txt", "wb") as log:
+            with patch.object(windows_job, "WindowsAPI", return_value=api), \
+                    patch.object(api, "kill_on_close", side_effect=OSError("fixture")):
+                with self.assertRaises(OSError):
+                    windows_job.run_batch(["unused"], folder, {}, log, 1)
+        self.assertEqual(api.events, [("close", api.job)])
+
+    def test_wait_interrupt_keeps_kill_on_close(self):
+        api = BatchDouble(None)
+        with scratch("interrupt") as folder, open(Path(folder) / "log.txt", "wb") as log:
+            with patch.object(windows_job, "WindowsAPI", return_value=api), \
+                    patch.object(api, "wait", side_effect=KeyboardInterrupt):
+                with self.assertRaises(KeyboardInterrupt):
+                    windows_job.run_batch(["unused"], folder, {}, log, 1)
+        self.assertEqual(api.events, [("kill_on_close", api.job, True), ("launch",),
+                                     ("attach", api.job, api.process), ("resume", api.thread),
+                                     ("close", api.thread), ("close", api.process), ("close", api.job)])
+
+    def test_clear_failure_retains_exit_and_logs(self):
+        api = BatchDouble(None)
+        original = api.kill_on_close
+
+        def setting(job, enabled):
+            original(job, enabled)
+            if not enabled:
+                raise OSError("fixture")
+
+        with scratch("clear") as folder:
+            file = Path(folder) / "log.txt"
+            with file.open("wb") as log, \
+                    patch.object(windows_job, "WindowsAPI", return_value=api), \
+                    patch.object(api, "kill_on_close", side_effect=setting):
+                self.assertEqual(windows_job.run_batch(["unused"], folder, {}, log, 1), (1, False))
+            self.assertIn("Could not clear KILL_ON_JOB_CLOSE", file.read_text())
+        self.assertEqual(api.events[-4:], [("kill_on_close", api.job, False),
+                                          ("close", api.thread), ("close", api.process), ("close", api.job)])
+
+    def test_attach_interrupt_aborts_suspended_process(self):
+        api = BatchDouble(None)
+        with scratch("attach") as folder, open(Path(folder) / "log.txt", "wb") as log:
+            with patch.object(windows_job, "WindowsAPI", return_value=api), \
+                    patch.object(api, "attach", side_effect=KeyboardInterrupt):
+                with self.assertRaises(KeyboardInterrupt):
+                    windows_job.run_batch(["unused"], folder, {}, log, 1)
+        self.assertEqual(api.events, [("kill_on_close", api.job, True), ("launch",),
+                                     ("abort", api.process, 1), ("close", api.thread),
+                                     ("close", api.process), ("close", api.job)])
 
 
 if __name__ == "__main__":

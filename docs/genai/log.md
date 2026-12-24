@@ -24,3 +24,15 @@ All times use JST (UTC+9). T1 work is local to t1-online-s1. T2 work is local to
 | 2026-12-24 12:44 | OpenAI Codex (GPT-6) | T2 v05 phase 1, K1 to K4 | Follow the supplied Claude brief and v04 review. Separate stage selection, computation identity, recovery and reporting. | Register only S1. Keep the stage criteria and all unapproved definitions unchanged. | Compared the 61 prior methods with 7cbb38f after reversing six renames and the authorized codeMismatch field change. Added 12 MATLAB methods. | 3628ac0 |
 | 2026-12-24 12:44 | OpenAI Codex (GPT-6) | K5 and K6 | Bound the local Windows run to a private job and cover the review gaps. | Keep launch and cleanup separate from the stage verdict. | Python 3.13 checked job priority and timeout with disposable processes. A separate witness completed normally. Launcher tests used stand-ins. Ten injected changes in a temporary copy were detected. | 3628ac0 |
 | 2026-12-24 12:44 | OpenAI Codex (GPT-6) | K7 and review | Update instructions, stage dependency manifest, formats and review mapping. | Keep v04 artifacts and the earlier guide. Preserve the distinction between local and official evidence. | The transition reference and 26 offline tests passed. MATLAB run evidence belongs in the separate local results bundle. Formal validation remains pending. | 3628ac0 |
+| 2026-12-24 13:25 | OpenAI Codex | TASK-456C1E，L1–L3 | 拆开公共定义、S1 设置和阶段登记，按计算闭包与 revision 绑定阶段；恢复时核对平台。 | 只登记 S1；公共定义和原有 73 项测试保留，仅授权替换 newFolder 的设置来源，新增 4 项。 | 77 项 MATLAB 测试已编写，未在 MATLAB 执行。 | 待 Hub 提交 |
+| 2026-12-24 13:25 | OpenAI Codex | L4–L6 | 启动前设置 KILL_ON_JOB_CLOSE；更新 v06、打包名单和重跑文档。 | 复用本仓库检查器及 Python 官方标准库；MathWorks 官方依赖分析需要启动 MATLAB，不使用；pywin32、psutil 需要额外依赖，不使用。 | 进程组实测脚本已编写，未运行；离线采用替身和结构体布局检查，没有启动 MATLAB、联网或安装。 | 待 Hub 提交 |
+| 2026-12-24 13:25 | OpenAI Codex | 首轮离线核对与修正 | 第 4 章九行各有独立临时副本检查，变化集合严格相等。 | 首轮误把 stageRegistry.m 当作未登记阶段，补齐标签文件排除后重跑；临时比对脚本最初把 setup 计入数量，改为只计 methods (Test)。 | 首轮 transitions.py 核对 100 个箱子组合、32 个托盘组合，verify_t1.py 43 项离线检查成功；后续静态核查发现文档中文损坏，这些检查当时未能发现。 | 待 Hub 提交 |
+| 2026-12-24 13:29 | OpenAI Codex | 文档返工 | 重写 README、数据模型、v06 指南和本次 AI 记录的损坏内容，旧记录保留。 | 中文采用直接补丁或 Unicode 转义传输，写后读取原始字节检查 UTF-8、LF 与正文；增加连续问号串和 README 链接标题检查。 | 修复前新增检查实际失败，报出 docs/review_v06.md；本轮完整检查结果见交付记录。MATLAB 未执行，check_windows_job.py 已编写未运行；S1 与框架版本未修改。 | 待 Hub 提交 |
+
+### 本次经验记录
+
+[ERR-20261224-REGISTRY] 检查 stage<名称>.m 时须同时排除固定框架文件和标签文件，否则会误报 stageRegistry.m。已有临时项目初始有效性断言和真实仓库检查覆盖此问题。状态：已修复。
+
+[ERR-20261224-ENCODING] PowerShell 管道默认编码曾把 Python 输入脚本里的中文替换为问号。仅声明 write_text(encoding="utf-8") 不能恢复进入 Python 前丢失的字符。写入应采用直接 Unicode 补丁或 ASCII Unicode 转义，并从磁盘重读正文；有效 UTF-8 不代表内容完整。增加所有打包 Markdown 文档的连续问号串检查、链接标题核对及对应损坏注入检查。状态：已修复，等待独立核查。
+
+.learnings 和本机工具登记表不在允许写入清单，本次经验保存在本 AI 记录；受宿主限制的用户级 .codex 技能路径未访问。旧 AI 记录不修改，提交号待 Hub 提交。

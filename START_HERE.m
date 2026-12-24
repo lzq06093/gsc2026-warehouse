@@ -7,7 +7,7 @@ root = fileparts(mfilename('fullpath'));
 previousPath = path;
 restorePath = onCleanup(@() path(previousPath)); %#ok<NASGU>
 addpath(fullfile(root,'src'),'-begin');
-[summary,archive] = rap.dispatchStage(root,stageName,rap.config());
+[summary,archive] = rap.dispatchStage(root,stageName,rap.stageRegistry());
 if isempty(summary)
     fprintf('All stages complete. Nothing to run. / 全段階が完了しました。\n');
     return

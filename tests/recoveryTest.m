@@ -16,7 +16,7 @@ classdef recoveryTest < matlab.unittest.TestCase
     methods (TestMethodSetup)
         function newFolder(tc)
             fixture = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture());
-            tc.Config = rap.config();
+            tc.Config = rap.stageRegistry();
             tc.Store = rap.StageStore(fixture.Folder,tc.Config.codeVersion,version);
             tc.Start = datetime(2026,12,24,1,0,0,'TimeZone','Asia/Tokyo');
         end
@@ -506,6 +506,58 @@ classdef recoveryTest < matlab.unittest.TestCase
             tc.verifyEqual(next.stage,"First");
             tc.verifyEqual(next.attempted,1);
             tc.verifyError(@() rap.dispatchStage(tc.Store.Root,"Unknown",c),'rap:UnknownStage');
+        end
+
+        function platformMismatch(tc)
+            original = saveSample(tc.Store,"memory","passed");
+            other = rap.StageStore(tc.Store.Root,tc.Store.Code,version, ...
+                tc.Config.stages(1),"other platform");
+            [x,reuse] = other.read("memory");
+            [saved,originalReuse] = tc.Store.read("memory");
+            tc.verifyEmpty(x);
+            tc.verifyFalse(reuse);
+            tc.verifyTrue(originalReuse);
+            tc.verifyEqual(saved.attemptId,original.attemptId);
+        end
+
+        function frameworkOnlyChangeKeepsWork(tc)
+            original = saveSample(tc.Store,"memory","passed");
+            other = rap.StageStore(tc.Store.Root,tc.Store.Code,version, ...
+                tc.Config.stages(1),computer,"other framework");
+            [x,reuse] = other.read("memory");
+            tc.verifyTrue(reuse);
+            tc.verifyEqual(x.frameworkVersion,original.frameworkVersion);
+            tc.verifyEqual(x.attemptId,original.attemptId);
+            tc.verifyNotEqual(x.frameworkVersion,other.FrameworkVersion);
+        end
+
+        function summaryPlatformPreventsAdvance(tc)
+            c = fixtureStages(tc.Config);
+            rap.dispatchStage(tc.Store.Root,"",c);
+            store = rap.StageStore(tc.Store.Root,c.codeVersion,version,c.stages(1));
+            file = fullfile(store.Folder,'summary.json');
+            saved = jsondecode(fileread(file));
+            rap.StageStore.writeText(file,jsonencode(saved));
+            tc.verifyTrue(store.isComplete());
+            saved.platform = 'other platform';
+            rap.StageStore.writeText(file,jsonencode(saved));
+            tc.verifyFalse(store.isComplete());
+            next = rap.dispatchStage(tc.Store.Root,"",c);
+            tc.verifyEqual(next.stage,"First");
+            tc.verifyEqual(next.attempted,0);
+            tc.verifyEqual(next.reused,1);
+        end
+
+        function platformMarkerChargesWithoutReuse(tc)
+            other = rap.StageStore(tc.Store.Root,tc.Store.Code,version, ...
+                tc.Config.stages(1),"other platform");
+            other.beginProbe("memory",tc.Start,0);
+            tc.Store.recover(tc.Start+seconds(9));
+            [x,reuse] = tc.Store.read("memory");
+            tc.verifyEqual(tc.Store.previousSeconds(),9);
+            tc.verifyFalse(isfile(tc.Store.Marker));
+            tc.verifyEmpty(x);
+            tc.verifyFalse(reuse);
         end
     end
 end

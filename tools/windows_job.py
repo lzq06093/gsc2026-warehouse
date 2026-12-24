@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import ctypes as ct
 import subprocess
 
 # Create the process suspended to close the race between launch and job assignment.
@@ -9,6 +10,32 @@ CREATE_SUSPENDED = 0x00000004
 BELOW_NORMAL = 0x00004000
 NO_WINDOW = 0x08000000
 FLAGS = CREATE_SUSPENDED | BELOW_NORMAL | NO_WINDOW
+
+
+# Fixed-width Windows ABI types also permit layout checks on other hosts.
+class JOBOBJECT_BASIC_LIMIT_INFORMATION(ct.Structure):
+    _fields_ = [("PerProcessUserTimeLimit", ct.c_int64),
+                ("PerJobUserTimeLimit", ct.c_int64), ("LimitFlags", ct.c_uint32),
+                ("MinimumWorkingSetSize", ct.c_size_t),
+                ("MaximumWorkingSetSize", ct.c_size_t),
+                ("ActiveProcessLimit", ct.c_uint32), ("Affinity", ct.c_size_t),
+                ("PriorityClass", ct.c_uint32), ("SchedulingClass", ct.c_uint32)]
+
+
+class IO_COUNTERS(ct.Structure):
+    _fields_ = [(name, ct.c_uint64) for name in
+                ("ReadOperationCount", "WriteOperationCount", "OtherOperationCount",
+                 "ReadTransferCount", "WriteTransferCount", "OtherTransferCount")]
+
+
+class JOBOBJECT_EXTENDED_LIMIT_INFORMATION(ct.Structure):
+    _fields_ = [("BasicLimitInformation", JOBOBJECT_BASIC_LIMIT_INFORMATION),
+                ("IoInfo", IO_COUNTERS), ("ProcessMemoryLimit", ct.c_size_t),
+                ("JobMemoryLimit", ct.c_size_t), ("PeakProcessMemoryUsed", ct.c_size_t),
+                ("PeakJobMemoryUsed", ct.c_size_t)]
+
+
+KILL_ON_JOB_CLOSE = 0x2000
 
 
 class WindowsAPI:
@@ -29,6 +56,8 @@ class WindowsAPI:
             return fn
 
         self.create = bind("CreateJobObjectW", w.HANDLE, w.LPVOID, w.LPCWSTR)
+        self.set_information = bind("SetInformationJobObject", w.BOOL, w.HANDLE,
+                                    ct.c_int, w.LPVOID, w.DWORD)
         self.assign = bind("AssignProcessToJobObject", w.BOOL, w.HANDLE, w.HANDLE)
         self.resume_thread = bind("ResumeThread", w.DWORD, w.HANDLE)
         self.kill = bind("TerminateJobObject", w.BOOL, w.HANDLE, w.UINT)
@@ -44,6 +73,11 @@ class WindowsAPI:
 
     def new_job(self):
         return self.check(self.create(None, None))
+
+    def kill_on_close(self, job, enabled):
+        info = JOBOBJECT_EXTENDED_LIMIT_INFORMATION()
+        info.BasicLimitInformation.LimitFlags = KILL_ON_JOB_CLOSE if enabled else 0
+        self.check(self.set_information(job, 9, ct.byref(info), ct.sizeof(info)))
 
     def launch(self, cmd, cwd, env, log, flags):
         import msvcrt
@@ -90,11 +124,12 @@ def run_batch(cmd, cwd, env, log, timeout_seconds):
     api = WindowsAPI()
     job = api.new_job()
     try:
+        api.kill_on_close(job, True)
         process, thread = api.launch(cmd, cwd, env, log, FLAGS)
         try:
             try:
                 api.attach(job, process)
-            except Exception:
+            except BaseException:
                 # No user code or child could have run before successful assignment.
                 api.abort_suspended(process, 1)
                 raise
@@ -105,6 +140,11 @@ def run_batch(cmd, cwd, env, log, timeout_seconds):
                 api.terminate(job)
                 raise
             if rc is not None:
+                try:
+                    api.kill_on_close(job, False)
+                except OSError:
+                    log.write(b"Could not clear KILL_ON_JOB_CLOSE; closing job still stops its children.\n")
+                    log.flush()
                 return rc, False
             api.terminate(job)
             return api.wait(process, 10000), True
