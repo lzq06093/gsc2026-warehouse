@@ -1,8 +1,8 @@
-# Recall-aware palletizing • P1 T3 • v10
+# Recall-aware palletizing • P1 T3 • v11
 
 S1 checks the environment and runs four MATLAB suites on synthetic examples. S2 checks the independently supplied BED-BPP dataset, order grouping and **synthetic recall probabilities**. Only these two stages are registered. Local runs provide development evidence. Formal validation is separate.
 
-[Review guide](docs/review_v10.md) · [Computation versions](docs/computation_versions.md) · [Record and checkpoint formats](docs/data_model.md) · [Stage dependencies](stage_versions.json) · [AI work log](docs/genai/log.md)
+[Review guide](docs/review_v11.md) · [Computation versions](docs/computation_versions.md) · [Record and checkpoint formats](docs/data_model.md) · [Stage dependencies](stage_versions.json) · [AI work log](docs/genai/log.md)
 
 ## Offline checks
 
@@ -14,6 +14,22 @@ py -3.13 -B tools/verify_t1.py
 ~~~
 
 The first command checks the independent transition table. The second checks the source, assertions, computation versions, framework version and deterministic code ZIP in memory. Synthetic inputs exercise both the decision rules and the launcher's main function. No MATLAB process starts during these checks. Scratch files stay under `out/`. Keep UTF-8 source with LF endings.
+
+## Pack and audit one order
+
+With a validated order and the caller's chosen permutation of box indices, run
+
+~~~matlab
+addpath('src')
+sequence = 1:numel(order.boxes);
+plan = rap.packOrder(order,sequence);
+issues = rap.checkPlan(order,plan);
+assert(isempty(issues),strjoin(issues,newline))
+~~~
+
+The example uses input order. A real call must supply the complete permutation. The planner chooses the first stable candidate in height order. It continues after each miss and carries deferred boxes, in order, to another empty pallet. For one pass only, call `[placed,angles,indices,rest] = rap.packPallet(order.boxes,sequence)`.
+
+The [section 6.5 records](docs/data_model.md#placement-and-pallet-records) keep planned coordinates separate from the box ledger. The independent checker returns a column of diagnostic strings. The [review guide](docs/review_v11.md) describes the checks and synthetic fixtures. S1 exercises all three functions without a data file.
 
 ## Candidate positions and support
 
@@ -29,7 +45,7 @@ rows = rap.candidates(a,[600 400 200],[0 90],10,5);
 
 The list contains eight candidates. The box directly above the first box has full contact and passes the center check. In general, call `rap.supportPolygon` on a candidate's first six columns before accepting it. The list filters on physical contact area and leaves the inherited support check to the caller.
 
-S1 includes `tests/packingTest.m`. Run `python -B tools/reference_packing.py` to reproduce the synthetic answers in memory and compare every byte. Use `--write` only to regenerate the fixture deliberately. See the [review guide](docs/review_v10.md) for the independent algorithms and timing method.
+S1 includes `tests/packingTest.m`. Run `python -B tools/reference_packing.py` to reproduce the synthetic answers in memory and compare every byte. The `--write` option regenerates only `plans_expected.json`. The geometry fixture remains frozen. See the [review guide](docs/review_v11.md) for the independent algorithms and timing method.
 
 ## Order data and grouping
 
@@ -70,16 +86,16 @@ S2 checks the input size, SHA-256, ten Python reference counts and the digest of
 
 S2 records the MATLAB status in `s2_complete`. Its `local_dev_check` requires both fresh checks to pass, with the allowed fields, matching reference counts, ordered ID lists and risk summaries. The maximum absolute mean error must be at most 1e-12. Each read has its own measured duration. Stop and report a read over ten minutes or insufficient memory. A fresh explicit S2 run records `previousStagesComplete` without using it as a pass criterion.
 
-The launcher records the MATLAB exit code separately. Its own exit code is 0 for development success, 1 for failure (including evidence failure), or 2 for an argument or host error before launch. The launcher retains its T2 filename prefix. Each attempted run preserves a result bundle under `dist/T2_v10_S1_local_results.zip` or `dist/T2_v10_S2_local_results.zip`, adding a numeric suffix to avoid overwriting. It contains the stage ZIP or a missing-result notice, a batch log, the JSON record with `official: false` and SHA256SUMS.txt. Inspect private paths before sharing. Never distribute the run folder or preferences.
+The launcher records the MATLAB exit code separately. Its own exit code is 0 for development success, 1 for failure (including evidence failure), or 2 for an argument or host error before launch. The launcher retains its T2 filename prefix. Each attempted run preserves a result bundle under `dist/T2_v11_S1_local_results.zip` or `dist/T2_v11_S2_local_results.zip`, adding a numeric suffix to avoid overwriting. It contains the stage ZIP or a missing-result notice, a batch log, the JSON record with `official: false` and SHA256SUMS.txt. Inspect private paths before sharing. Never distribute the run folder or preferences.
 
-After development acceptance, `py -3.13 -B tools/package_t1.py` writes `dist/p1_code_v10.zip`. Compare its SHA-256 with `codeZipSha256` in the run record. Retain all earlier bundles.
+After development acceptance, `py -3.13 -B tools/package_t1.py` writes `dist/p1_code_v11.zip`. Compare its SHA-256 with `codeZipSha256` in the run record. Retain all earlier bundles.
 
 ## Direct use in MATLAB R2025a or later
 
 Extract the code ZIP to a new project folder for the first run. Keep that folder for recovery. Do not mix legacy logs without a computation version into a new workspace. Use one writer at a time.
 
 ~~~matlab
-unzip('p1_code_v10.zip','p1')
+unzip('p1_code_v11.zip','p1')
 cd p1
 START_HERE
 ~~~
@@ -89,7 +105,7 @@ START_HERE
 
 When running S2 directly in MATLAB, if `out/S2/<computeVersion>/resource_stop.txt` remains, investigate and resolve the resource problem, then delete that marker so S2 can read the data again. The Windows launcher uses a fresh run folder each time.
 
-The result is `results_v10_<stage>_<platform>_<timestamp>_JST.zip`. After export, any status other than `COMPLETE` raises `rap:IncompleteStage`. For `CONTINUE`, run the same entry point in the same folder to resume. For `ERROR`, preserve the ZIP and diagnostics for review. If startup or export fails, preserve the partial output and error. After `COMPLETE`, inspect optional results.
+The result is `results_v11_<stage>_<platform>_<timestamp>_JST.zip`. After export, any status other than `COMPLETE` raises `rap:IncompleteStage`. For `CONTINUE`, run the same entry point in the same folder to resume. For `ERROR`, preserve the ZIP and diagnostics for review. If startup or export fails, preserve the partial output and error. After `COMPLETE`, inspect optional results.
 
 ## What S1 records
 

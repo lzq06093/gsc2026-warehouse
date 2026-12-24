@@ -242,6 +242,215 @@ classdef packingTest < matlab.unittest.TestCase
             tc.verifyNotEmpty(rows);
             tc.verifyTrue(equal);
         end
+
+        function sixIdenticalBoxes(tc)
+            order = syntheticOrder(repmat([600 400 200 10],6,1));
+            plan = rap.packOrder(order,1:6);
+            tc.verifyEqual(fieldnames(plan),{'placements';'pallets'});
+            tc.verifyEqual(fieldnames(plan.placements),{'boxId';'palletId';'sequence';'xyzMm';'rotationDeg'});
+            tc.verifyEqual(fieldnames(plan.pallets),{'palletId';'orderId';'state';'boxIds';'totalWeightKg';'topMm'});
+            tc.verifySize(plan.placements,[1 6]);
+            tc.verifySize(plan.pallets,[1 1]);
+            tc.verifyEqual(vertcat(plan.placements.xyzMm), ...
+                [0 0 0;0 400 0;600 0 0;600 400 0;0 0 200;0 400 200]);
+            tc.verifyEqual([plan.placements.rotationDeg],zeros(1,6));
+            tc.verifyEqual([plan.placements.sequence],1:6);
+            tc.verifyEqual([plan.placements.boxId],[order.boxes.boxId]);
+            tc.verifyEqual([plan.placements.palletId],repmat("SYN-P01",1,6));
+            tc.verifyEqual(plan.pallets,struct('palletId',"SYN-P01",'orderId',"SYN", ...
+                'state',"Closed",'boxIds',[order.boxes.boxId],'totalWeightKg',60,'topMm',400));
+            tc.verifyEqual(rap.checkPlan(order,plan),strings(0,1));
+        end
+
+        function deferAndContinue(tc)
+            order = syntheticOrder([1200 800 1000 10;1200 800 1000 10;500 300 300 5]);
+            [placed,angles,indices,rest] = rap.packPallet(order.boxes,[1;2;3]);
+            tc.verifyEqual(placed,[0 0 0 1200 800 1000;0 0 1000 500 300 300]);
+            tc.verifyEqual(angles,[0;0]);
+            tc.verifyEqual(indices,[1;3]);
+            tc.verifyEqual(rest,2);
+            plan = rap.packOrder(order,1:3);
+            tc.verifySize(plan.pallets,[1 2]);
+            tc.verifyEqual([plan.pallets.palletId],["SYN-P01" "SYN-P02"]);
+            tc.verifyEqual([plan.pallets.totalWeightKg],[15 10]);
+            tc.verifyEqual([plan.pallets.topMm],[1300 1000]);
+            tc.verifyEqual(plan.pallets(1).boxIds,["SYN-001" "SYN-003"]);
+            tc.verifyEqual(plan.pallets(2).boxIds,"SYN-002");
+            tc.verifyEqual([plan.placements.sequence],[1 2 1]);
+            tc.verifyEqual(vertcat(plan.placements.xyzMm),[0 0 0;0 0 1000;0 0 0]);
+            tc.verifyEqual(rap.checkPlan(order,plan),strings(0,1));
+        end
+
+        function massSplitsPallets(tc)
+            order = syntheticOrder(repmat([600 400 200 400],3,1));
+            plan = rap.packOrder(order,[1;2;3]);
+            tc.verifySize(plan.pallets,[1 2]);
+            tc.verifyEqual(plan.pallets(1).boxIds,["SYN-001" "SYN-002"]);
+            tc.verifyEqual(plan.pallets(2).boxIds,"SYN-003");
+            tc.verifyEqual([plan.pallets.totalWeightKg],[800 400]);
+            tc.verifyEqual([plan.pallets.topMm],[200 200]);
+            tc.verifyEqual(rap.checkPlan(order,plan),strings(0,1));
+            [~,~,indices,rest] = rap.packPallet(order.boxes,[3 1 2]);
+            tc.verifyEqual(indices,[3;1]);
+            tc.verifyEqual(rest,2);
+        end
+
+        function skipUnbalancedPosition(tc)
+            order = syntheticOrder([900 700 200 5;1100 500 100 5;700 600 200 5;600 400 100 5]);
+            plan = rap.packOrder(order,1:4);
+            tc.verifySize(plan.pallets,[1 1]);
+            tc.verifyEqual(plan.pallets.totalWeightKg,20);
+            tc.verifyEqual(plan.pallets.topMm,600);
+            tc.verifyEqual(vertcat(plan.placements.xyzMm),[0 0 0;0 0 200;0 0 300;0 0 500]);
+            tc.verifyEqual(rap.checkPlan(order,plan),strings(0,1));
+            [placed,~,~,~] = rap.packPallet(order.boxes,1:3);
+            rows = rap.candidates(placed,[600 400 100],[0 90],15,5);
+            tc.verifyEqual(rows(2,1:3),plan.placements(4).xyzMm);
+            tc.verifyLessThan(rows(1,3),rows(2,3));
+            bad = plan;
+            bad.placements(4).xyzMm = rows(1,1:3);
+            bad.placements(4).rotationDeg = rows(1,7);
+            bad.pallets.topMm = max(500,rows(1,3)+100);
+            tc.verifyEqual(issueCodes(order,bad),"balance");
+        end
+
+        function oversizedBoxIdentified(tc)
+            order = syntheticOrder([100 100 100 5;1300 100 100 5]);
+            tc.verifyError(@() rap.packOrder(order,[1 2]),'rap:BoxTooLarge');
+            tc.verifyTrue(contains(boxFailure(order),"SYN-002"));
+            heavy = syntheticOrder([100 100 100 1001]);
+            tall = syntheticOrder([100 100 1501 5]);
+            tc.verifyError(@() rap.packOrder(heavy,1),'rap:BoxTooLarge');
+            tc.verifyError(@() rap.packOrder(tall,1),'rap:BoxTooLarge');
+            turned = syntheticOrder([900 500 50 5]);
+            turned.boxes.allowedRotationsDeg = 90;
+            tc.verifyError(@() rap.packOrder(turned,1),'rap:BoxTooLarge');
+        end
+
+        function invalidOrderAndLoadingSequence(tc)
+            order = syntheticOrder(repmat([400 300 100 10],4,1));
+            fault = 'rap:LoadingOrder';
+            tc.verifyError(@() rap.packOrder(order,[1 2 2 4]),fault);
+            tc.verifyError(@() rap.packOrder(order,[1 2 3]),fault);
+            tc.verifyError(@() rap.packOrder(order,[1 2 3 5]),fault);
+            tc.verifyError(@() rap.packOrder(order,[0 2 3 4]),fault);
+            tc.verifyError(@() rap.packOrder(order,[1 2;3 4]),fault);
+            tc.verifyError(@() rap.packOrder(order,[1 2 3 3.5]),fault);
+            tc.verifyError(@() rap.packOrder(order,[1 2 NaN 4]),fault);
+            tc.verifyError(@() rap.packOrder(order,"1234"),fault);
+            order.boxes(1).weightKg = 0;
+            tc.verifyError(@() rap.packOrder(order,1:4),'rap:InvalidOrder');
+            tc.verifyError(@() rap.packOrder(order,[]),'rap:InvalidOrder');
+        end
+
+        function permittedTurnsAndSequentialWeight(tc)
+            order = syntheticOrder([300 900 100 0.1;200 150 100 0.2;150 200 100 0.3]);
+            order.boxes(1).allowedRotationsDeg = 90;
+            order.boxes(2).allowedRotationsDeg = 0;
+            order.boxes = order.boxes.';
+            plan = rap.packOrder(order,[1 2 3]);
+            tc.verifyEqual(plan.placements(1).rotationDeg,90);
+            tc.verifyEqual(plan.placements(2).rotationDeg,0);
+            tc.verifyEqual(plan.pallets.totalWeightKg,(0.1+0.2)+0.3);
+            tc.verifyEqual(rap.checkPlan(order,plan),strings(0,1));
+            plan.placements(1).rotationDeg = 0;
+            tc.verifyTrue(ismember("rotation",issueCodes(order,plan)));
+        end
+
+        function allReferenceOrders(tc)
+            fixture = planFixture();
+            checks = compareOrders(fixture.good);
+            tc.verifyGreaterThanOrEqual(size(checks,1),12);
+            tc.verifyEmpty(find(~all(checks,2)));
+        end
+
+        function allDamagedPlans(tc)
+            fixture = planFixture();
+            failures = compareDamage(fixture.bad);
+            tc.verifyGreaterThanOrEqual(numel(fixture.bad),26);
+            tc.verifyEqual(failures,strings(0,1));
+        end
+
+        function orderedViolationsAndPairs(tc)
+            order = syntheticOrder(repmat([200 200 100 5],3,1));
+            plan = rap.packOrder(order,1:3);
+            plan.placements(1).xyzMm = [-1 0 0];
+            plan.placements(2).xyzMm = [-2 0 0];
+            plan.placements(3).xyzMm = [-3 0 0];
+            plan.pallets.topMm = 500;
+            messages = rap.checkPlan(order,plan);
+            tc.verifyEqual(extractBefore(messages,": "), ...
+                ["outside";"outside";"outside";"overlap";"overlap";"overlap";"totals"]);
+            tc.verifyTrue(all(contains(messages(1:3), "SYN-")));
+            tc.verifyTrue(contains(messages(1),"SYN-001"));
+            tc.verifyTrue(contains(messages(2),"SYN-002"));
+            tc.verifyTrue(contains(messages(3),"SYN-003"));
+            tc.verifyTrue(contains(messages(end),"SYN-P01"));
+            tc.verifyTrue(isequal(messages,rap.checkPlan(order,plan)));
+        end
+
+        function malformedRecordsDoNotAbort(tc)
+            order = syntheticOrder(repmat([600 400 200 600],2,1));
+            plan = rap.packOrder(order,[1 2]);
+            plan.placements(1).xyzMm = {NaN};
+            plan.placements(2).xyzMm = [601 0 0];
+            plan.pallets(2).totalWeightKg = 123;
+            tc.verifyEqual(issueCodes(order,plan),["record";"outside";"totals"]);
+            tc.verifyEqual(issueCodes(order,rmfield(plan,'placements')),"record");
+            tc.verifyEqual(issueCodes(order,struct([])),"record");
+            plan.pallets(1).state = string(missing);
+            tc.verifyEqual(issueCodes(order,plan),["record";"record";"outside";"totals"]);
+        end
+
+        function earlierSupportAndTolerance(tc)
+            order = syntheticOrder([1200 800 200 5;1200 800 100 5]);
+            plan = rap.packOrder(order,1:2);
+            plan.placements(1).sequence = 2;
+            plan.placements(2).sequence = 1;
+            plan.pallets.boxIds = fliplr(plan.pallets.boxIds);
+            tc.verifyEqual(issueCodes(order,plan),["support";"order"]);
+            plan = rap.packOrder(order,1:2);
+            plan.pallets.totalWeightKg = plan.pallets.totalWeightKg+5e-10;
+            plan.pallets.topMm = plan.pallets.topMm+5e-7;
+            tc.verifyEqual(rap.checkPlan(order,plan),strings(0,1));
+            plan.pallets.totalWeightKg = plan.pallets.totalWeightKg+2e-9;
+            tc.verifyEqual(issueCodes(order,plan),"totals");
+        end
+
+        function orderTiming(tc)
+            ok = [timeOrder(43,20261230) timeOrder(90,20261231)];
+            tc.verifyTrue(all(ok));
+        end
+
+        function independentDamageOnOnePallet(tc)
+            order = syntheticOrder(repmat([200 200 100 5],2,1));
+            plan = rap.packOrder(order,1:2);
+            plan.pallets.state = "Open";
+            plan.placements(2).xyzMm = plan.placements(1).xyzMm;
+            tc.verifyEqual(issueCodes(order,plan),["record";"overlap"]);
+            plan = rap.packOrder(order,1:2);
+            plan.placements(2).boxId = "unknown";
+            tc.verifyEqual(issueCodes(order,plan),["boxes";"boxes";"sequence"]);
+            plan.placements(2).boxId = plan.placements(1).boxId;
+            plan.placements(1).xyzMm = [-1 0 0];
+            plan.placements(2).xyzMm = [-1 0 0];
+            tc.verifyEqual(issueCodes(order,plan), ...
+                ["boxes";"boxes";"sequence";"outside";"overlap"]);
+        end
+
+        function diagonalCenterAudit(tc)
+            order = syntheticOrder([800 400 200 5;400 200 200 5;800 600 100 5;200 200 200 5]);
+            plan = rap.packOrder(order,1:4);
+            plan.placements(1).xyzMm = [0 0 0];
+            plan.placements(2).xyzMm = [400 400 0];
+            plan.placements(3).xyzMm = [0 0 200];
+            plan.placements(4).xyzMm = [0 400 300];
+            [plan.placements.rotationDeg] = deal(0);
+            plan.pallets.topMm = 500;
+            tc.verifyEqual(issueCodes(order,plan),"balance");
+            plan.placements(4).xyzMm = [0 300 300];
+            tc.verifyEqual(rap.checkPlan(order,plan),strings(0,1));
+        end
     end
 end
 
@@ -316,6 +525,113 @@ for j = 1:numel(seconds)
     equal = equal && isequal(sample,rows);
 end
 fprintf('V10_CANDIDATES_90 rows=%d median_s=%.9f samples_s=',size(rows,1),median(seconds));
+fprintf(' %.9f',seconds);
+fprintf('\n');
+end
+
+function order = syntheticOrder(data)
+n = size(data,1);
+compact = struct('orderId',"SYN",'destination',"Test",'boxCount',n,'firstBox',1, ...
+    'articles',"Synthetic",'articleIndex',ones(n,1),'dimensionsMm',data(:,1:3), ...
+    'weightKg',data(:,4));
+order = rap.makeOrder(compact,"SYN",1,0.03);
+end
+
+function message = boxFailure(order)
+message = "";
+try
+    rap.packOrder(order,1:numel(order.boxes));
+catch exception
+    message = string(exception.message);
+end
+end
+
+function fixture = planFixture()
+path = fullfile(fileparts(mfilename('fullpath')),'fixtures','plans_expected.json');
+fixture = jsondecode(fileread(path,Encoding="UTF-8"));
+end
+
+function plan = readPlan(plan)
+% Restore row orientation and MATLAB strings lost in JSON serialization.
+plan.placements = reshape(plan.placements,1,[]);
+plan.pallets = reshape(plan.pallets,1,[]);
+for j = 1:numel(plan.placements)
+    a = plan.placements(j);
+    a.boxId = string(a.boxId);
+    a.palletId = string(a.palletId);
+    if isfield(a,'xyzMm') && isnumeric(a.xyzMm)
+        a.xyzMm = reshape(a.xyzMm,1,[]);
+    end
+    plan.placements(j) = a;
+end
+for j = 1:numel(plan.pallets)
+    p = plan.pallets(j);
+    p.palletId = string(p.palletId);
+    p.orderId = string(p.orderId);
+    p.state = string(p.state);
+    p.boxIds = reshape(string(p.boxIds),1,[]);
+    plan.pallets(j) = p;
+end
+end
+
+function checks = compareOrders(cases)
+checks = false(numel(cases),6);
+for k = 1:numel(cases)
+    data = fixtureAt(cases,k);
+    order = syntheticOrder(rowsOf(data.boxes,4));
+    original = order;
+    expected = readPlan(data.plan);
+    actual = rap.packOrder(order,data.sequence);
+    before = actual;
+    checks(k,1) = isequal(actual.placements,expected.placements);
+    checks(k,2) = isequal(actual.pallets,expected.pallets);
+    checks(k,3) = isequal(rap.checkPlan(order,actual),strings(0,1));
+    checks(k,4) = isequal(actual,rap.packOrder(order,data.sequence));
+    checks(k,5) = isequaln(order,original) && isequal(actual,before);
+    checks(k,6) = all(isnan(vertcat(order.boxes.positionMm)),'all') && ...
+        all(ismissing([order.boxes.palletId]));
+end
+end
+
+function codes = issueCodes(order,plan)
+codes = extractBefore(rap.checkPlan(order,plan),": ");
+end
+
+function failures = compareDamage(cases)
+failures = strings(0,1);
+for k = 1:numel(cases)
+    data = fixtureAt(cases,k);
+    order = syntheticOrder(rowsOf(data.boxes,4));
+    plan = readPlan(data.plan);
+    original = plan;
+    saved = order;
+    expected = reshape(string(data.expected),[],1);
+    messages = rap.checkPlan(order,plan);
+    codes = extractBefore(messages,": ");
+    if ~isequal(codes,expected) || ~isequaln(original,plan) || ~isequaln(order,saved) || ...
+            ~isequal(messages,rap.checkPlan(order,plan)) || any(strlength(extractAfter(messages,": ")) == 0)
+        failures(end+1,1) = string(data.name) + " got " + strjoin(codes,",");
+    end
+end
+end
+
+function ok = timeOrder(n,seed)
+values = reshape(rap.seededOrder(4*n,seed),n,4);
+data = [160+mod(values(:,1)*13,280) 130+mod(values(:,2)*17,240) ...
+    80+mod(values(:,3)*11,200) 5+mod(values(:,4)*7,21)];
+order = syntheticOrder(data);
+sequence = rap.seededOrder(n,seed+100);
+warm = rap.packOrder(order,sequence);
+ok = isempty(rap.checkPlan(order,warm)) && numel(warm.placements) == n;
+seconds = zeros(1,5);
+for k = 1:numel(seconds)
+    start = tic;
+    plan = rap.packOrder(order,sequence);
+    seconds(k) = toc(start);
+    ok = ok && isequal(plan,warm);
+end
+fprintf('V11_PACK_ORDER boxes=%d seed=%d pallets=%d median_s=%.9f samples_s=', ...
+    n,seed,numel(warm.pallets),median(seconds));
 fprintf(' %.9f',seconds);
 fprintf('\n');
 end

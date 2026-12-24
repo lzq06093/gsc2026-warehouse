@@ -68,8 +68,8 @@ Planning document 03 §5 does not specify which states a human may choose after 
 
 The following items are pending approval and have not been implemented.
 
-- Each box's actual placement angle and the reference frame and anchor of `positionMm`.
-- Pallet record fields and whether a pallet containing a Held box can ship.
+- The warehouse reference frame and anchor of the box ledger's `positionMm` for P2.
+- Whether a pallet containing a Held box can ship.
 - The event ID comparison rule. Lexical order puts `event-10` before `event-2`.
 
 ## Order
@@ -145,7 +145,7 @@ For each of the first 250 orders, validate the entire record, check its mean aga
 
 ## Numeric packing geometry
 
-The v10 functions share a temporary geometric representation. The pending placement, pallet and event definitions above remain open. These calls leave the order and box records unchanged.
+The v10 functions share a temporary geometric representation. The v11 planner writes its results into the separate section 6.5 records. These calls leave the order and box records unchanged.
 
 - `placed` contains m rows of `[x y z dx dy h]` in mm. The first three coordinates give the bottom corner nearest the pallet origin. The last three give the horizontal spans after rotation and the height. Start with `zeros(0,6)`.
 - All numeric inputs are finite real doubles. Dimensions and the incoming weight must be positive. The existing load must be nonnegative. Invalid inputs raise `rap:PlacementInput`. The caller supplies a consistent existing stack. Neither function checks for conflicts between previously placed boxes.
@@ -153,4 +153,39 @@ The v10 functions share a temporary geometric representation. The pending placem
 - `[polygon,ratio,ok] = rap.supportPolygon(placed,polygons,box)` takes a matching m-by-1 cell column of inherited support polygons and one 1-by-6 proposed box. Keep each polygon paired with its row when reordering. Start with `cell(0,1)`.
 - Each polygon is a k-by-2 matrix of x,y coordinates in the same frame. Vertices run counterclockwise from the lexicographically smallest pair, with no closing duplicate or collinear intermediate point. A degenerate hull gives `zeros(0,2)` and a false verdict. The ratio is a scalar fraction of actual contact area. Preserve the polygon and ratio even when the center fails.
 
-The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [geometry review](review_v10.md) for construction details.
+The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v11.md) for the independent audit.
+
+## Placement and pallet records
+
+Section 6.5 was approved on 2026-12-25 JST. P1 keeps the box ledger unchanged. Its `positionMm` and `palletId` remain unknown. Planned coordinates use the pallet frame only. They describe a proposed loading operation.
+
+`rap.packOrder(order,sequence)` returns a scalar structure with fields `placements` and `pallets` in that order. The input sequence is a permutation of all one-based indices in `order.boxes`. The planner validates the order first. Invalid orders raise `rap:InvalidOrder`, invalid permutations raise `rap:LoadingOrder` and an individual box that cannot fit an empty pallet raises `rap:BoxTooLarge` with its ID.
+
+### One placement per box
+
+`placements` is a 1-by-n struct row grouped by pallet, then by loading sequence within that pallet.
+
+| Field | Meaning |
+|---|---|
+| `boxId` | Scalar string identifying a box in this order. |
+| `palletId` | Scalar string identifying its assigned pallet. |
+| `sequence` | One-based position on this pallet, stored as a scalar double. Each pallet starts at 1. |
+| `xyzMm` | Double row [x y z] at the nearest bottom corner. The origin is a deck corner, x runs along the 1200 mm edge, y along the 800 mm edge and z upward from deck level zero. |
+| `rotationDeg` | Scalar double. At 0 degrees length runs along x. At 90 degrees length runs along y. Use only an angle allowed for this box. |
+
+Derive each rotated span from the angle and the original dimensions. There is no second copy of the rotated dimensions.
+
+### One record per pallet
+
+`pallets` is a 1-by-k struct row in pallet order.
+
+| Field | Meaning |
+|---|---|
+| `palletId` | Scalar string formed from the order ID and a consecutive suffix starting at `-P01`, for example `00100001-P01`. |
+| `orderId` | Scalar string. Every box on the pallet belongs to this order. |
+| `state` | The four states are Open, Closed, Loaded and Shipped. Completed plans use the scalar string `"Closed"`. |
+| `boxIds` | 1-by-m string row in actual loading order. |
+| `totalWeightKg` | Scalar double, the sum of box masses in loading order, excluding pallet tare. |
+| `topMm` | Scalar double, the maximum box top elevation above the deck in mm. |
+
+The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v11.md#diagnostic-order).

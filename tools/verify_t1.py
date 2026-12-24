@@ -288,7 +288,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v10.md", FILES)
+        self.assertIn("docs/review_v11.md", FILES)
+        self.assertNotIn("docs/review_v10.md", FILES)
         self.assertNotIn("docs/review_v09.md", FILES)
         self.assertNotIn("docs/review_v08.md", FILES)
         self.assertNotIn("docs/review_v07.md", FILES)
@@ -384,8 +385,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v10")
-            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 26, 12, 0, 0))
+            self.assertEqual(RELEASE, "v11")
+            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 27, 12, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v10"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v09"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v08"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v07"])
@@ -477,6 +479,112 @@ def dependency_fixture():
             fixture.refresh()
             package_t1.stage_versions()  # Every scenario starts from a valid project.
             yield fixture
+
+
+def plan_checker_dependencies():
+    """Follow all package references, including handles and local subfunctions."""
+    pending = ["checkPlan"]
+    visited = set()
+    while pending:
+        name = pending.pop()
+        if name in visited:
+            continue
+        visited.add(name)
+        path = f"src/+rap/{name}.m"
+        if path not in FILES:
+            raise ValueError(f"Unlisted audit dependency: {path}")
+        code = package_t1.mask_matlab(read(path))
+        if re.search(r"\b(?:packPallet|packOrder|supportPolygon|candidates)\b", code, re.I):
+            raise ValueError(f"Placement dependency in {path}")
+        if re.search(r"\b(?:eval|evalc|evalin|feval|str2func|import|run|builtin|dispatch|"
+                     r"cellfun|arrayfun|structfun)\b|\brap\s*\.\s*\(", code, re.I):
+            raise ValueError(f"Indirect dispatch in {path}")
+        pending.extend(re.findall(r"\brap\s*\.\s*(\w+)", code))
+    return visited
+
+
+class PlanChecks(unittest.TestCase):
+    def test_checker_independence(self):
+        self.assertEqual(plan_checker_dependencies(), {"checkPlan", "config", "validateOrder", "validateBox"})
+        original = read
+        for target in ("checkPlan", "validateBox"):
+            for call in ("rap.candidates(x)", "rap.supportPolygon(x)", "@rap.packPallet",
+                         "rap.packOrder(x)", "feval(name,x)", "str2func(name)"):
+                def damaged(path):
+                    text = original(path)
+                    return text + "\n" + call if path == f"src/+rap/{target}.m" else text
+                with self.subTest(target=target, call=call), patch.dict(globals(), read=damaged):
+                    with self.assertRaises(ValueError):
+                        plan_checker_dependencies()
+
+    def test_frozen_geometry_and_test_additions(self):
+        frozen = {
+            "src/+rap/candidates.m": "f204b0fe881a2f3fa6d35209d3a0e47ac846ef4d747601878909857b7d0b0797",
+            "src/+rap/supportPolygon.m": "fdc913b4fa404704a4c51244e17cc76ec4aa70092ccf49dcb8a69fac7ff9195a",
+            "tests/fixtures/packing_expected.json": "effbcf78305ee479ce041a282a8097dc7b8e84590b35f3b40c021bc8ed11c738",
+            "src/+rap/probeS1.m": "71209bec88a2fd66d8bb45688f4fb0f01e7bdf41ab1b15bac488757f62a493bc",
+        }
+        for member, digest in frozen.items():
+            self.assertEqual(hashlib.sha256(read_member(member)).hexdigest(), digest, member)
+        path = "tests/packingTest.m"
+        text = read(path)
+        # Remove only the two additions to reconstruct the entire previous file.
+        head, tail = text.split("\n        function sixIdenticalBoxes(tc)", 1)
+        previous = head + tail[tail.index("    end\nend\n\nfunction entry = fixtureAt"):]
+        previous = previous.split("\nfunction order = syntheticOrder(data)", 1)[0]
+        self.assertEqual(hashlib.sha256(previous.encode()).hexdigest(),
+                         "55413fe5aa2d08776a940c7b9dcd088f2e4ae9b126c2f559a5a28525c7763c4e")
+        methods = check_methods(text, path)
+        required = """sixIdenticalBoxes deferAndContinue massSplitsPallets skipUnbalancedPosition
+            oversizedBoxIdentified invalidOrderAndLoadingSequence permittedTurnsAndSequentialWeight
+            allReferenceOrders allDamagedPlans orderedViolationsAndPairs malformedRecordsDoNotAbort
+            earlierSupportAndTolerance orderTiming independentDamageOnOnePallet diagonalCenterAudit""".split()
+        self.assertTrue(set(required).issubset(methods))
+        for token in ("V11_PACK_ORDER", "timeOrder(43,", "timeOrder(90,", "rap.checkPlan("):
+            self.assertIn(token, text)
+
+    def test_plan_reference_and_release(self):
+        path = "tests/fixtures/plans_expected.json"
+        spec = package_t1.load_manifest()["stages"]
+        for name in (path, "src/+rap/packOrder.m", "src/+rap/packPallet.m", "src/+rap/checkPlan.m"):
+            self.assertIn(name, FILES)
+            self.assertIn(name, spec["S1"]["files"])
+            self.assertNotIn(name, spec["S2"]["files"])
+        data = read_member(path)
+        self.assertLessEqual(len(data), 128*1024)
+        self.assertEqual(data, packing.plan_bytes())
+        good, bad = packing.plan_cases()
+        self.assertGreaterEqual(len(good), 12)
+        self.assertGreaterEqual(sum(len(g["plan"]["pallets"]) >= 2 for g in good), 4)
+        self.assertGreaterEqual(sum(g["skipped"] > 0 for g in good), 4)
+        for g in good:
+            n = len(g["boxes"])
+            self.assertTrue(1 <= n <= 40)
+            self.assertEqual(sorted(g["sequence"]), list(range(1, n+1)))
+            self.assertTrue(all(type(x) is int and x > 0 for b in g["boxes"] for x in b))
+            self.assertEqual(packing.audit_plan(g["boxes"], g["plan"]), [])
+        self.assertEqual(len(bad), len({b["name"] for b in bad}))
+
+    def test_wrong_loading_decisions(self):
+        good, _ = packing.plan_cases()
+        self.assertEqual(packing.WRONG_PLACEMENTS, ("stop", "no_center", "second", "no_load", "reverse_rest"))
+        for wrong in packing.WRONG_PLACEMENTS:
+            with self.subTest(decision=wrong):
+                self.assertTrue(any(packing.place_order(g["boxes"], g["sequence"], wrong)[0] != g["plan"]
+                                    for g in good))
+
+    def test_every_diagnostic_is_necessary(self):
+        _, bad = packing.plan_cases()
+        self.assertEqual(packing.CODES, ("record boxes pallets sequence rotation outside height weight "
+                                         "overlap support balance order totals").split())
+        for b in bad:
+            self.assertEqual(packing.audit_plan(b["boxes"], b["plan"]), b["expected"], b["name"])
+        for code in packing.CODES:
+            with self.subTest(removed=code):
+                cases = [b for b in bad if code in b["expected"]]
+                self.assertGreaterEqual(len(cases), 2)
+                self.assertTrue(any(not packing.audit_plan(b["boxes"], b["plan"], omit=code)
+                                    for b in cases))
 
 
 class PackingChecks(unittest.TestCase):
