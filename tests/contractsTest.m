@@ -226,6 +226,152 @@ classdef contractsTest < matlab.unittest.TestCase
             e.timeS = Inf;
             tc.verifyNumElements(rap.validateEvent(e),1);
         end
+
+        function orderAcceptsRowOfBoxes(tc)
+            order = exampleOrder();
+            before = order;
+            issues = rap.validateOrder(order);
+            tc.verifyEmpty(issues);
+            tc.verifyClass(issues,'string');
+            tc.verifySize(issues,[0 1]);
+            tc.verifyEqual(order,before);
+        end
+
+        function orderAcceptsColumnOfBoxes(tc)
+            order = exampleOrder();
+            order.boxes = order.boxes(:);
+            tc.verifyEmpty(rap.validateOrder(order));
+        end
+
+        function orderRejectsNonScalarInput(tc)
+            expected = "order: expected one scalar struct";
+            tc.verifyEqual(rap.validateOrder([]),expected);
+            tc.verifyEqual(rap.validateOrder("order"),expected);
+            tc.verifyEqual(rap.validateOrder([exampleOrder() exampleOrder()]),expected);
+        end
+
+        function orderRequiresEveryField(tc)
+            order = exampleOrder();
+            tc.verifyEqual(rap.validateOrder(rmfield(order,'orderId')), ...
+                "orderId: missing field");
+            tc.verifyEqual(rap.validateOrder(rmfield(order,'destination')), ...
+                "destination: missing field");
+            tc.verifyEqual(rap.validateOrder(rmfield(order,'schemaVersion')), ...
+                "schemaVersion: missing field");
+            tc.verifyEqual(rap.validateOrder(rmfield(order,'boxes')), ...
+                "boxes: missing field");
+        end
+
+        function orderRejectsWrongFieldTypes(tc)
+            order = exampleOrder();
+            order.orderId = 'order-01';
+            tc.verifyEqual(rap.validateOrder(order), ...
+                "orderId: expected nonblank string, not string(missing)");
+            order = exampleOrder();
+            order.destination = 1;
+            tc.verifyEqual(rap.validateOrder(order), ...
+                "destination: expected nonblank string or string(missing)");
+            order = exampleOrder();
+            order.schemaVersion = ["v1" "v1"];
+            tc.verifyEqual(rap.validateOrder(order),"schemaVersion: expected v1");
+            order = exampleOrder();
+            order.boxes = {exampleBox()};
+            tc.verifyEqual(rap.validateOrder(order), ...
+                "boxes: expected a nonempty struct row or column");
+        end
+
+        function orderIdRejectsBlankAndMissing(tc)
+            order = exampleOrder();
+            order.orderId = "  ";
+            expected = "orderId: expected nonblank string, not string(missing)";
+            tc.verifyEqual(rap.validateOrder(order),expected);
+            order.orderId = string(missing);
+            tc.verifyEqual(rap.validateOrder(order),expected);
+            order.orderId = ["order-01" "order-02"];
+            tc.verifyEqual(rap.validateOrder(order),expected);
+        end
+
+        function orderDestinationMayBeMissing(tc)
+            order = exampleOrder();
+            order.destination = string(missing);
+            tc.verifyEmpty(rap.validateOrder(order));
+            order.destination = " ";
+            tc.verifyEqual(rap.validateOrder(order), ...
+                "destination: expected nonblank string or string(missing)");
+            order.destination = ["a" "b"];
+            tc.verifyEqual(rap.validateOrder(order), ...
+                "destination: expected nonblank string or string(missing)");
+        end
+
+        function orderRejectsOtherSchemaVersion(tc)
+            order = exampleOrder();
+            order.schemaVersion = "v2";
+            tc.verifyEqual(rap.validateOrder(order),"schemaVersion: expected v1");
+            order.schemaVersion = string(missing);
+            tc.verifyEqual(rap.validateOrder(order),"schemaVersion: expected v1");
+        end
+
+        function orderRejectsEmptyBoxes(tc)
+            order = exampleOrder();
+            order.boxes = repmat(exampleBox(),0,1);
+            tc.verifyEqual(rap.validateOrder(order), ...
+                "boxes: expected a nonempty struct row or column");
+        end
+
+        function orderRejectsBoxMatrix(tc)
+            order = exampleOrder();
+            order.boxes = repmat(exampleBox(),2,2);
+            tc.verifyEqual(rap.validateOrder(order), ...
+                "boxes: expected a nonempty struct row or column");
+        end
+
+        function orderRejectsDuplicateBoxIds(tc)
+            order = exampleOrder();
+            order.boxes(2).boxId = order.boxes(1).boxId;
+            tc.verifyEqual(rap.validateOrder(order), ...
+                "boxes(2).boxId: duplicate of boxes(1)");
+        end
+
+        function orderRejectsMissingBoxId(tc)
+            order = exampleOrder();
+            order.boxes(2).boxId = string(missing);
+            tc.verifyEqual(rap.validateOrder(order), ...
+                "boxes(2).boxId: missing ID cannot be checked for duplicates");
+        end
+
+        function orderRejectsForeignOrderId(tc)
+            order = exampleOrder();
+            order.boxes(2).orderId = "other-order";
+            expected = "boxes(2).orderId: expected the orderId of the order";
+            tc.verifyEqual(rap.validateOrder(order),expected);
+            order.boxes(2).orderId = string(missing);
+            tc.verifyEqual(rap.validateOrder(order),expected);
+        end
+
+        function orderReportsBoxPosition(tc)
+            order = exampleOrder();
+            order.boxes(2).lengthMm = -1;
+            tc.verifyEqual(rap.validateOrder(order), ...
+                "boxes(2).lengthMm: expected positive finite double");
+        end
+
+        function orderAcceptsUnknownLogicals(tc)
+            order = exampleOrder();
+            order.boxes(1).uprightOnly = false(0,0);
+            order.boxes(1).uprightOnlyUnknown = true;
+            order.boxes(2).uprightOnly = false(0,0);
+            order.boxes(2).uprightOnlyUnknown = true;
+            tc.verifyEmpty(rap.validateOrder(order));
+        end
+
+        function orderReportsAllProblems(tc)
+            order = exampleOrder();
+            order.destination = " ";
+            order.boxes(2).lengthMm = -1;
+            tc.verifyTrue(hasOrderIssue(order,"destination"));
+            tc.verifyTrue(hasOrderIssue(order,"boxes(2).lengthMm"));
+            tc.verifyNumElements(rap.validateOrder(order),2);
+        end
     end
 end
 
@@ -266,4 +412,18 @@ end
 function tf = validEvent(kind)
 event = struct('eventId',"event-1",'timeS',0,'type',string(kind),'payload',struct());
 tf = isempty(rap.validateEvent(event));
+end
+
+function order = exampleOrder()
+b = exampleBox();
+second = b;
+second.boxId = "box-02";
+order.orderId = "order-01";
+order.destination = "EuroPallet";
+order.schemaVersion = "v1";
+order.boxes = [b second];
+end
+
+function tf = hasOrderIssue(order, name)
+tf = any(startsWith(rap.validateOrder(order),name + ":"));
 end

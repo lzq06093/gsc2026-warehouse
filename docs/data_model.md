@@ -1,6 +1,6 @@
 # P1 data model v1
 
-## Stage evidence in v06
+## Stage evidence
 
 The record schema stays at v1. Only S1 is registered. The framework does not consume orders.
 
@@ -72,16 +72,20 @@ The following items are pending approval and have not been implemented.
 - Pallet record fields and whether a pallet containing a Held box can ship.
 - The event ID comparison rule. Lexical order puts `event-10` before `event-2`.
 
-## Approved on 2026-12-24, not yet implemented
+## Order
 
-The order record is reserved for the later data phase of T2. It has four fields.
+`rap.validateOrder(order)` is implemented in v07. It returns a column string array of all errors, empty for a valid record, without changing the input or throwing for invalid record representations. It has been written but not executed in MATLAB. The input must be one scalar struct with these required fields.
 
-| Field | Meaning |
+| Field | Representation and validation |
 |---|---|
-| `orderId` | Top-level key in the input JSON |
-| `destination` | Delivery destination |
-| `boxes` | Array of box structs |
-| `schemaVersion` | Record schema version |
+| `orderId` | Nonblank scalar string; `string(missing)` is rejected. |
+| `destination` | Nonblank scalar string or `string(missing)`. |
+| `schemaVersion` | Scalar string equal to `rap.config().schemaVersion`, currently `v1`. |
+| `boxes` | Nonempty struct row or column. A matrix is rejected. |
+
+Each box must pass `rap.validateBox`. Its errors are prefixed with its linear position, for example `boxes(2).lengthMm: expected positive finite double`. Each box's `orderId` must match the order. Box IDs must be unique; `string(missing)` is an error because uniqueness cannot be checked. Duplicate reports identify the first occurrence, starting with the second occurrence. IDs are compared exactly without trimming or coercion.
+
+If the order's own ID is invalid, report that error without cascading per-box mismatch errors. Absent, blank or incorrectly typed box IDs and order IDs are reported by `validateBox` without duplicate diagnostics. A missing-string box order ID is a mismatch. Extra fields are accepted. No rule requires box and order destinations to match. Data reading, grouping, recall generation and S2 remain outside this release.
 
 ## Mandatory handling of unknown logicals, approved on 2026-12-24
 
@@ -91,6 +95,6 @@ Before any batch calculation, check the matching `fragileUnknown`, `uprightOnlyU
 
 The order of `boxStates`, `palletStates`, `recallStates` and `eventTypes` is frozen from v1. Future approved entries may only be appended. The list order does not define event priority.
 
-## v06 rerun rules
+## Rerun rules
 
-Changes to computation dependencies or an incremented revision require rerunning the affected stages. A different MATLAB version or platform prevents reuse. If a framework change affects a stage's results, increment that stage's revision; orchestration-only changes can retain its results. Registering another stage does not invalidate existing non-S1 stages. S1 covers all MATLAB and test files except the two labels, so new stages and changes to framework or tests update S1. Documentation, Python tools and release labels do not change computation versions. Reused checkpoints preserve their original framework version. The session_log.csv columns remain unchanged.
+See [computation versions and recovery](computation_versions.md#when-a-rerun-is-required). The session_log.csv columns remain unchanged.

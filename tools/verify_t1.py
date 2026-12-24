@@ -37,7 +37,7 @@ def check_documentation():
     for member in FILES:
         if member.endswith(".md") and re.search(r"\?{3,}", read(member)):
             raise ValueError(f"{member}: consecutive question marks in documentation")
-    guide = "docs/review_v06.md"
+    guide = "docs/computation_versions.md"
     anchor = "updating-computation-versions"
     if f"({guide}#{anchor})" not in read("README.md"):
         raise ValueError(f"README.md: missing version update link to {guide}#{anchor}")
@@ -239,7 +239,15 @@ class LocalReview(unittest.TestCase):
                 self.assertIn("memoryRecordHasCommonFields", names)
                 self.assertIn("summaryNamesPlatform", names)
             counts.append(len(names))
-        self.assertGreaterEqual(counts[0], 27)
+        self.assertGreaterEqual(counts[0], 43)
+        order_names = """orderAcceptsRowOfBoxes orderAcceptsColumnOfBoxes
+            orderRejectsNonScalarInput orderRequiresEveryField orderRejectsWrongFieldTypes
+            orderIdRejectsBlankAndMissing orderDestinationMayBeMissing
+            orderRejectsOtherSchemaVersion orderRejectsEmptyBoxes orderRejectsBoxMatrix
+            orderRejectsDuplicateBoxIds orderRejectsMissingBoxId orderRejectsForeignOrderId
+            orderReportsBoxPosition orderAcceptsUnknownLogicals orderReportsAllProblems""".split()
+        self.assertTrue(set(order_names).issubset(check_methods(
+            read("tests/contractsTest.m"), "tests/contractsTest.m")))
         self.assertGreaterEqual(counts[1], 50)
         self.assertEqual(sum(counts), run_local.expected_tests())
 
@@ -273,7 +281,9 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v06.md", FILES)
+        self.assertIn("docs/review_v07.md", FILES)
+        self.assertIn("docs/computation_versions.md", FILES)
+        self.assertNotIn("docs/review_v06.md", FILES)
         self.assertNotIn("docs/review_v05.md", FILES)
         self.assertNotIn("docs/review_v04.md", FILES)
         self.assertNotIn("docs/review_v03.md", FILES)
@@ -305,7 +315,7 @@ class LocalReview(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, re.escape(member)):
                     check_documentation()
         for member, old, new in (
-                ("docs/review_v06.md", "## Updating computation versions", "## Renamed heading"),
+                ("docs/computation_versions.md", "## Updating computation versions", "## Renamed heading"),
                 ("README.md", "#updating-computation-versions", "#broken-anchor")):
             def damaged(path):
                 text = original(path)
@@ -362,8 +372,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v06")
-            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 24, 14, 0, 0))
+            self.assertEqual(RELEASE, "v07")
+            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 24, 17, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v06"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v05"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v01"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v04"])
@@ -454,6 +465,105 @@ def dependency_fixture():
 
 
 class DependencyChecks(unittest.TestCase):
+    def test_c1_source_locations(self):
+        for member in ("src/helper.m", "src/+rap/private/helper.m", "src/+data/helper.m",
+                       "src/+rap/table.mat"):
+            expected = f"C1: file location not allowed: {member}"
+            with self.subTest(member=member), dependency_fixture() as f:
+                f.write(member, "% invalid location\n")
+                with self.assertRaises(ValueError) as caught:
+                    package_t1.stage_versions()
+                self.assertIn(expected, str(caught.exception).splitlines())
+            with self.subTest(registered=member), dependency_fixture() as f:
+                f.add_file(member, "% invalid location\n")
+                f.refresh()
+                for check in (package_t1.stage_versions, package_t1.build_bytes):
+                    with self.assertRaises(ValueError) as caught:
+                        check()
+                    self.assertEqual(str(caught.exception), expected)
+
+    def test_c1_root_member(self):
+        with dependency_fixture() as f:
+            f.add_file("helper.m", "function helper()\nend\n")
+            f.refresh()
+            with self.assertRaises(ValueError) as caught:
+                package_t1.stage_versions()
+            self.assertEqual(str(caught.exception), "C1: file location not allowed: helper.m")
+
+    def test_c1_untracked_stage_helper(self):
+        with dependency_fixture() as f:
+            f.add_file("src/helper.m", "function helper()\nend\n")
+            member = "src/+rap/ownS2.m"
+            f.write(member, (f.root / member).read_text(encoding="utf-8") + "helper();\n")
+            f.refresh()
+            self.assertNotIn("src/helper.m", f.manifest["stages"]["S2"]["files"])
+            with self.assertRaises(ValueError) as caught:
+                package_t1.stage_versions()
+            self.assertEqual(str(caught.exception), "C1: file location not allowed: src/helper.m")
+
+    def test_c2_injected_concatenations(self):
+        for expression, field in (("[boxes.fragile]", "fragile"),
+                                  ("[order.boxes.valuable]", "valuable"),
+                                  ("vertcat(b.uprightOnly)", "uprightOnly")):
+            for member in ("src/+rap/ownS2.m", "START_HERE.m", "tests/sampleTest.m"):
+                with self.subTest(expression=expression, member=member), dependency_fixture() as f:
+                    if member not in f.files:
+                        f.add_file(member, "function sampleTest()\nend\n")
+                        f.refresh()
+                        package_t1.stage_versions()
+                    text = (f.root / member).read_text(encoding="utf-8")
+                    f.write(member, text + "x = " + expression + ";\n")
+                    f.refresh()
+                    with self.assertRaises(ValueError) as caught:
+                        package_t1.stage_versions()
+                    self.assertEqual(str(caught.exception),
+                        f"C2: {member}:{text.count(chr(10)) + 1}: direct concatenation of {field}")
+
+    def test_c2_lexical_cases(self):
+        positives = (("horzcat(b.fragile)", 1, "fragile"),
+                     ("cat(1,b.fragile)", 1, "fragile"),
+                     ("[boxes(idx).fragile]", 1, "fragile"),
+                     ("[(b.valuable)]", 1, "valuable"),
+                     ("x = [ ... ignored\n b.uprightOnly];", 2, "uprightOnly"),
+                     ("x = b'; y = [b.valuable];", 1, "valuable"),
+                     ("[b.fragile, y] = f();", 1, "fragile"),
+                     ("[b.fragile(1)]", 1, "fragile"),
+                     ("[b.fragile == true]", 1, "fragile"))
+        for source, line, field in positives:
+            with self.subTest(source=source):
+                self.assertEqual(package_t1.flag_concatenations(source), [(line, field)])
+                self.assertEqual(len(package_t1.mask_matlab(source)), len(source))
+        negatives = ('["fragile" "valuable"]', "[b.fragileUnknown]", "{b.fragile}",
+                     "[f(b.fragile) 1]", "% [b.fragile]\n", 'x = "[b.fragile]";',
+                     "x = '[b.fragile]';", "x = 'a''[b.fragile]';",
+                     "%{\n[b.fragile]\n%{\n[b.valuable]\n%}\n%}\n",
+                     'x = "a""[b.fragile]";', "... [b.fragile]\n x = 1;")
+        for source in negatives:
+            with self.subTest(source=source):
+                self.assertEqual(package_t1.flag_concatenations(source), [])
+                self.assertEqual(len(package_t1.mask_matlab(source)), len(source))
+        for member in FILES:
+            if member.endswith(".m"):
+                source = read(member)
+                self.assertEqual(len(package_t1.mask_matlab(source)), len(source), member)
+
+    def test_c3_document_characters(self):
+        package_t1.stage_versions()
+        real = package_t1.read_member
+        for member in FILES:
+            if not member.endswith(".md"):
+                continue
+            for char in ("\u4e2d", "\u3042", "\u30a2", "\u3002", "\uff0c"):
+                def damaged(path):
+                    return real(path) + (("\n" + char + "\n").encode("utf-8")
+                                         if path == member else b"")
+                with self.subTest(member=member, char=ascii(char)), patch.object(
+                        package_t1, "read_member", damaged):
+                    with self.assertRaises(ValueError) as caught:
+                        package_t1.stage_versions()
+                    self.assertEqual(str(caught.exception),
+                        f"C3: {member}:{real(member).count(bytes([10])) + 2}: Chinese or Japanese character")
+
     def changes(self, fixture, before):
         after = fixture.labels()
         return {n for n in before if before[n] != after[n]}
