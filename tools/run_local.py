@@ -1,4 +1,4 @@
-"""Run one fresh Windows S1 development check and preserve its evidence."""
+"""Run one fresh Windows stage development check and preserve its evidence."""
 from __future__ import annotations
 
 import argparse
@@ -11,12 +11,12 @@ import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import sys
 import time
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from package_t1 import FILES, RELEASE, ROOT, build_bytes, read_member, verify
+from package_t1 import FILES, RELEASE, ROOT, build_bytes, read_member, verify, stage_versions
+from windows_job import run_batch
 
 JST = timezone(timedelta(hours=9))
 JOBS = ("environment", "memory", "integerSolver", "statistics", "image", "tests", "simulink")
@@ -68,7 +68,7 @@ def _product_names(products):
     return names
 
 
-def judge(summary, version, expected_tests):
+def judge_s1(summary, version, expected_tests):
     """Evaluate only the supplied summary. The MATLAB process exit is not an input."""
     summary = _object(summary)
     reasons = []
@@ -134,6 +134,13 @@ def judge(summary, version, expected_tests):
                 missing_toolboxes=missing, optional=optional)
 
 
+JUDGES = {"S1": judge_s1}
+
+
+def judge(summary, version, expected_tests, stage="S1"):
+    return JUDGES[stage](summary, version, expected_tests)
+
+
 def ready(case, binary):
     """Materialize only verified release members. Never reuse an earlier folder."""
     code = case / "p1"
@@ -148,13 +155,13 @@ def ready(case, binary):
     return code
 
 
-def collect_result(code):
+def collect_result(code, stage, compute_version):
     """Keep the single result ZIP even when invalid, with a reason for rejection."""
     archive = None
     try:
-        results = list(code.glob(f"results_{RELEASE}_*_JST.zip"))
+        results = list(code.glob(f"results_{RELEASE}_{stage}_*_JST.zip"))
         if len(results) != 1:
-            return None, None, [f"Expected one S1 result ZIP, found {len(results)}."]
+            return None, None, [f"Expected one {stage} result ZIP, found {len(results)}."]
         archive = results[0]
         if not archive.is_file() or archive.resolve() != archive:
             return None, None, ["Unexpected result ZIP path."]
@@ -162,18 +169,20 @@ def collect_result(code):
             if z.testzip() is not None or len(set(z.namelist())) != len(z.namelist()):
                 return archive, None, ["Result ZIP failed integrity or uniqueness checks."]
             raw = z.read("summary.json")
-        if raw != (code / "out" / "S1" / RELEASE / "summary.json").read_bytes():
+        if raw != (code / "out" / stage / compute_version / "summary.json").read_bytes():
             return archive, None, ["Archived and on-disk summaries differ."]
         summary = json.loads(raw)
         if not isinstance(summary, dict):
             return archive, None, ["Invalid summary object."]
+        if summary.get("computeVersion") != compute_version or summary.get("stage") != stage:
+            return archive, None, ["Stage or computation version mismatch."]
         return archive, summary, []
     except Exception as exc:
         # Archive, decoding and filesystem errors must not discard the batch log.
         return archive, None, [f"Result ZIP or summary could not be read ({type(exc).__name__})."]
 
 
-def pack(destination, archive, record, log):
+def pack(destination, archive, record, log, stage):
     """Write a local evidence bundle exclusively. The checksum list excludes itself."""
     destination.mkdir(parents=True, exist_ok=True)
     if destination.resolve() != destination.absolute():
@@ -183,14 +192,14 @@ def pack(destination, archive, record, log):
         items[archive.name] = archive.read_bytes()
     else:
         items["NO_RESULT_ZIP.txt"] = (
-            f"No single S1 result ZIP was available. See {record.name} for reasons.\n"
+            f"No single {stage} result ZIP was available. See {record.name} for reasons.\n"
         ).encode("utf-8")
     items["SHA256SUMS.txt"] = "".join(
         f"{sha(content)}  {name}\n" for name, content in items.items()
     ).encode("utf-8")
     for index in itertools.count(1):
         suffix = "" if index == 1 else f"_{index}"
-        target = destination / f"T1_{RELEASE}_local_results{suffix}.zip"
+        target = destination / f"T2_{RELEASE}_{stage}_local_results{suffix}.zip"
         try:
             output = target.open("xb")
         except FileExistsError:
@@ -201,14 +210,23 @@ def pack(destination, archive, record, log):
         return target
 
 
-def main():
+def windows_host():
+    return os.name == "nt"
+
+
+def main(argv=None):
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--exe", type=Path, help="Path to the installed MATLAB executable")
-    args = cli.parse_args()
-    if os.name != "nt":
+    cli.add_argument("--stage", choices=tuple(JUDGES), default="S1")
+    cli.add_argument("--timeout-seconds", "--timeout", type=int, default=1200,
+                     help="Maximum batch duration in seconds (default 1200)")
+    args = cli.parse_args(argv)
+    if not 1 <= args.timeout_seconds <= 4294967:
+        cli.error("The timeout must fit a finite Windows wait interval.")
+    if not windows_host():
         cli.error("The local batch launcher requires Windows.")
     exe = (args.exe or Path(shutil.which("matlab.exe") or "")).resolve()
     if not exe.is_file() or exe.name.lower() != "matlab.exe":
@@ -224,41 +242,49 @@ def main():
     record = case / f"run-{run_id}.json"
     archive = summary = rc = code_hash = count = None
     problems = []
+    timed_out = False
+    compute_version = None
     timer = time.perf_counter()
     with log.open("xb") as output:
         try:
             binary = build_bytes()
             verify(binary)
             code_hash = sha(binary)
+            compute_version = stage_versions()[args.stage]
             count = expected_tests()
             code = ready(case, binary)
             env = os.environ.copy()
             env.update(TEMP=str(case / "tmp"), TMP=str(case / "tmp"),
                        MATLAB_PREFDIR=str(case / "prefs"))
             env.pop("MATLABPATH", None)
-            cmd = [str(exe), "-wait", "-sd", str(code), "-batch", "START_HERE"]
-            rc = subprocess.run(cmd, cwd=code, env=env, stdout=output,
-                                stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                                creationflags=subprocess.CREATE_NO_WINDOW).returncode
+            cmd = [str(exe), "-wait", "-sd", str(code), "-batch", f"START_HERE('{args.stage}')"]
+            rc, timed_out = run_batch(cmd, code, env, output, args.timeout_seconds)
         except Exception as exc:
-            problems.append(f"Preparation or MATLAB launch failed ({type(exc).__name__}).")
+            system_code = getattr(exc, "winerror", None)
+            problems.append(f"Preparation or MATLAB launch failed ({type(exc).__name__}, "
+                            f"Windows error {system_code}).")
             output.write((problems[-1] + "\n").encode("utf-8"))
     if not problems:
-        archive, summary, problems = collect_result(case / "p1")
+        archive, summary, problems = collect_result(case / "p1", args.stage, compute_version)
 
-    verdict = judge(summary, RELEASE, count)
+    verdict = judge(summary, RELEASE, count, args.stage)
+    if timed_out:
+        problems.append(f"Batch timed out after {args.timeout_seconds} seconds.")
+        verdict["local_dev_check"] = False
     verdict["reasons"] = problems + verdict["reasons"]
     fields = _object(summary)
     proof = dict(started=started.isoformat(), ended=now().isoformat(), run_id=run_id,
                  elapsed_s=round(time.perf_counter() - timer, 3), matlab_exit=rc,
                  platform=fields.get("platform"), matlabVersion=fields.get("matlabVersion"),
+                 stage=args.stage, computeVersion=compute_version, timed_out=timed_out,
+                 timeout_seconds=args.timeout_seconds,
                  codeVersion=RELEASE, codeZipSha256=code_hash, expected_tests=count,
                  evidence="local development check", official=False,
                  result_zip=archive.name if archive else None, **verdict)
     print(json.dumps(proof, ensure_ascii=False, indent=2))
     try:
         record.write_text(json.dumps(proof, indent=2) + "\n", encoding="utf-8")
-        bundle = pack(ROOT / "dist", archive, record, log)
+        bundle = pack(ROOT / "dist", archive, record, log, args.stage)
     except Exception as exc:
         print(f"Could not preserve the evidence bundle ({type(exc).__name__}).", file=sys.stderr)
         return 1

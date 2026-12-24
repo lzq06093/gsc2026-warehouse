@@ -1,5 +1,18 @@
 # P1 data model v1
 
+## Stage evidence in v05
+
+The record schema stays at v1. Only S1 is registered. The framework does not consume orders.
+
+| Location | Contents |
+|---|---|
+| `out/<stage>/<computeVersion>/<probe>.mat` | A checkpoint with stage, codeVersion, computeVersion, matlabVersion, attemptId, name, status, diagnostic, details, checkedJST, seconds, interruptions and halted. A reused checkpoint keeps the original codeVersion. |
+| `active.mat` in the same folder | The running attempt, its stage and versions, start time and interruption count. Recovery freezes the charge before updating either log. |
+| `summary.json` | Current codeVersion, computeVersion, stage, selectionMode (`automatic` or `explicit`), previousStagesComplete, platform, matlabVersion, resultZip, status, timing, counts, warnings and per-probe records. An empty probe slot means no result. The first stage has no unfinished predecessor. |
+| `session_log.csv` | JST start and end, stage, attempted, reused, remaining, matlab_version, code_version, compute_version, status and seconds. A blank end time denotes interruption. The stage-local log supplies cumulative time across release labels. The global log is under `out/`. |
+
+The computation identifier is bound to the stage dependency digest in [the manifest](../stage_versions.json). A different MATLAB version invalidates cached probe results without resetting cumulative time for that computation. The Windows launcher stores private run evidence separately. Its development verdict never changes a recorded stage status.
+
 Units are mm, kg and elapsed simulation seconds. Recall values in P1 are **synthetic recall probabilities**. No state transition is executed by this package.
 
 ## Constants
@@ -61,7 +74,7 @@ The following items are pending approval and have not been implemented.
 
 ## Approved on 2026-12-24, not yet implemented
 
-The order record is reserved for T2. It has four fields.
+The order record is reserved for the later data phase of T2. It has four fields.
 
 | Field | Meaning |
 |---|---|

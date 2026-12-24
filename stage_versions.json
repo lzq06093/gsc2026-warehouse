@@ -1,0 +1,29 @@
+{
+  "S1": {
+    "computeVersion": "c8f03c879d30949dd",
+    "sha256": "8f03c879d30949dd49827cc02c50f18bb5a5c30c8b88349e32aea84cb4d1da4b",
+    "files": [
+      "START_HERE.m",
+      "src/+rap/StageStore.m",
+      "src/+rap/config.m",
+      "src/+rap/defaultStage.m",
+      "src/+rap/dispatchStage.m",
+      "src/+rap/nextStates.m",
+      "src/+rap/parseMemory.m",
+      "src/+rap/probeS1.m",
+      "src/+rap/readMemory.m",
+      "src/+rap/readTextFile.m",
+      "src/+rap/runStage.m",
+      "src/+rap/solverResult.m",
+      "src/+rap/stageBudget.m",
+      "src/+rap/stageFailure.m",
+      "src/+rap/stageSummary.m",
+      "src/+rap/stageTestReport.m",
+      "src/+rap/validateBox.m",
+      "src/+rap/validateEvent.m",
+      "tests/contractsTest.m",
+      "tests/fixtures/transitions.json",
+      "tests/recoveryTest.m"
+    ]
+  }
+}

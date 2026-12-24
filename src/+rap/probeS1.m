@@ -1,6 +1,12 @@
-function record = probeS1(name, folder)
+function record = probeS1(name, folder, solve, runTests)
 %PROBES1 Return one independent S1 result.
 % Optional probes report unavailability without blocking the stage.
+if nargin < 3
+    solve = @integerProblem;
+end
+if nargin < 4
+    runTests = @runProjectTests;
+end
 record = struct('name',name,'status',"failed",'diagnostic',"",'details',struct());
 start = tic;
 try
@@ -11,26 +17,20 @@ try
             record.details.platform = computer;
             record.details.products = ver;
             if isMATLABReleaseOlderThan("R2025a")
-                error('rap:OldRelease','T1 targets MATLAB R2025a or newer.');
+                error('rap:OldRelease','P1 targets MATLAB R2025a or newer.');
             end
             record.details.validationTiming = boxTiming();
         case "memory"
             record.details = rap.readMemory();
             if ~record.details.hasHostFigures
-                record.status = rap.s1Failure(name);
+                record.status = rap.stageFailure(name);
                 record.diagnostic = "Total or available memory could not be read. See memory.mat.";
                 record.seconds = toc(start);
                 return
             end
         case "integerSolver"
-            % The LP relaxation would choose 0.5. The integer optimum is 1.
-            opts = optimoptions('intlinprog','Display','off','MaxTime',30);
-            [x,fval,exitflag] = intlinprog(1,1,-2,-1,[],[],0,2,[],opts);
-            record.details = struct('x',x,'objective',fval,'exitflag',exitflag);
-            if exitflag ~= 1 || ~isscalar(x) || ~isfinite(x) || ...
-                    abs(x-1) > 1e-8 || ~isfinite(fval) || abs(fval-1) > 1e-8
-                error('rap:SolverProbe','The integer optimum was not confirmed.');
-            end
+            [x,fval,exitflag] = solve();
+            record.details = rap.solverResult(x,fval,exitflag);
         case "statistics"
             p = normcdf(0);
             record.details.normalCdfAtZero = p;
@@ -40,9 +40,9 @@ try
         case "image"
             record.details = imageCheck(folder);
         case "tests"
-            record.details = runT1Tests();
+            record.details = runTests();
             if ~record.details.allPassed
-                record.diagnostic = "T1 tests failed or were incomplete." + newline + ...
+                record.diagnostic = "Project tests failed or were incomplete." + newline + ...
                     record.details.transcript;
                 record.seconds = toc(start);
                 return
@@ -54,11 +54,17 @@ try
     end
     record.status = "passed";
 catch ex
-    record.status = rap.s1Failure(name);
+    record.status = rap.stageFailure(name);
     record.diagnostic = string(getReport(ex,'extended','hyperlinks','off'));
 end
 record.seconds = toc(start);
 fprintf('  %s: %s\n', name, record.status);
+end
+
+function [x,fval,exitflag] = integerProblem()
+% The LP relaxation would choose 0.5. The integer optimum is 1.
+opts = optimoptions('intlinprog','Display','off','MaxTime',30);
+[x,fval,exitflag] = intlinprog(1,1,-2,-1,[],[],0,2,[],opts);
 end
 
 function info = boxTiming()
@@ -105,7 +111,7 @@ plot(ax,0:3,[0 1 4 9],'-o','LineWidth',1.5);
 title(ax,'S1 graphics check | synthetic recall probabilities');
 xlabel(ax,'Sample index');
 ylabel(ax,'Index squared');
-tmp = rap.S1Store.temporary(folder,'.png');
+tmp = rap.StageStore.temporary(folder,'.png');
 exportgraphics(ax,tmp,'Resolution',100);
 pixels = imread(tmp);
 if isempty(pixels) || min(pixels(:)) == max(pixels(:))
@@ -115,16 +121,16 @@ info = struct('height',size(pixels,1),'width',size(pixels,2));
 movefile(tmp,fullfile(folder,'probe.png'),'f');
 end
 
-function info = runT1Tests()
+function info = runProjectTests()
 root = fileparts(fileparts(fileparts(mfilename('fullpath'))));
 contracts = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','contractsTest.m'));
 recovery = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','recoveryTest.m'));
 if isempty(contracts) || isempty(recovery)
-    error('rap:MissingTests','Both T1 suites must contain tests.');
+    error('rap:MissingTests','Both project suites must contain tests.');
 end
 suite = [reshape(contracts,1,[]) reshape(recovery,1,[])];
 [transcript, results] = evalc('run(suite)');
-info = rap.s1TestReport(results,numel(suite),transcript);
+info = rap.stageTestReport(results,numel(suite),transcript);
 end
 
 function info = libraryCheck()

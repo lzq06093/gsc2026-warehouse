@@ -1,5 +1,8 @@
-function [status, remaining, errors, notes] = s1Summary(records)
-%S1SUMMARY Keep errors from completed probes, even after an unrelated error.
+function [status, remaining, errors, notes] = stageSummary(records, stage)
+%STAGESUMMARY Keep errors from completed probes, even after an unrelated error.
+if nargin < 2
+    stage = rap.defaultStage();
+end
 errors = "";
 notes = "";
 remaining = 0;
@@ -12,7 +15,7 @@ for k = 1:numel(records)
     end
     line = r.name + " [" + r.status + "] " + r.diagnostic + newline;
     if r.status == "failed" || ...
-            (r.status == "unavailable" && rap.s1Failure(r.name) == "failed")
+            (r.status == "unavailable" && rap.stageFailure(r.name,stage) == "failed")
         failed = true;
         errors = errors + line;
         remaining = remaining + 1;

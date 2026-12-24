@@ -1,8 +1,10 @@
-classdef S1Store
-    %S1STORE Versioned T1 checkpoints for one writer.
+classdef StageStore
+    %STAGESTORE Stage and computation scoped checkpoints for one writer.
     properties (SetAccess = private)
         Root
         Folder
+        Stage
+        ComputeVersion
         Code
         Release
         Marker
@@ -11,11 +13,16 @@ classdef S1Store
     end
 
     methods
-        function obj = S1Store(root, code, release)
+        function obj = StageStore(root, code, release, stage)
+            if nargin < 4
+                stage = rap.defaultStage();
+            end
+            obj.Stage = stage;
+            obj.ComputeVersion = stage.computeVersion;
             obj.Root = char(root);
             obj.Code = string(code);
             obj.Release = string(release);
-            obj.Folder = fullfile(obj.Root,'out','S1',char(code));
+            obj.Folder = fullfile(obj.Root,'out',char(stage.name),char(obj.ComputeVersion));
             obj.Marker = fullfile(obj.Folder,'active.mat');
             obj.Log = fullfile(obj.Folder,'session_log.csv');
             obj.GlobalLog = fullfile(obj.Root,'out','session_log.csv');
@@ -26,12 +33,13 @@ classdef S1Store
 
         function cleanup(obj)
             % Never sweep MATLAB's generic temporary files or previous runs.
+            prefix = ['rap' char(obj.Stage.name) 'tmp_'];
             for folder = {obj.Folder,fileparts(obj.GlobalLog),obj.Root}
-                items = dir(fullfile(folder{1},'rapS1tmp_*'));
+                items = dir(fullfile(folder{1},[prefix '*']));
                 for k = 1:numel(items)
                     name = items(k).name;
                     if ~items(k).isdir && ~isempty(regexp(name, ...
-                            '^rapS1tmp_[A-Za-z0-9_-]+\.(mat|txt|zip|png)$','once'))
+                            ['^' prefix '[A-Za-z0-9_-]+\.(mat|txt|zip|png)$'],'once'))
                         delete(fullfile(folder{1},name));
                     end
                 end
@@ -49,23 +57,24 @@ classdef S1Store
             try
                 s = load(file,'record');
                 x = s.record;
-                fields = {'name','codeVersion','matlabVersion','status','diagnostic', ...
+                fields = {'name','stage','computeVersion','codeVersion','matlabVersion','status','diagnostic', ...
                     'details','checkedJST','seconds','attemptId','interruptions','halted'};
                 if ~isstruct(x) || ~isscalar(x) || ~all(isfield(x,fields))
                     return
                 end
-                for field = ["name" "codeVersion" "matlabVersion" "status" ...
+                for field = ["name" "stage" "computeVersion" "codeVersion" "matlabVersion" "status" ...
                         "diagnostic" "checkedJST" "attemptId"]
                     v = x.(field);
                     if ~isstring(v) || ~isscalar(v) || ismissing(v)
                         return
                     end
                 end
-                if x.name ~= name || x.codeVersion ~= obj.Code || x.matlabVersion ~= obj.Release || ...
+                if x.name ~= name || x.stage ~= obj.Stage.name || x.computeVersion ~= obj.ComputeVersion || ...
+                        x.matlabVersion ~= obj.Release || strlength(x.codeVersion) == 0 || ...
                         strlength(x.attemptId) == 0 || strlength(x.checkedJST) == 0 || ...
                         ~isstruct(x.details) || ~isscalar(x.details) || ...
                         ~ismember(x.status,["passed" "failed" "unavailable"]) || ...
-                        (x.status == "unavailable" && rap.s1Failure(name) ~= "unavailable") || ...
+                        (x.status == "unavailable" && rap.stageFailure(name,obj.Stage) ~= "unavailable") || ...
                         ~islogical(x.halted) || ~isscalar(x.halted)
                     return
                 end
@@ -95,12 +104,51 @@ classdef S1Store
             end
         end
 
+        function done = isComplete(obj)
+            % Ignore stale summaries after a retry or a failed export.
+            done = false;
+            file = fullfile(obj.Folder,'summary.json');
+            if isfile(obj.Marker) || ~isfile(file)
+                return
+            end
+            try
+                s = jsondecode(fileread(file));
+                if string(s.stage) ~= obj.Stage.name || string(s.status) ~= "COMPLETE" || ...
+                        string(s.computeVersion) ~= obj.ComputeVersion || ...
+                        string(s.matlabVersion) ~= obj.Release || ...
+                        ~isfile(fullfile(obj.Root,s.resultZip))
+                    return
+                end
+                [records,reuse] = obj.loadAll(obj.Stage.jobs);
+                if ~all(reuse) || numel(records) ~= numel(s.probes) || ...
+                        rap.stageSummary(records,obj.Stage) ~= "COMPLETE"
+                    return
+                end
+                for k = 1:numel(records)
+                    if iscell(s.probes)
+                        saved = s.probes{k};
+                    else
+                        saved = s.probes(k);
+                    end
+                    if string(saved.attemptId) ~= records{k}.attemptId || ...
+                            string(saved.status) ~= records{k}.status
+                        return
+                    end
+                end
+                done = true;
+            catch
+                % An unreadable or incomplete summary cannot advance the pipeline.
+                done = false;
+            end
+        end
+
         function m = beginProbe(obj, name, started, interruptions)
             if isfile(obj.Marker)
                 error('rap:ActiveProbe','Resolve the pending probe before starting another.');
             end
             [~,token] = fileparts(tempname(obj.Folder));
-            m = struct('name',name,'started',started,'codeVersion',obj.Code, ...
+            m = struct('name',name,'started',started,'stage',obj.Stage.name, ...
+                'computeVersion',obj.ComputeVersion,'codeVersion',obj.Code, ...
                 'matlabVersion',obj.Release,'interruptions',interruptions, ...
                 'attemptId',string(token));
             obj.saveMat(obj.Marker, m);
@@ -110,9 +158,11 @@ classdef S1Store
             % The marker is removed only after its matching MAT file is durable.
             x = result;
             x.name = m.name;
+            x.stage = m.stage;
+            x.computeVersion = m.computeVersion;
             x.codeVersion = m.codeVersion;
             x.matlabVersion = m.matlabVersion;
-            x.checkedJST = string(rap.S1Store.stamp(rap.S1Store.nowJST()));
+            x.checkedJST = string(rap.StageStore.stamp(rap.StageStore.nowJST()));
             x.attemptId = m.attemptId;
             if ~isfield(x,'interruptions')
                 x.interruptions = m.interruptions;
@@ -130,10 +180,13 @@ classdef S1Store
             end
             s = load(obj.Marker,'record');
             m = s.record;
-            c = rap.config();
-            if ~isstring(m.name) || ~isscalar(m.name) || ~ismember(m.name,c.s1Jobs) || ...
-                    m.codeVersion ~= obj.Code || ~isdatetime(m.started) || isnat(m.started)
-                error('rap:BadMarker','Unrecognized S1 marker. Preserve it for review.');
+            fields = {'name','stage','computeVersion','codeVersion','matlabVersion', ...
+                'attemptId','started','interruptions'};
+            if ~isstruct(m) || ~isscalar(m) || ~all(isfield(m,fields)) || ...
+                    ~isstring(m.name) || ~isscalar(m.name) || ~ismember(m.name,obj.Stage.jobs) || ...
+                    m.stage ~= obj.Stage.name || m.computeVersion ~= obj.ComputeVersion || ...
+                    ~isdatetime(m.started) || isnat(m.started)
+                error('rap:BadMarker','Unrecognized %s marker. Preserve it for review.',obj.Stage.name);
             end
             [x,reuse] = obj.read(m.name);
             if ~isempty(x) && (reuse || x.attemptId == m.attemptId)
@@ -146,14 +199,14 @@ classdef S1Store
                 m.charge = min(900,max(0,seconds(nowTime-m.started)));
                 obj.saveMat(obj.Marker,m);
             end
-            obj.logSession(m.started,[],1,0,1,"INTERRUPTED",m.charge,m.matlabVersion);
+            obj.logSession(m.started,[],1,0,1,"INTERRUPTED",m.charge,m.matlabVersion,m.codeVersion);
             if m.matlabVersion ~= obj.Release
                 % Charge the old attempt but do not reuse it on a new release.
                 delete(obj.Marker);
                 return
             end
             count = m.interruptions + 1;
-            status = rap.s1Failure(m.name);
+            status = rap.stageFailure(m.name,obj.Stage);
             halted = status == "failed" && count >= 2;
             message = "Previous execution did not return.";
             if halted
@@ -165,20 +218,27 @@ classdef S1Store
             obj.finish(m,result);
         end
 
-        function logSession(obj, startTime, endTime, attempts, reused, remaining, status, duration, release)
-            startLabel = rap.S1Store.stamp(startTime);
+        function logSession(obj, startTime, endTime, attempts, reused, remaining, status, duration, release, code)
+            if nargin < 10
+                code = obj.Code;
+            end
+            startLabel = rap.StageStore.stamp(startTime);
             endLabel = '';
             if ~isempty(endTime)
-                endLabel = rap.S1Store.stamp(endTime);
+                endLabel = rap.StageStore.stamp(endTime);
             end
-            header = 'start_jst,end_jst,stage,attempted,reused,remaining,matlab_version,code_version,status,seconds';
-            row = sprintf('%s,%s,S1,%d,%d,%d,"%s",%s,%s,%.3f',startLabel,endLabel, ...
-                attempts,reused,remaining,strrep(char(release),'"','""'),obj.Code,status,duration);
+            header = 'start_jst,end_jst,stage,attempted,reused,remaining,matlab_version,code_version,compute_version,status,seconds';
+            row = sprintf('%s,%s,%s,%d,%d,%d,"%s",%s,%s,%s,%.3f',startLabel,endLabel, ...
+                obj.Stage.name,attempts,reused,remaining,strrep(char(release),'"','""'), ...
+                code,obj.ComputeVersion,status,duration);
             for path = {obj.Log,obj.GlobalLog}
                 file = path{1};
                 previous = [header newline];
                 if isfile(file)
                     previous = fileread(file);
+                    if ~startsWith(previous,header)
+                        error('rap:LogSchema','Keep the old log and use a fresh project folder.');
+                    end
                     if status == "INTERRUPTED" && any(splitlines(string(previous)) == string(row))
                         continue
                     end
@@ -186,7 +246,7 @@ classdef S1Store
                         previous = [previous newline]; %#ok<AGROW>
                     end
                 end
-                rap.S1Store.writeText(file,[previous row newline]);
+                rap.StageStore.writeText(file,[previous row newline],obj.Stage.name);
             end
         end
 
@@ -198,8 +258,8 @@ classdef S1Store
             end
             lines = splitlines(string(fileread(obj.Log)));
             stampPattern = '\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} JST';
-            pattern = ['^' stampPattern ',(' stampPattern ')?,S1,\d+,\d+,\d+,' ...
-                '"[^"]+",' char(obj.Code) ',(COMPLETE|CONTINUE|ERROR|INTERRUPTED),(\d+(?:\.\d+)?)$'];
+            pattern = ['^' stampPattern ',(' stampPattern ')?,' char(obj.Stage.name) ',\d+,\d+,\d+,' ...
+                '"[^"]+",[^,]+,' char(obj.ComputeVersion) ',(COMPLETE|CONTINUE|ERROR|INTERRUPTED),(\d+(?:\.\d+)?)$'];
             for k = 1:numel(lines)
                 line = strtrim(lines(k));
                 if strlength(line) == 0 || (k == 1 && startsWith(line,"start_jst,"))
@@ -229,13 +289,21 @@ classdef S1Store
             text = [char(t) ' JST'];
         end
 
-        function tmp = temporary(folder, extension)
+        function tmp = temporary(folder, extension, stageName)
+            if nargin < 3
+                first = rap.defaultStage();
+                stageName = first.name;
+            end
             [~,token] = fileparts(tempname(folder));
-            tmp = fullfile(folder,['rapS1tmp_' token extension]);
+            tmp = fullfile(folder,['rap' char(stageName) 'tmp_' token extension]);
         end
 
-        function writeText(file, content)
-            tmp = rap.S1Store.temporary(fileparts(file),'.txt');
+        function writeText(file, content, stageName)
+            if nargin < 3
+                first = rap.defaultStage();
+                stageName = first.name;
+            end
+            tmp = rap.StageStore.temporary(fileparts(file),'.txt',stageName);
             [fid,msg] = fopen(tmp,'w','n','UTF-8');
             if fid < 0
                 error('rap:WriteFailed','%s',msg);
@@ -252,7 +320,7 @@ classdef S1Store
 
     methods (Access = private)
         function saveMat(obj, file, record)
-            tmp = rap.S1Store.temporary(obj.Folder,'.mat');
+            tmp = rap.StageStore.temporary(obj.Folder,'.mat',obj.Stage.name);
             save(tmp,'record','-v7');
             movefile(tmp,file,'f');
         end

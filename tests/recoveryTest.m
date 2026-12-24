@@ -17,7 +17,7 @@ classdef recoveryTest < matlab.unittest.TestCase
         function newFolder(tc)
             fixture = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture());
             tc.Config = rap.config();
-            tc.Store = rap.S1Store(fixture.Folder,tc.Config.codeVersion,version);
+            tc.Store = rap.StageStore(fixture.Folder,tc.Config.codeVersion,version);
             tc.Start = datetime(2026,12,24,1,0,0,'TimeZone','Asia/Tokyo');
         end
     end
@@ -35,14 +35,14 @@ classdef recoveryTest < matlab.unittest.TestCase
             saveSample(tc.Store,"integerSolver","failed");
             [~,reuse] = tc.Store.read("integerSolver");
             tc.verifyFalse(reuse);
-            r = rap.runS1(tc.Store.Root,@fakeSuccess);
+            r = rap.runStage(tc.Store.Root,@fakeSuccess);
             tc.verifyEqual(r.status,"COMPLETE");
             tc.verifyEqual(r.probes{3}.status,"passed");
         end
 
         function codeMismatch(tc)
             r = saveSample(tc.Store,"memory","passed");
-            r.codeVersion = "v00";
+            r.computeVersion = "v00";
             putRecord(tc.Store,"memory",r);
             [x,reuse] = tc.Store.read("memory");
             tc.verifyEmpty(x);
@@ -51,7 +51,7 @@ classdef recoveryTest < matlab.unittest.TestCase
 
         function releaseMismatch(tc)
             saveSample(tc.Store,"statistics","passed");
-            other = rap.S1Store(tc.Store.Root,tc.Store.Code,"different release");
+            other = rap.StageStore(tc.Store.Root,tc.Store.Code,"different release");
             [x,reuse] = other.read("statistics");
             tc.verifyEmpty(x);
             tc.verifyFalse(reuse);
@@ -59,7 +59,7 @@ classdef recoveryTest < matlab.unittest.TestCase
 
         function truncatedFile(tc)
             file = fullfile(tc.Store.Folder,'memory.mat');
-            rap.S1Store.writeText(file,"invalid mat stream");
+            rap.StageStore.writeText(file,"invalid mat stream");
             [x,reuse] = tc.Store.read("memory");
             tc.verifyEmpty(x);
             tc.verifyFalse(reuse);
@@ -82,7 +82,7 @@ classdef recoveryTest < matlab.unittest.TestCase
 
         function failurePrecedesPending(tc)
             results = {sample("statistics","failed"),[],sample("memory","unavailable")};
-            [status,~,errors,notes] = rap.s1Summary(results);
+            [status,~,errors,notes] = rap.stageSummary(results);
             tc.verifyEqual(status,"ERROR");
             tc.verifyTrue(contains(errors,"statistics"));
             tc.verifyFalse(contains(errors,"memory"));
@@ -90,26 +90,26 @@ classdef recoveryTest < matlab.unittest.TestCase
         end
 
         function pendingContinues(tc)
-            tc.verifyEqual(rap.s1Summary({[],sample("tests","passed")}),"CONTINUE");
+            tc.verifyEqual(rap.stageSummary({[],sample("tests","passed")}),"CONTINUE");
         end
 
         function optionalItemsDoNotBlock(tc)
             records = {sample("memory","unavailable"),sample("tests","passed"), ...
                 sample("simulink","unavailable")};
-            tc.verifyEqual(rap.s1Summary(records),"COMPLETE");
+            tc.verifyEqual(rap.stageSummary(records),"COMPLETE");
         end
 
         function sessionBoundary(tc)
-            tc.verifyTrue(rap.s1Budget(0,0));
-            tc.verifyTrue(rap.s1Budget(0,479));
-            tc.verifyFalse(rap.s1Budget(0,480));
+            tc.verifyTrue(rap.stageBudget(0,0));
+            tc.verifyTrue(rap.stageBudget(0,479));
+            tc.verifyFalse(rap.stageBudget(0,480));
         end
 
         function stageBoundary(tc)
-            tc.verifyTrue(rap.s1Budget(1679,0));
-            tc.verifyFalse(rap.s1Budget(1679,1));
-            tc.verifyFalse(rap.s1Budget(1680,0));
-            tc.verifyFalse(rap.s1Budget(1800,0));
+            tc.verifyTrue(rap.stageBudget(1679,0));
+            tc.verifyFalse(rap.stageBudget(1679,1));
+            tc.verifyFalse(rap.stageBudget(1680,0));
+            tc.verifyFalse(rap.stageBudget(1800,0));
         end
 
         function completedBeforeMarkerRemoval(tc)
@@ -125,8 +125,8 @@ classdef recoveryTest < matlab.unittest.TestCase
         end
 
         function interruptedSimulinkCompletes(tc)
-            tc.Store.beginProbe("simulink",rap.S1Store.nowJST()-seconds(12),0);
-            [r,archive] = rap.runS1(tc.Store.Root,@neverRunSimulink);
+            tc.Store.beginProbe("simulink",rap.StageStore.nowJST()-seconds(12),0);
+            [r,archive] = rap.runStage(tc.Store.Root,@neverRunSimulink);
             tc.verifyEqual(r.status,"COMPLETE");
             tc.verifyEqual(r.attempted,numel(tc.Config.s1Jobs)-1);
             tc.verifyEqual(r.probes{end}.status,"unavailable");
@@ -150,8 +150,8 @@ classdef recoveryTest < matlab.unittest.TestCase
         end
 
         function interruptedRequiredRetriesOnce(tc)
-            tc.Store.beginProbe("integerSolver",rap.S1Store.nowJST()-seconds(1),0);
-            r = rap.runS1(tc.Store.Root,@fakeSuccess);
+            tc.Store.beginProbe("integerSolver",rap.StageStore.nowJST()-seconds(1),0);
+            r = rap.runStage(tc.Store.Root,@fakeSuccess);
             tc.verifyEqual(r.status,"COMPLETE");
             tc.verifyEqual(r.probes{3}.interruptions,1);
             tc.verifyEqual(r.probes{3}.status,"passed");
@@ -164,7 +164,7 @@ classdef recoveryTest < matlab.unittest.TestCase
             tc.verifyFalse(reuse);
             tc.Store.beginProbe("integerSolver",tc.Start+seconds(6),first.interruptions);
             tc.Store.recover(tc.Start+seconds(16));
-            [r,archive] = rap.runS1(tc.Store.Root,@mustNotRun);
+            [r,archive] = rap.runStage(tc.Store.Root,@mustNotRun);
             tc.verifyEqual(r.status,"ERROR");
             tc.verifyEqual(r.attempted,0);
             tc.verifyTrue(r.probes{3}.halted);
@@ -194,8 +194,8 @@ classdef recoveryTest < matlab.unittest.TestCase
             saved = saveSample(tc.Store,"statistics","passed");
             tc.Store.logSession(tc.Start,tc.Start+seconds(3),1,0,1,"CONTINUE",3,tc.Store.Release);
             prior = fileread(tc.Store.Log);
-            rap.S1Store.writeText(tc.Store.Log,[prior 'broken,row,5' newline]);
-            [r,archive] = rap.runS1(tc.Store.Root,@fakeSuccess);
+            rap.StageStore.writeText(tc.Store.Log,[prior 'broken,row,5' newline]);
+            [r,archive] = rap.runStage(tc.Store.Root,@fakeSuccess);
             tc.verifyEqual(r.status,"COMPLETE");
             tc.verifyEqual(r.probes{4}.attemptId,saved.attemptId);
             tc.verifyEqual(r.priorSeconds,3,'AbsTol',1e-8);
@@ -209,7 +209,7 @@ classdef recoveryTest < matlab.unittest.TestCase
         function preservesErrorsOnBudgetStop(tc)
             saveSample(tc.Store,"tests","failed");
             tc.Store.logSession(tc.Start,tc.Start+seconds(1680),1,0,1,"ERROR",1680,tc.Store.Release);
-            [r,archive] = rap.runS1(tc.Store.Root,@mustNotRun);
+            [r,archive] = rap.runStage(tc.Store.Root,@mustNotRun);
             tc.verifyEqual(r.status,"ERROR");
             tc.verifyEqual(r.attempted,0);
             tc.verifyTrue(isfile(fullfile(tc.Store.Root,archive)));
@@ -219,9 +219,9 @@ classdef recoveryTest < matlab.unittest.TestCase
         end
 
         function classifiedExceptions(tc)
-            tc.verifyEqual(rap.s1Failure("simulink"),"unavailable");
-            tc.verifyEqual(rap.s1Failure("integerSolver"),"failed");
-            r = rap.runS1(tc.Store.Root,@failTwo);
+            tc.verifyEqual(rap.stageFailure("simulink"),"unavailable");
+            tc.verifyEqual(rap.stageFailure("integerSolver"),"failed");
+            r = rap.runStage(tc.Store.Root,@failTwo);
             tc.verifyEqual(r.status,"ERROR");
             tc.verifyEqual(r.probes{3}.status,"failed");
             tc.verifyEqual(r.probes{end}.status,"unavailable");
@@ -229,15 +229,15 @@ classdef recoveryTest < matlab.unittest.TestCase
 
         function testReportRejectsIncomplete(tc)
             result = struct('Name','sample','Passed',true,'Failed',false,'Incomplete',false);
-            good = rap.s1TestReport(result,1,'');
-            none = rap.s1TestReport(result([]),0,'');
-            short = rap.s1TestReport(result,2,'');
+            good = rap.stageTestReport(result,1,'');
+            none = rap.stageTestReport(result([]),0,'');
+            short = rap.stageTestReport(result,2,'');
             result.Incomplete = true;
-            partial = rap.s1TestReport(result,1,'');
+            partial = rap.stageTestReport(result,1,'');
             result.Incomplete = false;
             result.Failed = true;
             result.Passed = false;
-            bad = rap.s1TestReport(result,1,'');
+            bad = rap.stageTestReport(result,1,'');
             tc.verifyTrue(good.allPassed);
             tc.verifyFalse(none.allPassed);
             tc.verifyFalse(short.allPassed);
@@ -246,12 +246,12 @@ classdef recoveryTest < matlab.unittest.TestCase
         end
 
         function cleanupOnlyOwnedTemps(tc)
-            tmp = rap.S1Store.temporary(tc.Store.Folder,'.mat');
+            tmp = rap.StageStore.temporary(tc.Store.Folder,'.mat');
             other = fullfile(tc.Store.Folder,'tp_sample.mat');
             unrelated = fullfile(tc.Store.Root,'rapS1tmp_keep.csv');
-            rap.S1Store.writeText(tmp,"unfinished");
-            rap.S1Store.writeText(other,"user content");
-            rap.S1Store.writeText(unrelated,"also keep");
+            rap.StageStore.writeText(tmp,"unfinished");
+            rap.StageStore.writeText(other,"user content");
+            rap.StageStore.writeText(unrelated,"also keep");
             tc.Store.beginProbe("memory",tc.Start,0);
             tc.Store.cleanup();
             tc.verifyFalse(isfile(tmp));
@@ -263,7 +263,7 @@ classdef recoveryTest < matlab.unittest.TestCase
         function remainingMarkerIsArchived(tc)
             marker = struct('name',"unrecognized",'codeVersion',tc.Store.Code);
             markerCopy(tc.Store,marker);
-            [report,archive] = rap.runS1(tc.Store.Root,@mustNotRun);
+            [report,archive] = rap.runStage(tc.Store.Root,@mustNotRun);
             tc.verifyEqual(report.status,"ERROR");
             tc.verifyEqual(report.attempted,0);
             dest = fullfile(tc.Store.Root,'inspect');
@@ -277,20 +277,20 @@ classdef recoveryTest < matlab.unittest.TestCase
         function textWithFinalNewline(tc)
             file = fullfile(tc.Store.Folder,'terminated.txt');
             expected = "first" + newline + "second" + newline;
-            rap.S1Store.writeText(file,expected);
+            rap.StageStore.writeText(file,expected);
             tc.verifyEqual(rap.readTextFile(file),expected);
         end
 
         function textWithoutFinalNewline(tc)
             file = fullfile(tc.Store.Folder,'unterminated.txt');
             expected = "first" + newline + "second";
-            rap.S1Store.writeText(file,expected);
+            rap.StageStore.writeText(file,expected);
             tc.verifyEqual(rap.readTextFile(file),expected);
         end
 
         function emptyTextFile(tc)
             file = fullfile(tc.Store.Folder,'empty.txt');
-            rap.S1Store.writeText(file,"");
+            rap.StageStore.writeText(file,"");
             tc.verifyEqual(rap.readTextFile(file),"");
         end
 
@@ -301,7 +301,7 @@ classdef recoveryTest < matlab.unittest.TestCase
 
         function meminfoFromRealFile(tc)
             file = fullfile(tc.Store.Folder,'meminfo');
-            rap.S1Store.writeText(file,sprintf('MemTotal: 4096 kB\nMemAvailable: 1234 kB\nSwapTotal: 7 kB\n'));
+            rap.StageStore.writeText(file,sprintf('MemTotal: 4096 kB\nMemAvailable: 1234 kB\nSwapTotal: 7 kB\n'));
             raw = rap.readTextFile(file);
             info = rap.parseMemory(raw,"","","","");
             tc.verifyTrue(info.hasHostFigures);
@@ -355,7 +355,7 @@ classdef recoveryTest < matlab.unittest.TestCase
         end
 
         function summaryNamesPlatform(tc)
-            [summary,archive] = rap.runS1(tc.Store.Root,@fakeSuccess);
+            [summary,archive] = rap.runStage(tc.Store.Root,@fakeSuccess);
             saved = jsondecode(fileread(fullfile(tc.Store.Folder,'summary.json')));
             tc.verifyEqual(summary.platform,computer);
             tc.verifyEqual(summary.matlabVersion,version);
@@ -364,7 +364,170 @@ classdef recoveryTest < matlab.unittest.TestCase
             tc.verifyTrue(contains(archive,['_' computer '_']));
             tc.verifyTrue(isfile(fullfile(tc.Store.Root,archive)));
         end
+
+        function codeOnlyChangeKeepsWorkAndTime(tc)
+            first = saveSample(tc.Store,"memory","passed");
+            tc.Store.logSession(tc.Start,tc.Start+seconds(7),1,0,1,"CONTINUE",7,tc.Store.Release);
+            other = rap.StageStore(tc.Store.Root,"v99",version);
+            [x,reuse] = other.read("memory");
+            tc.verifyTrue(reuse);
+            tc.verifyEqual(x.codeVersion,tc.Store.Code);
+            tc.verifyEqual(x.computeVersion,tc.Store.ComputeVersion);
+            tc.verifyEqual(x.attemptId,first.attemptId);
+            tc.verifyEqual(other.previousSeconds(),7);
+            tc.verifyTrue(contains(fileread(other.Log),'code_version,compute_version,'));
+        end
+
+        function computationChangeIsolatesWorkAndTime(tc)
+            saveSample(tc.Store,"memory","passed");
+            tc.Store.logSession(tc.Start,tc.Start+seconds(4),1,0,1,"CONTINUE",4,tc.Store.Release);
+            stage = tc.Config.stages(1);
+            stage.computeVersion = "changed";
+            other = rap.StageStore(tc.Store.Root,tc.Store.Code,version,stage);
+            [x,reuse] = other.read("memory");
+            tc.verifyNotEqual(tc.Store.Folder,other.Folder);
+            tc.verifyFalse(reuse);
+            tc.verifyEmpty(x);
+            tc.verifyEqual(other.previousSeconds(),0);
+            tc.verifyEqual(tc.Store.previousSeconds(),4);
+        end
+
+        function priorCodeMarkerRecoversOnlyOnce(tc)
+            tc.Store.beginProbe("memory",tc.Start,0);
+            other = rap.StageStore(tc.Store.Root,"v99",version);
+            other.recover(tc.Start+seconds(6));
+            other.recover(tc.Start+seconds(11));
+            [x,reuse] = other.read("memory");
+            tc.verifyTrue(reuse);
+            tc.verifyEqual(x.status,"unavailable");
+            tc.verifyEqual(x.codeVersion,tc.Store.Code);
+            tc.verifyEqual(other.previousSeconds(),6);
+        end
+
+        function solverRejectsRelaxedPoint(tc)
+            tc.verifyError(@() rap.solverResult(0.5,1,1),'rap:SolverProbe');
+            tc.verifyError(@() rap.solverResult(1,0.5,1),'rap:SolverProbe');
+            tc.verifyError(@() rap.solverResult(1,1,0),'rap:SolverProbe');
+            tc.verifyError(@() rap.solverResult(NaN,1,1),'rap:SolverProbe');
+            good = rap.solverResult(1,1,1);
+            tc.verifyEqual(good.x,1);
+        end
+
+        function solverProbeChecksReturnedSolution(tc)
+            bad = rap.probeS1("integerSolver",tc.Store.Folder,@() deal(0.5,0.5,1));
+            good = rap.probeS1("integerSolver",tc.Store.Folder,@() deal(1,1,1));
+            tc.verifyEqual(bad.status,"failed");
+            tc.verifyTrue(contains(bad.diagnostic,"integer optimum"));
+            tc.verifyEqual(good.status,"passed");
+        end
+
+        function failedReportCannotPassProbe(tc)
+            result = struct('Name','fixture','Passed',true,'Failed',true,'Incomplete',false);
+            report = rap.stageTestReport(result,1,'diagnostic');
+            r = rap.probeS1("tests",tc.Store.Folder,[],@() report);
+            tc.verifyFalse(report.allPassed);
+            tc.verifyEqual(r.status,"failed");
+            tc.verifyTrue(contains(r.diagnostic,"diagnostic"));
+        end
+
+        function exceptionPolicyUsesSelectedStage(tc)
+            stage = tc.Config.stages(1);
+            stage.name = "Fixture";
+            stage.jobs = ["memory" "integerSolver"];
+            stage.optionalProbes = "integerSolver";
+            r = rap.runStage(tc.Store.Root,@mustNotRun,stage);
+            tc.verifyEqual(r.probes{1}.status,"failed");
+            tc.verifyEqual(r.probes{2}.status,"unavailable");
+            tc.verifyEqual(r.status,"ERROR");
+            tc.verifyEqual(rap.stageFailure("statistics",tc.Config.stages(1)),"failed");
+        end
+
+        function elapsedLimitStopsAndReportsContinue(tc)
+            stage = tc.Config.stages(1);
+            timer = sequenceClock();
+            output = evalc('r = rap.runStage(tc.Store.Root,@fakeSuccess,stage,"automatic",true,timer);');
+            saved = jsondecode(fileread(fullfile(tc.Store.Folder,'summary.json')));
+            tc.verifyEqual(r.attempted,1);
+            tc.verifyEqual(r.remaining,numel(stage.jobs)-1);
+            tc.verifyEqual(r.status,"CONTINUE");
+            tc.verifyEqual(saved.status,'CONTINUE');
+            tc.verifyTrue(contains(output,"S1 CONTINUE"));
+            tc.verifyFalse(contains(output,"S1 COMPLETE"));
+            tc.verifyFalse(isfile(tc.Store.Marker));
+            tc.verifyFalse(tc.Store.isComplete());
+        end
+
+        function automaticCannotSkipFailure(tc)
+            c = fixtureStages(tc.Config);
+            c.stages(1).probe = @mustNotRun;
+            first = rap.dispatchStage(tc.Store.Root,"",c);
+            retry = rap.dispatchStage(tc.Store.Root,"",c);
+            tc.verifyEqual(first.status,"ERROR");
+            tc.verifyEqual(retry.stage,"First");
+            tc.verifyEqual(retry.selectionMode,"automatic");
+            tc.verifyFalse(isfolder(fullfile(tc.Store.Root,'out','Later')));
+        end
+
+        function automaticAdvancesOnlyOneAtATime(tc)
+            c = fixtureStages(tc.Config);
+            [first,archive] = rap.dispatchStage(tc.Store.Root,"",c);
+            tc.verifyEqual(first.stage,"First");
+            tc.verifyTrue(contains(archive,'_First_'));
+            tc.verifyFalse(isfolder(fullfile(tc.Store.Root,'out','Later')));
+            c.codeVersion = "v99";
+            second = rap.dispatchStage(tc.Store.Root,"",c);
+            tc.verifyEqual(second.stage,"Later");
+            tc.verifyTrue(second.previousStagesComplete);
+            tc.verifyEqual(second.selectionMode,"automatic");
+            tc.verifyEmpty(rap.dispatchStage(tc.Store.Root,"",c));
+            tc.verifyTrue(contains(fileread(tc.Store.GlobalLog),',Later,'));
+        end
+
+        function explicitRunRecordsUnfinishedPredecessor(tc)
+            c = fixtureStages(tc.Config);
+            [r,archive] = rap.dispatchStage(tc.Store.Root,"Later",c);
+            store = rap.StageStore(tc.Store.Root,c.codeVersion,version,c.stages(2));
+            saved = jsondecode(fileread(fullfile(store.Folder,'summary.json')));
+            tc.verifyEqual(r.stage,"Later");
+            tc.verifyEqual(r.status,"COMPLETE");
+            tc.verifyEqual(saved.selectionMode,'explicit');
+            tc.verifyFalse(saved.previousStagesComplete);
+            tc.verifyTrue(isfile(fullfile(tc.Store.Root,archive)));
+            first = rap.dispatchStage(tc.Store.Root,"",c);
+            tc.verifyEqual(first.stage,"First");
+        end
+
+        function missingCheckpointPreventsAdvance(tc)
+            c = fixtureStages(tc.Config);
+            rap.dispatchStage(tc.Store.Root,"",c);
+            store = rap.StageStore(tc.Store.Root,c.codeVersion,version,c.stages(1));
+            delete(fullfile(store.Folder,'job.mat'));
+            next = rap.dispatchStage(tc.Store.Root,"",c);
+            tc.verifyEqual(next.stage,"First");
+            tc.verifyEqual(next.attempted,1);
+            tc.verifyError(@() rap.dispatchStage(tc.Store.Root,"Unknown",c),'rap:UnknownStage');
+        end
     end
+end
+
+function clock = sequenceClock()
+% The first check fits. The next reaches the reserve boundary.
+ticks = 0;
+clock = @readClock;
+    function t = readClock()
+        t = min(ticks,1)*480;
+        ticks = ticks+1;
+    end
+end
+
+function c = fixtureStages(c)
+stage = c.stages(1);
+stage.name = "First";
+stage.jobs = "job";
+stage.optionalProbes = strings(1,0);
+stage.probe = @fakeSuccess;
+c.stages = [stage stage];
+c.stages(2).name = "Later";
 end
 
 function r = sample(name,status)
@@ -375,7 +538,7 @@ end
 end
 
 function r = saveSample(store,name,status)
-m = store.beginProbe(name,rap.S1Store.nowJST(),0);
+m = store.beginProbe(name,rap.StageStore.nowJST(),0);
 r = store.finish(m,sample(name,status));
 end
 

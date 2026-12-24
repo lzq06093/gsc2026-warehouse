@@ -1,10 +1,12 @@
 """Offline contract and packaging checks. These do not execute MATLAB."""
 from __future__ import annotations
 
+from contextlib import redirect_stdout
 from copy import deepcopy
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -15,6 +17,7 @@ import zipfile
 
 import package_t1
 import run_local
+import windows_job
 from package_t1 import (ROOT, FILES, RELEASE, ZIP_TIME, build_bytes,
                         missing_matlab_files, read_member, verify)
 from transitions import BOX, PALLET, FIXTURE, reference
@@ -29,7 +32,7 @@ def quoted(text):
 
 
 def constant(name):
-    match = re.search(rf"^c\.{name}\s*=\s*([^;]+);", read("src/+rap/config.m"), re.M)
+    match = re.search(rf"^c\.(?:stages\(1\)\.)?{name}\s*=\s*([^;]+);", read("src/+rap/config.m"), re.M)
     if not match:
         raise AssertionError("Missing constant " + name)
     return match[1].replace("...", "")
@@ -101,6 +104,36 @@ def check_delimiters(source, path):
         raise AssertionError(f"{path}:{number}:{column}: unclosed {ch}")
 
 
+def scratch(label):
+    folder = ROOT / "out"
+    if folder.resolve() != folder:
+        raise ValueError("Redirected scratch directory")
+    folder.mkdir(exist_ok=True)
+    return TemporaryDirectory(dir=folder, prefix=f"checks-{label}-")
+
+
+def check_methods(source, filename):
+    blocks = re.findall(r"(?ms)^    methods \(Test\)\n(.*?)^    end$", source)
+    names = []
+    for block in blocks:
+        found = re.findall(r"(?ms)^        function (\w+)\(tc\)\n(.*?)^        end$", block)
+        if len(found) != len(re.findall(r"(?m)^\s*function\b", block)):
+            raise AssertionError(f"{filename}: unexpected test signature or indentation")
+        for name, body in found:
+            body = re.sub(r"(?ms)^\s*%\{\s*$.*?^\s*%\}\s*$", "", body)
+            if re.search(r"(?im)^\s*(?:for|try|switch|if|while|return)\b|assume", body):
+                raise AssertionError(f"{filename}/{name}: disallowed test control flow")
+            assertions = re.findall(
+                r"(?m)^[ \t]*tc\.(?:verify|assert)(?:True|False|Equal|NotEqual|Empty|NotEmpty|"
+                r"Error|GreaterThanOrEqual|GreaterThan|LessThan|Class|Size|NumElements)"
+                r"\s*\((.*)$", body)
+            if not any(a.strip() and not re.fullmatch(
+                    r"\s*(?:true|false|0|1)?\s*\)\s*;?\s*(?:%.*)?", a) for a in assertions):
+                raise AssertionError(f"{filename}/{name}: missing test assertion")
+            names.append(name)
+    return names
+
+
 class LocalReview(unittest.TestCase):
     def test_reference(self):
         self.assertEqual(json.loads(FIXTURE.read_text(encoding="utf-8")), reference())
@@ -155,10 +188,16 @@ class LocalReview(unittest.TestCase):
     def test_entry_and_s1(self):
         entry = read("START_HERE.m")
         checks = read("src/+rap/probeS1.m")
-        self.assertEqual(constant("codeVersion"), f'"{RELEASE}"')
-        self.assertTrue(entry.startswith("function START_HERE()"))
-        self.assertIn("rap.runS1(root,@rap.probeS1)", entry)
-        jobs = quoted(constant("s1Jobs"))
+        self.assertIn(f'value = "{RELEASE}";', read("src/+rap/codeVersion.m"))
+        self.assertIn("[c.codeVersion,versions] = rap.codeVersion();", read("src/+rap/config.m"))
+        self.assertEqual(constant("name"), '"S1"')
+        self.assertEqual(constant("computeVersion"), "versions.S1")
+        self.assertEqual(constant("probe"), "@rap.probeS1")
+        self.assertEqual(list(run_local.JUDGES), ["S1"])
+        self.assertTrue(entry.startswith("function START_HERE(stageName)"))
+        self.assertIn("rap.dispatchStage(root,stageName,rap.config())", entry)
+        self.assertIn("rap.runStage(root,stage.probe", read("src/+rap/dispatchStage.m"))
+        jobs = quoted(constant("jobs"))
         self.assertEqual(jobs, ["environment", "memory", "integerSolver", "statistics",
                                 "image", "tests", "simulink"])
         self.assertEqual(jobs, list(run_local.JOBS))
@@ -176,37 +215,55 @@ class LocalReview(unittest.TestCase):
         counts = []
         for filename in ("tests/contractsTest.m", "tests/recoveryTest.m"):
             code = read(filename)
-            suite = code.split("methods (Test)\n", 1)[1].split("\n    end", 1)[0]
-            names = re.findall(r"(?m)^        function (\w+)\(tc\)", suite)
+            names = check_methods(code, filename)
             self.assertTrue(names)
             self.assertEqual(len(set(names)), len(names))
             if filename == "tests/recoveryTest.m":
                 self.assertIn("memoryRecordHasCommonFields", names)
                 self.assertIn("summaryNamesPlatform", names)
-            self.assertNotRegex(suite, r"(?m)^\s*(?:for|try|switch|if|while)\b")
-            self.assertNotIn("assume", suite.lower())
             counts.append(len(names))
         self.assertGreaterEqual(counts[0], 27)
-        self.assertGreaterEqual(counts[1], 34)
+        self.assertGreaterEqual(counts[1], 46)
         self.assertEqual(sum(counts), run_local.expected_tests())
+
+    def test_empty_or_commented_assertions_rejected(self):
+        for body in ("", "% tc.verifyTrue(x);", "x = 'tc.verifyTrue(x)';", "tc.verifyTrue(true);",
+                     "%{\n            tc.verifyEqual(x,y);\n            %}"):
+            code = ("    methods (Test)\n        function fake(tc)\n            "
+                    + body + "\n        end\n    end\n")
+            with self.subTest(body=body), self.assertRaisesRegex(AssertionError, "fake"):
+                check_methods(code, "fixture")
+
+    def test_version_binding(self):
+        versions = package_t1.stage_versions()
+        self.assertEqual(list(versions), ["S1"])
+        real = package_t1.read_member
+        for path in ("src/+rap/solverResult.m", "tests/contractsTest.m"):
+            def changed(name):
+                return real(name) + (b"% changed\n" if name == path else b"")
+            with self.subTest(path=path), patch.object(package_t1, "read_member", changed):
+                with self.assertRaisesRegex(ValueError, "S1.*computeVersion"):
+                    package_t1.stage_versions()
+        self.assertTrue(Path(ROOT, "stage_versions.json").is_file())
 
     def test_platform_independent_entry(self):
         entry = read("START_HERE.m")
         for path in ("START_HERE.m", "src/+rap/probeS1.m"):
             self.assertNotRegex(read(path), r"(?i)\b(?:ispc|ismac|isunix)\b")
-        self.assertGreater(entry.index("rap:IncompleteS1"), entry.index("rap.runS1("))
+        self.assertGreater(entry.index("rap:IncompleteStage"), entry.index("rap.dispatchStage("))
         self.assertIn('summary.status ~= "COMPLETE"', entry)
-        self.assertIn("'platform',computer", read("src/+rap/runS1.m"))
-        self.assertIn("summary.platform", read("src/+rap/runS1.m"))
+        self.assertIn("'platform',computer", read("src/+rap/runStage.m"))
+        self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v04.md", FILES)
+        self.assertIn("docs/review_v05.md", FILES)
+        self.assertNotIn("docs/review_v04.md", FILES)
         self.assertNotIn("docs/review_v03.md", FILES)
 
     def test_rejects_carriage_returns(self):
-        with TemporaryDirectory(dir=ROOT, prefix="t1-text-") as folder:
+        with scratch("text") as folder:
             base = Path(folder).resolve()
-            self.assertEqual(base.parent, ROOT)
+            self.assertEqual(base.parent, ROOT / "out")
             member = "example.m"
             with patch.object(package_t1, "ROOT", base):
                 for raw in (b"one\r\ntwo\n", b"one\rtwo"):
@@ -264,8 +321,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v04")
-            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 24, 4, 0, 0))
+            self.assertEqual(RELEASE, "v05")
+            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 24, 12, 34, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v04"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v02"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v03"])
             self.assertTrue(all(i.date_time == ZIP_TIME[RELEASE] for i in z.infolist()))
@@ -286,6 +344,7 @@ def synthetic_summary(n):
     }
     probes["tests"]["details"] = dict(total=n, passed=n, failed=0, incomplete=0)
     return dict(codeVersion=RELEASE, stage="S1", status="COMPLETE", reused=0,
+                computeVersion=package_t1.stage_versions()["S1"],
                 platform="SYNTHETIC", matlabVersion="fixture", probes=list(probes.values()))
 
 
@@ -350,6 +409,15 @@ class DevelopmentChecks(unittest.TestCase):
                 if index == 9:
                     self.assertEqual(result["optional"]["simulink"], "unavailable")
 
+    def test_required_environment_and_image(self):
+        for name in ("environment", "image"):
+            with self.subTest(probe=name):
+                s = deepcopy(self.base)
+                next(row for row in s["probes"] if row["name"] == name)["status"] = "failed"
+                verdict = run_local.judge(s, RELEASE, self.n)
+                self.assertFalse(verdict["local_dev_check"])
+                self.assertIn(name, " ".join(verdict["reasons"]))
+
     def test_missing_or_ambiguous_evidence(self):
         for value in (None, {}, [], "invalid"):
             self.assertFalse(run_local.judge(value, RELEASE, self.n)["local_dev_check"])
@@ -396,41 +464,41 @@ class DevelopmentChecks(unittest.TestCase):
         self.assertEqual(result["optional"]["memory"], "unavailable")
 
     def test_collect_synthetic_results(self):
-        with TemporaryDirectory(dir=ROOT, prefix="t1-collect-") as folder:
+        with scratch("collect") as folder:
             code = Path(folder).resolve()
-            self.assertEqual(code.parent, ROOT)
-            self.assertTrue(run_local.collect_result(code)[2])
-            result = code / "results_v04_SYNTHETIC_20261224_040000_000_JST.zip"
+            self.assertEqual(code.parent, ROOT / "out")
+            self.assertTrue(run_local.collect_result(code, "S1", self.base["computeVersion"])[2])
+            result = code / "results_v05_S1_SYNTHETIC_20261224_040000_000_JST.zip"
             result.write_bytes(b"corrupt input")
-            self.assertTrue(run_local.collect_result(code)[2])
+            self.assertTrue(run_local.collect_result(code, "S1", self.base["computeVersion"])[2])
             raw = json.dumps(self.base).encode()
             with zipfile.ZipFile(result, "w") as z:
                 z.writestr("summary.json", raw)
-            self.assertTrue(run_local.collect_result(code)[2])
-            saved = code / "out" / "S1" / RELEASE / "summary.json"
+            self.assertTrue(run_local.collect_result(code, "S1", self.base["computeVersion"])[2])
+            saved = code / "out" / "S1" / self.base["computeVersion"] / "summary.json"
             saved.parent.mkdir(parents=True)
             saved.write_bytes(b"{}")
-            self.assertTrue(run_local.collect_result(code)[2])
+            self.assertTrue(run_local.collect_result(code, "S1", self.base["computeVersion"])[2])
             saved.write_bytes(raw)
-            self.assertEqual(run_local.collect_result(code), (result, self.base, []))
-            (code / "results_v04_SYNTHETIC_20261224_040000_001_JST.zip").write_bytes(b"")
-            self.assertTrue(run_local.collect_result(code)[2])
+            self.assertEqual(run_local.collect_result(code, "S1", self.base["computeVersion"]), (result, self.base, []))
+            (code / "results_v05_S1_SYNTHETIC_20261224_040000_001_JST.zip").write_bytes(b"")
+            self.assertTrue(run_local.collect_result(code, "S1", self.base["computeVersion"])[2])
 
     def test_evidence_pack_and_non_overwrite(self):
-        with TemporaryDirectory(dir=ROOT, prefix="t1-pack-") as folder:
+        with scratch("pack") as folder:
             base = Path(folder).resolve()
-            self.assertEqual(base.parent, ROOT)
+            self.assertEqual(base.parent, ROOT / "out")
             output = base / "bundles"
             log, record, result = base / "batch.log", base / "run.json", base / "result.zip"
             log.write_bytes(b"fixture log")
             record.write_text('{"official":false}', encoding="utf-8")
             with zipfile.ZipFile(result, "w") as z:
                 z.writestr("summary.json", json.dumps(self.base))
-            first = run_local.pack(output, result, record, log)
-            self.assertEqual(first.name, "T1_v04_local_results.zip")
+            first = run_local.pack(output, result, record, log, "S1")
+            self.assertEqual(first.name, "T2_v05_S1_local_results.zip")
             original = first.read_bytes()
-            second = run_local.pack(output, None, record, log)
-            self.assertEqual(second.name, "T1_v04_local_results_2.zip")
+            second = run_local.pack(output, None, record, log, "S1")
+            self.assertEqual(second.name, "T2_v05_S1_local_results_2.zip")
             self.assertEqual(first.read_bytes(), original)
             for path, extra in ((first, result.name), (second, "NO_RESULT_ZIP.txt")):
                 with self.subTest(bundle=path.name), zipfile.ZipFile(path) as z:
@@ -445,6 +513,133 @@ class DevelopmentChecks(unittest.TestCase):
                         self.assertTrue(z.read(extra).strip())
                     expected = [hashlib.sha256(z.read(n)).hexdigest() + "  " + n for n in members]
                     self.assertCountEqual(z.read("SHA256SUMS.txt").decode().splitlines(), expected)
+
+
+
+class BatchDouble:
+    """Run the real timeout/handle logic without starting any OS processes."""
+
+    def __init__(self, summary, timeout=False):
+        self.summary = summary
+        self.timeout = timeout
+        self.job, self.process, self.thread, self.other = object(), object(), object(), object()
+        self.events = []
+
+    def new_job(self):
+        return self.job
+
+    def launch(self, cmd, cwd, env, log, flags):
+        self.cmd, self.cwd, self.env, self.flags = cmd, cwd, env, flags
+        self.log = Path(log.name)
+        return self.process, self.thread
+
+    def attach(self, job, process):
+        self.events.append(("attach", job, process))
+
+    def resume(self, thread):
+        self.events.append(("resume", thread))
+        if self.summary is None:
+            return
+        raw = json.dumps(self.summary).encode()
+        folder = self.cwd / "out" / "S1" / self.summary["computeVersion"]
+        folder.mkdir(parents=True)
+        (folder / "summary.json").write_bytes(raw)
+        result = self.cwd / f"results_{RELEASE}_S1_SYNTHETIC_20261224_123400_000_JST.zip"
+        with zipfile.ZipFile(result, "w") as z:
+            z.writestr("summary.json", raw)
+
+    def wait(self, process, millis):
+        self.events.append(("wait", process, millis))
+        if self.timeout:
+            return 124 if ("terminate", self.job) in self.events else None
+        return 1 if self.summary is None or self.summary["status"] == "ERROR" else 0
+
+    def terminate(self, job):
+        self.events.append(("terminate", job))
+
+    def abort_suspended(self, process, code):
+        self.events.append(("abort", process, code))
+
+    def close(self, handle):
+        self.events.append(("close", handle))
+
+
+class LauncherChecks(unittest.TestCase):
+    def exercise(self, api, args, expected):
+        with scratch("launcher") as folder:
+            base = Path(folder).resolve()
+            exe = base / "matlab.exe"
+            exe.write_bytes(b"fixture")
+            with (patch.object(run_local, "ROOT", base),
+                  patch.object(windows_job, "WindowsAPI", return_value=api),
+                  patch.object(run_local, "windows_host", return_value=True),
+                  patch.dict(os.environ, MATLABPATH="must disappear"),
+                  redirect_stdout(io.StringIO())):
+                rc = run_local.main(["--exe", str(exe), *args])
+            self.assertEqual(rc, expected)
+            self.assertEqual(api.cmd, [str(exe), "-wait", "-sd", str(api.cwd),
+                                       "-batch", "START_HERE('S1')"])
+            self.assertEqual(api.flags & 0x08004004, 0x08004004)
+            case = api.cwd.parent
+            self.assertEqual(case.parent, base / "out" / "local")
+            self.assertEqual(api.log.parent, case)
+            self.assertNotIn("MATLABPATH", api.env)
+            for key, target in (("TEMP", "tmp"), ("TMP", "tmp"), ("MATLAB_PREFDIR", "prefs")):
+                self.assertEqual(Path(api.env[key]), case / target)
+                self.assertTrue((case / target).is_dir())
+            self.assertEqual(api.events[:2], [("attach", api.job, api.process),
+                                             ("resume", api.thread)])
+            self.assertEqual(api.events[-3:], [("close", api.thread), ("close", api.process),
+                                              ("close", api.job)])
+            self.assertFalse(any(api.other in event for event in api.events))
+            records = list(case.glob("run-*.json"))
+            self.assertEqual(len(records), 1)
+            proof = json.loads(records[0].read_bytes())
+            self.assertIs(proof["official"], False)
+            self.assertEqual(proof["evidence"], "local development check")
+            self.assertEqual(proof["stage"], "S1")
+            self.assertIs(proof["local_dev_check"], expected == 0)
+            self.assertEqual(proof["codeZipSha256"], hashlib.sha256(build_bytes()).hexdigest())
+            with zipfile.ZipFile(base / "dist" / "T2_v05_S1_local_results.zip") as z:
+                self.assertIsNone(z.testzip())
+                self.assertEqual(z.read(records[0].name), records[0].read_bytes())
+                self.assertIn(api.log.name, z.namelist())
+                self.assertIn(proof["result_zip"] or "NO_RESULT_ZIP.txt", z.namelist())
+                self.assertIn("SHA256SUMS.txt", z.namelist())
+            return proof
+
+    def test_default_stage_and_missing_toolbox_exit_zero(self):
+        s = synthetic_summary(run_local.expected_tests())
+        s["status"] = "ERROR"
+        s["probes"][0]["details"]["products"] = {"Name": "MATLAB"}
+        s["probes"][3].update(status="failed", diagnostic="Missing normcdf")
+        api = BatchDouble(s)
+        proof = self.exercise(api, [], 0)
+        self.assertFalse(proof["s1_complete"])
+        self.assertEqual(proof["matlab_exit"], 1)
+        self.assertFalse(proof["timed_out"])
+        self.assertEqual(api.events[2:-3], [("wait", api.process, 1200000)])
+
+    def test_failed_check_overrides_process_success(self):
+        s = synthetic_summary(run_local.expected_tests())
+        s["probes"][0]["details"]["validationTiming"]["invalid"] = 1
+        api = BatchDouble(s)
+        proof = self.exercise(api, ["--stage", "S1"], 1)
+        self.assertEqual(proof["matlab_exit"], 0)
+        self.assertTrue(proof["s1_complete"])
+        self.assertTrue(proof["reasons"])
+
+    def test_timeout_terminates_only_the_owned_job_and_retains_evidence(self):
+        for s in (None, synthetic_summary(run_local.expected_tests())):
+            with self.subTest(has_result=s is not None):
+                api = BatchDouble(s, timeout=True)
+                proof = self.exercise(api, ["--timeout-seconds", "3"], 1)
+                self.assertEqual(api.events[2:-3], [("wait", api.process, 3000),
+                                                    ("terminate", api.job),
+                                                    ("wait", api.process, 10000)])
+                self.assertTrue(proof["timed_out"])
+                self.assertIn("timed out", " ".join(proof["reasons"]))
+                self.assertEqual(proof["matlab_exit"], 124)
 
 
 if __name__ == "__main__":

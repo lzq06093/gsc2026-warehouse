@@ -1,5 +1,5 @@
-function info = s1TestReport(results, suiteSize, transcript)
-%S1TESTREPORT Report every result. Empty or incomplete suites cannot pass.
+function info = stageTestReport(results, suiteSize, transcript)
+%STAGETESTREPORT Report every result. Empty or incomplete suites cannot pass.
 info = struct();
 info.transcript = string(transcript);
 info.names = string({results.Name});
