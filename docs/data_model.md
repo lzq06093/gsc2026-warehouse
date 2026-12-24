@@ -1,17 +1,17 @@
 # P1 data model v1
 
-## Stage evidence in v05
+## Stage evidence in v06
 
 The record schema stays at v1. Only S1 is registered. The framework does not consume orders.
 
 | Location | Contents |
 |---|---|
-| `out/<stage>/<computeVersion>/<probe>.mat` | A checkpoint with stage, codeVersion, computeVersion, matlabVersion, attemptId, name, status, diagnostic, details, checkedJST, seconds, interruptions and halted. A reused checkpoint keeps the original codeVersion. |
-| `active.mat` in the same folder | The running attempt, its stage and versions, start time and interruption count. Recovery freezes the charge before updating either log. |
-| `summary.json` | Current codeVersion, computeVersion, stage, selectionMode (`automatic` or `explicit`), previousStagesComplete, platform, matlabVersion, resultZip, status, timing, counts, warnings and per-probe records. An empty probe slot means no result. The first stage has no unfinished predecessor. |
+| `out/<stage>/<computeVersion>/<probe>.mat` | A checkpoint with stage, codeVersion, computeVersion, matlabVersion, platform, frameworkVersion, attemptId, name, status, diagnostic, details, checkedJST, seconds, interruptions and halted. A reused checkpoint retains its original codeVersion, frameworkVersion and attemptId. |
+| `active.mat` in the same folder | The running attempt, its stage and versions, platform, frameworkVersion, start time and interruption count. Recovery freezes the charge before updating either log. |
+| `summary.json` | Current codeVersion, computeVersion, stage, selectionMode (`automatic` or `explicit`), previousStagesComplete, platform, frameworkVersion, matlabVersion, resultZip, status, timing, counts, warnings and per-probe records. An empty probe slot means no result. The first stage has no unfinished predecessor. |
 | `session_log.csv` | JST start and end, stage, attempted, reused, remaining, matlab_version, code_version, compute_version, status and seconds. A blank end time denotes interruption. The stage-local log supplies cumulative time across release labels. The global log is under `out/`. |
 
-The computation identifier is bound to the stage dependency digest in [the manifest](../stage_versions.json). A different MATLAB version invalidates cached probe results without resetting cumulative time for that computation. The Windows launcher stores private run evidence separately. Its development verdict never changes a recorded stage status.
+The computation identifier is bound to the stage revision and dependency digest in [the manifest](../stage_versions.json). The framework has a separate digest used only for provenance. S1 covers all `.m` and `tests/` files except `codeVersion.m` and `stageRegistry.m`; other stages cover their computation closure and explicitly listed inputs. A different MATLAB version or platform (`computer`) invalidates cached probe results without resetting cumulative time for that computation. An interrupted attempt from another version or platform is charged and its marker removed without reusing its result. Framework version differences alone do not prevent reuse. A summary with a different platform cannot advance automatic stage selection. The Windows launcher stores private run evidence separately. Its development verdict never changes a recorded stage status.
 
 Units are mm, kg and elapsed simulation seconds. Recall values in P1 are **synthetic recall probabilities**. No state transition is executed by this package.
 
@@ -90,3 +90,7 @@ Before any batch calculation, check the matching `fragileUnknown`, `uprightOnlyU
 ## List ordering
 
 The order of `boxStates`, `palletStates`, `recallStates` and `eventTypes` is frozen from v1. Future approved entries may only be appended. The list order does not define event priority.
+
+## v06 rerun rules
+
+Changes to computation dependencies or an incremented revision require rerunning the affected stages. A different MATLAB version or platform prevents reuse. If a framework change affects a stage's results, increment that stage's revision; orchestration-only changes can retain its results. Registering another stage does not invalidate existing non-S1 stages. S1 covers all MATLAB and test files except the two labels, so new stages and changes to framework or tests update S1. Documentation, Python tools and release labels do not change computation versions. Reused checkpoints preserve their original framework version. The session_log.csv columns remain unchanged.

@@ -1,29 +1,48 @@
 {
-  "S1": {
-    "computeVersion": "c8f03c879d30949dd",
-    "sha256": "8f03c879d30949dd49827cc02c50f18bb5a5c30c8b88349e32aea84cb4d1da4b",
+  "framework": {
+    "version": "fb74aeca1d133477c",
+    "sha256": "b74aeca1d133477c838767d439161464f2e8c324d93f8f54aa38b9b7aed119fd",
     "files": [
       "START_HERE.m",
       "src/+rap/StageStore.m",
-      "src/+rap/config.m",
       "src/+rap/defaultStage.m",
       "src/+rap/dispatchStage.m",
-      "src/+rap/nextStates.m",
-      "src/+rap/parseMemory.m",
-      "src/+rap/probeS1.m",
-      "src/+rap/readMemory.m",
-      "src/+rap/readTextFile.m",
       "src/+rap/runStage.m",
-      "src/+rap/solverResult.m",
       "src/+rap/stageBudget.m",
       "src/+rap/stageFailure.m",
       "src/+rap/stageSummary.m",
-      "src/+rap/stageTestReport.m",
-      "src/+rap/validateBox.m",
-      "src/+rap/validateEvent.m",
-      "tests/contractsTest.m",
-      "tests/fixtures/transitions.json",
-      "tests/recoveryTest.m"
+      "src/+rap/stageTestReport.m"
     ]
+  },
+  "stages": {
+    "S1": {
+      "revision": 1,
+      "computeVersion": "ca6978884ad8cb57e",
+      "sha256": "a6978884ad8cb57eda03054f1a14ed464fc7f3b061de9eaab3805f2e74385928",
+      "files": [
+        "START_HERE.m",
+        "src/+rap/StageStore.m",
+        "src/+rap/config.m",
+        "src/+rap/defaultStage.m",
+        "src/+rap/dispatchStage.m",
+        "src/+rap/nextStates.m",
+        "src/+rap/parseMemory.m",
+        "src/+rap/probeS1.m",
+        "src/+rap/readMemory.m",
+        "src/+rap/readTextFile.m",
+        "src/+rap/runStage.m",
+        "src/+rap/solverResult.m",
+        "src/+rap/stageBudget.m",
+        "src/+rap/stageFailure.m",
+        "src/+rap/stageS1.m",
+        "src/+rap/stageSummary.m",
+        "src/+rap/stageTestReport.m",
+        "src/+rap/validateBox.m",
+        "src/+rap/validateEvent.m",
+        "tests/contractsTest.m",
+        "tests/fixtures/transitions.json",
+        "tests/recoveryTest.m"
+      ]
+    }
   }
 }

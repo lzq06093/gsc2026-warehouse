@@ -7,16 +7,26 @@ classdef StageStore
         ComputeVersion
         Code
         Release
+        Platform
+        FrameworkVersion
         Marker
         Log
         GlobalLog
     end
 
     methods
-        function obj = StageStore(root, code, release, stage)
+        function obj = StageStore(root, code, release, stage, platform, framework)
             if nargin < 4
                 stage = rap.defaultStage();
             end
+            if nargin < 5
+                platform = computer;
+            end
+            if nargin < 6
+                [~,~,framework] = rap.codeVersion();
+            end
+            obj.Platform = string(platform);
+            obj.FrameworkVersion = string(framework);
             obj.Stage = stage;
             obj.ComputeVersion = stage.computeVersion;
             obj.Root = char(root);
@@ -58,19 +68,20 @@ classdef StageStore
                 s = load(file,'record');
                 x = s.record;
                 fields = {'name','stage','computeVersion','codeVersion','matlabVersion','status','diagnostic', ...
-                    'details','checkedJST','seconds','attemptId','interruptions','halted'};
+                    'platform','frameworkVersion','details','checkedJST','seconds','attemptId','interruptions','halted'};
                 if ~isstruct(x) || ~isscalar(x) || ~all(isfield(x,fields))
                     return
                 end
                 for field = ["name" "stage" "computeVersion" "codeVersion" "matlabVersion" "status" ...
-                        "diagnostic" "checkedJST" "attemptId"]
+                        "diagnostic" "checkedJST" "attemptId" "platform" "frameworkVersion"]
                     v = x.(field);
                     if ~isstring(v) || ~isscalar(v) || ismissing(v)
                         return
                     end
                 end
                 if x.name ~= name || x.stage ~= obj.Stage.name || x.computeVersion ~= obj.ComputeVersion || ...
-                        x.matlabVersion ~= obj.Release || strlength(x.codeVersion) == 0 || ...
+                        x.matlabVersion ~= obj.Release || x.platform ~= obj.Platform || ...
+                        strlength(x.frameworkVersion) == 0 || strlength(x.codeVersion) == 0 || ...
                         strlength(x.attemptId) == 0 || strlength(x.checkedJST) == 0 || ...
                         ~isstruct(x.details) || ~isscalar(x.details) || ...
                         ~ismember(x.status,["passed" "failed" "unavailable"]) || ...
@@ -115,7 +126,7 @@ classdef StageStore
                 s = jsondecode(fileread(file));
                 if string(s.stage) ~= obj.Stage.name || string(s.status) ~= "COMPLETE" || ...
                         string(s.computeVersion) ~= obj.ComputeVersion || ...
-                        string(s.matlabVersion) ~= obj.Release || ...
+                        string(s.matlabVersion) ~= obj.Release || string(s.platform) ~= obj.Platform || ...
                         ~isfile(fullfile(obj.Root,s.resultZip))
                     return
                 end
@@ -149,7 +160,8 @@ classdef StageStore
             [~,token] = fileparts(tempname(obj.Folder));
             m = struct('name',name,'started',started,'stage',obj.Stage.name, ...
                 'computeVersion',obj.ComputeVersion,'codeVersion',obj.Code, ...
-                'matlabVersion',obj.Release,'interruptions',interruptions, ...
+                'matlabVersion',obj.Release,'platform',obj.Platform, ...
+                'frameworkVersion',obj.FrameworkVersion,'interruptions',interruptions, ...
                 'attemptId',string(token));
             obj.saveMat(obj.Marker, m);
         end
@@ -162,6 +174,8 @@ classdef StageStore
             x.computeVersion = m.computeVersion;
             x.codeVersion = m.codeVersion;
             x.matlabVersion = m.matlabVersion;
+            x.platform = m.platform;
+            x.frameworkVersion = m.frameworkVersion;
             x.checkedJST = string(rap.StageStore.stamp(rap.StageStore.nowJST()));
             x.attemptId = m.attemptId;
             if ~isfield(x,'interruptions')
@@ -181,10 +195,14 @@ classdef StageStore
             s = load(obj.Marker,'record');
             m = s.record;
             fields = {'name','stage','computeVersion','codeVersion','matlabVersion', ...
-                'attemptId','started','interruptions'};
+                'platform','frameworkVersion','attemptId','started','interruptions'};
             if ~isstruct(m) || ~isscalar(m) || ~all(isfield(m,fields)) || ...
                     ~isstring(m.name) || ~isscalar(m.name) || ~ismember(m.name,obj.Stage.jobs) || ...
                     m.stage ~= obj.Stage.name || m.computeVersion ~= obj.ComputeVersion || ...
+                    ~isstring(m.platform) || ~isscalar(m.platform) || ismissing(m.platform) || ...
+                    strlength(m.platform) == 0 || ...
+                    ~isstring(m.frameworkVersion) || ~isscalar(m.frameworkVersion) || ...
+                    ismissing(m.frameworkVersion) || strlength(m.frameworkVersion) == 0 || ...
                     ~isdatetime(m.started) || isnat(m.started)
                 error('rap:BadMarker','Unrecognized %s marker. Preserve it for review.',obj.Stage.name);
             end
@@ -200,8 +218,8 @@ classdef StageStore
                 obj.saveMat(obj.Marker,m);
             end
             obj.logSession(m.started,[],1,0,1,"INTERRUPTED",m.charge,m.matlabVersion,m.codeVersion);
-            if m.matlabVersion ~= obj.Release
-                % Charge the old attempt but do not reuse it on a new release.
+            if m.matlabVersion ~= obj.Release || m.platform ~= obj.Platform
+                % Charge the old attempt but do not reuse it on a new release or platform.
                 delete(obj.Marker);
                 return
             end
