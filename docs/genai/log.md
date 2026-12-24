@@ -119,3 +119,14 @@ For the v14 examples, B0 or M1R matched the minimum within 1e-6 in 18 cases. Fou
 | 29 | 6 | 0.426779 | M1R-1 | 0.996337 | 0.569557 |
 
 Claude separately confirmed that a minimizing placement in each of these four cases passed the complete stability audit, including the support polygon. The methods missed a better stable placement in these cases. The grid model remains a lower bound in general. These synthetic results do not establish performance on real orders.
+
+### v15 execution follow-up and v16 implementation (JST)
+
+| Date and time | Tool | Purpose | Request summary | Decision | Verification | Related commit |
+|---|---|---|---|---|---|---|
+| 2026-12-25 03:36:22 to 03:38:02 | OpenAI Codex and local MATLAB R2025a (25.1.0.2943329) | v15 local S1 | Run eight suites and time four comparisons on 200 synthetic orders. | The local development check passed. Statistics and Machine Learning Toolbox was absent, normcdf failed and S1 remained at ERROR. | 207 passed, 0 failed, 0 incomplete. Claude verified the bundle without rerunning MATLAB. SHA-256 for `dist/T2_v15_S1_local_results.zip` was `b8828edae6095dfee1b478a7ddca27c08d4f03ff15d584bba4558b3f4175328f`. One call to `rap.comparePlans` took 0.65 s including 10,000 resamples. | 705966b |
+| 2026-12-25 04:02 | OpenAI Codex (GPT-6) | P1 T6 v16 step one | Implement timing, per-order tuning, recovery and verification of frozen settings. | Leave the rounding convention pending user approval. Use synthetic inputs for S5 and temporary freeze tests only. | Both offline commands and nine standalone MATLAB tests passed. The interrupted synthetic S5 run reused three orders and matched an uninterrupted run. Python accepted fresh synthetic S4 and S5 exports from MATLAB. Record the subsequent S1 and external timing runs separately. | 0cc1021 |
+
+During v15 development the first trial left three tests incomplete because the test reader misinterpreted the reference format. Only the reader changed. The expected answers and tolerances stayed fixed.
+
+Claude independently rebuilt the v15 tables without using the Codex reference program. On one formula table and 20 seeded tuning tables of 2 to 50 orders, selected settings, mean ERC, tie counts and the simple rule all matched. On one formula table and eight seeded comparison tables of 2 to 200 orders, per-order selections, over-limit flags, means and both intervals agreed within 1e-9. Recomputing all 330 packing runs on ten synthetic orders and then tuning and comparing also reproduced the results.
