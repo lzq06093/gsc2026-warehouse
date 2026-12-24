@@ -17,13 +17,14 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c637788118cdbf5cf",
-      "sha256": "637788118cdbf5cfe76e58712bf905fdacf174175c1e1f542f5b7e36120b73d8",
+      "computeVersion": "cdd2b889b1755cca5",
+      "sha256": "dd2b889b1755cca5e1bcdf0a69eb5d11f3a311aca765bb5040a6ba666d995601",
       "files": [
         "START_HERE.m",
         "src/+rap/StageStore.m",
         "src/+rap/assignRecall.m",
         "src/+rap/blockers.m",
+        "src/+rap/boxOrder.m",
         "src/+rap/candidates.m",
         "src/+rap/checkPlan.m",
         "src/+rap/config.m",
@@ -32,6 +33,7 @@
         "src/+rap/erc.m",
         "src/+rap/loadBedBpp.m",
         "src/+rap/makeOrder.m",
+        "src/+rap/methodConfigs.m",
         "src/+rap/nextStates.m",
         "src/+rap/packOrder.m",
         "src/+rap/packPallet.m",
@@ -42,6 +44,7 @@
         "src/+rap/rankCandidates.m",
         "src/+rap/readMemory.m",
         "src/+rap/readTextFile.m",
+        "src/+rap/runConfig.m",
         "src/+rap/runStage.m",
         "src/+rap/sampling.m",
         "src/+rap/seededOrder.m",
@@ -61,12 +64,14 @@
         "tests/dataTest.m",
         "tests/ercTest.m",
         "tests/fixtures/erc_expected.json",
+        "tests/fixtures/methods_expected.json",
         "tests/fixtures/orders_expected.json",
         "tests/fixtures/orders_small.json",
         "tests/fixtures/packing_expected.json",
         "tests/fixtures/plans_expected.json",
         "tests/fixtures/split_cases.json",
         "tests/fixtures/transitions.json",
+        "tests/methodsTest.m",
         "tests/packingTest.m",
         "tests/recoveryTest.m"
       ]

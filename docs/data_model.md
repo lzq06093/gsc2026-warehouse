@@ -2,7 +2,7 @@
 
 ## Stage evidence
 
-The record schema stays at v1. S1 checks the environment and runs the contracts, recovery, data, packing and ERC suites. S2 reads orders from a separately supplied source.
+The record schema stays at v1. S1 checks the environment and runs the contracts, recovery, data, packing, ERC and methods suites. S2 reads orders from a separately supplied source.
 
 | Location | Contents |
 |---|---|
@@ -153,7 +153,7 @@ The v10 functions share a temporary geometric representation. The planner writes
 - `[polygon,ratio,ok] = rap.supportPolygon(placed,polygons,box)` takes a matching m-by-1 cell column of inherited support polygons and one 1-by-6 proposed box. Keep each polygon paired with its row when reordering. Start with `cell(0,1)`.
 - Each polygon is a k-by-2 matrix of x,y coordinates in the same frame. Vertices run counterclockwise from the lexicographically smallest pair, with no closing duplicate or collinear intermediate point. A degenerate hull gives `zeros(0,2)` and a false verdict. The ratio is a scalar fraction of actual contact area. Preserve the polygon and ratio even when the center fails.
 
-The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v12.md) for the independent audit.
+The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v13.md) for the independent audit.
 
 ## Placement and pallet records
 
@@ -188,7 +188,7 @@ Derive each rotated span from the angle and the original dimensions. There is no
 | `totalWeightKg` | Scalar double, the sum of box masses in loading order, excluding pallet tare. |
 | `topMm` | Scalar double, the maximum box top elevation above the deck in mm. |
 
-The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v12.md#diagnostic-order).
+The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v13.md#diagnostic-order).
 
 ## Expected restacking cost
 
@@ -223,3 +223,42 @@ score   = ((z + h) + lambda * deltaErc) + mu * mixed
 ~~~
 
 Both weights are finite nonnegative values in mm, supplied as a 1-by-2 row. Invalid weights raise `rap:ScoreWeights`. Sort ascending by score, z, x+y, x, then rotation angle. The three numeric output columns follow the reordered rows. Use the first candidate that passes the inherited support test. An omitted weight argument to either packing function is equivalent to `[0 0]`. The records in section 6.5 retain their existing fields.
+
+## Loading and method settings
+
+### Loading order
+
+`sequence = rap.boxOrder(order,theta)` returns a 1-by-n double row of one-based indices into `order.boxes`. Validate the order first. An invalid order raises `rap:InvalidOrder`. A share outside [0,1] or a nonfinite, nonreal or nonscalar share raises `rap:PostponeShare`.
+
+Sort by decreasing footprint area (`lengthMm * widthMm`), decreasing height, then ascending `boxId`. Treat IDs as strings. Let k be the number of boxes whose `isHighRisk` flag is true. Use the flag directly, without deriving a threshold from the synthetic recall probabilities.
+
+When theta or k is zero, move no boxes. Otherwise move the first `max(1,floor(theta*k + 0.5))` high-risk boxes in the sorted list to its end. Halfway values round upward. Preserve the relative order of both the retained group and the postponed group. B1 and M1R use this same rule.
+
+### Catalog
+
+`rap.methodConfigs()` returns a 1-by-33 struct row. Its fields in order are `configId`, `method` (scalar strings), `theta`, `lambdaMm` and `muMm` (scalar doubles). Read each list left to right in suffix order. A single value applies to every row of its group.
+
+| configId | method | theta | lambdaMm | muMm |
+|---|---|---|---|---|
+| B0 | B0 | 0 | 0 | 0 |
+| B1-1 through B1-8 | B1 | 1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8, 8/8 | 0 | 0 |
+| B2-1 through B2-8 | B2 | 0 | 0 | 10, 25, 50, 75, 100, 150, 200, 400 |
+| M1-1 through M1-8 | M1 | 0 | 100, 200, 350, 500, 750, 1000, 1500, 2000 | 0 |
+| M1R-1 through M1R-8 | M1R | 0, 0, 0.5, 0.5, 0.5, 1, 1, 1 | 500, 2000, 500, 1000, 2000, 500, 1000, 2000 | 0 |
+
+M1R-1 shares numeric values with M1-4. M1R-2 shares them with M1-8. Keep all four IDs. A caller can supply other legal numeric combinations. The two labels must be nonblank strings, theta must be in [0,1], and both weights must be nonnegative. All three numbers must be real finite scalar doubles. Missing fields, invalid types and invalid values raise `rap:MethodConfig`.
+
+### One run
+
+`[plan,result] = rap.runConfig(order,config)` derives the loading order with `rap.boxOrder`, calls `rap.packOrder` with [lambdaMm muMm] and audits the plan with `rap.checkPlan`. The separate plan keeps the section 6.5 fields. The scalar result contains the following fields in order.
+
+| Field | Meaning |
+|---|---|
+| `orderId` | Original order ID, scalar string |
+| `configId` | Supplied setting ID, scalar string |
+| `boxCount` | Number of boxes in the input order |
+| `palletCount` | Number of pallet records in the plan |
+| `erc` | Total from `rap.planErc` for a clean audit, otherwise NaN |
+| `issueCount` | Number of diagnostic messages returned by `rap.checkPlan` |
+
+A nonzero issue count preserves the plan and skips cost evaluation. Invalid inputs and individually unplaceable boxes still raise their specified errors. Timings are kept outside the result.
