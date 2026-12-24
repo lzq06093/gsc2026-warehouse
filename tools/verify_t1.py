@@ -23,6 +23,7 @@ import reference_packing as packing
 import reference_erc as erc
 import reference_methods as methods
 import reference_small as small
+import reference_compare as comparison
 import run_local
 import windows_job
 from package_t1 import (ROOT, FILES, RELEASE, ZIP_TIME, build_bytes,
@@ -231,7 +232,7 @@ class LocalReview(unittest.TestCase):
             self.assertIn(token, checks)
         self.assertNotIn("probeArray", checks)
         for name in ("contractsTest", "recoveryTest", "dataTest", "packingTest", "ercTest", "methodsTest",
-                     "smallExactTest"):
+                     "smallExactTest", "compareTest"):
             self.assertIn(f"'{name}.m'", checks)
             variable = "methodsSuite" if name == "methodsTest" else name.removesuffix("Test")
             self.assertIn(f"reshape({variable},1,[])", checks)
@@ -241,7 +242,7 @@ class LocalReview(unittest.TestCase):
         counts = []
         for filename in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
                          "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
-                         "tests/smallExactTest.m"):
+                         "tests/smallExactTest.m", "tests/compareTest.m"):
             code = read(filename)
             names = check_methods(code, filename)
             self.assertTrue(names)
@@ -266,6 +267,7 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(sum(counts[:4]), 152)
         self.assertEqual(sum(counts[:5]), 168)
         self.assertEqual(sum(counts[:6]), 183)
+        self.assertEqual(sum(counts[:7]), 193)
         self.assertEqual(sum(counts), run_local.expected_tests())
 
     def test_empty_or_commented_assertions_rejected(self):
@@ -298,7 +300,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v14.md", FILES)
+        self.assertIn("docs/review_v15.md", FILES)
+        self.assertNotIn("docs/review_v14.md", FILES)
         self.assertNotIn("docs/review_v13.md", FILES)
         self.assertNotIn("docs/review_v12.md", FILES)
         self.assertNotIn("docs/review_v11.md", FILES)
@@ -398,8 +401,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v14")
-            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 30, 12, 0, 0))
+            self.assertEqual(RELEASE, "v15")
+            self.assertEqual(ZIP_TIME[RELEASE], (2026, 12, 31, 12, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v14"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v13"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v12"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v11"])
@@ -538,6 +542,96 @@ def check_exact_options(source):
     if re.search(r"\boptions(?:\.\w+)?\s*=", tail) or not re.search(
             r"\bintlinprog\([^;]*,\s*options\s*\);", tail):
         raise ValueError("Unverified options passed to intlinprog")
+
+
+class ComparisonChecks(unittest.TestCase):
+    def test_eighth_suite_and_dependencies(self):
+        spec = package_t1.load_manifest()
+        self.assertEqual(list(spec["stages"]), ["S1", "S2"])
+        self.assertEqual(spec["framework"]["version"], "fb74aeca1d133477c")
+        self.assertEqual(spec["stages"]["S2"]["computeVersion"], "c9c8fe0401de9e053")
+        names = ("gateSettings", "pickPlan", "tuneSettings", "comparePlans", "bootstrapMean", "tInterval")
+        additions = [f"src/+rap/{name}.m" for name in names]+[
+            "tests/compareTest.m", "tests/fixtures/compare_expected.json"]
+        for path in additions:
+            self.assertIn(path, FILES)
+            self.assertIn(path, spec["stages"]["S1"]["files"])
+            self.assertNotIn(path, spec["stages"]["S2"]["files"])
+        self.assertIn("tools/reference_compare.py", FILES)
+        for member in FILES:
+            if member.startswith("src/") and member.endswith(".m"):
+                self.assertNotRegex(read(member), r"(?i)\b(?:tinv|prctile|quantile|bootci|rand|randi|randn|"
+                                                  r"randperm|rng|RandStream)\b")
+        source = read("tests/compareTest.m")
+        expected = """constants handSelection fourOrderExample formulaTuning formulaComparisons
+            firstGroupAndSimpleTie seededTables syntheticEndToEnd sharedDrawsAndStream constantAndTwoRows
+            invalidRunLabels invalidRunValues missingTunedColumns invalidDifferences""".split()
+        self.assertTrue(set(expected).issubset(check_methods(source, "tests/compareTest.m")))
+        for token in ("V15_COMPARE", "rap.runConfig(", "rap.seededOrder(", "methods_expected.json"):
+            self.assertIn(token, source)
+        self.assertEqual(read("src/+rap/comparePlans.m").count("rap.bootstrapMean("), 1)
+        self.assertIn("betaincinv(", read("src/+rap/tInterval.m"))
+        self.assertNotIn("rap.runConfig(", read("src/+rap/tuneSettings.m"))
+
+    def test_reference_bytes_and_reconstruction(self):
+        raw = read_member("tests/fixtures/compare_expected.json")
+        self.assertLessEqual(len(raw), 128*1024)
+        self.assertEqual(raw, comparison.expected_bytes())
+        fixture = json.loads(raw)
+        self.assertEqual(fixture["draws"], [4, 2, 3, 3, 2, 3, 2, 2, 2, 3, 2, 2])
+        self.assertGreaterEqual(len(fixture["tuning"]), 20)
+        self.assertGreaterEqual(len(fixture["comparisons"]), 8)
+        self.assertEqual(len(comparison.COMBINATIONS), 70)
+        self.assertEqual(len(comparison.synthetic_orders()), 10)
+        self.assertEqual(len(fixture["integratedCompare"]["selections"]), 10)
+        self.assertEqual(len({x["seed"] for x in fixture["tuning"]}), len(fixture["tuning"]))
+        self.assertEqual(len({x["seed"] for x in fixture["comparisons"]}), len(fixture["comparisons"]))
+        for item in fixture["tuning"]:
+            self.assertEqual(set(item), {"seed", "answer"})
+            rows = comparison.seeded_table(item["seed"])
+            self.assertTrue(2 <= len(rows) <= 50)
+            self.assertLessEqual(len({e for r in rows for _, e in r}), 6)
+            answer = item["answer"]
+            self.assertEqual(len(answer["allMeans"]), 4)
+            for j, means in enumerate(answer["allMeans"]):
+                self.assertEqual(len(means), 70)
+                self.assertEqual(means.count(min(means)), answer["tiedCount"][j])
+                self.assertAlmostEqual(min(means)/answer["units"], answer["meanErc"][j], delta=1e-9)
+        counts = set()
+        for item in fixture["comparisons"]:
+            self.assertEqual(set(item), {"seed", "tuningSeed", "answer"})
+            rows = comparison.seeded_table(item["seed"])
+            self.assertTrue(2 <= len(rows) <= 200)
+            counts.add(len(rows))
+            answer = item["answer"]
+            self.assertEqual(len(answer["summary"]), 4)
+            self.assertEqual(len(answer["selections"]), len(rows))
+            self.assertTrue(all(len(r) == 12 for r in answer["selections"]))
+        self.assertIn(200, counts)
+
+    def test_worked_comparisons(self):
+        data = comparison.fixtures()
+        four = data["four"]
+        self.assertAlmostEqual(four["summary"][0][2], -0.075, delta=1e-9)
+        self.assertAlmostEqual(four["summary"][2][2], -0.025, delta=1e-9)
+        self.assertEqual([x[2] for x in four["selections"]], [0, 1, 0, 0])
+        self.assertEqual(data["formulaTune"]["simpleRule"], "B2")
+        self.assertEqual(data["formulaTune"]["tiedCount"], [1, 1, 5, 1])
+        self.assertEqual(data["formulaTune"]["meanErc"], [0.3375, 0.2855, 0.3935, 0.299])
+        for row, difference in zip(data["formulaCompare"]["summary"],
+                                   (0.140573770, 0.225409836, 0.081557377, 0.159016393), strict=True):
+            self.assertAlmostEqual(row[2], difference, delta=1e-9)
+            self.assertEqual(row[-1], 2)
+        self.assertAlmostEqual(comparison.critical(2), 12.7062047361747, delta=1e-9)
+        self.assertAlmostEqual(comparison.critical(4), 3.182446305284, delta=1e-9)
+
+    def test_each_incorrect_rule_changes_an_answer(self):
+        wrong = comparison.mutation_witnesses()
+        self.assertEqual(set(wrong), {"no_limit", "wrong_budget", "over_erc", "ignore_pallet_tie",
+                                      "omit_base", "tight_tuning", "individual", "last_group",
+                                      "reverse", "population", "endpoint", "no_warmup"})
+        for name, changed in wrong.items():
+            self.assertTrue(changed, name)
 
 
 class SmallChecks(unittest.TestCase):
@@ -796,7 +890,11 @@ class PlanChecks(unittest.TestCase):
             "src/+rap/candidates.m": "f204b0fe881a2f3fa6d35209d3a0e47ac846ef4d747601878909857b7d0b0797",
             "src/+rap/supportPolygon.m": "fdc913b4fa404704a4c51244e17cc76ec4aa70092ccf49dcb8a69fac7ff9195a",
             "tests/fixtures/packing_expected.json": "effbcf78305ee479ce041a282a8097dc7b8e84590b35f3b40c021bc8ed11c738",
-            "src/+rap/probeS1.m": "c0efa67021df93a3359d0587814f19c8d7ac0d4e6c64cf71e6adb9c543f8551d",
+            "src/+rap/probeS1.m": "0efcd2b3e47fbf746db105996ddb3bd96940ba75bd10a92dc7bdf8fe1e9fb2c3",
+            "src/+rap/smallExact.m": "fa27084807f206b819ee1c8c60c17f7b694d90f14bffe437df593214a0c59b42",
+            "src/+rap/compareSmall.m": "4943948f7cc4e7d99787de539884e143b47ee56bb6cacb4ab018788df8cb0105",
+            "tests/smallExactTest.m": "6f624ee54a02467fd46265afa8064720bc2376387031723827e330e451cdfd74",
+            "tests/fixtures/small_expected.json": "5b75c10da6ff23abaeb54484207476ac8a83ec469f5f1d3e71fd1ef582405134",
             "src/+rap/boxOrder.m": "bb6797d0a57383c3a07138609c24d17895cf4d453dcf3a51769f2a81c31ac003",
             "src/+rap/methodConfigs.m": "7c14d4d0acc973eea458d97d25f19b7fad8be12feb84f78cd61ef48a177d9270",
             "src/+rap/runConfig.m": "434f291389982be22b8a0769e59c0f214848dbf7ec21ec6c0e2878d72e0b8d21",

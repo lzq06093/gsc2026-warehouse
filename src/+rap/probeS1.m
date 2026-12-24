@@ -130,12 +130,14 @@ packing = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','packingTest.
 erc = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','ercTest.m'));
 methodsSuite = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','methodsTest.m'));
 smallExact = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','smallExactTest.m'));
+compare = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','compareTest.m'));
 if isempty(contracts) || isempty(recovery) || isempty(data) || isempty(packing) || ...
-        isempty(erc) || isempty(methodsSuite) || isempty(smallExact)
-    error('rap:MissingTests','All seven project suites must contain tests.');
+        isempty(erc) || isempty(methodsSuite) || isempty(smallExact) || isempty(compare)
+    error('rap:MissingTests','All eight project suites must contain tests.');
 end
 suite = [reshape(contracts,1,[]) reshape(recovery,1,[]) reshape(data,1,[]) ...
-    reshape(packing,1,[]) reshape(erc,1,[]) reshape(methodsSuite,1,[]) reshape(smallExact,1,[])];
+    reshape(packing,1,[]) reshape(erc,1,[]) reshape(methodsSuite,1,[]) reshape(smallExact,1,[]) ...
+    reshape(compare,1,[])];
 [transcript, results] = evalc('run(suite)');
 info = rap.stageTestReport(results,numel(suite),transcript);
 end

@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v14"
+RELEASE = "v15"
 NAME = f"p1_code_{RELEASE}.zip"
 # ZIP clocks have two-second resolution. Fixed JST wall times keep rebuilds identical.
 ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
@@ -18,7 +18,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v07": (2026, 12, 24, 17, 0, 0), "v08": (2026, 12, 24, 18, 0, 0),
             "v09": (2026, 12, 25, 12, 0, 0), "v10": (2026, 12, 26, 12, 0, 0),
             "v11": (2026, 12, 27, 12, 0, 0), "v12": (2026, 12, 28, 12, 0, 0),
-            "v13": (2026, 12, 29, 12, 0, 0), "v14": (2026, 12, 30, 12, 0, 0)}
+            "v13": (2026, 12, 29, 12, 0, 0), "v14": (2026, 12, 30, 12, 0, 0),
+            "v15": (2026, 12, 31, 12, 0, 0)}
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -37,6 +38,12 @@ FILES = (
     "src/+rap/runConfig.m",
     "src/+rap/smallExact.m",
     "src/+rap/compareSmall.m",
+    "src/+rap/gateSettings.m",
+    "src/+rap/pickPlan.m",
+    "src/+rap/tuneSettings.m",
+    "src/+rap/bootstrapMean.m",
+    "src/+rap/tInterval.m",
+    "src/+rap/comparePlans.m",
     "src/+rap/packOrder.m",
     "src/+rap/checkPlan.m",
     "src/+rap/stageRegistry.m",
@@ -76,6 +83,8 @@ FILES = (
     "tests/fixtures/methods_expected.json",
     "tests/smallExactTest.m",
     "tests/fixtures/small_expected.json",
+    "tests/compareTest.m",
+    "tests/fixtures/compare_expected.json",
     "tests/fixtures/packing_expected.json",
     "tests/fixtures/plans_expected.json",
     "tests/fixtures/orders_small.json",
@@ -83,7 +92,7 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v14.md",
+    "docs/review_v15.md",
     "docs/computation_versions.md",
     "docs/genai/log.md",
     "tools/transitions.py",
@@ -92,6 +101,7 @@ FILES = (
     "tools/reference_erc.py",
     "tools/reference_methods.py",
     "tools/reference_small.py",
+    "tools/reference_compare.py",
     "tools/verify_t1.py",
     "tools/package_t1.py",
     "tools/run_local.py",

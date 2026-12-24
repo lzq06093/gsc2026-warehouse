@@ -2,7 +2,7 @@
 
 ## Stage evidence
 
-The record schema stays at v1. S1 checks the environment and runs the contracts, recovery, data, packing, ERC, methods and small-grid suites. S2 reads orders from a separately supplied source.
+The record schema stays at v1. S1 checks the environment and runs the contracts, recovery, data, packing, ERC, methods, small-grid and comparison suites. S2 reads orders from a separately supplied source.
 
 | Location | Contents |
 |---|---|
@@ -153,7 +153,7 @@ The v10 functions share a temporary geometric representation. The planner writes
 - `[polygon,ratio,ok] = rap.supportPolygon(placed,polygons,box)` takes a matching m-by-1 cell column of inherited support polygons and one 1-by-6 proposed box. Keep each polygon paired with its row when reordering. Start with `cell(0,1)`.
 - Each polygon is a k-by-2 matrix of x,y coordinates in the same frame. Vertices run counterclockwise from the lexicographically smallest pair, with no closing duplicate or collinear intermediate point. A degenerate hull gives `zeros(0,2)` and a false verdict. The ratio is a scalar fraction of actual contact area. Preserve the polygon and ratio even when the center fails.
 
-The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v14.md) for the independent audit.
+The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v15.md) for the independent audit.
 
 ## Placement and pallet records
 
@@ -188,7 +188,7 @@ Derive each rotated span from the angle and the original dimensions. There is no
 | `totalWeightKg` | Scalar double, the sum of box masses in loading order, excluding pallet tare. |
 | `topMm` | Scalar double, the maximum box top elevation above the deck in mm. |
 
-The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v14.md#diagnostic-order).
+The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v15.md#diagnostic-order).
 
 ## Expected restacking cost
 
@@ -318,3 +318,67 @@ The two counts and seconds are zero when an overweight order or lack of an indiv
 | gap | methodErc minus exactErc, or NaN if either value is unavailable |
 
 A gap below -1e-6 raises `rap:ExactBound`. Report absolute gaps within 1e-6 as zero. Keep solver status and method availability separate.
+
+## Tuning and paired comparisons
+
+The v15 calculations consume in-memory tables. They operate on synthetic recall probabilities in this release. Instruction 06 sections 6 and 7 define the tuning and comparison design. The seven numbered conventions below come from the **v15 task brief** and have no separate approval under instruction 06.
+
+### Settings and input tables
+
+`rap.gateSettings()` returns a scalar struct containing `tieTolerance = 1e-9`, `resamples = 10000`, `bootstrapSeed = 20270108` and `maxOverLimitShare = 0.02`. Passing a run table to this function also validates it. The share is available for later review. The comparison does not make a gate decision.
+
+`runs` is a scalar struct with the following fields in this order. Each row represents one order. Each column represents one configuration. IDs are unique, nonblank and present. The first column is always B0.
+
+| Field | Required value |
+|---|---|
+| `orderId` | n-by-1 string, n positive |
+| `configId` | 1-by-m string, m positive |
+| `pallets` | n-by-m positive integers |
+| `erc` | n-by-m finite nonnegative costs |
+
+Table errors raise `rap:RunTable`. In particular a NaN from an audited plan with issues invalidates the table. Tuning requires the entire catalog in its specified order. Comparison requires B0 and all 16 distinct selected IDs. The comparison locates those columns by ID and ignores additional columns after table validation.
+
+### Selection and tuning
+
+`[column,over] = rap.pickPlan(pallets,erc,limit)` takes matching count and cost matrices and one limit per row. It returns one-based column numbers and a logical column marking budget overruns. Within the limit, first minimize ERC, then pallet count, then column position. If no plan fits, restrict the candidates to the smallest pallet count and flag the order as over budget.
+
+`tuned = rap.tuneSettings(runs)` enumerates all 70 groups in the order of `nchoosek(1:8,4)` for each family. B0 precedes the four members of every group. Average the selected plan costs across all orders. The scalar output contains `simpleRule` (B1 or B2) and `choices`, a 1-by-4 struct row in B1, B2, M1, M1R order.
+
+| Choice field | Meaning |
+|---|---|
+| `method` | Family label |
+| `configIds` | 1-by-4 string row of selected IDs, excluding B0 |
+| `meanErc` | Actual mean of the selected group |
+| `tiedCount` | Number of tied groups, including the selected group |
+| `allMeans` | 70-by-1 double column in combination order |
+
+### Seven conventions specified by the v15 brief
+
+1. Treat ERC values within 1e-9 of the actual minimum as tied. Compare each value to that minimum to avoid chaining approximate equalities.
+2. When no plan fits, minimize ERC among the plans with the fewest pallets, then take the first tied column.
+3. Tune all four families with the same order-specific limit of B0 pallet count plus one.
+4. Count all group means within 1e-9 of the smallest mean as tied. Take the first such group in combination order.
+5. Select B1 when the selected B1 and B2 means tie within 1e-9. Otherwise select the lower mean.
+6. After the 1000-word warm-up, map each successive word z to the one-based index `floor(n*z/4294967088)+1`. Consume n words for one resample before advancing to the next.
+7. In the sorted list of 10,000 resampled means, average ranks 250 and 251 for the lower endpoint and ranks 9750 and 9751 for the upper endpoint. Ranks are one-based.
+
+### Paired comparison
+
+`result = rap.comparePlans(runs,tuned)` returns a 1-by-4 struct row ordered loose-M1R, loose-M1, tight-M1R, tight-M1. For each order, let N0 be its B0 pallet count. Choose the simple plan under N0+1 for loose and N0 for tight. Give each proposal the actual simple count Ns as its limit. Apply the same five-plan selection rule at both steps. Keep over-limit orders in the means and intervals and count them separately.
+
+Each result contains these fields in order.
+
+| Fields | Meaning |
+|---|---|
+| `budget`, `proposal`, `simpleRule`, `orderCount` | Budget name, proposal, tuned simple family and sample size |
+| `simpleMeanErc`, `proposalMeanErc`, `meanDifference` | Two average costs and the mean of proposal minus simple ERC |
+| `bootstrapLow`, `bootstrapHigh`, `tLow`, `tHigh` | Lower and upper 95% endpoints for the paired differences |
+| `overLimitCount`, `orders` | Count of proposal overruns and a scalar struct containing the individual decisions |
+
+The n-by-1 columns of `orders` in order are `orderId`, `simpleConfigId`, `simplePallets`, `simpleErc`, `proposalConfigId`, `proposalPallets`, `proposalErc`, `difference` and logical `overLimit`. A negative difference favors the proposal. M1 remains a reference comparison.
+
+### Intervals
+
+`[low,high] = rap.bootstrapMean(d)` and `[low,high] = rap.tInterval(d)` take a finite real n-by-k numeric matrix with n at least two and k positive. Return two 1-by-k rows. Invalid differences raise `rap:DifferenceTable`.
+
+The paired bootstrap uses a local MRG32k3a stream with seed 20270108 and a 1000-word warm-up. Resample whole orders with replacement. The four columns share one index matrix. The optional third output exposes the generated words and indices for reproducibility checks. The reference t interval uses the sample standard deviation with denominator n-1. With `x = betaincinv(0.05,(n-1)/2,0.5)`, use `sqrt((n-1)*(1-x)/x)` times the sample standard deviation divided by the square root of n as the half-width. Constant columns have zero width.
