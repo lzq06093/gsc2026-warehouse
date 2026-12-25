@@ -44,7 +44,7 @@ def expected_tests():
                    "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
                    "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m",
                    "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m",
-                   "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m"):
+                   "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m"):
         source = read_member(member).decode("utf-8")
         blocks = re.findall(r"(?ms)^    methods \(Test\)\n(.*?)^    end$", source)
         count = sum(len(re.findall(r"(?m)^        function \w+\(tc\)", b)) for b in blocks)
@@ -191,15 +191,15 @@ def preflight(source, stage="S2"):
     if stage == "S2":
         expected = reference_orders.s2_answers(document)
     else:
-        expected = tuning_reference(document, {"S4": 10, "S5": 50, "S6": 200, "S7": 200}[stage],
-                                    offset=50 if stage in ("S6", "S7") else 0)
+        expected = tuning_reference(document, {"S4": 10, "S5": 50, "S6": 200, "S7": 200, "S8": 200}[stage],
+                                    offset=50 if stage in ("S6", "S7", "S8") else 0)
     data = expected["data"]
     for key, target in REQUIRED_COUNTS.items():
         if not _number_equals(data.get(key), target):
             raise InputError(f"Python reference mismatch: {key}.")
     if reference_orders.ids_digest(data["uniqueIds"]) != IDS_SHA256:
         raise InputError("Python reference mismatch: uniqueIds SHA-256.")
-    if stage == "S7":
+    if stage in ("S7", "S8"):
         # Retain only the gate partition in memory for independent reconstruction.
         return {"orders": [document[r["orderId"]]["item_sequence"] for r in expected["orders"]]}
     if stage != "S2":
@@ -535,7 +535,23 @@ def judge_s7(summary, version, expected):
     return verdict
 
 
-JUDGES = {"S1": judge_s1, "S2": judge_s2, "S4": judge_s4, "S5": judge_s5, "S6": judge_s6, "S7": judge_s7}
+def judge_s8(summary, version, expected):
+    from cell_report import validate
+    verdict = dict(s8_complete=False, local_dev_check=False, reasons=[],
+                   previousStagesComplete=_object(summary).get("previousStagesComplete"))
+    try:
+        if len(expected["orders"]) != 200:
+            raise ValueError("Expected only the gate partition.")
+        validate(summary, version)
+    except Exception as exc:
+        verdict["reasons"].append("S8: "+(str(exc) if type(exc) is ValueError else type(exc).__name__))
+        return verdict
+    verdict.update(s8_complete=True, local_dev_check=True,
+                   allWithinLimits=all(p["details"]["matched"] for p in summary["probes"][5:]))
+    return verdict
+
+
+JUDGES = {"S1": judge_s1, "S2": judge_s2, "S4": judge_s4, "S5": judge_s5, "S6": judge_s6, "S7": judge_s7, "S8": judge_s8}
 
 
 def judge(summary, version, expected_tests, stage="S1"):
@@ -611,19 +627,21 @@ def pack(destination, archive, record, log, stage):
         return target
 
 
-def continue_s7(cmd, code, env, output, timeout, version, rc, timed_out, timer):
+def continue_station(stage, cmd, code, env, output, timeout, version, rc, timed_out, timer):
     """Continue a budget break in place. Never restart a failed or completed job."""
     used = 0
     while not timed_out:
-        archive, summary, problems = collect_result(code, "S7", version)
+        archive, summary, problems = collect_result(code, stage, version)
         if problems or summary.get("status") != "CONTINUE":
             break
         slots = summary["probes"]
         finished = [p for p in slots if p]
         names = [f"x{k:02d}" for k in range(1, 7)]+[f"r{k:02d}" for k in range(1, 21)]+["gate"]
+        if stage == "S8":
+            names = [f"c{k:02d}" for k in range(1, 6)]+[f"r{k:02d}" for k in range(1, 21)]
         left = int(timeout-(time.perf_counter()-timer))
-        if (len(slots) != 27 or not used < len(finished) < 27 or left < 1
-                or summary.get("reused") != used or summary["remaining"] != 27-len(finished)
+        if (len(slots) != len(names) or not used < len(finished) < len(names) or left < 1
+                or summary.get("reused") != used or summary["remaining"] != len(names)-len(finished)
                 or any(p.get("status") != "passed" or p["name"] != names[i]
                        or p.get("details", {}).get("issues") for i, p in enumerate(finished))):
             break
@@ -633,7 +651,7 @@ def continue_s7(cmd, code, env, output, timeout, version, rc, timed_out, timer):
         if saved.resolve() != saved or (saved/archive.name).exists():
             raise InputError("Unexpected partial archive destination.")
         archive.rename(saved/archive.name)
-        output.write(f"Resuming S7 after {used} completed jobs.\n".encode())
+        output.write(f"Resuming {stage} after {used} completed jobs.\n".encode())
         output.flush()
         rc, timed_out = run_batch(cmd, code, env, output, left)
     return rc, timed_out
@@ -694,8 +712,8 @@ def main(argv=None):
             env.pop("MATLABPATH", None)
             cmd = [str(exe), "-wait", "-sd", str(code), "-batch", f"START_HERE('{args.stage}')"]
             rc, timed_out = run_batch(cmd, code, env, output, args.timeout_seconds)
-            if args.stage == "S7":
-                rc, timed_out = continue_s7(cmd, code, env, output, args.timeout_seconds,
+            if args.stage in ("S7", "S8"):
+                rc, timed_out = continue_station(args.stage, cmd, code, env, output, args.timeout_seconds,
                                            compute_version, rc, timed_out, timer)
         except InputError as exc:
             problems.append(str(exc))
@@ -719,7 +737,7 @@ def main(argv=None):
     verdict = judge(summary, RELEASE, reference if args.stage != "S1" else count, args.stage)
     if timed_out:
         problems.append(f"Batch timed out after {args.timeout_seconds} seconds.")
-    if args.stage in ("S6", "S7") and rc != 0:
+    if args.stage in ("S6", "S7", "S8") and rc != 0:
         problems.append(f"{args.stage} requires a successful MATLAB exit.")
     if problems:
         verdict.pop("gate", None)

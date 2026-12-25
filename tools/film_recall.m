@@ -211,11 +211,15 @@ muted = [0.27 0.38 0.50];
 teal = [0.02 0.55 0.52];
 amber = [1 0.54 0.095];
 steel = [0.49 0.68 0.83];
-ax = axes('Parent',fig,'Position',[0.01 0.112 0.98 0.762],'Visible','off', ...
+ax = axes('Parent',fig,'Position',[0.01 0.176 0.98 0.699],'Visible','off', ...
     'DataAspectRatio',[1 1 1],'Projection','orthographic','Clipping','off');
 hold(ax,'on');
 for i = 1:5
     block = s.fixedMm(i,:);
+    % Separate coincident display faces without moving the contact surface.
+    if i < 5
+        block(6) = block(6)-2;
+    end
     paint = [0.18 0.29 0.39];
     if i == 5
         paint = [0.24 0.36 0.46];
@@ -228,7 +232,7 @@ for i = 1:5
         elseif i == 4
             edge = teal;
         end
-        lip = prism(ax,center([block(1:2) -43 block(4:5) 43]),edge);
+        lip = prism(ax,center([block(1:2) -43 block(4:5) 42]),edge);
         face = prism(ax,center([block(1:2)+24 -10 block(4:5)-48 10]),[0.81 0.87 0.92]);
         if i == 1
             h.deck = [base lip face];

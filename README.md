@@ -14,7 +14,21 @@ The station uses the [UR20 arm model](docs/arm_model.md). It computes forward po
 
 The [single-box planner](docs/motion_planning.md) tests six legs between a supplied source and destination. It checks an approximate payload curve, selects a fixed posture and searches a small ordered set of routes with adaptive clearance checks. It does not choose the box, choose a destination, update the ledger or replace the pallet stability gate. The workcell is synthetic. See the motion notes for the distinction between sampled and continuous margins.
 
-The [automatic recall loop](docs/recall_run.md) pairs this planner with two side tables, the ledger and the gate. Use `[cell,steps] = rap.runRecall(rap.recallStation(),ledger)` for a batch. To add requests between actions, use `rap.openCell` and `rap.stepRecall`. The arm returns home before departure. A blocked station can exchange pallets automatically before resorting to a human handoff. The [v25 review guide](docs/review_v25.md) explains the reproduction checks.
+The [automatic recall loop](docs/recall_run.md) pairs this planner with two side tables, the ledger and the gate. Use `[cell,steps] = rap.runRecall(rap.recallStation(),ledger)` for a batch. To add requests between actions, use `rap.openCell` and `rap.stepRecall`. The arm returns home before departure. A blocked station can exchange pallets automatically before resorting to a human handoff. The [v26 review guide](docs/review_v26.md) explains the timing and reproduction checks.
+
+### Timed recall in Simulink
+
+**S8 requires Simulink.** The [cell model](docs/cell_model.md) adds a 500 Hz controller, six joint servos and a vacuum sensor. The planner can run first because the decisions in these cases do not depend on time. See the [timing report](results/p2_cell.md) for simulated durations and path errors on the twenty second-evaluation routes.
+
+In a fresh MATLAB session at the project root, generate and open the model with synthetic A as its default input. Use a new output folder.
+
+```matlab
+addpath('src','tools')
+file = rap.buildCell(fullfile(pwd,'out','example-cell'));
+open_system(file)
+```
+
+Close the model before calling `show_cell()` to save diagrams and the synthetic H plot. Use `film_recall()` for the illustrative exchange video. Model files, plots and video stay outside the release archive.
 
 **[The first Gate 2 evaluation](results/p2_recall_first.md) did not qualify.** All seven lower requests must end with automatic closure. Six did. Case 4 required a human handoff (`arrange`) because the greedy rebuild search found no complete sequence. Case 2 also required a handoff, in the middle tier. The audit found zero collisions, unstable surfaces and replay mismatches.
 
@@ -99,7 +113,7 @@ The Windows launcher creates a fresh working copy under `out/local/` and runs MA
 
 The launcher records the development verdict separately from the MATLAB stage status. The local machine lacks Statistics and Machine Learning Toolbox. A missing `normcdf` leaves S1 at `ERROR` even when all tests pass. The development check accepts only the documented missing-toolbox exception, with the required probes and all tests passing without reuse. Keep private run folders and raw identifiers out of public releases.
 
-For direct MATLAB testing, extract `p1_code_v25.zip` into a new folder, enter that folder and call `START_HERE("S1")`. An incomplete stage preserves its result ZIP before raising `rap:IncompleteStage`. Inspect the diagnostics before considering recovery. Running `START_HERE` without an argument can advance to later stages.
+For direct MATLAB testing, extract `p1_code_v26.zip` into a new folder, enter that folder and call `START_HERE("S1")`. An incomplete stage preserves its result ZIP before raising `rap:IncompleteStage`. Inspect the diagnostics before considering recovery. Running `START_HERE` without an argument can advance to later stages.
 
 For the separate model comparison, add `tools` to the MATLAB path and call `check_arm_model()` with Robotics System Toolbox installed. This check uses the installed UR10e visuals and does not distribute them. The S1 arm suite needs only base MATLAB. The full S1 environment checks above remain unchanged.
 
@@ -112,8 +126,8 @@ To render the illustrative transfer with base MATLAB, use `addpath('tools')` and
 | `src/+rap/` | MATLAB state contracts, recall station, data preparation, geometry, scoring and stage probes |
 | `tests/` | MATLAB suites and deterministic synthetic fixtures |
 | `tools/` | Python reference calculations, release packaging and local checks |
-| `config/` | Frozen selection used by S1, S6 and S7 |
+| `config/` | Frozen selection used by S1, S6, S7 and S8 |
 | `results/` | Anonymous gate records and provisional summaries |
-| `docs/` | [Current review guide](docs/review_v25.md), [computation versions](docs/computation_versions.md) and [work log](docs/genai/log.md) |
+| `docs/` | [Current review guide](docs/review_v26.md), [computation versions](docs/computation_versions.md) and [work log](docs/genai/log.md) |
 
-S1 checks the environment and runs the tests. S2 validates the dataset and groups. S4 measures runtime, S5 tunes and S6 compares. S7 runs the fixed recall gate. S1 already includes the full test suite, so there is no separate S3. Files `docs/review_v04.md` through `docs/review_v24.md` are historical records of earlier releases.
+S1 checks the environment and runs the tests. S2 validates the dataset and groups. S4 measures runtime, S5 tunes and S6 compares. S7 runs the fixed recall gate. S8 checks the timing model. S1 already includes the full MATLAB unit test suite, so there is no separate S3. Files `docs/review_v04.md` through `docs/review_v25.md` are historical records of earlier releases.

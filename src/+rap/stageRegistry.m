@@ -1,12 +1,13 @@
 function c = stageRegistry()
 %STAGEREGISTRY Registered stages in execution order; labels only.
 [c.codeVersion,versions] = rap.codeVersion();
-c.stages = [rap.stageS1(),rap.stageS2(),rap.stageS4(),rap.stageS5(),rap.stageS6(),rap.stageS7()];
+c.stages = [rap.stageS1(),rap.stageS2(),rap.stageS4(),rap.stageS5(),rap.stageS6(),rap.stageS7(),rap.stageS8()];
 c.stages(1).computeVersion = versions.S1;
 c.stages(2).computeVersion = versions.S2;
 c.stages(3).computeVersion = versions.S4;
 c.stages(4).computeVersion = versions.S5;
 c.stages(5).computeVersion = versions.S6;
 c.stages(6).computeVersion = versions.S7;
+c.stages(7).computeVersion = versions.S8;
 c.s1Jobs = c.stages(1).jobs;
 end
