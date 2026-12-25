@@ -120,6 +120,26 @@ classdef ercTest < matlab.unittest.TestCase
             tc.verifyEmpty(find(~all(checks,2)));
         end
 
+        function rankingAcrossBlockBoundary(tc)
+            c = tc.Reference.largeRanking;
+            index = mod((0:4351).'*1013+349,4352);
+            x = mod(index,68);
+            z = 100 + 50*(x < 32) + 100*(x >= 36);
+            rows = [17*x 12*floor(index/68) z repmat([8 8 80 0],4352,1)];
+            args = {c.placed,rap.blockers(c.placed),c.risk,c.own(:).',c.weights(:).'};
+            [ranked,delta,mixed,score] = rap.rankCandidates(rows,args{:});
+            target = rows(c.permutation(:),:);
+            [found,level] = ismember(target(:,3),c.metrics(:,1));
+            tc.verifyGreaterThan(size(rows,1),4096);
+            tc.verifyTrue(all(found));
+            tc.verifyEqual(sort(c.permutation(:)),(1:4352).');
+            tc.verifyEqual(ranked,target);
+            tc.verifyEqual(delta,c.metrics(level,2),'AbsTol',1e-12);
+            tc.verifyEqual(mixed,c.metrics(level,3));
+            tc.verifyEqual(score,c.metrics(level,4),'AbsTol',1e-9);
+            tc.verifyEqual([ranked delta mixed score],mergeSmallCalls(rows,args));
+        end
+
         function weightedOrders(tc)
             checks = compareWeighted(tc.Reference.orders);
             tc.verifyGreaterThanOrEqual(size(checks,1),16);
@@ -200,6 +220,15 @@ classdef ercTest < matlab.unittest.TestCase
             tc.verifyTrue(all(stable));
         end
     end
+end
+
+function combined = mergeSmallCalls(rows,args)
+% Both calls fit within a single block. Merge by the documented global keys.
+[a,d1,m1,s1] = rap.rankCandidates(rows(1:2176,:),args{:});
+[b,d2,m2,s2] = rap.rankCandidates(rows(2177:end,:),args{:});
+both = [a d1 m1 s1;b d2 m2 s2];
+[~,order] = sortrows([both(:,10) both(:,3) sum(both(:,1:2),2) both(:,1) both(:,7)]);
+combined = both(order,:);
 end
 
 function placed = bridgeStack()

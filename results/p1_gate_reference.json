@@ -1,0 +1,86 @@
+{
+  "purpose": "Post hoc sensitivity analysis after viewing the provisional results. These reference intervals do not enter the gate decision.",
+  "usedForDecision": false,
+  "csvSha256": "5df07947ec4e8a75e02d1de10403dbf638541637fd1c3894a2ec2f4aff51a82a",
+  "simpleRule": "B1",
+  "recallLabel": "synthetic recall probabilities",
+  "meanRecallRate": 0.03,
+  "orderCount": 200,
+  "confidence": 0.95,
+  "seedPerComparison": 20261225,
+  "bootstrapResamples": 20000,
+  "comparisons": [
+    {
+      "budget": "loose",
+      "proposal": "M1R",
+      "meanDifference": -0.19393931487151014,
+      "sampleStd": 1.1729563556481075,
+      "percentile": [
+        -0.3414020877050553,
+        -0.017026238421960202
+      ],
+      "bca": [
+        -0.32284080170374063,
+        0.02116653232176905
+      ],
+      "studentized": [
+        -0.3300139844749441,
+        0.028312913571191867
+      ]
+    },
+    {
+      "budget": "loose",
+      "proposal": "M1",
+      "meanDifference": 1.198951549378466,
+      "sampleStd": 0.7740619223606053,
+      "percentile": [
+        1.0925499430888534,
+        1.3065766940529993
+      ],
+      "bca": [
+        1.0952248393231276,
+        1.3091569752738
+      ],
+      "studentized": [
+        1.0948233219135075,
+        1.3116682014222207
+      ]
+    },
+    {
+      "budget": "tight",
+      "proposal": "M1R",
+      "meanDifference": -0.3393142268207572,
+      "sampleStd": 1.8700325936450268,
+      "percentile": [
+        -0.6002469035251475,
+        -0.07816238871193104
+      ],
+      "bca": [
+        -0.6061609541340057,
+        -0.0839390699490146
+      ],
+      "studentized": [
+        -0.5999562083818748,
+        -0.07876706108929821
+      ]
+    },
+    {
+      "budget": "tight",
+      "proposal": "M1",
+      "meanDifference": -0.27563493211295476,
+      "sampleStd": 1.9177710715579646,
+      "percentile": [
+        -0.54766508470504,
+        -0.012441739373544834
+      ],
+      "bca": [
+        -0.5597858844662488,
+        -0.0244731771446986
+      ],
+      "studentized": [
+        -0.5616195843483456,
+        -0.019725593474392733
+      ]
+    }
+  ]
+}

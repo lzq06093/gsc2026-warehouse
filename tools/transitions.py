@@ -1,4 +1,4 @@
-"""Independent transcription of planning document 03, section 5, for T1."""
+"""Box and pallet transitions, including the approved post-loading rule."""
 from __future__ import annotations
 
 import json
@@ -19,7 +19,7 @@ SOURCES = {
     "Buffered": {"OnPallet"},
     "Loaded": {"OnPallet"},
     "Shipped": {"Loaded"},
-    "Held": {"Loaded"},
+    "Held": set(),
 }
 
 

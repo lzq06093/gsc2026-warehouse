@@ -1,6 +1,6 @@
 function targets = nextStates(state, entity, duringRecall)
 %NEXTSTATES Enumerate allowed automatic destinations in the v1 state table.
-% No warehouse actions are performed. Held has no automatic exit.
+% No warehouse actions are performed. Held is reserved and has no incoming or outgoing edges.
 if nargin < 2
     entity = "box";
 end
@@ -50,7 +50,7 @@ switch state
     case "Buffered"
         targets = ["OnPallet" "InTransit"];
     case "Loaded"
-        targets = ["Shipped" "Held"];
+        targets = "Shipped";
     case {"Held", "Shipped", "Returned"}
         targets = strings(1, 0);
     otherwise

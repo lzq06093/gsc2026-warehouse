@@ -1,0 +1,21 @@
+# What the P1 results can support
+
+The experiment estimates how many extra moves a recall might require, given a planned layout and an assumed probability for each box. It covers a single held-out sample. The [four comparisons](../results/p1_gate.md) are provisional local results.
+
+## Assumptions and population
+
+1. **Full knowledge of risk.** The planner and evaluator use the same synthetic recall probabilities. The planner therefore knows the model probabilities in advance. The gate experiment used only a 3% mean recall rate. It cannot estimate the effect of forecast errors, different rates or real recalls.
+2. **Planned moves.** Expected restacking cost (ERC) comes from the planned positions. Every modeled move costs one unit. No box was physically moved and there was no dynamic warehouse simulation. ERC gives no measurement of actual moves, time, energy or money.
+3. **Physical constraints.** The height ceiling of 1,500 mm and load limit of 1,000 kg are assumptions. The source lacks fragility and load-bearing information, so the model does not enforce those constraints.
+4. **Selection.** The sample contains 200 distinct BED-BPP orders bound for `euro-pallet`, each with 10 to 90 boxes that fit individually. Orders with identical multisets of dimensions after horizontal normalization were deduplicated. These results do not establish an effect for other orders, destinations or populations.
+
+## Interpreting the comparisons
+
+5. **Pallet use.** With the loose limit, B1 used 500 pallets, M1R used 481 and B0 used 404. Both B1 and M1R used more pallets than B0. Each M1R plan was limited by the corresponding B1 count. This is not a fixed-total comparison and does not establish general pallet savings.
+6. **One primary comparison.** Only loose M1R against B1 entered the prespecified gate decision. The three other comparisons are descriptive. The intervals have no multiplicity adjustment. Loose M1 had higher mean ERC than B1. With the tight limit, M1 had a lower mean but was worse on 125 of 200 orders.
+7. **Skew and interval sensitivity.** Loose M1R had lower ERC on 172 orders by about 0.52 moves on average and higher ERC on 28 by about 1.83. These frequent small improvements and infrequent large losses produce a strongly right-skewed distribution of paired differences. The prespecified 95% percentile interval for M1R minus B1 was [−0.344, −0.023]. Its upper endpoint is negative. Both the bias-corrected and accelerated (BCa) interval and the studentized interval extend above zero in the [post hoc analysis](../results/p1_gate_reference.json). The sign of the upper endpoint depends on the interval method. The evidence does not justify a claim of statistical robustness.
+8. **Fallback.** On 15 of the 28 orders with higher M1R cost, all four selected M1R configurations exceeded the order's pallet limit. The rule reverted to B0 on those orders. The zero over-limit count describes the chosen plans, including these fallbacks.
+
+## Evidence boundary
+
+The intervals calculated after seeing the results describe sensitivity only. They do not change the original decision. Exploratory alternatives considered during review cannot support a result claim or guide setting selection. Reproducing the calculation on the same 200 orders in GitHub Actions can verify reproducibility only. It provides no additional independent sample.

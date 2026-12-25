@@ -25,7 +25,7 @@ import reference_methods as methods
 import reference_small as small
 import reference_compare as comparison
 import freeze_p1
-import gate_report
+import verify_gate
 import run_local
 import windows_job
 from package_t1 import (ROOT, FILES, RELEASE, ZIP_TIME, build_bytes,
@@ -166,7 +166,9 @@ class LocalReview(unittest.TestCase):
     def test_automatic_box_pairs(self):
         pairs = matrix("box")
         self.assertEqual(pairs, reference()["automaticBox"])
-        self.assertEqual(sum(sum(row) for row in pairs), 14)
+        self.assertEqual(sum(sum(row) for row in pairs), 13)
+        self.assertFalse(any(row[BOX.index("Held")] for row in pairs))
+        self.assertEqual([b for b, allowed in zip(BOX, pairs[BOX.index("Loaded")]) if allowed], ["Shipped"])
         self.assertEqual(quoted(constant("boxStates")), list(BOX))
 
     def test_pallet_pairs(self):
@@ -254,25 +256,22 @@ class LocalReview(unittest.TestCase):
                 self.assertIn("memoryRecordHasCommonFields", names)
                 self.assertIn("summaryNamesPlatform", names)
             counts.append(len(names))
-        self.assertGreaterEqual(counts[0], 43)
+        self.assertEqual(counts[0], 44)
         order_names = """orderAcceptsRowOfBoxes orderAcceptsColumnOfBoxes
             orderRejectsNonScalarInput orderRequiresEveryField orderRejectsWrongFieldTypes
             orderIdRejectsBlankAndMissing orderDestinationMayBeMissing
             orderRejectsOtherSchemaVersion orderRejectsEmptyBoxes orderRejectsBoxMatrix
             orderRejectsDuplicateBoxIds orderRejectsMissingBoxId orderRejectsForeignOrderId
-            orderReportsBoxPosition orderAcceptsUnknownLogicals orderReportsAllProblems""".split()
+            orderReportsBoxPosition orderAcceptsUnknownLogicals orderReportsAllProblems noEntryToHeld""".split()
         self.assertTrue(set(order_names).issubset(check_methods(
             read("tests/contractsTest.m"), "tests/contractsTest.m")))
         self.assertGreaterEqual(counts[1], 50)
-        # Preserve the historical inventories independently of the current total.
-        self.assertEqual(sum(counts[:2]), 93)
-        self.assertEqual(sum(counts[:3]), 121)
-        self.assertEqual(sum(counts[:4]), 152)
-        self.assertEqual(sum(counts[:5]), 168)
-        self.assertEqual(sum(counts[:6]), 183)
-        self.assertEqual(sum(counts[:7]), 193)
-        self.assertEqual(sum(counts[:8]), 207)
-        self.assertEqual(sum(counts[:9]), 216)
+        # Preserve all earlier suite counts after subtracting the five new cases.
+        self.assertEqual(counts, [44, 50, 31, 31, 17, 15, 10, 14, 9, 6])
+        earlier = [n-added for n, added in zip(counts, (1, 0, 3, 0, 1, 0, 0, 0, 0, 0), strict=True)]
+        for end, total in enumerate((43, 93, 121, 152, 168, 183, 193, 207, 216, 222), 1):
+            self.assertEqual(sum(earlier[:end]), total)
+        self.assertEqual(sum(counts), 227)
         self.assertEqual(sum(counts), run_local.expected_tests())
 
     def test_empty_or_commented_assertions_rejected(self):
@@ -305,7 +304,10 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v17.md", FILES)
+        self.assertIn("docs/review_v18.md", FILES)
+        self.assertNotIn("docs/review_v17.md", FILES)
+        for name in ("docs/limitations.md", "tools/gate_reference.py", "tools/verify_gate.py"):
+            self.assertIn(name, FILES)
         self.assertNotIn("docs/review_v16.md", FILES)
         self.assertNotIn("docs/review_v15.md", FILES)
         self.assertNotIn("docs/review_v14.md", FILES)
@@ -408,8 +410,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v17")
-            self.assertEqual(ZIP_TIME[RELEASE], (2027, 1, 2, 12, 0, 0))
+            self.assertEqual(RELEASE, "v18")
+            self.assertEqual(ZIP_TIME[RELEASE], (2027, 1, 3, 12, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v17"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v16"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v15"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v14"])
@@ -746,8 +749,8 @@ class MethodChecks(unittest.TestCase):
             "src/+rap/erc.m": "edccb477c25782d6392ddf62d7cf6ab636a2cdc0e55303dbb20c6f36aab92d78",
             "src/+rap/rankCandidates.m": "443f21bda6d64c42775b77c3ee20a44a4ce85b3e151fa2ffb2a7d7aa6cdc7b54",
             "src/+rap/planErc.m": "4e68692c47f39ce185f0804ef22f71f02567d1a691d462406050710f14350ca8",
-            "tests/ercTest.m": "3369c0b517b84f225dad78c8258de06e949172ea0e2b3cee653f3fe0ffbcd4be",
-            "tests/fixtures/erc_expected.json": "ed3836fadcd433d24c56f32a51e8532e27a22adc11bca52d0dd1bfffc09ce9bf",
+            "tests/ercTest.m": "aab793913aea75917167b42f1cbfed5465126733f4af610e062a29058539ea4c",
+            "tests/fixtures/erc_expected.json": "750bca6420bdf713393734cef722e0fd45dd5615e89281925dbcc6c458248dcb",
         }
         for path, digest in frozen.items():
             self.assertEqual(hashlib.sha256(read_member(path)).hexdigest(), digest, path)
@@ -836,7 +839,7 @@ class ErcChecks(unittest.TestCase):
         self.assertIn("tools/reference_erc.py", FILES)
         inventory = check_methods(read("tests/ercTest.m"), "tests/ercTest.m")
         required = """fourBoxExample interveningGap reverseRiskOrder sixCandidates scoreTieAndSwitch
-            stabilityAfterRanking emptyAndTolerance enumerationAndPermutations allRankings weightedOrders
+            stabilityAfterRanking emptyAndTolerance enumerationAndPermutations allRankings rankingAcrossBlockBoundary weightedOrders
             previousPlansPreserved productOrderAndSharedPaths invalidProbabilities invalidRankInputs
             invalidWeightsAndPlan timedOrders""".split()
         self.assertTrue(set(required).issubset(inventory))
@@ -1079,8 +1082,8 @@ class PackingChecks(unittest.TestCase):
 class OrderChecks(unittest.TestCase):
     def test_frozen_suites_and_data_test_integration(self):
         suites = {
-            "tests/dataTest.m": "b70f4eb94e1213feb52a534769d59f47c6b3f1cf873e3042d8a909fbaa4a5c91",
-            "tests/contractsTest.m": "78ab02a0071698ee8563afa5b484724dee816c42063d46f65f17b381b867fe9f",
+            "tests/dataTest.m": "cb940914aa3d8c9a8d0483964fdb4a0a97f5723fdbec797d9d271a99f383220e",
+            "tests/contractsTest.m": "53af4d68dc41b99fc806e1a02c706032568537543150227fc4ba0739892ca251",
             "tests/recoveryTest.m": "c3ae9767b04b8262f9a63d9a4ddabcb787338893d70c0cf18646b99af209156f",
         }
         for name, digest in suites.items():
@@ -1100,10 +1103,10 @@ class OrderChecks(unittest.TestCase):
         first = read_member(name).split(b"    methods (Test)\n", 1)[1]
         first = first.split(b"\n\n        function recallReferenceVectors(tc)", 1)[0]
         self.assertEqual(hashlib.sha256(first).hexdigest(),
-                         "5b4c54814d94ab2dda63e427339b7e0466dd47388407517c26d3e9bdd1c9bd8b")
+                         "97c0456ef7563395ddfc90ecdd2a3c782d17c74af640a08ff1c9974f43375e9c")
         self.assertIn(b"reshape(packing,1,[])", probe)
         required = """allCompactColumnsMatchReference missingInput wrongByteCount
-            missingBoxField invalidNumbers invalidText missingSequenceNumber
+            missingBoxField invalidNumbers invalidText missingSequenceNumber truncatedJson emptyOrder duplicateOrderId
             keyAndSequenceDisagree invalidOrderIdAndKeyAliases singleOrderAndBox
             shuffleReferenceVectors invalidShuffleInputs defaultSettingsAndShortfall
             survivorsMatchReference groupsMatchReference groupsDisjointRanksConsecutive
@@ -1859,7 +1862,7 @@ class S2Checks(unittest.TestCase):
             exe.write_bytes(b"fixture")
             source = base / "data" / "raw" / run_local.DATA_NAME
             source.parent.mkdir(parents=True)
-            raw = b'{"fixture":1}'
+            raw = json.dumps({str(n): {"item_sequence": [None]*n} for n in (33, 53)}).encode()
             if fault != "missing":
                 source.write_bytes(raw + b" " if fault == "size" else raw)
             digest = "0"*64 if fault == "digest" else hashlib.sha256(raw).hexdigest()
@@ -2079,6 +2082,7 @@ class StageRunChecks(unittest.TestCase):
         data = reference_orders.s2_answers(doc)["data"]
         expected_counts = {k: data[k] for k in run_local.REQUIRED_COUNTS}
         with scratch("prefix") as folder, patch.object(run_local, "DATA_BYTES", len(payload)), \
+                patch.object(run_local, "BOX_COUNT_MOMENTS", (10, 0)), \
                 patch.object(run_local, "DATA_SHA256", run_local.sha(payload)), \
                 patch.object(run_local, "REQUIRED_COUNTS", expected_counts), \
                 patch.object(run_local, "IDS_SHA256", reference_orders.ids_digest(data["uniqueIds"])), \
@@ -2320,8 +2324,7 @@ class LauncherChecks(unittest.TestCase):
                                      ("close", api.process), ("close", api.job)])
 
 
-# Keep the gate scenarios beside the report implementation, under the per-file ZIP limit.
-GateChecks = gate_report.synthetic_checks(scratch, tuning_fixture, BatchDouble, dependency_fixture)
+GateChecks = verify_gate.synthetic_checks(scratch, tuning_fixture, BatchDouble, dependency_fixture)
 
 
 if __name__ == "__main__":

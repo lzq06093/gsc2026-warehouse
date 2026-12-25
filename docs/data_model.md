@@ -52,8 +52,8 @@ The exact field spelling, unknown numeric and logical encodings and string label
 | Staged | OnPallet, InTransit |
 | OnPallet | Buffered, InTransit, Loaded |
 | Buffered | OnPallet, InTransit |
-| Loaded | Shipped, Held |
-| Held | None automatically. Human handling is required. |
+| Loaded | Shipped only, including during recall. |
+| Held | Unused label retained in the shared catalog. No incoming or outgoing transition. |
 | Shipped, Returned | None. Terminal. |
 
 A pallet is identified by its palletId and uses its own state list. `rap.nextStates(state,"pallet",duringRecall)` covers Open → Closed → Loaded → Shipped. Only a true logical recall flag permits the additional Closed → Open transition. The default flag is false. An invalid entity or recall flag raises `rap:InvalidEntity` or `rap:InvalidRecallFlag` respectively.
@@ -62,15 +62,14 @@ A pallet is identified by its palletId and uses its own state list. `rap.nextSta
 
 `rap.validateEvent(event)` requires a scalar struct with a nonblank string eventId, a real finite nonnegative scalar double timeS, a scalar string type and a payload field. Supported type labels are OrderArrival, BoxArrival, RecallRequest, OrderChange, RobotFailure, RobotRecovery, AisleClosure, AisleReopening, LowBattery, TaskCompletion and SafetyGateRejection.
 
-## Open definitions for the reviewer
+## Approved definitions and open warehouse origin
 
-Planning document 03 §5 does not specify which states a human may choose after Held. No automatic or invented manual edge has been added. It lists recall progress labels but no transition matrix. It requires same-time event priority followed by ID but supplies no priority ranking or payload schema. T1 validates labels and envelope only. It does not sort events, implement manual overrides or simulate the warehouse.
+The following rules were approved on 2026-12-25 JST for P2. P1 implements only the post-loading destination change. The record schema, event validator and recall labels remain unchanged.
 
-The following items are pending approval and have not been implemented.
-
-- The warehouse reference frame and anchor of the box ledger's `positionMm` for P2.
-- Whether a pallet containing a Held box can ship.
-- The event ID comparison rule. Lexical order puts `event-10` before `event-2`.
+- **Recall after loading.** A vehicle departs on schedule without stopping or unloading. A request for a loaded box moves from Requested to HandedToHuman. After dispatch a person contacts the recipient, and simulated tracking ends. Count these shipments separately from successful recalls. A robot can still retrieve a requested box waiting on a pallet before loading.
+- **Simultaneous events.** In descending priority use TaskCompletion, SafetyGateRejection, RobotFailure, AisleClosure, RobotRecovery, AisleReopening, LowBattery, BoxArrival, RecallRequest, OrderChange and OrderArrival. Break ties within a type by ID with a zero-padded six-digit suffix such as `ev-000010`.
+- **Recall progress.** None leads to Requested. Requested leads to InProgress or HandedToHuman. InProgress leads to Completed or HandedToHuman. Only a human can complete a handoff. Completion requires Returned, and Completed is terminal. Shipped requests remain HandedToHuman in the simulation. Requests cannot be withdrawn.
+- **Position frame.** The P2 ledger will add `positionFrame` for `positionMm`. Unknown uses a NaN position. Pallet uses the same corner and axes as `xyzMm` in section 6.5. Warehouse uses a floor corner, with the exact origin still open for P3. P2 will not use the Warehouse frame.
 
 ## Order
 
@@ -132,6 +131,8 @@ All P1 rates are **synthetic recall probabilities**. Use that label on subsequen
 
 ## S2 evidence
 
+Before launching any data-dependent stage, Python checks all 10,003 order lengths. Their mean must round to 43 boxes and their sample standard deviation (denominator n minus one) to 14. Positive halves round upward. These checks run in the launcher before MATLAB starts. The MATLAB S2 records below are unchanged.
+
 Each probe records `readSeconds` for its independent load. Neither checkpoint stores compact columns, materialized boxes or individual synthetic recall probabilities.
 
 | Probe | Fields |
@@ -153,7 +154,9 @@ The v10 functions share a temporary geometric representation. The planner writes
 - `[polygon,ratio,ok] = rap.supportPolygon(placed,polygons,box)` takes a matching m-by-1 cell column of inherited support polygons and one 1-by-6 proposed box. Keep each polygon paired with its row when reordering. Start with `cell(0,1)`.
 - Each polygon is a k-by-2 matrix of x,y coordinates in the same frame. Vertices run counterclockwise from the lexicographically smallest pair, with no closing duplicate or collinear intermediate point. A degenerate hull gives `zeros(0,2)` and a false verdict. The ratio is a scalar fraction of actual contact area. Preserve the polygon and ratio even when the center fails.
 
-The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v17.md) for the independent audit.
+The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. For a lower box already classified as contacting the candidate, intersect its inherited support polygon with the new footprint including the boundary. Retain even a single edge or a single point in the convex hull input. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v18.md) for the independent audit.
+
+Instruction 06 section 9 originally requested a 1 mm grid check for support. Since v10 the independent reference has used exact rational arithmetic. A subsequent 1 mm grid review agreed on all 90 cases.
 
 ## Placement and pallet records
 
@@ -188,7 +191,7 @@ Derive each rotated span from the angle and the original dimensions. There is no
 | `totalWeightKg` | Scalar double, the sum of box masses in loading order, excluding pallet tare. |
 | `topMm` | Scalar double, the maximum box top elevation above the deck in mm. |
 
-The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v17.md#diagnostic-order).
+The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v18.md#diagnostic-order).
 
 ## Expected restacking cost
 
@@ -430,7 +433,7 @@ The following seven decisions come from the **v16 task brief**. Instruction 06 l
 
 ## Gate evidence and reports
 
-The v17 registry contains S1, S2, S4, S5 and S6 in that order. Step one ends with S1. Real gate execution and publication of the local provisional summaries require a separate instruction. Once the outcomes are seen, preserve them and do not modify the methods and reassess them on these same orders.
+The registry contains S1, S2, S4, S5 and S6 in that order. The provisional gate results use the frozen v16 selection. Preserve these outcomes and do not change methods and reassess them on these same orders.
 
 ### S6 computation
 
@@ -450,10 +453,19 @@ Only valid evidence receives `gate`. Report `violations`, the loose M1R `looseBo
 Instruction 06 leaves the following six decisions to the **v17 task brief**.
 
 1. Reject malformed settings with `rap:FrozenSettings`. Enforce the exact ordered v16 fields above, including nested method fields, schema, count 50, recall rate and label, pallet limit and simple rule. Require all four families in order, each with four distinct matching catalog IDs in strictly increasing suffix order.
-2. S6 uses a 1,200-second session, a 120-second reserve and a 14,400-second cumulative limit. The explicit Windows launch in step two uses a 1,500-second timeout.
+2. S6 uses a 1,200-second session, a 120-second reserve and a 14,400-second cumulative limit. The explicit Windows launch uses a 1,500-second timeout.
 3. An unfavorable result remains a passed comparison when the evidence is valid. The launcher keeps `local_dev_check` true and returns 0 even if `conditions2to4` is false.
 4. Under `results/`, `p1_gate_runs.csv` contains `gateIndex,configId,pallets,erc` and 3,400 rows in gate and configuration order. Use indices 1 through 200 and retain the source ERC digits. Omit order IDs from all three files. `p1_gate.json` records source versions and checksums, the frozen simple rule, baseline, comparisons, reference statistics and conditions. `p1_gate.md` presents both budgets and both proposals in English. Compute the summaries from the CSV. JSON uses ten fractional digits and Markdown four. Keep existing files unchanged if contents differ.
 5. The reference statistics are B0 mean ERC and total pallets, plus each comparison's two pallet totals, mean difference as a percentage of the simple mean, and counts of negative, equal and positive differences. Count absolute differences at most 1e-9 as equal. A zero denominator gives an undefined percentage (JSON null). These statistics have no effect on the decision.
 6. Only check mode accepts earlier S5 or S6 evidence. Require the archived code ZIP with the recorded checksum and matching framework, computation version and dependency bytes. Keep the full evidence and independent reference checks. Writes require the current release.
 
 In rebuild mode read the CSV and the JSON source block, regenerate the summaries and compare both files byte for byte. No MATLAB, evidence bundle or raw orders are needed. The source block is supplied provenance during rebuild. Use bundle mode to verify that provenance independently. The formal GitHub Actions run will reuse the same 200 orders, so it can establish reproducibility only.
+
+## Closeout checks
+
+### Two conventions specified by the v18 task brief
+
+The **v18 task brief** fixes both of the following conventions. They preserve the original decision and all three published gate files.
+
+1. **Post hoc sensitivity.** `tools/gate_reference.py` uses only the reviewed `results/p1_gate_runs.csv` as its data input. Check its fixed SHA-256, retain B1 and reconstruct each set of 200 paired differences using the frozen 17-column order. Restart Python's `random.Random(20261225)` for each comparison. Draw 20,000 samples with replacement via `choices(d, k=200)`. Compute the mean and sample standard deviation in each. At probability p interpolate linearly at zero-based sorted position 19,999p. Use the 2.5% and 97.5% means for the percentile interval. For BCa, use the inverse normal CDF of the proportion of sample means strictly below the observed mean m for z0. With u equal to the mean jackknife estimate minus each leave-one-out estimate, use acceleration `sum(u^3)/(6*sum(u^2)^(3/2))`. Map each tail probability to `Phi(z0 + w/(1-a*w))`, where `w = z0 + inversePhi(p)` and a is the acceleration. For studentization form `t = (sampleMean-m)/(sampleSD/sqrt(200))` and subtract the upper and lower t quantiles respectively times the observed standard error from m. Zero standard deviation makes studentization undefined. The reference JSON records this analysis outside the decision.
+2. **Read-only reproduction.** `tools/gate_report.py --compare` first verifies the candidate bundle in full and reconstructs both sets of measurements. Match configuration names and order, pallet counts, both selected IDs and over-limit flags for each order, counts of better, tied and worse outcomes, and decision flags exactly. Allow absolute differences of at most 1e-9 for ERC, means, paired differences and endpoints of both original intervals. Evaluate decisions before rounding. List versions, platform and hashes for both sources without requiring equal provenance across runs. Each source must still satisfy its own integrity checks. A successful comparison reports `Reproduced` and returns 0. A discrepancy returns 1 with the affected field and order index for per-order mismatches.

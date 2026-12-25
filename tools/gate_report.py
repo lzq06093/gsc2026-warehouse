@@ -1,4 +1,4 @@
-"""Verify an S6 bundle or reproduce provisional summaries from the anonymous CSV."""
+"""Verify S6 evidence, rebuild summaries or compare a rerun without writing."""
 from __future__ import annotations
 
 import argparse
@@ -38,13 +38,16 @@ def csv_bytes(payload, proof):
     return buf.getvalue().encode("ascii")
 
 
-def parse_csv(content, source):
+def parse_csv(content, source, *, compare_stored=False):
     require(set(source) == set(SOURCE) and all(isinstance(v, str) and v for v in source.values()),
             "Invalid source record.")
     require(all(re.fullmatch("[0-9a-f]{64}", v) for k, v in source.items() if k.endswith("Sha256")),
             "Invalid source checksum.")
-    require(source["simpleRule"] in ("B1", "B2") and source["frozenSha256"] == FROZEN_SHA,
-            "Invalid frozen source.")
+    require(source["simpleRule"] in ("B1", "B2"), "Invalid simple rule.")
+    # Only the stored side of a cross-release comparison can have different provenance.
+    # Always validate the candidate against its archive and each CSV against its own hash.
+    if not compare_stored:
+        require(source["frozenSha256"] == FROZEN_SHA, "Invalid frozen source.")
     require(local.sha(content) == source["csvSha256"], "CSV checksum mismatch.")
     records = list(csv.reader(io.StringIO(content.decode("ascii"), newline=""), strict=True))
     require(len(records) == 3401 and records[0] == HEADER, "Invalid CSV header or length.")
@@ -80,8 +83,8 @@ def statistics(comparison):
                 positive=sum(x > 1e-9 for x in d))
 
 
-def calculate(content, source):
-    table, labels = parse_csv(content, source)
+def calculate(content, source, *, details=False, compare_stored=False):
+    table, labels = parse_csv(content, source, compare_stored=compare_stored)
     comparisons = local.gate_comparisons(table, labels, source["simpleRule"], range(1, 201))
     # Only validated, zero-violation S6 rows may enter this CSV.
     gate = local.gate_conditions(comparisons, 0)
@@ -91,7 +94,8 @@ def calculate(content, source):
     for comparison in comparisons:
         detail = statistics(comparison)
         compact.append({k: v for k, v in comparison.items() if k != "orders"} | {"statistics": detail})
-    return dict(source=source, baseline=baseline, comparisons=compact, gate=gate)
+    report = dict(source=source, baseline=baseline, comparisons=compact, gate=gate)
+    return (report, comparisons) if details else report
 
 
 def fixed_json(obj, indent=0):
@@ -153,7 +157,7 @@ def summaries(report):
     return {JSON: (fixed_json(report)+"\n").encode("utf-8"), MD: markdown(report)}
 
 
-def bundle_files(bundle, write):
+def verified_calculation(bundle, write):
     payload = Path(bundle).read_bytes()
     proof, summary = freeze_p1.verified_result(payload, "S6", write=write)
     expected = local.preflight(ROOT/"data"/"raw"/local.DATA_NAME, "S6")
@@ -169,8 +173,13 @@ def bundle_files(bundle, write):
                   platform=proof["platform"], codeZipSha256=proof["codeZipSha256"],
                   resultBundleSha256=local.sha(payload), dataSha256=proof["inputSha256After"],
                   frozenSha256=FROZEN_SHA, csvSha256=local.sha(content), simpleRule=local.gate_catalog()[1])
-    report = calculate(content, source)
-    require(report["gate"] == gate, "CSV and run conditions differ.")
+    result = calculate(content, source, details=True)
+    require(result[0]["gate"] == gate, "CSV and run conditions differ.")
+    return content, result
+
+
+def bundle_files(bundle, write):
+    content, (report, _) = verified_calculation(bundle, write)
     return {CSV: content, **summaries(report)}
 
 
@@ -196,7 +205,79 @@ def report_files(bundle=None, write=False):
                 with target.open("xb") as stream:
                     stream.write(content)
             require(target.read_bytes() == content, "Written report differs.")
+    missing = [p.name for p in targets if not p.is_file()]
+    if missing:
+        return "Verified S6 bundle. Missing report files: "+", ".join(missing)
     return "Verified S6 and checked report files."
+
+
+def compare_measurements(saved, candidate):
+    """Identify the first changed order before checking derived quantities."""
+    left, right = (list(csv.reader(io.StringIO(b.decode("ascii")), strict=True))
+                   for b in (saved, candidate))
+    require(left and right and left[0] == right[0] == HEADER, "CSV header differs.")
+    for k in range(1, 3401):
+        index = (k-1)//17+1
+        require(k < len(left) and k < len(right), f"Missing row at gateIndex {index}.")
+        old, new = left[k], right[k]
+        require(len(old) == len(new) == 4, f"Column count differs at gateIndex {index}.")
+        where = f"gateIndex {index}, {new[1]}"
+        for j in range(3):
+            require(old[j] == new[j], f"{HEADER[j]} differs at {where}.")
+        require(close_cost(old[3], new[3]), f"ERC differs at {where}.")
+    require(len(left) == len(right) == 3401, "Extra row after gateIndex 200.")
+
+
+def close_cost(a, b):
+    x, y = Decimal(str(a)), Decimal(str(b))
+    return x.is_finite() and y.is_finite() and abs(x-y) <= Decimal("1e-9")
+
+
+def compare_calculations(saved, current):
+    """Use unrounded values from both CSVs. Test discrete decisions independently."""
+    a, b = saved
+    x, y = current
+    require(a["source"]["simpleRule"] == x["source"]["simpleRule"], "Simple rule differs.")
+    require(a["baseline"]["totalPallets"] == x["baseline"]["totalPallets"], "B0 pallet total differs.")
+    require(close_cost(a["baseline"]["meanErc"], x["baseline"]["meanErc"]), "B0 mean ERC differs.")
+    for i, (old, new) in enumerate(zip(b, y, strict=True)):
+        name = old["budget"]+" "+old["proposal"]
+        for key in ("budget", "proposal", "simpleRule", "orderCount"):
+            require(old[key] == new[key], f"{name} {key} differs.")
+        for field, prev in old["orders"].items():
+            for rank, (u, v) in enumerate(zip(prev, new["orders"][field], strict=True), 1):
+                same = close_cost(u, v) if field in ("simpleErc", "proposalErc", "difference") else u == v
+                require(same, f"{name} {field} differs at gateIndex {rank}.")
+        for key in local.GATE_METRICS:
+            require(close_cost(old[key], new[key]), f"{name} {key} differs.")
+        require(old["overLimitCount"] == new["overLimitCount"], f"{name} over-limit count differs.")
+        for key in ("negative", "equal", "positive", "simplePallets", "proposalPallets"):
+            require(a["comparisons"][i]["statistics"][key] == x["comparisons"][i]["statistics"][key],
+                    f"{name} {key} count differs.")
+    for key, value in a["gate"].items():
+        other = x["gate"][key]
+        match = close_cost(value, other) if key == "looseBootstrapHigh" else value == other
+        require(match, f"Gate condition {key} differs.")
+
+
+def compare_bundle(bundle):
+    current, observed = verified_calculation(bundle, write=False)
+    folder = ROOT/"results"
+    data = {}
+    for name in (CSV, JSON, MD):
+        path = folder/name
+        require(path.resolve() == path and path.is_file(), f"Missing or redirected {name}.")
+        data[name] = path.read_bytes()
+    source = freeze_p1.read_json(data[JSON])["source"]
+    for key in SOURCE:
+        if key != "simpleRule":
+            print(f"{key} stored={source[key]} bundle={observed[0]['source'][key]}")
+    compare_measurements(data[CSV], current)
+    stored = calculate(data[CSV], source, details=True, compare_stored=True)
+    for name, regenerated in summaries(stored[0]).items():
+        require(data[name] == regenerated, f"Stored {name} differs from its CSV reconstruction.")
+    compare_calculations(stored, observed)
+    return "Reproduced all four comparisons and gate conditions for 200 orders."
 
 
 def main(argv=None):
@@ -204,349 +285,18 @@ def main(argv=None):
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--bundle", type=Path)
     mode.add_argument("--rebuild", action="store_true")
+    mode.add_argument("--compare", type=Path, help="Verify a rerun and compare its measurements read-only")
     parser.add_argument("--write", action="store_true")
     args = parser.parse_args(argv)
     try:
-        print(report_files(args.bundle, args.write))
+        if args.compare is not None:
+            require(not args.write, "Comparison is read-only.")
+            print(compare_bundle(args.compare))
+        else:
+            print(report_files(args.bundle, args.write))
     except (OSError, BadZipFile, ValueError, KeyError, TypeError, IndexError, RuntimeError,
             ArithmeticError, csv.Error, InvalidOperation) as exc:
         parser.exit(1, f"Report rejected ({type(exc).__name__}): {exc}\n")
-
-
-def synthetic_checks(scratch, tuning_fixture, batch_double, dependency_fixture):
-    """Offline scenarios for verify_t1. No external orders, launcher or MATLAB process."""
-    from contextlib import contextmanager, redirect_stdout
-    from copy import deepcopy
-    import unittest
-    from unittest.mock import patch
-    import package_t1 as package
-    import windows_job
-
-    def example(cost=1.5, over=0):
-        summary, _ = tuning_fixture("S4")
-        template = summary["probes"][0]
-        version = package.load_manifest()["stages"]["S6"]["computeVersion"]
-        summary.update(stage="S6", computeVersion=version, attempted=201, probes=[],
-                       resultZip=summary["resultZip"].replace("_S4_", "_S6_"))
-        labels, simple = local.gate_catalog()
-        expected = {"orders": []}
-        rows = []
-
-        def append(name, details):
-            summary["probes"].append(dict(template, name=name, attemptId=name, details=details,
-                                          stage="S6", computeVersion=version))
-
-        for i in range(1, 201):
-            _, flags = local.reference_orders.recall(24, 0.03, 100050+i)
-            identity = dict(orderId=f"synthetic-gate-{i}", boxCount=24, highRiskCount=sum(flags),
-                            highRiskSequenceSum=sum(k for k, value in enumerate(flags, 1) if value))
-            expected["orders"].append(identity)
-            counts = [2]*17
-            if i <= over:
-                counts[1:9] = [1]*8
-            row = dict(identity, configId=labels.copy(), pallets=counts, issueCounts=[0]*17,
-                       seconds=[0.01]*17, erc=[2.0]+[1.0]*8+[0.75]*4+[cost]*4)
-            rows.append(row)
-            append(f"o{i:03d}", row)
-        ids = [r["orderId"] for r in rows]
-        comparisons = local.gate_comparisons(local.gate_table(rows), labels, simple, ids)
-        append("compare", {"comparisons": comparisons})
-        return summary, expected
-
-    @contextmanager
-    def launched(stage, summary, expected):
-        with scratch("synthetic-gate") as folder:
-            base = Path(folder).resolve()
-            exe = base/"matlab.exe"
-            exe.write_bytes(b"synthetic")
-            source = base/"data"/"raw"/local.DATA_NAME
-            source.parent.mkdir(parents=True)
-            source.write_bytes(b"synthetic")
-            api = batch_double(summary)
-            with patch.dict(globals(), ROOT=base), patch.object(local, "ROOT", base), \
-                    patch.object(freeze_p1, "ROOT", base), patch.object(local, "windows_host", return_value=True), \
-                    patch.object(local, "preflight", return_value=expected) as preflight, \
-                    patch.object(local, "DATA_SHA256", local.file_digest(source)), \
-                    patch.object(windows_job, "WindowsAPI", return_value=api), redirect_stdout(io.StringIO()):
-                rc = local.main(["--exe", str(exe), "--stage", stage, "--timeout-seconds", "1500"])
-                preflight.assert_called_once_with(source, stage)
-                bundle = base/"dist"/f"T2_{package.RELEASE}_{stage}_local_results.zip"
-                yield rc, base, bundle, preflight
-
-    def zip_bytes(items):
-        data = io.BytesIO()
-        with ZipFile(data, "w") as z:
-            for k, v in items.items():
-                z.writestr(k, v)
-        return data.getvalue()
-
-    def historical(bundle, stage):
-        # Simulate a prior release with precisely the same computation and framework.
-        prior = f"v{int(package.RELEASE[1:])-1:02d}"
-        with ZipFile(io.BytesIO(package.build_bytes())) as archive:
-            code = {n: archive.read(n) for n in archive.namelist()}
-        key = "src/+rap/codeVersion.m"
-        code[key] = code[key].replace(package.RELEASE.encode(), prior.encode())
-        name = bundle.parent/f"p1_code_{prior}.zip"
-        name.write_bytes(zip_bytes(code))
-        with ZipFile(bundle) as z:
-            outer = {n: z.read(n) for n in z.namelist()}
-        run_key = next(n for n in outer if n.endswith(".json"))
-        proof = json.loads(outer[run_key])
-        original = proof["result_zip"]
-        changed = original.replace(package.RELEASE, prior)
-        with ZipFile(io.BytesIO(outer.pop(original))) as z:
-            inner = {n: z.read(n) for n in z.namelist()}
-        summary = json.loads(inner["summary.json"])
-        for item in [summary, *summary["probes"]]:
-            item["codeVersion"] = prior
-        summary["resultZip"] = changed
-        inner["summary.json"] = json.dumps(summary).encode()
-        outer[changed] = zip_bytes(inner)
-        proof.update(result_zip=changed, codeVersion=prior, codeZipSha256=local.file_digest(name))
-        outer[run_key] = json.dumps(proof).encode()
-        outer["SHA256SUMS.txt"] = "".join(local.sha(v)+"  "+k+"\n" for k, v in outer.items()
-                                             if k != "SHA256SUMS.txt").encode()
-        out = bundle.parent/f"prior-{stage}.zip"
-        out.write_bytes(zip_bytes(outer))
-        return out, prior, name, code
-
-    class GateChecks(unittest.TestCase):
-        def test_reader_and_manifest(self):
-            spec = package.load_manifest()["stages"]
-            self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6"])
-            self.assertEqual([spec[s]["computeVersion"] for s in ("S2", "S4", "S5")],
-                             ["c9c8fe0401de9e053", "c5e9d1b5c89c3b5f4", "ce242df384a857d65"])
-            self.assertIn(package.FROZEN, spec["S1"]["files"])
-            self.assertIn("tests/gateRunTest.m", spec["S1"]["files"])
-            self.assertEqual(package.dependency_errors("S6", spec["S6"]), [])
-            spec["S6"]["files"].remove(package.FROZEN)
-            self.assertIn("S6: frozen settings omitted", package.dependency_errors("S6", spec["S6"]))
-            read = package.read_member
-            with patch.object(package, "read_member",
-                              lambda path: read(path)+(b" " if path == package.FROZEN else b"")):
-                with self.assertRaisesRegex(ValueError, "frozen settings differ"):
-                    package.stage_versions()
-            src = read("src/+rap/gateOrders.m").decode()
-            self.assertEqual(package.gate_source_errors(src), [])
-            for a, b in (("groups.gate1", "groups.tuning"), ("groups.gate1", "groups.final"),
-                         (",0.03)", ",0.04)"), ("shuffledIndex(k)", "shuffledIndex(k)+1")):
-                self.assertTrue(package.gate_source_errors(src.replace(a, b)))
-            with dependency_fixture() as f:
-                f.write("src/+rap/shared.m", "rap.gateOrders(1);\n")
-                f.refresh()
-                with self.assertRaisesRegex(ValueError, "forbidden gate reader"):
-                    package.stage_versions()
-
-        def test_invalid_evidence(self):
-            original, expected = example()
-            self.assertTrue(local.judge_s6(original, package.RELEASE, expected)["local_dev_check"])
-            _, wrong = local.reference_orders.recall(24, 0.03, 100052)
-            shifted = sum(i for i, x in enumerate(wrong, 1) if x)
-            self.assertNotEqual(shifted, expected["orders"][0]["highRiskSequenceSum"])
-            for fault in ("short", "extra", "swap", "tuning", "shift", "field", "omit", "issues", "null",
-                          "count", "reuse", "setting", "tied", "upper", "over", "reverse", "order",
-                          "time", "flag", "results", "missing", "summary", "checkpoint", "comparison"):
-                with self.subTest(fault=fault):
-                    s = deepcopy(original)
-                    probes = s["probes"]
-                    row = probes[0]["details"]
-                    values = probes[-1]["details"]["comparisons"]
-                    main = values[0]
-                    orders = main["orders"]
-                    if fault == "short":
-                        probes.pop(11)
-                    elif fault == "extra":
-                        probes.insert(3, probes[0])
-                    elif fault == "swap":
-                        probes[0]["details"], probes[1]["details"] = probes[1]["details"], row
-                    elif fault == "tuning":
-                        row["orderId"] = "fixture-1"
-                    elif fault == "shift":
-                        row["highRiskSequenceSum"] = shifted
-                    elif fault == "field":
-                        row["extra"] = 1
-                    elif fault == "omit":
-                        del row["seconds"]
-                    elif fault == "issues":
-                        row["issueCounts"][4] = 1
-                    elif fault == "null":
-                        row["erc"][3] = None
-                    elif fault == "count":
-                        row["pallets"][0] = 0
-                    elif fault == "reuse":
-                        s["reused"] = 1
-                    elif fault == "setting":
-                        row["configId"].reverse()
-                    elif fault == "tied":
-                        self.assertEqual(orders["proposalConfigId"][0], row["configId"][13])
-                        orders["proposalConfigId"][0] = row["configId"][14]
-                    elif fault == "upper":
-                        main["bootstrapHigh"] += 2e-9
-                    elif fault == "over":
-                        main["overLimitCount"] += 1
-                    elif fault == "reverse":
-                        orders["difference"][0] *= -1
-                    elif fault == "order":
-                        values.reverse()
-                    elif fault == "time":
-                        row["seconds"][7] = 0
-                    elif fault == "flag":
-                        orders["overLimit"][0] = True
-                    elif fault == "results":
-                        orders["extra"] = 0
-                    elif fault == "missing":
-                        del main["bootstrapLow"]
-                    elif fault == "summary":
-                        s["unknown"] = True
-                    elif fault == "checkpoint":
-                        del probes[0]["attemptId"]
-                    elif fault == "comparison":
-                        probes[-1]["details"]["extra"] = 1
-                    v = local.judge_s6(s, package.RELEASE, expected)
-                    self.assertFalse(v["local_dev_check"])
-                    self.assertNotIn("gate", v)
-
-        def test_decision_boundaries(self):
-            for cost, over, below, within in ((1.5, 0, False, True), (1, 0, False, True),
-                                              (0.5, 4, True, True), (0.5, 5, True, False),
-                                              (0.99999999999, 0, True, True)):
-                with self.subTest(cost=cost, over=over):
-                    s, expected = example(cost, over)
-                    v = local.judge_s6(s, package.RELEASE, expected)
-                    self.assertTrue(v["local_dev_check"])
-                    g = v["gate"]
-                    self.assertEqual(g["violations"], 0)
-                    self.assertEqual(g["looseOverLimitCount"], over)
-                    self.assertIs(g["overLimitWithinFour"], within)
-                    self.assertIs(g["differenceBelowZero"], below)
-                    self.assertIs(g["conditions2to4"], below and within)
-                    if cost == 1:
-                        self.assertEqual(g["looseBootstrapHigh"], 0.0)
-                    if cost == 0.99999999999:
-                        self.assertEqual(json.loads(fixed_json(g))["looseBootstrapHigh"], 0.0)
-                        self.assertLess(g["looseBootstrapHigh"], 0.0)
-
-        def test_provisional_report_and_rebuild(self):
-            s, expected = example(1.5251234567890124)
-            with launched("S6", s, expected) as (rc, root, bundle, before):
-                self.assertEqual(rc, 0)
-                with ZipFile(bundle) as z:
-                    items = {n: z.read(n) for n in z.namelist()}
-                    run_key = next(n for n in items if n.endswith(".json"))
-                    proof = json.loads(items[run_key])
-                self.assertTrue(proof["local_dev_check"])
-                self.assertFalse(proof["gate"]["conditions2to4"])
-                self.assertGreater(proof["gate"]["looseBootstrapHigh"], 0)
-                dest = root/"results"
-                for fault in ("checksum", "verdict", "gate"):
-                    changed = deepcopy(proof)
-                    if fault == "verdict":
-                        changed["local_dev_check"] = False
-                    if fault == "gate":
-                        changed["gate"]["conditions2to4"] = True
-                    invalid = dict(items)
-                    invalid[run_key] = json.dumps(changed).encode()+b" "
-                    if fault != "checksum":
-                        invalid["SHA256SUMS.txt"] = "".join(local.sha(v)+"  "+k+"\n"
-                            for k, v in invalid.items() if k != "SHA256SUMS.txt").encode()
-                    damaged = root/(fault+".zip")
-                    damaged.write_bytes(zip_bytes(invalid))
-                    with self.assertRaises(ValueError):
-                        report_files(damaged, True)
-                    self.assertFalse(dest.exists())
-                cli = ["--bundle", str(bundle)]
-                main(cli)
-                self.assertFalse(dest.exists())
-                main(cli+["--write"])
-                files = {p.name: p.read_bytes() for p in dest.iterdir()}
-                self.assertEqual(set(files), {CSV, JSON, MD})
-                main(cli+["--write"])
-                main(cli)
-                self.assertEqual(files, {p.name: p.read_bytes() for p in dest.iterdir()})
-                for r in expected["orders"]:
-                    self.assertNotIn(r["orderId"].encode(), b"".join(files.values()))
-                rows = files[CSV].splitlines(keepends=True)
-                self.assertEqual(len(rows), 3401)
-                self.assertEqual(rows[0], b"gateIndex,configId,pallets,erc\n")
-                self.assertEqual(rows[14], b"1,M1R-3,2,1.5251234567890124\n")
-                report = json.loads(files[JSON])
-                self.assertEqual(report["baseline"], dict(meanErc=2.0, totalPallets=400))
-                self.assertEqual(len(report["comparisons"]), 4)
-                stats = report["comparisons"][0]["statistics"]
-                self.assertEqual(stats, dict(simplePallets=400, proposalPallets=400,
-                                             percentDifference=52.5123456789, negative=0,
-                                             equal=0, positive=200))
-                self.assertIn(b'"meanDifference": 0.5251234568', files[JSON])
-                for phrase in ("synthetic recall probabilities", "3%", "loose | M1R", "loose | M1 |",
-                               "tight | M1R", "tight | M1 |", "Only loose M1R", "Provisional",
-                               "GitHub Actions", "same 200 orders", "reproducibility", "no new evidence",
-                               "0.5251", "False"):
-                    self.assertIn(phrase, files[MD].decode())
-                with patch.object(local, "preflight", side_effect=AssertionError("input read")), \
-                        patch.object(freeze_p1, "verified_result", side_effect=AssertionError("ZIP read")), \
-                        patch.object(local, "gate_catalog", side_effect=AssertionError("settings read")):
-                    main(["--rebuild"])
-                for invalid in (rows[0]+rows[1].replace(b",2,", b",3,")+b"".join(rows[2:]),
-                                b"".join(rows[:-1]), b"".join([rows[0], rows[2], rows[1], *rows[3:]])):
-                    self.assertNotEqual(invalid, files[CSV])
-                    (dest/CSV).write_bytes(invalid)
-                    with self.assertRaises(ValueError):
-                        report_files()
-                (dest/CSV).write_bytes(files[CSV])
-                for name in (MD, JSON, CSV):
-                    (dest/name).write_bytes(b"keep")
-                    with self.assertRaises(ValueError):
-                        report_files(bundle, True)
-                    self.assertEqual((dest/name).read_bytes(), b"keep")
-                    (dest/name).write_bytes(files[name])
-                (dest/MD).write_bytes(files[MD]+b" ")
-                with self.assertRaises(ValueError):
-                    report_files()
-                (dest/MD).write_bytes(files[MD])
-                (dest/JSON).write_bytes(files[JSON]+b" ")
-                with self.assertRaises(ValueError):
-                    report_files()
-
-        def test_reference_statistics(self):
-            stats = statistics(dict(simpleMeanErc=0.0, meanDifference=0.25,
-                                    orders=dict(simplePallets=[1]*5, proposalPallets=[2]*5,
-                                                difference=[-2e-9, -1e-9, 0, 1e-9, 2e-9])))
-            self.assertEqual(stats, dict(simplePallets=5, proposalPallets=10, percentDifference=None,
-                                         negative=1, equal=3, positive=1))
-
-        def test_archive_compatibility(self):
-            for stage, args in (("S5", tuning_fixture("S5")), ("S6", example())):
-                with self.subTest(stage=stage), launched(stage, *args) as (rc, root, bundle, before):
-                    self.assertEqual(rc, 0)
-                    old, prior, name, code = historical(bundle, stage)
-                    check = freeze_p1.freeze if stage == "S5" else report_files
-                    self.assertIn("Verified", check(old))
-                    with self.assertRaises(ValueError):
-                        check(old, True)
-                    self.assertFalse((root/"config"/"frozen_p1.json").exists())
-                    self.assertFalse((root/"results").exists())
-                    name.write_bytes(name.read_bytes()+b"!")
-                    with self.assertRaisesRegex(ValueError, "checksum mismatch"):
-                        check(old)
-                    manifest = package.load_manifest()
-                    for fault in ("input", "computation", "framework"):
-                        broken = code.copy()
-                        if fault == "input":
-                            member = manifest["stages"][stage]["files"][0]
-                            broken[member] += b" "
-                        else:
-                            spec = deepcopy(manifest)
-                            if fault == "computation":
-                                spec["stages"][stage]["computeVersion"] = "changed"
-                            else:
-                                spec["framework"]["version"] = "changed"
-                            broken["stage_versions.json"] = json.dumps(spec).encode()
-                        name.write_bytes(zip_bytes(broken))
-                        with self.assertRaisesRegex(ValueError, "dependency mismatch|framework mismatch"):
-                            freeze_p1.verify_code(local.file_digest(name), prior, stage)
-
-    return GateChecks
 
 
 if __name__ == "__main__":

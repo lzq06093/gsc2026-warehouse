@@ -127,13 +127,13 @@ classdef dataTest < matlab.unittest.TestCase
         end
 
         function invalidShuffleInputs(tc)
-            tc.verifyNotEmpty(diagnostic(@() rap.seededOrder(0,1)));
-            tc.verifyNotEmpty(diagnostic(@() rap.seededOrder(1000001,1)));
-            tc.verifyNotEmpty(diagnostic(@() rap.seededOrder(1.5,1)));
-            tc.verifyNotEmpty(diagnostic(@() rap.seededOrder(3,0)));
-            tc.verifyNotEmpty(diagnostic(@() rap.seededOrder(3,4294944443)));
-            tc.verifyNotEmpty(diagnostic(@() rap.seededOrder(3,1.5)));
-            tc.verifyNotEmpty(diagnostic(@() rap.seededOrder(3,NaN)));
+            tc.verifyError(@() rap.seededOrder(0,1),'MATLAB:notGreaterEqual');
+            tc.verifyError(@() rap.seededOrder(1000001,1),'MATLAB:notLessEqual');
+            tc.verifyError(@() rap.seededOrder(1.5,1),'MATLAB:expectedInteger');
+            tc.verifyError(@() rap.seededOrder(3,0),'MATLAB:notGreaterEqual');
+            tc.verifyError(@() rap.seededOrder(3,4294944443),'MATLAB:notLessEqual');
+            tc.verifyError(@() rap.seededOrder(3,1.5),'MATLAB:expectedInteger');
+            tc.verifyError(@() rap.seededOrder(3,NaN),'MATLAB:expectedFinite');
         end
 
         function defaultSettingsAndShortfall(tc)
@@ -199,6 +199,24 @@ classdef dataTest < matlab.unittest.TestCase
             tc.verifyEqual(sort(fieldnames(r.final)),fields);
         end
 
+        function duplicateOrderId(tc)
+            text = oneOrder();
+            duplicate = [text(1:end-1) ',' text(2:end)];
+            file = writeInput(tc,duplicate);
+            tc.verifyError(@() rap.loadBedBpp(file),'rap:DataFormat');
+        end
+
+        function truncatedJson(tc)
+            text = oneOrder();
+            file = writeInput(tc,text(1:end-1));
+            tc.verifyError(@() rap.loadBedBpp(file),'rap:DataFormat');
+        end
+
+        function emptyOrder(tc)
+            file = writeInput(tc,'{"90000007":{"properties":{"target":"euro-pallet"},"item_sequence":{}}}');
+            tc.verifyError(@() rap.loadBedBpp(file),'rap:DataFormat');
+        end
+
         function recallReferenceVectors(tc)
             [errors,matched] = compareRecall(tc.Expected.recall);
             tc.verifySize(errors,[48 1]);
@@ -231,14 +249,14 @@ classdef dataTest < matlab.unittest.TestCase
         end
 
         function recallRejectsBadCountsAndSeeds(tc)
-            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall(0,0.03,1)));
-            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall(1.5,0.03,1)));
-            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall(1000001,0.03,1)));
-            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall([1 2],0.03,1)));
-            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall(1,0.03,0)));
-            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall(1,0.03,4294944443)));
-            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall(1,0.03,1.5)));
-            tc.verifyNotEmpty(diagnostic(@() rap.assignRecall(1,0.03,NaN)));
+            tc.verifyError(@() rap.assignRecall(0,0.03,1),'MATLAB:notGreaterEqual');
+            tc.verifyError(@() rap.assignRecall(1.5,0.03,1),'MATLAB:expectedInteger');
+            tc.verifyError(@() rap.assignRecall(1000001,0.03,1),'MATLAB:notLessEqual');
+            tc.verifyError(@() rap.assignRecall([1 2],0.03,1),'MATLAB:expectedScalar');
+            tc.verifyError(@() rap.assignRecall(1,0.03,0),'MATLAB:notGreaterEqual');
+            tc.verifyError(@() rap.assignRecall(1,0.03,4294944443),'MATLAB:notLessEqual');
+            tc.verifyError(@() rap.assignRecall(1,0.03,1.5),'MATLAB:expectedInteger');
+            tc.verifyError(@() rap.assignRecall(1,0.03,NaN),'MATLAB:expectedFinite');
         end
 
         function recallRejectsBadMeans(tc)

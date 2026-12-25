@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import statistics
 import sys
 import time
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -161,6 +162,21 @@ def file_digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+BOX_COUNT_MOMENTS = (43, 14)
+
+
+def check_box_counts(document):
+    """Check rounded mean and sample standard deviation over all input orders."""
+    counts = [len(order["item_sequence"]) for order in document.values()]
+    if len(counts) < 2:
+        raise InputError("At least two orders are required for the sample standard deviation.")
+    for label, value, target in zip(("mean", "sample standard deviation"),
+                                    (statistics.mean(counts), statistics.stdev(counts)),
+                                    BOX_COUNT_MOMENTS, strict=True):
+        if math.floor(value+0.5) != target:
+            raise InputError(f"Box count {label} mismatch.")
+
+
 def preflight(source, stage="S2"):
     if not source.is_file() or source.resolve() != source:
         raise InputError("Missing or redirected stage input.")
@@ -169,10 +185,12 @@ def preflight(source, stage="S2"):
     raw = source.read_bytes()
     if sha(raw) != DATA_SHA256:
         raise InputError("Stage input SHA-256 mismatch.")
+    document = json.loads(raw)
+    check_box_counts(document)
     if stage == "S2":
-        expected = reference_orders.s2_answers(json.loads(raw))
+        expected = reference_orders.s2_answers(document)
     else:
-        expected = tuning_reference(json.loads(raw), {"S4": 10, "S5": 50, "S6": 200}[stage],
+        expected = tuning_reference(document, {"S4": 10, "S5": 50, "S6": 200}[stage],
                                     offset=50 if stage == "S6" else 0)
     data = expected["data"]
     for key, target in REQUIRED_COUNTS.items():

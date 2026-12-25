@@ -283,6 +283,31 @@ def mutation_witnesses():
     return result
 
 
+def large_ranking():
+    """One global exact sort, with drops interleaved across three support levels."""
+    placed = [(0, 0, 0, 1200, 800, 100), (0, 0, 100, 544, 800, 50),
+              (612, 0, 100, 588, 800, 100)]
+    risk = [(F(1, 8), 1), (F(1, 32), 0), (F(1, 16), 0)]
+    own, weights = (F(1, 16), 0), (500, 75)
+    count = 68*64
+    rows = []
+    for i in range(count):
+        y, x = divmod((1013*i+349) % count, 68)
+        z = 150 if x < 32 else 200 if x >= 36 else 100
+        rows.append((17*x, 12*y, z, 8, 8, 80, 0))
+    index = {r: i for i, r in enumerate(rows, 1)}
+    assert len(index) == count > 4096
+    ordered = sorted_drops(placed, rows, risk, own, weights)
+    # The three elevation classes compress identical score components losslessly.
+    levels = {}
+    for r, delta, mixed, score, _ in ordered:
+        values = (delta, mixed, score)
+        assert levels.setdefault(r[2], values) == values
+    return dict(placed=placed, risk=risk, own=own, weights=weights,
+                permutation=[index[r] for r, *_ in ordered],
+                metrics=[[z, *levels[z]] for z in sorted(levels)])
+
+
 def expected_bytes():
     def number(x):
         if isinstance(x, F):
@@ -294,6 +319,7 @@ def expected_bytes():
         return '  "'+name+'": [\n    '+',\n    '.join(entries)+'\n  ]'
 
     tables = [table("lifts", lift_cases()), table("ranks", rank_cases()), table("orders", order_cases())]
+    tables.append('  "largeRanking": '+json.dumps(large_ranking(), default=number, separators=(",", ":")))
     return ("{\n"+",\n".join(tables)+"\n}\n").encode("ascii")
 
 

@@ -191,6 +191,17 @@ classdef contractsTest < matlab.unittest.TestCase
             tc.verifyEqual(stateMatrix(c.palletStates,"pallet",true),ref.recallPallet);
         end
 
+        function noEntryToHeld(tc)
+            c = rap.config();
+            normal = stateMatrix(c.boxStates,"box",false);
+            recall = stateMatrix(c.boxStates,"box",true);
+            tc.verifyNumElements(find(c.boxStates == "Held"),1);
+            tc.verifyFalse(any(normal(:,c.boxStates == "Held")));
+            tc.verifyFalse(any(recall(:,c.boxStates == "Held")));
+            tc.verifyEqual(rap.nextStates("Loaded"),"Shipped");
+            tc.verifyEqual(rap.nextStates("Loaded","box",true),"Shipped");
+        end
+
         function heldAndTerminalStates(tc)
             tc.verifyEmpty(rap.nextStates("Held"));
             tc.verifyEmpty(rap.nextStates("Shipped"));
