@@ -1,6 +1,9 @@
 # Automatic recall on the gate partition
 
-This preliminary local run **meets all four conditions**. Repeat the formal decision in GitHub Actions.
+**Gate 2 is not qualified** in this preliminary local run. Repeat the formal decision in GitHub Actions.
+
+Condition 4 failed. All seven lower cases must close automatically. Lower handoffs include Case 4 (arrange).
+
 A fixed pseudorandom permutation selects the requested box within each eligible tier. Order numbers are ranks within the 200 gate orders. Each run requests one box.
 
 | Case | Tier | Order | Config | Pallet | Box | Above | Moves | Outcome | Poses | Collisions | Unstable | Mismatches |
@@ -35,7 +38,7 @@ Lower 6/7, middle 6/7, upper 6/6.
 - Collision count 0 (required 0) - pass
 - Unstable surface count 0 (required 0) - pass
 - Replay mismatch count 0 (required 0) - pass
-- Automatic lower completions 6/7 (required at least 6) - pass
+- Automatic lower completions 6/7 (required 7/7) - fail
 
 ## Handoffs
 
