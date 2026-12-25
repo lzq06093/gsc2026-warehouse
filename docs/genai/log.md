@@ -141,3 +141,12 @@ Claude independently rebuilt the v15 tables without using the Codex reference pr
 | 2026-12-25 09:47:59 | OpenAI Codex and Python 3.13 | v16 step two | Freeze the verified S5 selection. | Created `config/frozen_p1.json` after successful verification. Leave S6 pending independent review. | The input checksum was unchanged. All 280 group means, the first selected groups, tie counts and simple rule were checked against the saved run table. Frozen file SHA-256 was `494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960`. | 7611dff |
 
 All three stages ran from the same code ZIP, SHA-256 `74c39159df25e6dfe4e73a30cb23936579ced6a5ec8540a46549f2303864b7a8`. The v16 package list remains unchanged. These runs provide local development evidence only.
+
+### v16 step two review and v17 gate implementation (JST)
+
+| Date and time | Tool | Purpose | Request summary | Decision | Verification | Related commit |
+|---|---|---|---|---|---|---|
+| 2026-12-25 | Claude | Independent v16 S5 review | Recompute the tuning orders, placements and selection without using the project's MATLAB or Python packing code. | Accepted the frozen selection. The independent answers were saved before the Codex results were seen. | All 50 IDs, box counts, high-risk counts and position sums matched. All 1,650 pallet counts matched. Maximum absolute differences were 1.5e-14 for ERC and 7.9e-16 for the 280 group means. The choices, tie counts and simple rule matched. The frozen file agreed with the bundle and its checksum and contained no order IDs. Average placement time was 0.073 s and the maximum was 1.28 s. | e23c84e |
+| 2026-12-25 10:08 | OpenAI Codex (GPT-6) | P1 T7 v17 step one | Implement S6, independent evidence checks and reproducible provisional reports. | Use synthetic orders only for S6. Keep the approved settings fixed and condition 1 separate. | All three offline commands passed, including read-only verification of the v16 S5 bundle. Six new MATLAB tests passed in isolation. Python accepted a fresh MATLAB export for 200 synthetic orders and matched its four comparisons. The post-commit S1 run is recorded separately. | c5a9200 |
+
+During development the project checker treated a local variable named methods as the start of a MATLAB block. Renaming the variable and preserving the earlier reader diagnostic resolved the static checks. A synthetic CSV test was corrected to check the exact serialized input digits. The original assertions on historical suites, dataset boundaries and numerical tolerances remain in force.
