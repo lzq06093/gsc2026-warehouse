@@ -5,6 +5,7 @@ if nargin ~= 2
 end
 v = rap.cellBoxes(station,c);
 step = blank("Idle");
+step.palletId = v.pid;
 if ismissing(v.pid) || c.status == "handedToHuman"
     return
 end
@@ -15,18 +16,13 @@ if ~isempty(v.pending)
 elseif ~isempty(v.store)
     [c,item,fault] = nextReturn(station,c,v);
 else
-    c.ledger = record(c.ledger,"TaskCompletion",task("Close",v.pid,string(missing)));
-    c.agenda = c.agenda(:,[]);
-    c.home = c.home(:,[]);
-    c.banned = c.banned(:,[]);
-    c.failures = 0;
-    step.kind = "Close";
-    return
+    fault = "done";
 end
 if fault ~= ""
-    [c,step] = handover(c,tasks(1),fault);
+    [c,step] = boundary(station,c,v,tasks(1),fault);
     return
 end
+item.palletId = v.pid;
 id = item.boxId;
 i = find(v.ids == id,1);
 if item.kind ~= "Shift"
@@ -54,6 +50,60 @@ if ismember(item.kind,["Shift" "Buffer" "MakeRoom"])
 end
 c.qDeg = item.plan.endDeg;
 step = item;
+end
+
+function [c,step] = boundary(s,c,v,first,why)
+p = c.ledger.pallets;
+parked = any([p.state] == "Open" & ~[p.needsHuman] & [p.palletId] ~= v.pid);
+atHome = all(abs(c.qDeg-s.homeDeg) <= 1e-9);
+exchange = false;
+switch why
+    case "heavy"
+        [c,step] = handover(c,first,why);
+        return
+    case {"access","buffer"}
+        exchange = why == "access" && ~isempty(v.store) && ~isempty(v.deck) && ~parked && c.added < 2;
+        if atHome && ~exchange
+            [c,step] = handover(c,first,why);
+            return
+        end
+    case {"arrange","attempts"}
+        if isempty(v.deck) || (~parked && c.added >= 2)
+            [c,step] = handover(c,first,why);
+            return
+        end
+        exchange = ~parked;
+end
+if ~atHome
+    plan = rap.homeMove(s,c.qDeg,v.rows([v.deck v.store],:));
+    if ~plan.accepted
+        [c,step] = handover(c,first,"home");
+        return
+    end
+    step = blank("Home");
+    step.plan = plan;
+    step.palletId = v.pid;
+    c.qDeg = plan.endDeg;
+    return
+end
+step = blank("Close");
+step.palletId = v.pid;
+if exchange
+    step.kind = "NewPallet";
+    step.reason = why;
+end
+c.ledger = record(c.ledger,"TaskCompletion",task(step.kind,v.pid,string(missing)));
+if exchange
+    step.palletId = c.ledger.activePalletId;
+    c.added = c.added+1;
+elseif ~parked
+    c.added = 0;
+end
+c.agenda = c.agenda(:,[]);
+c.home = c.home(:,[]);
+c.banned = c.banned(:,[]);
+c.failures = 0;
+c.fillOnly = exchange;
 end
 
 function [item,fault] = requested(s,v,tasks,extra)
@@ -177,7 +227,7 @@ item = [];
 fault = "attempts";
 while c.failures < 40
     if isempty(c.agenda)
-        c.agenda = rap.arrangeBack(s,c,blocked);
+        [c.agenda,c.fillOnly] = rap.arrangeBack(s,c,blocked);
         if isempty(c.agenda)
             fault = "arrange";
             return
@@ -245,9 +295,10 @@ c.ledger = record(c.ledger,"SafetyGateRejection",first);
 c.status = "handedToHuman";
 step = blank("Handover");
 step.reason = why;
+step.palletId = first.palletId;
 end
 
 function step = blank(kind)
 step = struct('kind',kind,'boxId',string(missing),'fromMm',zeros(1,0), ...
-    'toMm',zeros(1,0),'rotationDeg',NaN,'plan',zeros(1,0),'reason',"");
+    'toMm',zeros(1,0),'rotationDeg',NaN,'plan',zeros(1,0),'reason',"",'palletId',string(missing));
 end

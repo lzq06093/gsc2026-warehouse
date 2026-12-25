@@ -1,4 +1,4 @@
-"""Synthetic single-pallet recall oracle. Coordinates are global unless projected."""
+"""Synthetic multi-pallet recall oracle. Coordinates are global unless projected."""
 from __future__ import annotations
 
 import argparse
@@ -81,6 +81,10 @@ class Recall:
         self.q = motion.posture(motion.HOME, 0)
         self.near = False
         self.finish = ""
+        self.active = 1
+        self.decks = {1: self.deck}
+        self.parked = None
+        self.fill = False
 
     def rest(self, i):
         return {j: box for j, box in (self.deck | self.store).items() if j != i}
@@ -156,7 +160,7 @@ class Recall:
                     continue
                 options = spots(view.deck.values(), view.size[j], (0, 90),
                                 sum(view.mass[k] for k in view.deck), view.mass[j],
-                                view.original[j] if prefer else None)
+                                view.original.get(j) if prefer else None)
                 choice = next((row for row in options if (j, row[:6]) not in view.excluded
                                and view.grasp(j, row[:6])[0]), None)
                 if choice is not None:
@@ -166,20 +170,25 @@ class Recall:
                     break
             else:
                 self.near |= view.near
-                return None
+                return result
         self.near |= view.near
         return result
 
     def arrange(self, blocked):
         view = deepcopy(self)
         prefix = []
+        best = []
         while view.store:
             for policy in range(3):
                 for prefer in (False, True):
                     suffix = view.sequence(blocked, policy, prefer)
-                    if suffix:
+                    if not prefix and len(suffix) > len(best):
+                        best = suffix
+                    if len(suffix) == len(view.store):
                         self.near |= view.near
                         return prefix+suffix
+            if self.fill:
+                break
             for i in view.ordered(view.deck):
                 if i in blocked or above(view.deck, i) or not view.grasp(i, view.deck[i])[0]:
                     continue
@@ -190,8 +199,10 @@ class Recall:
                     blocked = set()
                     break
             else:
-                self.near |= view.near
-                return []
+                break
+        self.near |= view.near
+        self.fill = True
+        return best
 
     def attempt(self, action):
         kind, i, dest, angle = action
@@ -239,6 +250,45 @@ class Recall:
         return dict(kind="Close" if reason == "done" else "Handover", box=0,
                     reason="" if reason == "done" else reason)
 
+    def depart(self, why):
+        exchange = False
+        if why in ("attempts", "arrange"):
+            if not self.deck or (not self.parked and len(self.decks) >= 3):
+                return self.end(why)
+            exchange = not self.parked
+        if self.q != motion.posture(motion.HOME, 0):
+            plan, near = motion.home(self.q, list(self.deck.values())+list(self.store.values()))
+            self.near |= near
+            if not plan:
+                return self.end("home")
+            self.last_plan = plan
+            entry = dict(kind="Home", box=0, route=plan["route"], rise=plan["riseToMm"],
+                         link=plan["linkMm"], previous=list(self.q))
+            self.q = plan["endDeg"]
+            return entry
+        if why in ("access", "buffer"):
+            if why == "buffer" or not self.store or not self.deck or self.parked or len(self.decks) >= 3:
+                return self.end(why)
+            exchange = True
+        self.original.clear()
+        self.excluded.clear()
+        self.todo.clear()
+        self.retries = 0
+        self.fill = exchange
+        if exchange:
+            if self.wanted:
+                self.parked = (self.active, self.wanted)
+            self.active = len(self.decks)+1
+            self.deck = self.decks[self.active] = {}
+            self.wanted = []
+            return dict(kind="NewPallet", box=0, reason=why)
+        if self.parked:
+            self.active, self.wanted = self.parked
+            self.deck = self.decks[self.active]
+            self.parked = None
+            return dict(kind="Close", box=0, reason="")
+        return self.end("done")
+
     def requested(self):
         self.todo.clear()
         covers = set().union(*(above(self.deck, i) for i in self.wanted if i in self.deck))
@@ -256,7 +306,7 @@ class Recall:
                         if j in blocked and not above(self.store, j) and self.grasp(j, self.store[j])[0]:
                             if item := self.try_store("Shift", j, i):
                                 return item
-            return self.end("buffer")
+            return self.depart("buffer")
         clear = {j for j in self.deck if not above(self.deck, j)}
         targets = [j for j in self.wanted if j in clear]
         ordinary = targets or [j for j in reversed(self.deck) if j in covers & clear and j not in self.wanted]
@@ -279,19 +329,19 @@ class Recall:
         for j in self.ordered(extra-seen):
             if self.grasp(j, self.deck[j])[0] and (item := self.try_store("MakeRoom", j)):
                 return item
-        return self.end("access")
+        return self.depart("access")
 
     def step(self):
         if self.wanted:
             return self.requested()
         if not self.store:
-            return self.end("done")
+            return self.depart("done")
         blocked = set()
         while self.retries < 40:
             if not self.todo:
                 self.todo = self.arrange(blocked)
             if not self.todo:
-                return self.end("arrange")
+                return self.depart("arrange")
             act = self.todo.pop(0)
             item, fault = self.attempt(act)
             if item:
@@ -302,14 +352,13 @@ class Recall:
                 blocked.add(act[1])
             else:
                 self.excluded.add((act[1], act[2]))
-        return self.end("attempts")
+        return self.depart("attempts")
 
 
 def audit(state, all_ids, requests, returned):
     """Physical inventory audit using pairwise intersection, independent of placement."""
-    assert not (state.deck.keys() & state.store.keys())
-    assert not ((state.deck.keys() | state.store.keys()) & returned)
-    assert state.deck.keys() | state.store.keys() | returned == all_ids
+    locations = [*state.store, *returned, *(k for deck in state.decks.values() for k in deck)]
+    assert len(locations) == len(all_ids) and set(locations) == all_ids
     assert returned <= requests
     if state.finish == "done":
         assert requests == returned and not state.store
@@ -341,23 +390,32 @@ def run(rows, requests, after=0, late=0, trace=None, snapshot=None):
     ids = set(state.deck)
     asked, returned, history = set(requests), set(), []
     audit(state, ids, asked, returned)
+    moves = 0
     while not state.finish:
-        if late and len(history) == after:
+        if late and late not in asked and moves == after:
             asked.add(late)
-            state.wanted.append(late)
+            if late in state.deck or late in state.store:
+                state.wanted.append(late)
+            else:
+                assert state.parked and late in state.decks[state.parked[0]]
+                state.parked[1].append(late)
+        pid = state.active
         entry = state.step()
+        entry["pid"] = state.active if entry["kind"] == "NewPallet" else pid
+        moves += bool(entry["box"])
         history.append(entry)
         if trace is not None:
-            trace.append((entry, state.last_plan if entry['box'] else None))
+            trace.append((entry, state.last_plan if entry['box'] or entry['kind'] == 'Home' else None))
         if entry["kind"] == "Extract":
             returned.add(entry["box"])
         audit(state, ids, asked, returned)
         assert len(history) <= 500
     assert state.finish == "done" or history[-1]["kind"] == "Handover"
     if snapshot is not None:
-        snapshot.update(deck=state.deck, store=state.store, returned=returned, requested=asked,
+        snapshot.update(decks=state.decks, active=state.active, deck=state.deck, store=state.store, returned=returned, requested=asked,
                         handed=state.finish != "done")
     return dict(rows=rows, requests=requests, after=after, late=late, steps=history,
+                added=len(state.decks)-1, onNew=sum(len(d) for p, d in state.decks.items() if p > 1),
                 final=list(state.q), status=state.finish, failures=state.retries), state.near
 
 
@@ -377,6 +435,36 @@ def cases():
         yield bridge+[(150, 100, 300, 900, width, 200, 9)], [1]
     yield [b+(400, 400, 300, 19 if i >= 3 else 8) for i, b in enumerate(t)], [2]
     yield [b+(600, 400, 200, 7) for b in s+more], [1]
+
+
+def extra_cases():
+    def layers(layout, heights, weights):
+        masses = iter(weights)
+        z, stack = 0, []
+        for count, h in zip(layout, heights, strict=True):
+            a, b = (600, 400) if count == 4 else (400, 800)
+            stack.extend((x, y, z, a, b, h, int(next(masses)))
+                         for y in range(0, 800, b) for x in range(0, 1200, a))
+            z += h
+        assert len(stack) == len(weights)
+        return stack
+    big = layers([4, 3, 4, 4, 4, 4], [210, 190, 310, 280, 190, 260], "67733888648838447667338")
+    yield layers([3, 3, 4, 4, 4], [150, 320, 260, 330, 330], "875843358537434683"), [1, 3]
+    yield big, [1, 3]
+    yield layers([3, 3, 4, 4, 4, 3], [280, 260, 200, 250, 270, 190], "833537555885677376743"), [3, 1]
+    columns = [(1, 227, 7), (2, 125, 9), (3, 201, 13), (4, 257, 16), (5, 113, 5),
+               (6, 175, 16), (3, 266, 8), (3, 217, 9), (4, 246, 16), (5, 164, 14), (3, 168, 7)]
+    z = Counter()
+    stack = []
+    for j, h, w in columns:
+        stack.append(((j-1)%3*400, (j-1)//3*400, z[j], 400, 400, h, w))
+        z[j] += h
+    yield stack, [11, 5]
+    yield big, [1, 3], 20, 5
+    yield big, [1, 3], 24, 9
+    yield [(780, 0, 0, 380, 250, 250, 6), (780, 0, 250, 290, 190, 190, 4),
+           (420, 0, 0, 360, 380, 590, 9), (780, 250, 0, 380, 250, 590, 9),
+           (0, 400, 0, 400, 300, 210, 7)], [1]
 
 
 def samples():

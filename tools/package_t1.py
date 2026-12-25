@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v24"
+RELEASE = "v25"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = f"p1_code_{RELEASE}.zip"
@@ -28,7 +28,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v21": (2027, 1, 6, 12, 0, 0),
             "v22": (2027, 1, 7, 12, 0, 0),
             "v23": (2027, 1, 8, 12, 0, 0),
-            "v24": (2027, 1, 9, 12, 0, 0)}
+            "v24": (2027, 1, 9, 12, 0, 0),
+            "v25": (2027, 1, 10, 12, 0, 0)}
 MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m")
 FILES = (
     "START_HERE.m",
@@ -63,6 +64,8 @@ FILES = (
     "src/+rap/stageS4.m",
     "src/+rap/stageS5.m",
     "src/+rap/stageS6.m",
+    "src/+rap/routeLeg.m",
+    "src/+rap/homeMove.m",
     "src/+rap/stageS7.m",
     "src/+rap/probeS7.m",
     "src/+rap/recallScenario.m",
@@ -155,6 +158,8 @@ FILES = (
     "tests/moveTest.m",
     "tests/runTest.m",
     "tests/recallGateTest.m",
+    "tests/newPalletTest.m",
+    "tests/fixtures/new_pallet_expected.json",
     "tests/fixtures/audit_expected.json",
     "tests/fixtures/run_expected.json",
     "tests/fixtures/move_expected.json",
@@ -168,7 +173,7 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v24.md",
+    "docs/review_v25.md",
     "docs/recall_gate.md",
     "docs/recall_run.md",
     "docs/motion_planning.md",
@@ -202,6 +207,7 @@ FILES = (
     "tools/reference_run.py",
     "tools/verify_run.py",
     "tools/verify_gate2.py",
+    "tools/verify_new_pallet.py",
     "tools/reference_audit.py",
     "tools/recall_report.py",
     "tools/verify_dependencies.py",

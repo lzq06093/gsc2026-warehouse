@@ -311,6 +311,30 @@ def routes(q, r, load, obstacles, state):
     return None
 
 
+def home(q, boxes):
+    start = q
+    target = posture(HOME, 0)
+    obs = FIXED + boxes
+    trial = Trial()
+    path = []
+    rise = None
+    route = routes(q, target, (), obs, trial)
+    if route is None:
+        x, y, z = ends(q)[-1]
+        rise = max((b[2]+b[5] for b in boxes), default=0)+LIFT+TOOL[2]
+        yaw = round((q[0]-90-q[5])/90)*90
+        if rise <= z or not trial.line((x, y), z, rise, yaw, (), obs):
+            return None, trial.near
+        q = posture((x, y, rise), yaw)
+        path.append([start, q])
+        route = routes(q, target, (), obs, trial)
+        if route is None:
+            return None, trial.near
+    code, joints, result = route
+    return dict(legs=path+[joints], endDeg=target, riseToMm=rise, route=code,
+                linkMm=min(result.link, trial.link), heldMm=result.held), trial.near
+
+
 def plan(source, dest, weight, boxes, start):
     obstacles = FIXED+boxes
     pick, place = center(source), center(dest)

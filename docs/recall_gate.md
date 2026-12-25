@@ -2,7 +2,15 @@
 
 The sampling schedule, replay thresholds and four local decision conditions are a **project design decision**. This review tests the [automatic recall loop](recall_run.md) on the same gate partition as P1. It does not estimate performance on the final evaluation group.
 
-## Selection before observing outcomes
+## Second evaluation (v25)
+
+This project design decision preserves the four criteria and both five-plan comparisons below. For case s search only ranks 10s-5 through 10s-1 inclusive in ascending order. Use seed 20270220+s. The first evaluation used actual ranks 10, 20, ..., 200. The two samples cannot overlap. Exclude the entire pallet if any box has loadMargin below -1e-6 kg. Count every excluded pallet on every inspected rank, including the selected rank. The model assumes intake diverts such loads. Report the added pallets and the number of boxes finally on them for each case and in total. An automatic final Close still counts when a pallet was added.
+
+S7 now starts with six synthetic controls x01 through x06 (K, L, M, N, P, Q). The Python generator supplies expected traces inside probeS7 so the stage remains independent of the S1 test tree. Compare each action, ownership, destination, route, margins, pose count and final angles. Any discrepancy or incident prevents the real probes. Only the twenty r probes enter the verdict.
+
+Replay Home with an empty tool, treating rise as a vertical leg and the final path as joint motion. Apply the same point spacing, margins and pose counts. At each exchange and closure require home within 1e-9 degrees. Track parked stock and all departed decks independently. Only active stock and the two side tables enter station obstacles. Compare parked membership and poses on return. Check final ownership and multiplicity on every pallet.
+
+## First evaluation selection (v24)
 
 Use only the 200 gate orders returned by `rap.gateOrders(200)`. In `rap.recallScenario(orders,s)` start at gate rank 10s, for s from 1 through 20. Search forward only within that ten-order window, stopping at the end of the partition. An empty window is an error. No wraparound or selection from another partition is allowed.
 
@@ -49,7 +57,7 @@ Check source poses, joint continuity from home and between legs (1e-9 degrees), 
 
 All four conditions are required. The totals across the twenty cases must be zero for collisions, unstable surfaces and mismatches. All seven lower cases must end with Close. One lower handoff fails condition 4. A handoff is recorded with its reason and never counted as an automatic completion. A failed condition remains reportable. Do not change the sample or retry to obtain a favorable outcome.
 
-## Local decision and threshold history
+## First local decision and threshold history
 
 **Gate 2 is not qualified.** Six of seven lower cases closed automatically. Case 4 required a handoff (`arrange`) when the greedy search found no complete rebuild sequence. The other handoff, case 2, belongs to the middle tier. The three audit counts are zero.
 
@@ -57,10 +65,10 @@ The original implementation accepted six or more lower completions. The user req
 
 ## Local evidence
 
-S7 has twenty episode checkpoints named r01 through r20 and one gate checkpoint. Session, reserve and cumulative budgets are 1200, 120 and 14400 seconds. A normal budget break can resume in the same work directory with passed checkpoints retained. A program exception fails the job. A completed observation remains passed even with an incident, and an incident blocks further scenarios. The gate reads only the twenty compatible checkpoints.
+After the controls, S7 has twenty episode checkpoints named r01 through r20 and one gate checkpoint. Session, reserve and cumulative budgets are 1200, 120 and 14400 seconds. A normal budget break can resume in the same work directory with passed checkpoints retained. A program exception fails the job. A completed observation remains passed even with an incident, and an incident blocks further scenarios. The gate reads only the twenty compatible checkpoints.
 
 Each observation retains the scenario, the complete initial layout by numeric indices, step poses, rotations, routes, yaws, leg angles, counts, final joints, outcome, audit and separate timings. Only local evidence archives contain motion details. The tracked reports omit source identifiers, box sizes and coordinates.
 
 Both the launcher and `tools/recall_report.py` independently rebuild the frozen packing choices from the original gate rows. They compare the selected settings and pallet counts with the P1 gate CSV, then compare the layout and chosen box, every action and pose, routes and joint rows, including final angles within 1e-6 degrees. The Python geometric audit only replays synthetic cases. The real geometric inspection in these archives is the MATLAB calculation pending separate review.
 
-Run `python -B tools/recall_report.py --bundle dist/T2_v24_S7_local_results.zip --write` once to create the three reports. The read-only `--compare` mode checks archive provenance, reconstructs results and compares them with the stored files. A reproducible unfavorable outcome still exits successfully. Local evidence is preliminary. The formal gate must be repeated in GitHub Actions.
+Run `python -B tools/recall_report.py --bundle dist/T2_v25_S7_local_results.zip --write` once to create the three reports. The read-only `--compare` mode checks archive provenance, reconstructs results and compares them with the stored files. A reproducible unfavorable outcome still exits successfully. Local evidence is preliminary. The formal gate must be repeated in GitHub Actions.

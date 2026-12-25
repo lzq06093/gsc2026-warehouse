@@ -17,6 +17,9 @@ for k = 1:20
         error('rap:RecallRows','Invalid audit counts.');
     end
     counts = counts+values;
+    if isempty(r.steps) || (r.outcome == "done") ~= (r.steps(end).kind == "Close")
+        error('rap:RecallRows','Terminal action disagrees with outcome.');
+    end
     done(target) = done(target)+(r.outcome == "done");
 end
 conditions = [counts == 0 done(1) == 7];

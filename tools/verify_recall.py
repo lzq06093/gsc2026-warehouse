@@ -15,7 +15,7 @@ MATLAB = {"src/+rap/"+name+".m" for name in FUNCTIONS} | {"tests/recallTest.m"}
 def boundary_code(member, text):
     """Distinguish the P2 actor literal from the MATLAB command of the same name."""
     if member in MATLAB or member in {"src/+rap/safetyGate.m", "tests/safetyTest.m",
-                                        "src/+rap/stepRecall.m", "tests/runTest.m"}:
+                                        "src/+rap/stepRecall.m", "tests/runTest.m", "tests/newPalletTest.m"}:
         if re.search(r"\b(?:eval|evalc|evalin|feval|str2func|builtin|system)\s*\(", text):
             raise AssertionError(f"Dynamic or shell call in {member}")
         return text.replace('"system"', '"automatic actor"')
@@ -32,7 +32,7 @@ class RecallChecks(unittest.TestCase):
         added = MATLAB | {"tests/fixtures/recall_expected.json"}
         self.assertTrue(added <= set(spec["stages"]["S1"]["files"]))
         self.assertTrue(added | {"tools/reference_recall.py", "tools/verify_recall.py",
-                                 "docs/recall_model.md", "docs/review_v24.md"} <= set(package.FILES))
+                                 "docs/recall_model.md", "docs/review_v25.md"} <= set(package.FILES))
         for path in MATLAB:
             text = package.read_member(path).decode("utf-8")
             self.assertNotRegex(text, r"(?i)\b(?:loadBedBpp|gateOrders|tuningOrders|rand|randi|rng|sim)\b")

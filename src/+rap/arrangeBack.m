@@ -1,5 +1,5 @@
-function agenda = arrangeBack(station,c,blocked)
-%ARRANGEBACK Preview a complete rebuild. No motion or ledger mutation here.
+function [agenda,fillOnly] = arrangeBack(station,c,blocked)
+%ARRANGEBACK Prefer complete rebuilds, then the longest unsplit fill. No motion or ledger mutation here.
 if nargin < 2
     error('rap:CellInput','Expected a station and a cell.');
 end
@@ -10,17 +10,26 @@ elseif ~isstring(blocked) || ~isrow(blocked) || ~all(ismember(blocked,v.ids))
     error('rap:CellInput','Invalid first-action exclusions.');
 end
 agenda = c.agenda(:,[]);
+fillOnly = c.fillOnly;
 if ~isempty(v.pending) || c.status ~= "ready" || isempty(v.store)
     return
 end
 prefix = agenda;
+best = agenda;
 while true
     for strategy = 1:6
         suffix = rebuild(station,v,strategy,blocked,agenda);
-        if ~isempty(suffix)
+        if isempty(prefix) && numel(suffix) > numel(best)
+            best = suffix;
+        end
+        if numel(suffix) == numel(v.store)
             agenda = [prefix suffix];
             return
         end
+    end
+    if fillOnly
+        agenda = best;
+        return
     end
     % None of the six complete sequences worked. Remove one more clear box.
     split = false;
@@ -45,6 +54,8 @@ while true
         break
     end
     if ~split
+        agenda = best;
+        fillOnly = true;
         return
     end
 end
@@ -77,7 +88,6 @@ while ~isempty(v.store)
         break
     end
     if ~found
-        result = result(:,[]);
         return
     end
 end

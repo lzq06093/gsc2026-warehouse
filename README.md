@@ -14,11 +14,11 @@ The station uses the [UR20 arm model](docs/arm_model.md). It computes forward po
 
 The [single-box planner](docs/motion_planning.md) tests six legs between a supplied source and destination. It checks an approximate payload curve, selects a fixed posture and searches a small ordered set of routes with adaptive clearance checks. It does not choose the box, choose a destination, update the ledger or replace the pallet stability gate. The workcell is synthetic. See the motion notes for the distinction between sampled and continuous margins.
 
-The [automatic recall loop](docs/recall_run.md) pairs this planner with two side tables, the ledger and the gate. Use `[cell,steps] = rap.runRecall(rap.recallStation(),ledger)` for a batch. To add requests between actions, use `rap.openCell` and `rap.stepRecall`. A failed search hands the pallet to a person. The [v24 review guide](docs/review_v24.md) explains the reproduction checks.
+The [automatic recall loop](docs/recall_run.md) pairs this planner with two side tables, the ledger and the gate. Use `[cell,steps] = rap.runRecall(rap.recallStation(),ledger)` for a batch. To add requests between actions, use `rap.openCell` and `rap.stepRecall`. The arm returns home before departure. A blocked station can exchange pallets automatically before resorting to a human handoff. The [v25 review guide](docs/review_v25.md) explains the reproduction checks.
 
-**[Gate 2](docs/recall_gate.md) is not qualified in the preliminary local run.** All seven lower requests must end with automatic closure. Six did. Case 4 required a human handoff (`arrange`) because the greedy rebuild search found no complete sequence. Case 2 also required a handoff, in the middle tier. The audit found zero collisions, unstable surfaces and replay mismatches.
+**[The first Gate 2 evaluation](results/p2_recall_first.md) did not qualify.** All seven lower requests must end with automatic closure. Six did. Case 4 required a human handoff (`arrange`) because the greedy rebuild search found no complete sequence. Case 2 also required a handoff, in the middle tier. The audit found zero collisions, unstable surfaces and replay mismatches.
 
-The [local report](results/p2_recall.md) covers twenty fixed scenarios from the 200 gate orders. Verify the evidence read-only with `python -B tools/recall_report.py --compare dist/T2_v24_S7_local_results.zip`. A successful comparison confirms reproducibility even when the gate fails. Formal verification requires GitHub Actions.
+The [second evaluation](docs/recall_gate.md) uses twenty disjoint ranks and screens out whole pallets with an overweight box. The [second local report](results/p2_recall.md) records the decision and the extra pallet cost. The four conditions remain unchanged. Verify the evidence read-only with `python -B tools/recall_report.py --compare dist/T2_v25_S7_local_results.zip`. A successful comparison confirms reproducibility even when the gate fails. Formal verification requires GitHub Actions.
 
 ## Provisional P1 results
 
@@ -99,7 +99,7 @@ The Windows launcher creates a fresh working copy under `out/local/` and runs MA
 
 The launcher records the development verdict separately from the MATLAB stage status. The local machine lacks Statistics and Machine Learning Toolbox. A missing `normcdf` leaves S1 at `ERROR` even when all tests pass. The development check accepts only the documented missing-toolbox exception, with the required probes and all tests passing without reuse. Keep private run folders and raw identifiers out of public releases.
 
-For direct MATLAB testing, extract `p1_code_v24.zip` into a new folder, enter that folder and call `START_HERE("S1")`. An incomplete stage preserves its result ZIP before raising `rap:IncompleteStage`. Inspect the diagnostics before considering recovery. Running `START_HERE` without an argument can advance to later stages.
+For direct MATLAB testing, extract `p1_code_v25.zip` into a new folder, enter that folder and call `START_HERE("S1")`. An incomplete stage preserves its result ZIP before raising `rap:IncompleteStage`. Inspect the diagnostics before considering recovery. Running `START_HERE` without an argument can advance to later stages.
 
 For the separate model comparison, add `tools` to the MATLAB path and call `check_arm_model()` with Robotics System Toolbox installed. This check uses the installed UR10e visuals and does not distribute them. The S1 arm suite needs only base MATLAB. The full S1 environment checks above remain unchanged.
 
@@ -114,6 +114,6 @@ To render the illustrative transfer with base MATLAB, use `addpath('tools')` and
 | `tools/` | Python reference calculations, release packaging and local checks |
 | `config/` | Frozen selection used by S1, S6 and S7 |
 | `results/` | Anonymous gate records and provisional summaries |
-| `docs/` | [Current review guide](docs/review_v24.md), [computation versions](docs/computation_versions.md) and [work log](docs/genai/log.md) |
+| `docs/` | [Current review guide](docs/review_v25.md), [computation versions](docs/computation_versions.md) and [work log](docs/genai/log.md) |
 
-S1 checks the environment and runs the tests. S2 validates the dataset and groups. S4 measures runtime, S5 tunes and S6 compares. S7 runs the fixed recall gate. S1 already includes the full test suite, so there is no separate S3. Files `docs/review_v04.md` through `docs/review_v23.md` are historical records of earlier releases.
+S1 checks the environment and runs the tests. S2 validates the dataset and groups. S4 measures runtime, S5 tunes and S6 compares. S7 runs the fixed recall gate. S1 already includes the full test suite, so there is no separate S3. Files `docs/review_v04.md` through `docs/review_v24.md` are historical records of earlier releases.

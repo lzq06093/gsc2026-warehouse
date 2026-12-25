@@ -64,7 +64,7 @@ For requests, log a missing task kind and the box's current pallet, which can be
 | Box state | Pallet ID | Frame and pose |
 |---|---|---|
 | OnPallet, Loaded, Shipped | Current pallet | Pallet, finite three-coordinate row and allowed rotation |
-| Buffered, InTransit | Original pallet | Unknown, all coordinates and angle NaN |
+| Buffered, InTransit | Currently assigned pallet | Unknown, all coordinates and angle NaN |
 | Returned | Missing | Unknown, all coordinates and angle NaN |
 
 A pallet's `boxIds` lists only boxes physically on it. Removal deletes the ID. Replacement appends it. Recompute `totalWeightKg` and `topMm` from current members, using zero for both when empty. The only P2 frames used here are Pallet and Unknown.
@@ -124,7 +124,8 @@ The third output `extra` is a row of MakeRoom tasks with the same fields. With n
 | Extract | OnPallet or Buffered to InTransit. Remove the current deck or buffer entry. |
 | Return | InTransit to Returned. Complete the recall and clear the pallet ID. |
 | PlaceBack | Buffered to OnPallet. Use the supplied finite coordinates and a permitted angle. |
-| Close | Open to Closed, even when empty. Free the station. |
+| NewPallet | System only. Relocate buffered ownership to an appended pallet under the conditions below. |
+| Close | Close an offered pallet even if empty. A nonempty replacement may leave buffered stock for the parked pallet. |
 | Load | System only. A nonempty Closed pallet without waiting recalls and all its boxes become Loaded. |
 | Ship | System only. The Loaded pallet and its boxes become Shipped. |
 | Release | Human only. Clear `needsHuman` when no handoff remains on that pallet. |
@@ -135,11 +136,21 @@ The independent history replay requires a MakeRoom completion on the active pall
 
 **Safety decisions (project design decision).** For box moves the system can reject a listed Buffer, Extract or PlaceBack. With `final=false`, log `rejected` and advance the clock without moving a box. With `final=true`, change all InProgress requests on that pallet to HandedToHuman, set `needsHuman`, free the station for dispatch and log `handedToHuman`. A rejection cannot name MakeRoom. The caller supplies the safety decision. Returning a box to its original position in a state test need not produce a stable layout. Before committing an automatic deck operation the caller checks it with the [pallet safety gate](safety_gate.md).
 
+## Pallet exchange (project design decision)
+
+The use of extra pallets was approved by the project owner on 2026-12-25. The controller can issue NewPallet outside the ordinary offers. The payload identifies the active pallet A and has a missing box ID, NaN coordinates and NaN rotation. Only the system may do this. A must still hold at least one box, have no box in transit and have at least one buffered box. Every buffered box belonging to A must have recall state None. There must be no other Open pallet without a human assignment.
+
+Append an empty Open B with zero weight and height and no human assignment. Its ID uses the order ID and the new count with suffix `-P%02d`. B becomes active. Its newly assigned boxes remain Buffered in place. Close A if all recalls on A are finished, otherwise leave it Open and parked. Requests on parked A wait until dispatch resumes it. If B has stock and no pending recalls, Close may reassign leftover buffered boxes to the parked A. Existing dispatch selects A first.
+
+An offered Close can be rejected with a missing box ID when returning home fails. This rejection requires that Close itself is the ordinary offer. A partial closure with stock still buffered cannot use this rejection. A final rejection hands off through the same dispatch rules as other station refusals.
+
+The history audit infers original ownership from the first mention with a pallet ID, falling back to current ownership. It subtracts completed NewPallet events from the current pallet count and replays creation, transfers and both closures. `newPallets` counts completed exchanges at the end of the count record.
+
 **Load rejection (project design decision).** Use `kind="Load"` and `boxId=string(missing)` only when a system Load is enabled. A Closed pallet must contain at least one box and have no outstanding requests. A pending request on a different pallet has no effect. An ineligible Load rejection raises `rap:IllegalTask`. A temporary rejection only records `rejected` and advances event time. A final rejection logs `handedToHuman`, reopens the pallet and sets `needsHuman`. Another active pallet keeps its assignment. After a human corrects the placement and sends Release, the automatic station resumes when free, closes the pallet and checks it again before loading. The history audit checks the original eligibility, missing box ID, actor, outcome and resulting state. The event log records the outcome instead of a separate final flag.
 
 ## Counts and failure order
 
-`rap.recallCounts` returns `requested`, `completedBySystem`, `completedByHuman`, `shippedWithRequest`, `waitingHuman`, `bufferMoves`, `gateRejections`, `duplicates`, in that order. Count each requested box once. Completion counts use Return events by actor. A handoff on a Loaded or Shipped box counts as shipped with a request. All other handoffs count as waiting for a human. Neither is a successful return. Count completed Buffer moves by either actor and both kinds of rejection. MakeRoom and Shift contribute zero to `bufferMoves`.
+`rap.recallCounts` returns `requested`, `completedBySystem`, `completedByHuman`, `shippedWithRequest`, `waitingHuman`, `bufferMoves`, `gateRejections`, `duplicates`, `newPallets`, in that order. Count each requested box once. Completion counts use Return events by actor. A handoff on a Loaded or Shipped box counts as shipped with a request. All other handoffs count as waiting for a human. Neither is a successful return. Count completed Buffer moves by either actor and all rejection events. MakeRoom and Shift contribute zero to `bufferMoves`.
 
 `rap.applyEvent` returns no new ledger for an error. Use this priority order.
 

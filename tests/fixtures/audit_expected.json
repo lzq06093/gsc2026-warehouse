@@ -20,7 +20,7 @@
     ]
   },
   "A": {
-    "poses": 467,
+    "poses": 636,
     "collisions": 0,
     "unstable": 0,
     "mismatches": 0,
@@ -31,7 +31,7 @@
     "verticalMm": 2.2737367544323206e-13
   },
   "obstacle": {
-    "poses": 467,
+    "poses": 636,
     "collisions": 1,
     "unstable": 0,
     "mismatches": 0,
@@ -42,7 +42,7 @@
     "verticalMm": 2.2737367544323206e-13
   },
   "D": {
-    "poses": 4267,
+    "poses": 4404,
     "collisions": 0,
     "unstable": 0,
     "mismatches": 0,
@@ -53,7 +53,7 @@
     "verticalMm": 1.2505552149377763e-12
   },
   "E": {
-    "poses": 4667,
+    "poses": 4800,
     "collisions": 0,
     "unstable": 0,
     "mismatches": 0,
@@ -64,7 +64,7 @@
     "verticalMm": 4.547473508864641e-13
   },
   "G": {
-    "poses": 3240,
+    "poses": 3409,
     "collisions": 0,
     "unstable": 0,
     "mismatches": 0,
@@ -75,14 +75,14 @@
     "verticalMm": 4.547473508864641e-13
   },
   "I": {
-    "poses": 666,
+    "poses": 1654,
     "collisions": 0,
     "unstable": 0,
     "mismatches": 0,
     "linkMm": 68.71327242546897,
     "linkHeldMm": 137.75838387180565,
     "linkLinkMm": 424.9634967906736,
-    "carryMm": -29.966655970092688,
+    "carryMm": -25.859944492763816,
     "verticalMm": 4.547473508864641e-13
   }
 }

@@ -1,4 +1,4 @@
-"""Independent replay of synthetic recall episodes only."""
+"""Independent multi-pallet replay of recall episodes."""
 from itertools import product, pairwise
 import argparse
 import json
@@ -53,8 +53,12 @@ def clearance(q, load, obstacles):
     boxes = [geom.limits(b) for b in obstacles]
     held = geom.held_boxes(load)
     r = geom.RADII
-    outside = min(geom.nearest_segment_box(bends[i], bends[i+1], b)-r[i]
-                  for i in range(1, 8) for b in boxes)
+    outside = math.inf
+    for i in range(7, 0, -1):
+        envelope = geom.bounds(bends[i], bends[i+1])
+        for b in boxes:
+            if geom.bound(envelope, b) < outside+r[i]:
+                outside = min(outside, geom.nearest_segment_box(bends[i], bends[i+1], b)-r[i])
     inside = min(geom.nearest_segment_box(local[i], local[i+1], b)-r[i]
                  for i in range(5) for b in held)
     self_gap = min(geom.nearest_segments(bends[i], bends[i+1], bends[j], bends[j+1])-r[i]-r[j]
@@ -93,7 +97,49 @@ def replay(rows, history, final, extra=()):
     samples = collisions = unstable = mismatches = 0
     minima = [math.inf]*3
     penetration = [-math.inf]*2
-    for move, plan in history:
+    def inspect(path, yaw, payload, obstacles):
+        nonlocal last, mismatches, samples, minima
+        mismatches += max(abs(x-y) for x, y in zip(last, path[0])) > 1e-9
+        last = path[-1]
+        hit = False
+        for a, b in pairwise(path):
+            for q in segment(a, b, yaw, payload):
+                samples += 1
+                x, y, z, d = clearance(q, payload, obstacles)
+                minima = list(map(min, minima, (x, y, z)))
+                line = int(yaw is not None)
+                penetration[line] = max(penetration[line], d)
+                hit |= x < 11 or y < 22 or z < 22 or d > (1e-6 if line else -11)
+        return hit
+
+    decks, current, away = {1: deck}, 1, None
+    home = last
+    for index, (move, plan) in enumerate(history):
+        kind = move["kind"]
+        if kind == "NewPallet":
+            mismatches += move["pid"] != len(decks)+1 or away is not None
+        else:
+            mismatches += move["pid"] != current
+        if kind in ("NewPallet", "Close"):
+            mismatches += max(abs(x-y) for x, y in zip(last, home)) > 1e-9
+            if kind == "NewPallet":
+                if any(m["pid"] == current for m, _ in history[index+1:]):
+                    away = (current, deck.copy())
+                current = move["pid"]
+                decks[current] = deck = {}
+            elif away:
+                current, frozen = away
+                deck = decks[current]
+                mismatches += deck != frozen
+                away = None
+            continue
+        if kind == "Home":
+            obs = geom.FIXED+list(extra)+list(deck.values())+list(store.values())
+            hit = False
+            for path in plan["legs"][:-1]:
+                hit |= inspect(path, last[0]-90-last[5], (), obs)
+            collisions += inspect(plan["legs"][-1], None, (), obs) or hit
+            continue
         if not move["box"]:
             continue
         i = move["box"]
@@ -110,19 +156,10 @@ def replay(rows, history, final, extra=()):
         mismatches += tip_error(plan["legs"][4][-1], dst)
         collision = False
         for k, path in enumerate(plan["legs"]):
-            mismatches += max(abs(x-y) for x, y in zip(last, path[0])) > 1e-9
-            last = path[-1]
             joint = k in (0, 3)
             yaw = None if joint else (start if k < 3 else finish)
             obstacles = others+([src] if k < 2 else [dst] if k == 5 else [])
-            payload = load if 2 <= k <= 4 else ()
-            for a, b in pairwise(path):
-                for q in segment(a, b, yaw, payload):
-                    samples += 1
-                    x, y, z, d = clearance(q, payload, obstacles)
-                    minima = list(map(min, minima, (x, y, z)))
-                    penetration[int(not joint)] = max(penetration[int(not joint)], d)
-                    collision |= x < 11 or y < 22 or z < 22 or d > (-11 if joint else 1e-6)
+            collision |= inspect(path, yaw, load if 2 <= k <= 4 else (), obstacles)
         collisions += collision
         if move["kind"] == "Extract":
             returned.add(i)
@@ -132,13 +169,60 @@ def replay(rows, history, final, extra=()):
         else:
             store[i] = dst
         unstable += faults(deck, store, masses)
-    mismatches += sum(deck.get(i) != final["deck"].get(i) or store.get(i) != final["store"].get(i)
-                      or (i in returned) != (i in final["returned"]) for i in masses)
+    expected = final["decks"]
+    mismatches += set(decks) != set(expected) or final["active"] != current
+    for i in masses:
+        owners = [(p, d[i]) for p, d in decks.items() if i in d]
+        mismatches += len(owners)+(i in store)+(i in returned) != 1
+        mismatches += (owners != [(p, d[i]) for p, d in expected.items() if i in d]
+                       or store.get(i) != final["store"].get(i) or (i in returned) != (i in final["returned"]))
     if not final["handed"]:
         mismatches += len(final["requested"]-returned)
     return dict(poses=samples, collisions=collisions, unstable=unstable, mismatches=mismatches,
                 linkMm=minima[0], linkHeldMm=minima[1], linkLinkMm=minima[2],
                 carryMm=penetration[0], verticalMm=penetration[1])
+
+
+def example(label):
+    args = dict(zip("ABCDEFGHIJKLMNOPQR".replace("O", ""), [*episodes.cases(), *episodes.extra_cases()],
+                    strict=True))[label]
+    history, final = [], {}
+    result, _ = episodes.run(*args, trace=history, snapshot=final)
+    result["name"] = label
+    result["audit"] = {k: v if math.isfinite(v) else None
+                       for k, v in replay(args[0], history, final).items()}
+    return result
+
+
+LABELS = "ABCDEFGHIJKLMNPQR"
+CONTROLS = "KLMNPQ"
+NEW = FILE.with_name("new_pallet_expected.json")
+
+
+def control_source(examples):
+    """Keep the stage self-contained. It cannot depend on the S1 test tree."""
+    lines = ["function ref = control(index)", "% Generated by reference_audit.py from synthetic geometry.",
+             "switch index"]
+    for i, name in enumerate(CONTROLS, 1):
+        case = examples[name]
+        lines += [f"    case {i}", "        data = [ ..."]
+        text = json.dumps(case, separators=(",", ":"), allow_nan=False)
+        lines += ["            '"+text[k:k+100]+"' ..." for k in range(0, len(text), 100)]
+        lines += ["            ];"]
+    return "\n".join(lines+["end", "ref = jsondecode(data);", "end", ""])
+
+
+def generate_examples():
+    from concurrent.futures import ProcessPoolExecutor
+    with ProcessPoolExecutor(max_workers=8) as pool:
+        results = dict(zip(LABELS, pool.map(example, LABELS), strict=True))
+    data = (json.dumps(results, separators=(",", ":"), allow_nan=False)+"\n").encode("ascii")
+    assert len(data) <= 128*1024
+    NEW.write_bytes(data)
+    probe = FILE.parents[2]/"src"/"+rap"/"probeS7.m"
+    before, cut, _ = probe.read_text(encoding="ascii").partition("function ref = control(index)")
+    assert cut
+    probe.write_text(before+control_source(results), encoding="ascii", newline="\n")
 
 
 def boundary():
@@ -167,7 +251,11 @@ def expected_bytes():
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("--write", action="store_true")
+    cli.add_argument("--examples", action="store_true")
     args = cli.parse_args()
+    if args.examples:
+        generate_examples()
+        raise SystemExit
     content = expected_bytes()
     print(content.decode())
     if args.write:

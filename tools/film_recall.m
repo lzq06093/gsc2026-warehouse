@@ -1,13 +1,13 @@
 function folder = film_recall()
-%FILM_RECALL Render synthetic case D with a fixed orthographic camera.
+%FILM_RECALL Render synthetic case H with a fixed orthographic camera.
 root = fileparts(fileparts(mfilename('fullpath')));
 old = path;
 restore = onCleanup(@() path(old));
 addpath(fullfile(root,'src'));
 s = rap.recallStation();
-[boxes,actions,target] = exampleD(root,s);
+[boxes,actions,target] = exampleH(root,s);
 stamp = datetime('now','TimeZone','Asia/Tokyo','Format','yyyyMMdd-HHmmss-SSS');
-folder = fullfile(root,'out',"recall-D-"+string(stamp)+"-JST");
+folder = fullfile(root,'out',"recall-H-"+string(stamp)+"-JST");
 assert(~isfolder(folder) && ~isfile(folder));
 mkdir(folder);
 fprintf('Output: %s\n',folder);
@@ -16,91 +16,115 @@ fig = figure('Visible','off','Units','pixels','Position',[20 20 1600 1200], ...
 cleanup = onCleanup(@() close(fig));
 set(fig,'PaperUnits','inches','PaperPosition',[0 0 16 12],'PaperSize',[16 12]);
 [ax,h] = station(fig,s,boxes,target);
-file = fullfile(folder,'recall_D.mp4');
+file = fullfile(folder,'recall_H.mp4');
 writer = VideoWriter(file,'MPEG-4');
 writer.Quality = 95;
 writer.FrameRate = 30;
 open(writer);
 closer = onCleanup(@() close(writer));
-labels = ["Clear access" "Clear access" "Clear access" "Retrieve target" ...
-    "Rebuild pallet" "Rebuild pallet" "Rebuild pallet"];
-ids = [7 6 5 2 5 6 7];
+labels = ["Move box 03 to temporary storage" "Retrieve box 01" ...
+    "Box 03 cannot fit on A   /   Return home" "Exchange pallets   /   Illustrative motion" ...
+    "Place box 03 on pallet B" "Return home" "Pallet B closed   /   One extra pallet"];
+ids = [3 1 0 0 3 0 0];
 for i = 1:7
     act = actions(i);
     id = ids(i);
-    assert(endsWith(act.boxId,sprintf('-%03d',id)));
-    h.title.String = sprintf('%s    /    Box %02d',labels(i),id);
+    h.title.String = labels(i);
     h.number.String = sprintf('%02d    /    07',i);
     for j = 1:7
         color = [0.76 0.81 0.86];
-        if j < i
+        if j < i || i == 7
             color = [0.02 0.55 0.52];
         elseif j == i
             color = [0.99 0.49 0.09];
         end
         h.progress(j).FaceColor = color;
     end
-    if i == 5
+    if i == 3
         h.box(target).Visible = 'off';
         h.band(target).Visible = 'off';
     end
-    assert(isequal(boxes(id,:),act.fromMm));
-    dims = act.fromMm(4:6);
-    if mod(act.plan.yawDeg(1),180) ~= 0
-        dims = dims([2 1 3]);
-    end
-    for leg = 1:6
-        part = act.plan.legs(leg);
-        pathDeg = interpolate(s,part,act.plan.yawDeg(1+(leg > 3)),leg);
-        geometry = struct('baseMm',s.baseMm,'toolMm',s.toolMm,'loadMm',zeros(0,3), ...
-            'loadOffsetMm',[0 0],'loadYawDeg',0,'obstacles',zeros(0,6));
-        if part.loaded
-            geometry.loadMm = dims;
-        end
-        for frame = 1:size(pathDeg,1)
-            shape = rap.armShapes(s.arm,pathDeg(frame,:),geometry);
-            for link = 1:8
-                [x,y,z] = capsule(shape.capsules(link));
-                set(h.links(link),'XData',x,'YData',y,'ZData',z);
+    if act.kind == "NewPallet"
+        assert(isequal(actions(i-1).plan.endDeg,s.homeDeg));
+        original = {h.deck.Vertices};
+        for frame = 1:96
+            t = (1-cos(pi*frame/96))/2;
+            offset = [1550*t 0 0];
+            for j = 1:3
+                h.deck(j).Vertices = original{j}+offset;
+                h.fresh(j).Vertices = original{j}+offset-[1550 0 0];
             end
-            h.tool.Vertices = vertices(shape.held(1,:));
-            if part.loaded
-                at = shape.held(2,:);
-            elseif leg < 3
-                at = center(act.fromMm);
-            else
-                at = center(act.toMm);
-            end
-            positionBox(h,id,at);
+            positionBox(h,2,center(boxes(2,:)+[offset 0 0 0]));
             pixels = print(fig,'-RGBImage','-r100');
-            assert(isequal(size(pixels),[1200 1600 3]));
             writeVideo(writer,pixels);
-            if i == 1 && leg == 1 && frame == 1
-                holdFrame(writer,pixels,folder,"01_start",30);
+        end
+        holdFrame(writer,pixels,folder,"03_empty_B",28);
+    elseif act.kind == "Close"
+        pixels = print(fig,'-RGBImage','-r100');
+        holdFrame(writer,pixels,folder,"04_closed",54);
+    else
+        if id
+            assert(endsWith(act.boxId,sprintf('-%03d',id)) && isequal(boxes(id,:),act.fromMm));
+            dims = act.fromMm(4:6);
+            if mod(act.plan.yawDeg(1),180) ~= 0
+                dims = dims([2 1 3]);
+            end
+        end
+        for leg = 1:numel(act.plan.legs)
+            part = act.plan.legs(leg);
+            if id
+                pathDeg = interpolate(s,part,act.plan.yawDeg(1+(leg > 3)),leg);
+            else
+                assert(act.kind == "Home" && part.kind == "joint");
+                pathDeg = interpolate(s,part,0,7);
+            end
+            geometry = struct('baseMm',s.baseMm,'toolMm',s.toolMm,'loadMm',zeros(0,3), ...
+                'loadOffsetMm',[0 0],'loadYawDeg',0,'obstacles',zeros(0,6));
+            if part.loaded
+                geometry.loadMm = dims;
+            end
+            for frame = 1:size(pathDeg,1)
+                shape = rap.armShapes(s.arm,pathDeg(frame,:),geometry);
+                for link = 1:8
+                    [x,y,z] = capsule(shape.capsules(link));
+                    set(h.links(link),'XData',x,'YData',y,'ZData',z);
+                end
+                h.tool.Vertices = vertices(shape.held(1,:));
+                if id
+                    if part.loaded
+                        at = shape.held(2,:);
+                    elseif leg < 3
+                        at = center(act.fromMm);
+                    else
+                        at = center(act.toMm);
+                    end
+                    positionBox(h,id,at);
+                end
+                pixels = print(fig,'-RGBImage','-r100');
+                assert(isequal(size(pixels),[1200 1600 3]));
+                writeVideo(writer,pixels);
+                if i == 1 && leg == 1 && frame == 1
+                    holdFrame(writer,pixels,folder,"01_start",36);
+                end
+            end
+        end
+        if id
+            boxes(id,:) = act.toMm;
+        end
+        if i == 2
+            holdFrame(writer,pixels,folder,"02_retrieved",36);
+        else
+            for j = 1:12
+                writeVideo(writer,pixels);
             end
         end
     end
-    boxes(id,:) = act.toMm;
-    if i == 3
-        holdFrame(writer,pixels,folder,"02_access_clear",32);
-    elseif i == 4
-        holdFrame(writer,pixels,folder,"03_retrieved",36);
-    elseif i == 7
-        h.title.String = 'Pallet rebuilt    /    Closed';
-        h.progress(end).FaceColor = [0.02 0.55 0.52];
-        pixels = print(fig,'-RGBImage','-r100');
-        holdFrame(writer,pixels,folder,"04_rebuilt",45);
-    else
-        for j = 1:9
-            writeVideo(writer,pixels);
-        end
-    end
-    fprintf('Move %d complete. Box %d.\n',i,id);
+    fprintf('Step %d complete. %s.\n',i,act.kind);
 end
 clear closer
 clip = VideoReader(file);
 assert(clip.Width == 1600 && clip.Height == 1200 && abs(clip.FrameRate-30) < 1e-6);
-assert(clip.Duration >= 25 && clip.Duration <= 45);
+assert(clip.Duration >= 15 && clip.Duration <= 35);
 count = 0;
 while hasFrame(clip)
     image = readFrame(clip);
@@ -108,22 +132,22 @@ while hasFrame(clip)
     scene = image(170:1050,100:1500,:);
     assert(nnz(any(scene < 170,3)) > 15000 && nnz(all(scene > 210,3)) > 50000);
 end
-assert(count == 7*(44+8+9+46+9+8)+30+32+36+45+4*9);
+assert(count == 3*(44+8+9+46+9+8)+2*54+96+36+36+28+54+4*12);
 fprintf('Decoded %d frames at %.3f fps, duration %.3f s.\n',count,clip.FrameRate,clip.Duration);
 end
 
-function [rows,actions,target] = exampleD(root,s)
+function [rows,actions,target] = exampleH(root,s)
 data = jsondecode(fileread(fullfile(root,'tests','fixtures','run_expected.json'),Encoding="UTF-8"));
-ref = data.fixed(4);
+ref = data.fixed(8);
 target = ref.requests(1);
 rows = ref.rows(:,1:6);
 key = "SYN";
-input = struct('orderId',key,'destination',key,'boxCount',7,'firstBox',1,'articles',key, ...
-    'articleIndex',ones(7,1),'dimensionsMm',rows(:,4:6),'weightKg',ref.rows(:,7));
+input = struct('orderId',key,'destination',key,'boxCount',3,'firstBox',1,'articles',key, ...
+    'articleIndex',ones(3,1),'dimensionsMm',rows(:,4:6),'weightKg',ref.rows(:,7));
 order = rap.makeOrder(input,key,1,0.03);
 ids = [order.boxes.boxId];
 pid = "SYN-P01";
-for k = 1:7
+for k = 1:3
     poses(k) = struct('boxId',ids(k),'palletId',pid,'sequence',k,'xyzMm',rows(k,1:3),'rotationDeg',0);
 end
 deck = struct('palletId',pid,'orderId',key,'state',"Closed",'boxIds',ids, ...
@@ -132,12 +156,11 @@ L = rap.makeLedger(order,struct('placements',poses,'pallets',deck));
 L = rap.applyEvent(L,struct('eventId',"ev-000001",'timeS',0,'type',"RecallRequest", ...
     'payload',struct('boxId',ids(target))));
 [~,actions] = rap.runRecall(s,L);
-assert(isequal([actions.kind],["MakeRoom" "MakeRoom" "MakeRoom" "Extract" ...
-    "PlaceBack" "PlaceBack" "PlaceBack" "Close"]));
+assert(isequal([actions.kind],["Buffer" "Extract" "Home" "NewPallet" "PlaceBack" "Home" "Close"]));
 end
 
 function q = interpolate(s,leg,yaw,k)
-frames = [44 8 9 46 9 8];
+frames = [44 8 9 46 9 8 54];
 n = frames(k);
 p = leg.qDeg;
 q = zeros(n,6);
@@ -197,7 +220,7 @@ for i = 1:5
     if i == 5
         paint = [0.24 0.36 0.46];
     end
-    prism(ax,center(block),paint);
+    base = prism(ax,center(block),paint);
     if i < 5
         edge = [0.64 0.75 0.84];
         if i == 1
@@ -205,11 +228,20 @@ for i = 1:5
         elseif i == 4
             edge = teal;
         end
-        prism(ax,center([block(1:2) -43 block(4:5) 43]),edge);
-        prism(ax,center([block(1:2)+24 -10 block(4:5)-48 10]),[0.81 0.87 0.92]);
+        lip = prism(ax,center([block(1:2) -43 block(4:5) 43]),edge);
+        face = prism(ax,center([block(1:2)+24 -10 block(4:5)-48 10]),[0.81 0.87 0.92]);
+        if i == 1
+            h.deck = [base lip face];
+            for j = 1:3
+                h.fresh(j) = copyobj(h.deck(j),ax);
+                h.fresh(j).Vertices = h.deck(j).Vertices-[1550 0 0];
+                h.fresh(j).Visible = 'on';
+            end
+            h.fresh(2).FaceColor = teal;
+        end
     end
 end
-for j = 1:7
+for j = 1:3
     color = steel;
     if j == target
         color = amber;
@@ -229,13 +261,13 @@ for i = 1:8
         'DiffuseStrength',0.58,'SpecularStrength',0.21);
 end
 set(ax,'XLim',[-1550 2180],'YLim',[-1940 1050],'ZLim',[-250 2880]);
-look = [340 -420 745];
+look = [480 -420 745];
 dir = [cosd(29)*cosd(30) sind(29)*cosd(30) sind(30)];
 set(ax,'CameraTarget',look,'CameraPosition',look+20000*dir, ...
-    'CameraUpVector',[0 0 1],'CameraViewAngle',9.7);
+    'CameraUpVector',[0 0 1],'CameraViewAngle',10.6);
 camlight(ax,'headlight');
 camlight(ax,-47,38);
-label(fig,[0.042 0.925 0.72 0.055],'UR20    /    SYNTHETIC RECALL     +     CASE D',14,muted,'bold','left');
+label(fig,[0.042 0.925 0.72 0.055],'UR20    /    SYNTHETIC RECALL     +     CASE H',14,muted,'bold','left');
 h.title = label(fig,[0.042 0.864 0.75 0.070],' ',28,ink,'bold','left');
 h.number = label(fig,[0.78 0.875 0.178 0.068],' ',23,ink,'bold','right');
 for j = 1:7
@@ -249,7 +281,7 @@ for i = 1:3
     annotation(fig,'rectangle',[x 0.044 0.014 0.018],'FaceColor',colors(i,:),'EdgeColor','none');
     label(fig,[x+0.02 0.024 0.205 0.058],names(i),14,ink,'normal','left');
 end
-label(fig,[0.713 0.024 0.245 0.058],'Illustrative playback',13,muted,'normal','right');
+label(fig,[0.713 0.024 0.245 0.058],'Illustrative pallet exchange',13,muted,'normal','right');
 end
 
 function h = label(fig,pos,message,pt,color,weight,alignment)

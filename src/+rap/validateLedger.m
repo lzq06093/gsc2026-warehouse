@@ -78,6 +78,8 @@ e = L.events;
 fields = {'eventId';'timeS';'type';'kind';'actor';'palletId';'boxId';'outcome'};
 must(isstruct(e) && isrow(e) && isequal(fieldnames(e),fields),'event log fields');
 owner = [L.boxes.palletId];
+seen = false(size(ids));
+created = numel(pids);
 clock = 0;
 for k = 1:numel(e)
     r = e(k);
@@ -87,13 +89,18 @@ for k = 1:numel(e)
     must(id(r.type,false) && id(r.kind,true) && id(r.actor,false) && ...
         id(r.palletId,true) && id(r.boxId,true) && id(r.outcome,false),'event fields');
     clock = r.timeS;
-    if r.kind == "Return" && r.type == "TaskCompletion"
-        owner(ids == r.boxId) = r.palletId;
+    if ~ismissing(r.palletId) && ~ismissing(r.boxId)
+        first = ids == r.boxId & ~seen;
+        owner(first) = r.palletId;
+        seen(first) = true;
+    end
+    if r.type == "TaskCompletion" && r.kind == "NewPallet"
+        created = created-1;
     end
 end
 must(clock == L.timeS && (isempty(e) || idList([e.eventId])),'clock or repeated event');
 [known,home] = ismember(owner,pids);
-must(all(known) && numel(unique(home)) == numel(pids),'original pallet membership');
+must(all(known) && all(home <= created) && numel(unique(home)) == created,'original pallet membership');
 state = repmat("OnPallet",size(ids));
 rec = repmat("None",size(ids));
 mode = repmat("Closed",size(pids));
@@ -106,6 +113,8 @@ for t = 1:numel(e)
     r = e(t);
     j = find(ids == r.boxId,1);
     p = find(pids == r.palletId,1);
+    must(isempty(p) || p <= created,'pallet not yet created');
+    parked = find(mode == "Open" & ~manual & (1:numel(pids)) ~= active);
     manualTask = r.actor == "human";
     must(manualTask || r.actor == "system",'event actor');
     if ~ismissing(r.boxId)
@@ -132,12 +141,16 @@ for t = 1:numel(e)
             end
         case "SafetyGateRejection"
             loadRefusal = r.kind == "Load";
-            must(~manualTask && (loadRefusal || (~isempty(j) && isequal(active,p) && ...
+            must(~manualTask && (loadRefusal || ...
+                (r.kind == "Close" && isempty(j) && isequal(active,p)) || (~isempty(j) && isequal(active,p) && ...
                 ismember(r.kind,["Buffer" "Extract" "PlaceBack"]))),'rejected task');
             if loadRefusal
                 deck = home == p & state ~= "Returned";
                 must(ismissing(r.boxId) && mode(p) == "Closed" && any(deck) && ...
                     all(rec(deck) == "None"),'rejected load');
+            elseif r.kind == "Close"
+                must(~any(home == p & (rec == "InProgress" | ismember(state,["Buffered" "InTransit"]))), ...
+                    'rejected close not offered');
             elseif r.kind == "Extract"
                 must(rec(j) == "InProgress" && ismember(state(j),["OnPallet" "Buffered"]),'rejected extraction');
             elseif r.kind == "Buffer"
@@ -198,9 +211,24 @@ for t = 1:numel(e)
                     case "Release"
                         must(manualTask && ~any(group & rec == "HandedToHuman"),'premature release');
                         manual(p) = false;
+                    case "NewPallet"
+                        stored = group & state == "Buffered";
+                        must(~manualTask && p == active && isempty(parked) && any(stored) && ...
+                            all(rec(stored) == "None") && any(group & state == "OnPallet"),'invalid exchange');
+                        created = created+1;
+                        mode(created) = "Open";
+                        home(stored) = created;
+                        if all(rec(deck) == "None")
+                            mode(p) = "Closed";
+                        end
+                        active = created;
                     case "Close"
-                        must(p == active && all(state(deck) == "OnPallet") && ...
-                            all(rec(deck) == "None"),'premature close');
+                        must(~manualTask && p == active && all(rec(deck) == "None"),'premature close');
+                        if ~all(state(deck) == "OnPallet")
+                            must(isscalar(parked) && any(deck & state == "OnPallet") && ...
+                                all(ismember(state(deck),["Buffered" "OnPallet"])),'orphaned buffer');
+                            home(group & state == "Buffered") = parked;
+                        end
                         mode(p) = "Closed";
                         active = 0;
                     case "Load"
@@ -234,6 +262,8 @@ for t = 1:numel(e)
     end
     must(expected == r.outcome,'event outcome');
 end
+live = state ~= "Returned";
+must(created == numel(pids) && (~any(live) || all([L.boxes(live).palletId] == pids(home(live)))),'final ownership');
 must(isequal([L.boxes.state],state) && isequal([L.boxes.recallState],rec),'box history');
 must(isequal([L.pallets.state],mode) && isequal([L.pallets.needsHuman],manual),'pallet history');
 must((active == 0 && ismissing(L.activePalletId)) || ...

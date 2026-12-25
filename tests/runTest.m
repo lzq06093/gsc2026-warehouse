@@ -86,7 +86,7 @@ classdef runTest < matlab.unittest.TestCase
 
         function fixedEpisodes(tc)
             [q,link,results] = fixed(tc.Station,tc.Ref.fixed);
-            tc.verifyEqual(results,["done" "done" "done" "done" "done" "heavy" "done" "arrange" "access" "done"]);
+            tc.verifyEqual(results,["done" "done" "done" "done" "done" "heavy" "done" "done" "access" "done"]);
             tc.verifyEqual(q([2 4 5 7],[1:4 6]), ...
                 [131.081246 -160.415735 -132.551172 22.966907 -48.918754
                  73.661962 -158.896110 -129.271837 18.167946 -106.338038
@@ -120,7 +120,10 @@ classdef runTest < matlab.unittest.TestCase
             options = v.destinations(s,v,2,4,Inf,false);
             tc.assertNotEmpty(options);
             c.banned = ban(v.ids(2),options);
-            [out,item] = rap.stepRecall(s,c);
+            [retry,home] = rap.stepRecall(s,c);
+            tc.verifyEqual(home.kind,"Home");
+            tc.verifyEqual(retry.banned,c.banned);
+            [out,item] = rap.stepRecall(s,retry);
             tc.verifyEqual(item.reason,"buffer");
             tc.verifyEqual(out.stored,c.stored);
             tc.verifyEqual(out.status,"handedToHuman");
@@ -138,9 +141,12 @@ classdef runTest < matlab.unittest.TestCase
             tc.verifyEqual(replanned.banned.boxMm,c.agenda(1).boxMm);
             tc.verifyEqual(move.toMm,[0 0 0 600 400 200]);
             c.failures = 39;
-            [out,item] = rap.stepRecall(s,c);
-            tc.verifyEqual(item.reason,"attempts");
-            tc.verifyEqual(out.failures,40);
+            [retry,home] = rap.stepRecall(s,c);
+            tc.verifyEqual(home.kind,"Home");
+            tc.verifyEqual(retry.failures,40);
+            [out,item] = rap.stepRecall(s,retry);
+            tc.verifyEqual([item.kind item.reason],["NewPallet" "attempts"]);
+            tc.verifyEqual(out.failures,0);
             tc.verifyEmpty(rap.validateLedger(out.ledger));
             c.failures = 0;
             c.agenda(1).boxMm(1:3) = [0 0 100];
@@ -165,7 +171,9 @@ classdef runTest < matlab.unittest.TestCase
             tc.verifyEmpty(rap.validateLedger(out.ledger));
             tc.verifyEmpty(rap.palletIssues(out.ledger,"SYN-P01"));
             tc.verifyEqual(out.home(1).boxMm,[0 0 200 600 400 200]);
-            [closed,last] = rap.stepRecall(s,out);
+            [retry,home] = rap.stepRecall(s,out);
+            tc.verifyEqual(home.kind,"Home");
+            [closed,last] = rap.stepRecall(s,retry);
             tc.verifyEqual(last.kind,"Close");
             tc.verifyEmpty(closed.home);
         end
@@ -179,7 +187,7 @@ classdef runTest < matlab.unittest.TestCase
             L = rap.applyEvent(L,e);
             L = request(L,5);
             [c,steps] = rap.runRecall(s,L);
-            tc.verifyEqual([steps.kind],["Extract" "Close"]);
+            tc.verifyEqual([steps.kind],["Extract" "Home" "Close"]);
             tc.verifyEqual([c.ledger.events.eventId],compose("ev-%06d",[9 2 10 11 12]));
             tc.verifyEqual([c.ledger.events.timeS],17*ones(1,5));
             tc.verifyEmpty(rap.validateLedger(c.ledger));
@@ -209,7 +217,7 @@ classdef runTest < matlab.unittest.TestCase
             s = tc.Station;
             L = start(tc.Ref.fixed(2));
             c = rap.openCell(s,L);
-            tc.verifyEqual(fieldnames(c),{'ledger';'qDeg';'stored';'home';'banned';'agenda';'failures';'status'});
+            tc.verifyEqual(fieldnames(c),{'ledger';'qDeg';'stored';'home';'banned';'agenda';'failures';'fillOnly';'added';'status'});
             tc.verifyEqual(c.qDeg,s.homeDeg);
             tc.verifyError(@() rap.graspCheck(s,zeros(1,6),s.fixedMm),'rap:CellInput');
             tc.verifyError(@() rap.graspCheck(s,s.fixedMm(1,:),NaN(1,6)),'rap:CellInput');
@@ -288,13 +296,14 @@ for k = 1:numel(ref.steps)
     [c,m] = rap.stepRecall(s,c);
     steps(k) = m;
     assert(isempty(rap.validateLedger(c.ledger)) && isempty(rap.palletIssues(c.ledger,"SYN-P01")));
-    assert(isequal(fieldnames(m),{'kind';'boxId';'fromMm';'toMm';'rotationDeg';'plan';'reason'}));
+    assert(isequal(fieldnames(m),{'kind';'boxId';'fromMm';'toMm';'rotationDeg';'plan';'reason';'palletId'}));
     if iscell(ref.steps)
         a = ref.steps{k};
     else
         a = ref.steps(k);
     end
     assert(m.kind == string(a.kind),'test:Kind','Step %d got %s expected %s',k,m.kind,a.kind);
+    assert(m.palletId == "SYN"+string(sprintf('-P%02d',a.pid)));
     if a.box
         assert(c.ledger.boxes(a.box).boxId == m.boxId && m.reason == "");
         assert(isequal(m.fromMm,a.source(:).') && isequal(m.toMm,a.dest(:).') && m.rotationDeg == a.rotation);
@@ -306,6 +315,11 @@ for k = 1:numel(ref.steps)
         elseif m.kind == "Extract"
             assert(isequal([c.ledger.events(end-1:end).kind],["Extract" "Return"]));
         end
+    elseif m.kind == "Home"
+        assert(ismissing(m.boxId) && isempty(m.fromMm) && isempty(m.toMm) && isnan(m.rotationDeg));
+        assert(m.plan.accepted && isequal(c.qDeg,s.homeDeg) && isequaln(before.ledger,c.ledger));
+        assert(m.plan.route == a.route && abs(m.plan.linkMm-a.link) < 1e-6);
+        assert(all(abs(before.qDeg-a.previous(:).') <= 1e-6));
     else
         assert(ismissing(m.boxId) && isempty(m.fromMm) && isempty(m.toMm) && isnan(m.rotationDeg));
         assert(isempty(m.plan) && m.reason == string(a.reason) && isequal(before.qDeg,c.qDeg));
@@ -315,6 +329,9 @@ for k = 1:numel(ref.steps)
             assert(e.type == "SafetyGateRejection" && e.outcome == "handedToHuman");
             assert(e.kind == normal(1).kind && e.boxId == normal(1).boxId);
             assert(c.status == "handedToHuman" && isequal(before.stored,c.stored));
+        elseif m.kind == "NewPallet"
+            assert(c.fillOnly && c.added >= 1 && isequal(c.stored,before.stored) && ...
+                isempty(c.banned) && isempty(c.agenda) && isempty(c.home) && c.failures == 0);
         else
             assert(c.status == "ready" && isempty(c.stored) && isempty(c.home) && ...
                 isempty(c.banned) && isempty(c.agenda) && c.failures == 0);
@@ -330,6 +347,10 @@ function [q,link,status] = fixed(s,cases)
 for k = 1:numel(cases)
     [c,steps,link(k)] = play(s,cases(k));
     q(k,:) = c.qDeg;
+    lastHome = find([steps.kind] == "Home",1,'last');
+    if ~isempty(lastHome)
+        q(k,:) = steps(lastHome).plan.legs(1).qDeg(1,:);
+    end
     status(k) = steps(end).reason;
     if steps(end).kind == "Close"
         status(k) = "done";

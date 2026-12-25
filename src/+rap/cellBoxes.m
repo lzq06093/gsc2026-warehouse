@@ -1,12 +1,13 @@
 function v = cellBoxes(s,c)
 %CELLBOXES Validate a step boundary. All indices refer to the ledger box array.
-fields = {'ledger';'qDeg';'stored';'home';'banned';'agenda';'failures';'status'};
+fields = {'ledger';'qDeg';'stored';'home';'banned';'agenda';'failures';'fillOnly';'added';'status'};
 if nargin ~= 2 || ~isequal(s,rap.recallStation()) || ~isstruct(c) || ~isscalar(c) || ...
         ~isequal(fieldnames(c),fields) || ~isempty(rap.validateLedger(c.ledger)) || ...
         any([c.ledger.boxes.state] == "InTransit") || ~row(c.qDeg,6) || ...
         c.qDeg(5) ~= 90 || abs(sum(c.qDeg(2:4))+270) > 1e-9 || any(abs(c.qDeg) > 360) || ...
         ~row(c.failures,1) || c.failures < 0 || fix(c.failures) ~= c.failures || ...
-        ~label(c.status) || ~ismember(c.status,["ready" "handedToHuman"])
+        ~islogical(c.fillOnly) || ~isscalar(c.fillOnly) || ~row(c.added,1) || ...
+        ~ismember(c.added,[0 1 2]) || ~label(c.status) || ~ismember(c.status,["ready" "handedToHuman"])
     invalid();
 end
 v.qDeg = c.qDeg;
@@ -50,7 +51,8 @@ if ~ismissing(v.pid)
     end
     [~,queue] = ismember(c.ledger.requestIds,v.ids);
     if ~isempty(queue)
-        v.pending = queue([v.boxes(queue).recallState] == "InProgress");
+        v.pending = queue([v.boxes(queue).palletId] == v.pid & ...
+            [v.boxes(queue).recallState] == "InProgress");
     end
 end
 % Pure operations on a supplied snapshot, shared by preview and execution.

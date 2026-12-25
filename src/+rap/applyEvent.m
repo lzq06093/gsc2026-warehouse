@@ -46,7 +46,7 @@ switch type
         if kind == "Load"
             legal(canLoad(ledger,p));
         else
-            legal(ismember(kind,["Buffer" "Extract" "PlaceBack"]) && listed(ledger,kind,pid,bid));
+            legal(ismember(kind,["Buffer" "Extract" "PlaceBack" "Close"]) && listed(ledger,kind,pid,bid));
         end
         outcome = "rejected";
         if event.payload.final
@@ -67,6 +67,18 @@ switch type
             checkManual(ledger,p,j,kind);
         elseif kind == "Load"
             legal(canLoad(ledger,p));
+        elseif kind == "NewPallet"
+            here = [ledger.boxes.palletId] == pid;
+            stored = here & [ledger.boxes.state] == "Buffered";
+            legal(isequal(pid,ledger.activePalletId) && ~isempty(ledger.pallets(p).boxIds) && ...
+                any(stored) && all([ledger.boxes(stored).recallState] == "None") && ...
+                ~any(here & [ledger.boxes.state] == "InTransit") && isempty(parked(ledger)));
+        elseif kind == "Close"
+            here = [ledger.boxes.palletId] == pid;
+            legal(listed(ledger,kind,pid,bid) || (isequal(pid,ledger.activePalletId) && ...
+                ~isempty(ledger.pallets(p).boxIds) && isscalar(parked(ledger)) && ...
+                all([ledger.boxes(here).recallState] == "None") && ...
+                ~any(here & [ledger.boxes.state] == "InTransit")));
         elseif kind == "Ship"
             legal(ledger.pallets(p).state == "Loaded");
         else
@@ -133,7 +145,7 @@ if ismember(kind,["Buffer" "Extract" "Return" "PlaceBack" "MakeRoom"])
     if ~label(bid)
         badInput();
     end
-elseif ~ismember(kind,["Close" "Load" "Ship" "Release"]) || ~ismissing(bid)
+elseif ~ismember(kind,["Close" "Load" "Ship" "Release" "NewPallet"]) || ~ismissing(bid)
     badInput();
 end
 end
@@ -209,6 +221,18 @@ legal((kind == "Buffer" && clear && box.recallState == "None") || ...
       (kind == "Extract" && (clear || box.state == "Buffered") && box.recallState == "HandedToHuman"));
 end
 
+function p = parked(L)
+p = find([L.pallets.state] == "Open" & ~[L.pallets.needsHuman] & ...
+    [L.pallets.palletId] ~= L.activePalletId);
+end
+
+function L = assignBuffer(L,source,target)
+stored = [L.boxes.palletId] == source & [L.boxes.state] == "Buffered";
+for i = reshape(find(stored),1,[])
+    L.boxes(i).palletId = target;
+end
+end
+
 function L = finish(L,p,j,a)
 pid = a.palletId;
 bid = a.boxId;
@@ -239,7 +263,25 @@ switch a.kind
         L.pallets(p).boxIds(end+1) = bid;
         L.bufferIds(L.bufferIds == bid) = [];
         L = totals(L,p);
+    case "NewPallet"
+        next = L.pallets(p);
+        next.palletId = next.orderId+string(sprintf('-P%02d',numel(L.pallets)+1));
+        next.boxIds = strings(1,0);
+        next.totalWeightKg = 0;
+        next.topMm = 0;
+        next.needsHuman = false;
+        next.state = "Open";
+        L.pallets(end+1) = next;
+        L = assignBuffer(L,pid,next.palletId);
+        if ~any([L.boxes.palletId] == pid & [L.boxes.recallState] ~= "None")
+            L = movePallet(L,p,"Closed");
+        end
+        L.activePalletId = next.palletId;
     case "Close"
+        other = parked(L);
+        if isscalar(other)
+            L = assignBuffer(L,pid,L.pallets(other).palletId);
+        end
         L = movePallet(L,p,"Closed");
         L.activePalletId = string(missing);
     case {"Load","Ship"}

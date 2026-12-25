@@ -30,21 +30,21 @@ classdef recallGateTest < matlab.unittest.TestCase
 
         function replayCases(tc)
             values = replays(tc.Station,tc.Cases,tc.Expected);
-            tc.verifyEqual(values(:,1),[467;4267;4667;3240;666]);
+            tc.verifyEqual(values(:,1),[636;4404;4800;3409;1654]);
             tc.verifyEqual(values(:,2:4),zeros(5,3));
             tc.verifyEqual(values(:,5:8), ...
                 [111.3 137.758481 328.314963 -50
                  111.3 137.758385 233.412704 -24.124766
                  111.3 137.758434 270.489605 -30.439570
                  111.3 137.758384 295.036694 -38.168252
-                 68.713272 137.758384 424.963497 -29.966656],'AbsTol',1e-5);
+                 68.713272 137.758384 424.963497 -25.859944],'AbsTol',1e-5);
             tc.verifyLessThan(max(abs(values(:,9))),1e-6);
         end
 
         function externalObstacle(tc)
             [L,m,last] = episode(tc.Station,tc.Cases(1));
             [a,issues] = rap.auditRecall(tc.Station,L,m,last,[1000 -300 0 150 150 900]);
-            tc.verifyEqual(a.poses,467);
+            tc.verifyEqual(a.poses,636);
             tc.verifyEqual([a.collisions a.unstable a.mismatches],[1 0 0]);
             tc.verifyEqual([a.linkMm a.carryMm],[-28.250073 150],'AbsTol',1e-5);
             tc.verifyTrue(any([issues.quantity] == "linkMm" & [issues.step] == 1));
@@ -69,13 +69,13 @@ classdef recallGateTest < matlab.unittest.TestCase
             mid = rap.recallScenario(orders,2);
             hi = rap.recallScenario(orders,3);
             tc.verifyEqual([lo.tier mid.tier hi.tier],["lower" "middle" "upper"]);
-            tc.verifyEqual([lo.orderIndex mid.orderIndex hi.orderIndex],[11 20 30]);
+            tc.verifyEqual([lo.orderIndex mid.orderIndex hi.orderIndex],[6 15 25]);
             tc.verifyEqual([lo.blockers mid.blockers hi.blockers],[2 1 0]);
             tc.verifyEqual(lo,rap.recallScenario(orders,1));
             tc.verifyEqual(L.requestIds,L.boxes(lo.boxNumber).boxId);
             tc.verifyEqual(L.timeS,0);
             tc.verifyEmpty(rap.validateLedger(L));
-            tc.verifyError(@() rap.recallScenario(orders(1:10),1),'rap:EmptyTier');
+            tc.verifyError(@() rap.recallScenario(orders(1:5),1),'rap:EmptyTier');
         end
 
         function baselineRemainsEligible(tc)
@@ -100,15 +100,18 @@ classdef recallGateTest < matlab.unittest.TestCase
         function allLowerRequestsMustClose(tc)
             rows = records();
             rows(2).outcome = "arrange";
+            rows(2).steps.kind = "Handover";
             seven = rap.recallVerdict(rows);
             tc.verifyEqual(seven.done,[7 6 6]);
             tc.verifyTrue(seven.qualified);
             rows(4).outcome = "arrange";
+            rows(4).steps.kind = "Handover";
             six = rap.recallVerdict(rows);
             tc.verifyEqual(six.done,[6 6 6]);
             tc.verifyEqual(six.conditions,[true true true false]);
             tc.verifyFalse(six.qualified);
             rows(1).outcome = "heavy";
+            rows(1).steps.kind = "Handover";
             five = rap.recallVerdict(rows);
             tc.verifyEqual(five.done,[5 6 6]);
             tc.verifyFalse(five.qualified);
@@ -117,7 +120,7 @@ classdef recallGateTest < matlab.unittest.TestCase
         function stageAndProbes(tc)
             spec = rap.stageS7();
             tc.verifyEqual(spec.name,"S7");
-            tc.verifyEqual(spec.jobs,[compose("r%02d",1:20) "gate"]);
+            tc.verifyEqual(spec.jobs,[compose("x%02d",1:6) compose("r%02d",1:20) "gate"]);
             tc.verifyEqual([spec.sessionSeconds spec.reserveSeconds spec.stageSeconds],[1200 120 14400]);
             tc.verifyEqual(spec.probe,@rap.probeS7);
             tmp = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture());
@@ -156,7 +159,7 @@ end
 function orders = tierOrders()
 r = [0 0 0 800 800 150 6];
 orders = repmat(synthetic(repmat(r,3,1)),1,30);
-orders(10) = synthetic(r);
+orders(5) = synthetic(r);
 end
 
 function L = ask(L,i)
@@ -244,7 +247,7 @@ function rows = records()
 tiers = ["lower" "middle" "upper"];
 for k = 1:20
     rows(k) = struct('scenario',struct('tier',tiers(mod(k-1,3)+1),'index',k), ...
-        'audit',struct('collisions',0,'unstable',0,'mismatches',0),'outcome',"done");
+        'audit',struct('collisions',0,'unstable',0,'mismatches',0),'outcome',"done",'steps',struct('kind',"Close"));
 end
 end
 
@@ -256,6 +259,7 @@ for i = 1:4
         data(3).audit.(names(i)) = 1;
     else
         data(4).outcome = "arrange";
+        data(4).steps.kind = "Handover";
     end
     v = rap.recallVerdict(data);
     assert(~v.qualified);

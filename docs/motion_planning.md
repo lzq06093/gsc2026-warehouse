@@ -1,5 +1,9 @@
 # Single-box motion in the recall station
 
+## Return before pallet departure
+
+As a project design decision, `rap.homeMove(station,qDeg,boxes)` calls the same five ordered `rap.routeLeg` alternatives used by approach and carry. Test the empty tool against fixed solids and all station boxes. If no connection works, keep yaw fixed and try one vertical rise to the maximum box top (zero when empty) plus lift and tool height. The target must be higher. Check this leg with lineLeg and try the five connections again. Failure gives reason home. A success ends at homeDeg with a joint home leg, preceded only when needed by a line rise. The result records the route, minimum link clearance across legs, held clearance and optional flange height riseToMm (NaN without a rise).
+
 Given the current UR20 joints, one source, one destination and all other boxes, the planner either returns a six-leg motion or gives a failure reason. All station settings and motion policies here are **project design decisions** for a synthetic workcell. The geometry is in pallet coordinates, with millimeters, kilograms and degrees. The [recall ledger](recall_model.md) and [pallet safety gate](safety_gate.md) remain separate. The [recall loop](recall_run.md) selects boxes and replacement locations before calling this planner.
 
 ## Reproduce transfer A

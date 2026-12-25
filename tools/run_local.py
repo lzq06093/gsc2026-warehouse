@@ -44,7 +44,7 @@ def expected_tests():
                    "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
                    "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m",
                    "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m",
-                   "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m"):
+                   "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m"):
         source = read_member(member).decode("utf-8")
         blocks = re.findall(r"(?ms)^    methods \(Test\)\n(.*?)^    end$", source)
         count = sum(len(re.findall(r"(?m)^        function \w+\(tc\)", b)) for b in blocks)
@@ -620,10 +620,10 @@ def continue_s7(cmd, code, env, output, timeout, version, rc, timed_out, timer):
             break
         slots = summary["probes"]
         finished = [p for p in slots if p]
-        names = [f"r{k:02d}" for k in range(1, 21)]+["gate"]
+        names = [f"x{k:02d}" for k in range(1, 7)]+[f"r{k:02d}" for k in range(1, 21)]+["gate"]
         left = int(timeout-(time.perf_counter()-timer))
-        if (len(slots) != 21 or not used < len(finished) < 21 or left < 1
-                or summary.get("reused") != used or summary["remaining"] != 21-len(finished)
+        if (len(slots) != 27 or not used < len(finished) < 27 or left < 1
+                or summary.get("reused") != used or summary["remaining"] != 27-len(finished)
                 or any(p.get("status") != "passed" or p["name"] != names[i]
                        or p.get("details", {}).get("issues") for i, p in enumerate(finished))):
             break

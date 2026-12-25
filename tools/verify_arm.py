@@ -14,7 +14,7 @@ class ArmChecks(unittest.TestCase):
         stage = pkg.load_manifest()["stages"]
         standalone = {"tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m"}
         self.assertEqual(set(pkg.MODEL_TOOLS), standalone)
-        self.assertTrue(standalone | {"docs/arm_model.md", "docs/review_v24.md",
+        self.assertTrue(standalone | {"docs/arm_model.md", "docs/review_v25.md",
                                       "tools/verify_arm.py", "tools/reference_arm.py"} <= set(pkg.FILES))
         with patch.object(pkg, "FILES", pkg.FILES+("tools/extra.m",)):
             self.assertIn("C1: file location not allowed: tools/extra.m", pkg.source_layout_errors())

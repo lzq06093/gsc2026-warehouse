@@ -12,5 +12,7 @@ c.home = repmat(struct('boxId',"",'boxMm',zeros(1,6),'rotationDeg',0),1,0);
 c.banned = c.stored;
 c.agenda = repmat(struct('kind',"",'boxId',"",'boxMm',zeros(1,6),'rotationDeg',0),1,0);
 c.failures = 0;
+c.fillOnly = false;
+c.added = 0;
 c.status = "ready";
 end

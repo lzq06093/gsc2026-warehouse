@@ -8,18 +8,18 @@ import package_t1 as pkg
 import reference_run as oracle
 
 FIXTURE = "tests/fixtures/run_expected.json"
-OUTCOMES = ["done", "done", "done", "done", "done", "heavy", "done", "arrange", "access", "done"]
+OUTCOMES = ["done", "done", "done", "done", "done", "heavy", "done", "done", "access", "done"]
 SEQUENCES = [
-    "E5 C",
-    "B5:0,-1700,0 E1 P5:0,0,0 C",
-    "B6:0,-1700,0 E4 B5:0,-1300,0 E1 P5:0,0,0 P6:600,400,0 C",
-    "M7:0,-1700,0 M6:0,-1300,0 M5:400,-1700,0 E2 P5:0,0,0 P6:400,400,0 P7:800,0,0 C",
-    "B4:0,-1700,0 B3:-1300,-850,0 B2:0,-1700,250 S2:-1300,-850,250 E4 E1 P2:0,0,0 P3:0,0,250 C",
+    "E5 T C",
+    "B5:0,-1700,0 E1 P5:0,0,0 T C",
+    "B6:0,-1700,0 E4 B5:0,-1300,0 E1 P5:0,0,0 P6:600,400,0 T C",
+    "M7:0,-1700,0 M6:0,-1300,0 M5:400,-1700,0 E2 P5:0,0,0 P6:400,400,0 P7:800,0,0 T C",
+    "B4:0,-1700,0 B3:-1300,-850,0 B2:0,-1700,250 S2:-1300,-850,250 E4 E1 P2:0,0,0 P3:0,0,250 T C",
     "H",
-    "B3:0,-1700,0 E1 M2:-1300,-850,0R P3:0,0,0 P2:0,0,200R C",
-    "B3:0,-1700,0 E1 H",
-    "M1:0,-1700,0 H",
-    "B9:0,-1700,0 B5:0,-1300,0 E1 P5:0,0,0 P9:0,0,200 C",
+    "B3:0,-1700,0 E1 M2:-1300,-850,0R P3:0,0,0 P2:0,0,200R T C",
+    "B3:0,-1700,0 E1 T N P3:0,0,0 T C",
+    "M1:0,-1700,0 T N P1:0,0,0 T C H",
+    "B9:0,-1700,0 B5:0,-1300,0 E1 P5:0,0,0 P9:0,0,200 T C",
 ]
 ANGLES = {
     1: [131.081246, -160.415735, -132.551172, 22.966907, 90, -48.918754],
@@ -32,7 +32,7 @@ ANGLES = {
 def token(t):
     name = t["kind"][0]
     if not t["box"]:
-        return name
+        return "T" if t["kind"] == "Home" else name
     name += str(t["box"])
     if t["kind"] == "Extract":
         b = t["dest"]
@@ -49,7 +49,7 @@ class RunChecks(unittest.TestCase):
         added = members | {"tests/runTest.m", FIXTURE}
         manifest = pkg.load_manifest()["stages"]
         self.assertTrue(added <= set(manifest["S1"]["files"]))
-        self.assertTrue(added | {"docs/recall_run.md", "docs/review_v24.md",
+        self.assertTrue(added | {"docs/recall_run.md", "docs/review_v25.md",
                                 "tools/reference_run.py", "tools/verify_run.py"} <= set(pkg.FILES))
         for k in ("S2", "S4", "S5", "S6"):
             self.assertFalse(added & set(manifest[k]["files"]))
@@ -85,7 +85,7 @@ class RunChecks(unittest.TestCase):
                 expected = {5: inf, 8: 68.713272}.get(i, 111.3)
                 self.assertAlmostEqual(gap, expected, delta=1e-6)
                 if i in ANGLES:
-                    for x, y in zip(a["final"], ANGLES[i], strict=True):
+                    for x, y in zip(a["steps"][-2]["previous"], ANGLES[i], strict=True):
                         self.assertAlmostEqual(x, y, delta=1e-5)
 
     def test_run_random(self):
