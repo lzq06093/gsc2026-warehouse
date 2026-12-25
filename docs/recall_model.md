@@ -2,7 +2,7 @@
 
 This module starts after an order has an audited pallet plan. It models one automatic station, one arm and one active pallet. A human can take responsibility for a pallet and free the automatic station. All examples and state tests use synthetic boxes.
 
-The approved definitions of 2026-12-25 specify the event priority, recall transitions, post-loading policy and position frames. The **v19 task brief** supplies the event payloads, ledger format, request and dispatch policy, task priority, completion rules and rejection handling documented below. These functions do not plan motions, check collisions or stability after a move, select new poses, create pallets or model buffer capacity.
+The approved definitions of 2026-12-25 specify the event priority, recall transitions, post-loading policy and position frames. A **project design decision** specifies the event payloads, ledger format, request and dispatch policy, task priority, completion rules and rejection handling documented below. These functions do not plan motions, check collisions or stability after a move, select new poses, create pallets or model buffer capacity.
 
 ## Start and operate a station
 
@@ -35,7 +35,7 @@ Order by increasing finite, nonnegative `timeS`, then by the following priority,
 
 For example, LowBattery at time 4 with ID suffix 9 goes before the time-5 completions 2 and 10, request 3 and order arrival 1. The sorter checks envelopes and IDs. An invalid envelope raises `rap:EventInput` before duplicate IDs raise `rap:EventOrder`.
 
-**Payloads specified by the v19 task brief.** An envelope has `eventId`, `timeS`, `type` and `payload`. The station processes only the following types. Each payload must be a scalar struct with exactly the listed fields.
+**Payloads (project design decision).** An envelope has `eventId`, `timeS`, `type` and `payload`. The station processes only the following types. Each payload must be a scalar struct with exactly the listed fields.
 
 | Type | Fields |
 |---|---|
@@ -47,7 +47,7 @@ Use scalar strings for IDs and labels, with `string(missing)` for unused box IDs
 
 ## Ledger
 
-**Schema specified by the v19 task brief.** `rap.makeLedger(order,plan)` calls `rap.checkPlan` first. A failed audit raises `rap:InvalidPlan`. The initial scalar record contains the following fields in order.
+**Schema (project design decision).** `rap.makeLedger(order,plan)` calls `rap.checkPlan` first. A failed audit raises `rap:InvalidPlan`. The initial scalar record contains the following fields in order.
 
 | Field | Initial value and meaning |
 |---|---|
@@ -87,7 +87,7 @@ A successful Return sets both Returned and Completed in the same event. Requests
 
 ## Requests and dispatch
 
-**Policy specified by the v19 task brief.** The first matching rule determines the response.
+**Policy (project design decision).** The first matching rule determines the response.
 
 | Condition | Effect and outcome |
 |---|---|
@@ -100,7 +100,7 @@ After each event an idle station takes the first Open pallet in pallet order tha
 
 ## Enabled tasks
 
-**Priority specified by the v19 task brief.** `rap.recallTasks(ledger)` returns a 1-by-n struct row with `kind`, `palletId`, `boxId`. It is empty when idle. Choose the first nonempty class below, offering every member of that class. Only consider boxes associated with the active pallet. Use rotated spans and the full transitive relation from `rap.blockers` to determine which boxes are clear.
+**Priority (project design decision).** `rap.recallTasks(ledger)` returns a 1-by-n struct row with `kind`, `palletId`, `boxId`. It is empty when idle. Choose the first nonempty class below, offering every member of that class. Only consider boxes associated with the active pallet. Use rotated spans and the full transitive relation from `rap.blockers` to determine which boxes are clear.
 
 1. Return the box currently InTransit.
 2. Extract requested buffered boxes, in request order.
@@ -113,7 +113,7 @@ The optional second output lists clear deck boxes. Manual eligibility uses it to
 
 ## Completions and rejections
 
-**Completion rules specified by the v19 task brief.** The system may finish any offered Buffer, Extract, Return, PlaceBack or Close. All completions log `done`. Box and pallet transitions must also be allowed by `rap.nextStates`.
+**Completion rules (project design decision).** The system may finish any offered Buffer, Extract, Return, PlaceBack or Close. All completions log `done`. Box and pallet transitions must also be allowed by `rap.nextStates`.
 
 | Kind | State change |
 |---|---|
@@ -128,7 +128,9 @@ The optional second output lists clear deck boxes. Manual eligibility uses it to
 
 On a pallet assigned to a human, a held box must be returned before another manual task on that pallet. A human can buffer a clear box with recall state None, extract a HandedToHuman box that is clear or buffered, replace a buffered box with recall state None, or release the pallet. These tasks do not take over the automatic station's active pallet.
 
-**Safety decisions specified by the v19 task brief.** Only a listed Buffer, Extract or PlaceBack can be rejected. With `final=false`, log `rejected` and advance the clock without moving a box. With `final=true`, change all InProgress requests on that pallet to HandedToHuman, set `needsHuman`, free the station for dispatch and log `handedToHuman`. The caller supplies the safety decision. Returning a box to its original position in a test exercises only state changes.
+**Safety decisions (project design decision).** For box moves the system can reject a listed Buffer, Extract or PlaceBack. With `final=false`, log `rejected` and advance the clock without moving a box. With `final=true`, change all InProgress requests on that pallet to HandedToHuman, set `needsHuman`, free the station for dispatch and log `handedToHuman`. The caller supplies the safety decision. Returning a box to its original position in a state test need not produce a stable layout. Before committing an automatic deck operation the caller checks it with the [pallet safety gate](safety_gate.md).
+
+**Load rejection (project design decision).** Use `kind="Load"` and `boxId=string(missing)` only when a system Load is enabled. A Closed pallet must contain at least one box and have no outstanding requests. A pending request on a different pallet has no effect. An ineligible Load rejection raises `rap:IllegalTask`. A temporary rejection only records `rejected` and advances event time. A final rejection logs `handedToHuman`, reopens the pallet and sets `needsHuman`. Another active pallet keeps its assignment. After a human corrects the placement and sends Release, the automatic station resumes when free, closes the pallet and checks it again before loading. The history audit checks the original eligibility, missing box ID, actor, outcome and resulting state. The event log records the outcome instead of a separate final flag.
 
 ## Counts and failure order
 

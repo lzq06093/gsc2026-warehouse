@@ -105,9 +105,30 @@ classdef recallTest < matlab.unittest.TestCase
             tc.verifyEqual(visited,["BLORST" "CLOS" "CHINQ"]);
         end
 
+        function loadRejectionTraces(tc)
+            steps = randomTraces(tc.Ref.loads);
+            tc.verifyGreaterThanOrEqual(numel(steps),10);
+            tc.verifyGreaterThanOrEqual(min(steps),20);
+        end
+
+        function loadRefusalHistory(tc)
+            s = tc.Six;
+            busy = follow(s,{'Q1','XL2','FL2'});
+            tc.verifyEqual(busy.activePalletId,s.pids(1));
+            tc.verifyEqual([busy.events(2:3).outcome],["rejected" "handedToHuman"]);
+            tc.verifyTrue(busy.pallets(2).needsHuman);
+            tc.verifyTrue(all(loadDamage(s)));
+            waiting = follow(s,{'Q1','Q5'});
+            tc.verifyError(@() rap.applyEvent(waiting,action(s,'FL2',3)),'rap:IllegalTask');
+            tc.verifyError(@() rap.applyEvent(busy,action(s,'XL2',4)),'rap:IllegalTask');
+            tc.verifyError(@() rap.applyEvent(busy,action(s,'FL1',4)),'rap:IllegalTask');
+            empty = follow(s,{'Q5','Q6','E6','R6','E5','R5','C2'});
+            tc.verifyError(@() rap.applyEvent(empty,action(s,'FL2',8)),'rap:IllegalTask');
+        end
+
         function exhaustiveTwoBoxes(tc)
             stats = graph(fixedScene([5 6]));
-            tc.verifyEqual(stats,[62 195 1429 62]);
+            tc.verifyEqual(stats,[125 438 2856 125]);
             tc.verifyEqual(stats,tc.Ref.graphs(1,:));
         end
 
@@ -466,6 +487,10 @@ while i <= numel(queue)
     p = L.pallets(1);
     terminal(i) = p.state == "Shipped" || (p.state == "Closed" && isempty(p.boxIds));
     events = candidates;
+    if p.state == "Closed" && ~isempty(p.boxIds) && ...
+            ~any([L.boxes.palletId] == p.palletId & [L.boxes.recallState] ~= "None")
+        events{end+1} = 'FL1';
+    end
     tasks = char(taskTokens(L));
     for a = 1:2:numel(tasks)
         if ismember(tasks(a),'BEP')
@@ -505,7 +530,7 @@ while true
     reachable = more;
 end
 stats = [numel(queue) accepted rejected nnz(reachable)];
-fprintf('V19_GRAPH states=%d accepted=%d rejected=%d finishable=%d\n',stats);
+fprintf('V20_GRAPH states=%d accepted=%d rejected=%d finishable=%d\n',stats);
 end
 
 function [average,counts,exact] = allSubsets(s)
@@ -684,6 +709,30 @@ events = {
 bad = [bad damage(boxes,'boxes') damage(pallets,'pallets') damage(events,'events')];
 answer = cellfun(@invalid,bad);
 fprintf('V19_CORRUPT detected=%d total=%d\n',nnz(answer),numel(answer));
+end
+
+function caught = loadDamage(s)
+retry = follow(s,{'XL2'});
+manual = follow(s,{'FL2'});
+busy = follow(s,{'Q1','Q5'});
+empty = follow(s,{'Q5','Q6','E6','R6','E5','R5','C2'});
+open = follow(s,{'Q5'});
+loaded = follow(s,{'L2'});
+bad = damage({retry,1,'boxId',s.ids(5)
+    retry,1,'outcome',"done"
+    retry,1,'actor',"human"
+    manual,1,'outcome',"rejected"},'events');
+bad = [bad damage({manual,2,'state',"Closed"
+    manual,2,'needsHuman',false},'pallets')];
+for item = {busy,empty,open,loaded}
+    L = item{1};
+    r = retry.events(1);
+    r.eventId = "ev-000099";
+    r.timeS = L.timeS;
+    L.events(end+1) = r;
+    bad{end+1} = L;
+end
+caught = cellfun(@invalid,bad);
 end
 
 function result = damage(changes,field)

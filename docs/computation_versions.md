@@ -34,3 +34,5 @@ Only S1 changes in v18. The state label Held stays in the shared configuration, 
 ## P2-1 recall checks
 
 The v19 S1 computation adds seven MATLAB functions, the eleventh test suite and its synthetic recall fixture. It includes the collector change and the replacement synthetic ID in the data tests. The P1 stage manifests, original gate reports and frozen settings remain unchanged. P2-1 registers no new production stage. Use the explicit S1 entry point for MATLAB tests. The archived S6 comparison is read-only and requires the original input to verify the earlier evidence.
+
+The v20 S1 computation adds pallet projection, the safety gate, an independent contact solver, the twelfth test suite and synthetic geometry cases. The recall suite and fixture also cover Load refusal and release. Only S1 changes. The framework, S2, S4, S5 and S6 keep their existing dependency lists and digests. See the [v20 review guide](review_v20.md) for the version table.

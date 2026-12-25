@@ -134,14 +134,16 @@ compare = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','compareTest.
 stageRun = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','stageRunTest.m'));
 gateRun = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','gateRunTest.m'));
 recall = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','recallTest.m'));
+safety = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','safetyTest.m'));
 if isempty(contracts) || isempty(recovery) || isempty(data) || isempty(packing) || ...
         isempty(erc) || isempty(methodsSuite) || isempty(smallExact) || isempty(compare) || isempty(stageRun) || ...
-        isempty(gateRun) || isempty(recall)
-    error('rap:MissingTests','All eleven project suites must contain tests.');
+        isempty(gateRun) || isempty(recall) || isempty(safety)
+    error('rap:MissingTests','All twelve project suites must contain tests.');
 end
 suite = [reshape(contracts,1,[]) reshape(recovery,1,[]) reshape(data,1,[]) ...
     reshape(packing,1,[]) reshape(erc,1,[]) reshape(methodsSuite,1,[]) reshape(smallExact,1,[]) ...
-    reshape(compare,1,[]) reshape(stageRun,1,[]) reshape(gateRun,1,[]) reshape(recall,1,[])];
+    reshape(compare,1,[]) reshape(stageRun,1,[]) reshape(gateRun,1,[]) reshape(recall,1,[]) ...
+    reshape(safety,1,[])];
 [transcript, results] = evalc('run(suite)');
 info = rap.stageTestReport(results,numel(suite),transcript);
 end

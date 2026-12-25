@@ -19,3 +19,7 @@ The experiment estimates how many extra moves a recall might require, given a pl
 ## Evidence boundary
 
 The intervals calculated after seeing the results describe sensitivity only. They do not change the original decision. Exploratory alternatives considered during review cannot support a result claim or guide setting selection. Reproducing the calculation on the same 200 orders in GitHub Actions can verify reproducibility only. It provides no additional independent sample.
+
+## P2 static safety checks
+
+The [pallet safety gate](safety_gate.md) models rigid boxes at rest. It omits friction, impact on placement, shaking in transit, crushing and errors of a few millimeters in the commanded pose. Exactly 80% contact satisfies the area rule. The center must be inside the inherited support region with clearance of at least 1e-6 mm. A center on the edge fails. There is no further safety margin. The separate equilibrium check can accept a marginal load or a layout that relies on a counterweight. Neither calculation verifies arm reach, arm collisions or physical equipment safety.

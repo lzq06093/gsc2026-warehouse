@@ -14,7 +14,7 @@ MATLAB = {"src/+rap/"+name+".m" for name in FUNCTIONS} | {"tests/recallTest.m"}
 
 def boundary_code(member, text):
     """Distinguish the P2 actor literal from the MATLAB command of the same name."""
-    if member in MATLAB:
+    if member in MATLAB or member in {"src/+rap/safetyGate.m", "tests/safetyTest.m"}:
         if re.search(r"\b(?:eval|evalc|evalin|feval|str2func|builtin|system)\s*\(", text):
             raise AssertionError(f"Dynamic or shell call in {member}")
         return text.replace('"system"', '"automatic actor"')
@@ -30,7 +30,7 @@ class RecallChecks(unittest.TestCase):
         added = MATLAB | {"tests/fixtures/recall_expected.json"}
         self.assertTrue(added <= set(spec["stages"]["S1"]["files"]))
         self.assertTrue(added | {"tools/reference_recall.py", "tools/verify_recall.py",
-                                 "docs/recall_model.md", "docs/review_v19.md"} <= set(package.FILES))
+                                 "docs/recall_model.md", "docs/review_v20.md"} <= set(package.FILES))
         for path in MATLAB:
             text = package.read_member(path).decode("utf-8")
             self.assertNotRegex(text, r"(?i)\b(?:loadBedBpp|gateOrders|tuningOrders|rand|randi|rng|sim)\b")
@@ -50,8 +50,8 @@ class RecallChecks(unittest.TestCase):
         self.assertLessEqual(len(data), 128*1024)
         self.assertEqual(data, oracle.expected_bytes())
         answer = json.loads(data)
-        self.assertEqual(answer["graphs"], [[62, 195, 1429, 62], [482, 2195, 14817, 482],
-                                           [779, 3766, 29925, 779]])
+        self.assertEqual(answer["graphs"], [[125, 438, 2856, 125], [1272, 6255, 38951, 1272],
+                                           [3334, 17921, 127381, 3334]])
         self.assertEqual([len(x) for x in answer["examples"]], [8, 4, 9, 9, 15])
         self.assertEqual(answer["handoff"][-1].split("|")[-1], "2,0,1,1,0,2,2,1")
 

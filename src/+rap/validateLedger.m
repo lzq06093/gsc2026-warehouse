@@ -131,9 +131,14 @@ for t = 1:numel(e)
                 end
             end
         case "SafetyGateRejection"
-            must(~manualTask && ~isempty(j) && isequal(active,p) && ...
-                ismember(r.kind,["Buffer" "Extract" "PlaceBack"]),'rejected task');
-            if r.kind == "Extract"
+            loadRefusal = r.kind == "Load";
+            must(~manualTask && (loadRefusal || (~isempty(j) && isequal(active,p) && ...
+                ismember(r.kind,["Buffer" "Extract" "PlaceBack"]))),'rejected task');
+            if loadRefusal
+                deck = home == p & state ~= "Returned";
+                must(ismissing(r.boxId) && mode(p) == "Closed" && any(deck) && ...
+                    all(rec(deck) == "None"),'rejected load');
+            elseif r.kind == "Extract"
                 must(rec(j) == "InProgress" && ismember(state(j),["OnPallet" "Buffered"]),'rejected extraction');
             elseif r.kind == "Buffer"
                 must(state(j) == "OnPallet" && rec(j) == "None",'rejected buffer');
@@ -143,8 +148,12 @@ for t = 1:numel(e)
             expected = "rejected";
             if r.outcome == "handedToHuman"
                 manual(p) = true;
-                rec(home == p & rec == "InProgress") = "HandedToHuman";
-                active = 0;
+                if loadRefusal
+                    mode(p) = "Open";
+                else
+                    rec(home == p & rec == "InProgress") = "HandedToHuman";
+                    active = 0;
+                end
                 expected = r.outcome;
             end
         case "TaskCompletion"

@@ -118,7 +118,7 @@ class Model:
         decks, modes, active = list(s.decks), s.modes, s.active
         buffer, recall, pending = s.buffer, s.recall, s.pending
         outcome = "done"
-        p = j if kind in PALLET_KINDS else self.home[j]
+        p = j if kind in PALLET_KINDS+"D" else self.home[j]
         deck = decks[p-1]
         if kind == "Q":
             if recall[j-1] != "N":
@@ -129,6 +129,9 @@ class Model:
             else:
                 pending += (j,)
                 recall = replace(recall, j, "Q")
+        elif kind == "D":  # Final rejection of a load, indexed by pallet.
+            modes = replace(modes, p, "H")
+            outcome = "handedToHuman"
         elif kind == "F":
             active, modes = 0, replace(modes, p, "H")
             for b in pending:
@@ -186,6 +189,7 @@ def enumerate_states(model):
         legal = model.legal(state)
         actions = [("Q", b) for b in model.home]
         actions += [("F", j) for kind, j in model.tasks(state) if kind in "BEP"]
+        actions += [("D", p) for kind, p in sorted(legal) if kind == "L"]
         for action in candidates:
             if action in legal:
                 actions.append(action)
@@ -285,7 +289,12 @@ def trace(model, actions):
         j = DIGITS.index(text[-1])
         op = text[0]
         if op in "FX":
-            assert (text[1], j) in model.tasks(s) and text[1] in "BEP"
+            if text[1] == "L":
+                assert ("L", j) in model.legal(s)
+                if op == "F":
+                    op = "D"
+            else:
+                assert (text[1], j) in model.tasks(s) and text[1] in "BEP"
             counts[6] += 1
         elif op == "Q":
             if j in requests:
@@ -308,7 +317,7 @@ def trace(model, actions):
     return result
 
 
-def random_trace(rng, n, m):
+def random_trace(rng, n, m, load_case=False):
     # Two or three pallets, each with up to two independent vertical stacks.
     layout = [10, 10, 20, 20]+([30] if m == 3 else [])
     layout += [10*rng.randint(1, m)+rng.randrange(2) for _ in range(n-len(layout))]
@@ -318,7 +327,14 @@ def random_trace(rng, n, m):
     model = Model(decks, edges)
     s = model.start
     operations = []
-    for i in range(21):
+    if load_case:
+        # Keep the other station busy across both load decisions and a release.
+        p, q = rng.sample(range(1, m+1), 2)
+        b = rng.choice(decks[p-1])
+        operations = ["Q"+DIGITS[b], "XL"+str(q), "FL"+str(q), "u"+str(q)]
+        for action in [("Q", b), ("X", q), ("D", q), ("u", q)]:
+            s, _ = model.move(s, action)
+    for i in range(len(operations), 21):
         moves = sorted(model.legal(s))
         options = moves*3
         options += [("Q", j) for j in sorted(model.home) if s.recall[j-1] == "N"]
@@ -361,7 +377,7 @@ def coverage(traces):
 
 def fixture():
     graphs = [enumerate_states(m) for m in small_graphs()]
-    assert graphs == [[62, 195, 1429, 62], [482, 2195, 14817, 482], [779, 3766, 29925, 779]]
+    assert graphs == [[125, 438, 2856, 125], [1272, 6255, 38951, 1272], [3334, 17921, 127381, 3334]]
     first = Model([[1, 2, 3, 4]], [(1, 3), (2, 3), (3, 4)])
     cost, counts = exact_cost(first, [F(x, 100) for x in (1, 20, 1, 5)])
     assert cost == F(411044, 1000000)
@@ -369,7 +385,8 @@ def fixture():
                 for request in REQUESTS]
     rng = random.Random(20261226)
     trials = [random_trace(rng, 5+i % 8, 2+i % 2) for i in range(40)]
-    return dict(graphs=graphs, cost=float(cost), counts=counts, stacks=stack_checks(),
+    loads = [random_trace(rng, 5+i % 8, 2+i % 2, True) for i in range(10)]
+    return dict(loads=loads, graphs=graphs, cost=float(cost), counts=counts, stacks=stack_checks(),
                 examples=examples, handoff=trace(SIX, SCRIPT), coverage=coverage(trials), trials=trials)
 
 

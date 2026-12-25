@@ -26,6 +26,7 @@ import reference_small as small
 import reference_compare as comparison
 import freeze_p1
 import verify_gate
+from verify_safety import SafetyChecks
 from verify_recall import RecallChecks, boundary_code
 import run_local
 import windows_job
@@ -237,7 +238,7 @@ class LocalReview(unittest.TestCase):
             self.assertIn(token, checks)
         self.assertNotIn("probeArray", checks)
         for name in ("contractsTest", "recoveryTest", "dataTest", "packingTest", "ercTest", "methodsTest",
-                     "smallExactTest", "compareTest", "stageRunTest", "gateRunTest", "recallTest"):
+                     "smallExactTest", "compareTest", "stageRunTest", "gateRunTest", "recallTest", "safetyTest"):
             self.assertIn(f"'{name}.m'", checks)
             variable = "methodsSuite" if name == "methodsTest" else name.removesuffix("Test")
             self.assertIn(f"reshape({variable},1,[])", checks)
@@ -248,7 +249,7 @@ class LocalReview(unittest.TestCase):
         for filename in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
                          "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
                          "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m",
-                         "tests/gateRunTest.m", "tests/recallTest.m"):
+                         "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m"):
             code = read(filename)
             names = check_methods(code, filename)
             self.assertTrue(names)
@@ -306,7 +307,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v19.md", FILES)
+        self.assertIn("docs/review_v20.md", FILES)
+        self.assertNotIn("docs/review_v19.md", FILES)
         self.assertNotIn("docs/review_v18.md", FILES)
         self.assertNotIn("docs/review_v17.md", FILES)
         for name in ("docs/limitations.md", "tools/gate_reference.py", "tools/verify_gate.py"):
@@ -413,8 +415,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v19")
-            self.assertEqual(ZIP_TIME[RELEASE], (2027, 1, 4, 12, 0, 0))
+            self.assertEqual(RELEASE, "v20")
+            self.assertEqual(ZIP_TIME[RELEASE], (2027, 1, 5, 12, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v19"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v18"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v17"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v16"])
@@ -906,7 +909,7 @@ class PlanChecks(unittest.TestCase):
             "src/+rap/candidates.m": "f204b0fe881a2f3fa6d35209d3a0e47ac846ef4d747601878909857b7d0b0797",
             "src/+rap/supportPolygon.m": "fdc913b4fa404704a4c51244e17cc76ec4aa70092ccf49dcb8a69fac7ff9195a",
             "tests/fixtures/packing_expected.json": "effbcf78305ee479ce041a282a8097dc7b8e84590b35f3b40c021bc8ed11c738",
-            "src/+rap/probeS1.m": "052df302c30acfe7f8725d879fabe4d98d6ec828c71693b4a054e8a7ed14a92c",
+            "src/+rap/probeS1.m": "c3a6c229021c96b0ca5999192a36068f107cf70a941a302ec7e90dabf67a4625",
             "src/+rap/tuningOrders.m": "478c49e4c40588756d5bd52de1b3b464af38274f31ccaba5f55a9032a312a360",
             "src/+rap/gateSettings.m": "546069c408c5c09c68a78ff6f63bba0b7e69ae49c88eef9f51a29699066dc64c",
             "src/+rap/pickPlan.m": "75edef238c9d09f87dd3ed1f39f730c5c18f703b9b1795e9fa1e374b0aadf510",

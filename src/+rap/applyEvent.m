@@ -43,24 +43,30 @@ switch type
             end
         end
     case "SafetyGateRejection"
-        legal(ismember(kind,["Buffer" "Extract" "PlaceBack"]) && listed(ledger,kind,pid,bid));
+        if kind == "Load"
+            legal(canLoad(ledger,p));
+        else
+            legal(ismember(kind,["Buffer" "Extract" "PlaceBack"]) && listed(ledger,kind,pid,bid));
+        end
         outcome = "rejected";
         if event.payload.final
-            members = [ledger.boxes.palletId] == pid & [ledger.boxes.recallState] == "InProgress";
-            for i = reshape(find(members),1,[])
-                ledger = advanceRecall(ledger,i,"HandedToHuman","system");
+            if kind == "Load"
+                ledger = movePallet(ledger,p,"Open");
+            else
+                members = [ledger.boxes.palletId] == pid & [ledger.boxes.recallState] == "InProgress";
+                for i = reshape(find(members),1,[])
+                    ledger = advanceRecall(ledger,i,"HandedToHuman","system");
+                end
+                ledger.activePalletId = string(missing);
             end
             ledger.pallets(p).needsHuman = true;
-            ledger.activePalletId = string(missing);
             outcome = "handedToHuman";
         end
     case "TaskCompletion"
         if actor == "human"
             checkManual(ledger,p,j,kind);
         elseif kind == "Load"
-            ids = ledger.pallets(p).boxIds;
-            legal(ledger.pallets(p).state == "Closed" && ~isempty(ids) && ...
-                ~any([ledger.boxes.palletId] == pid & [ledger.boxes.recallState] ~= "None"));
+            legal(canLoad(ledger,p));
         elseif kind == "Ship"
             legal(ledger.pallets(p).state == "Loaded");
         else
@@ -150,6 +156,12 @@ function legal(ok)
 if ~ok
     error('rap:IllegalTask','The action is not enabled for this pallet, box and actor.');
 end
+end
+
+function yes = canLoad(L,p)
+deck = L.pallets(p);
+yes = deck.state == "Closed" && ~isempty(deck.boxIds) && ...
+    ~any([L.boxes.palletId] == deck.palletId & [L.boxes.recallState] ~= "None");
 end
 
 function yes = listed(ledger,kind,pid,bid)

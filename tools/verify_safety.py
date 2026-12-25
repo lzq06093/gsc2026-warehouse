@@ -1,0 +1,117 @@
+"""Offline safety gate verification, including exact contact feasibility."""
+from collections import Counter
+from fractions import Fraction as F
+from hashlib import sha256
+import json
+import re
+import unittest
+
+import package_t1 as package
+import reference_safety as oracle
+
+GATE = "src/+rap/safetyGate.m"
+FORCE = "src/+rap/forceBalance.m"
+DECK = "src/+rap/palletIssues.m"
+FIXTURE = "tests/fixtures/safety_expected.json"
+
+
+class SafetyChecks(unittest.TestCase):
+    def test_gate_boundaries(self):
+        matlab = {GATE, FORCE, DECK, "tests/safetyTest.m"}
+        spec = package.load_manifest()["stages"]
+        self.assertTrue(matlab | {FIXTURE} <= set(spec["S1"]["files"]))
+        for name in ("S2", "S4", "S5", "S6"):
+            self.assertFalse((matlab | {FIXTURE}) & set(spec[name]["files"]))
+        self.assertTrue({"tools/reference_safety.py", "tools/verify_safety.py",
+                         "docs/safety_gate.md", "docs/review_v20.md"} <= set(package.FILES))
+        source = {key: package.read_member(key).decode() for key in matlab}
+        # Verify the entire prior collector after reversing only the suite registration.
+        probe = package.read_member("src/+rap/probeS1.m").decode()
+        previous = probe.replace(
+            "safety = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','safetyTest.m'));\n", ""
+        ).replace(" || isempty(safety)", "").replace(
+            "All twelve project suites", "All eleven project suites"
+        ).replace(" ...\n    reshape(safety,1,[])", "")
+        self.assertEqual(sha256(previous.encode()).hexdigest(),
+                         "052df302c30acfe7f8725d879fabe4d98d6ec828c71693b4a054e8a7ed14a92c")
+        self.assertIn("rap.checkPlan(", source[DECK])
+        self.assertIn("rap.blockers(", source[GATE])
+        self.assertIn("rap.palletIssues(", source[GATE])
+        self.assertNotRegex(source[GATE], r"rap\.(applyEvent|recallTasks|forceBalance)\b")
+        self.assertEqual(set(re.findall(r"rap\.(\w+)", source[FORCE])), {"config"})
+        self.assertIn("lsqnonneg(", source[FORCE])
+        self.assertIn("rap:ForceBalance", source[FORCE])
+        self.assertIn("rap.seededOrder(", source["tests/safetyTest.m"])
+        for text in source.values():
+            self.assertNotRegex(text, r"(?i)\b(?:loadBedBpp|gateOrders|tuningOrders|rand|randi|rng|sim)\b")
+        self.assertNotIn(b"task brief", package.read_member("docs/recall_model.md").lower())
+
+    def test_load_history_and_legacy_traces(self):
+        data = json.loads(package.read_member("tests/fixtures/recall_expected.json"))
+        legacy = {k: v for k, v in data.items() if k not in ("graphs", "loads")}
+        digest = sha256(json.dumps(legacy, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        self.assertEqual(digest, "fa824bb8955c84561132c49bdfbbff8be971ebae927128b2de982a1a2db9ea56")
+        self.assertGreaterEqual(len(data["loads"]), 10)
+        for t in data["loads"]:
+            self.assertGreaterEqual(len(t["steps"]), 20)
+            decision = [s.split("|") for s in t["steps"][:4]]
+            first, retry = decision[:2]
+            self.assertEqual([r[1] for r in decision], ["s", "r", "h", "c"])
+            self.assertEqual(first[2:10], retry[2:10])
+            p = retry[0][-1]
+            self.assertEqual([r[0] for r in decision[1:]], ["XL"+p, "FL"+p, "u"+p])
+            self.assertNotIn(first[5], ("0", p))
+            self.assertEqual({r[5] for r in decision}, {first[5]})
+            self.assertEqual([r[4][int(p)-1] for r in decision], list("CCHO"))
+
+    def test_exact_linear_program(self):
+        # Independent tiny systems with zero, redundant or incompatible equations.
+        self.assertTrue(oracle.feasible([], [], 0))
+        self.assertTrue(oracle.feasible([{0: F(2)}, {0: F(3)}], [F(1), F(3, 2)], 1))
+        self.assertFalse(oracle.feasible([{0: F(2)}, {0: F(3)}], [F(1), F(2)], 1))
+        self.assertFalse(oracle.feasible([{0: F(1)}], [F(-1)], 1))
+        self.assertTrue(oracle.feasible([{0: F(1), 1: F(-1)}], [F(-2)], 2))
+        self.assertFalse(oracle.feasible([{}], [F(1)], 1))
+
+    def test_twelve_layouts(self):
+        rows = oracle.examples()
+        self.assertEqual(list(rows), list("ABCDEFGHIJKL"))
+        self.assertEqual([name for name, a in rows.items() if oracle.stable(a)], ["K"])
+        self.assertEqual([name for name, a in rows.items() if oracle.balanced(a)], list("GIJK"))
+        self.assertEqual(oracle.remove(rows["G"], 2), rows["H"])
+        self.assertTrue(oracle.balanced(()))
+        self.assertTrue(oracle.stable(()))
+
+    def test_random_decks_and_all_removals(self):
+        raw = package.read_member(FIXTURE)
+        self.assertLessEqual(len(raw), 128*1024)
+        self.assertEqual(raw, oracle.expected_bytes())
+        data = json.loads(raw)
+        self.assertEqual(data["seed"], 20270105)
+        self.assertEqual(Counter(t["group"] for t in data["trials"]),
+                         {"stable": 40, "drop": 40, "force": 100})
+        counts = Counter()
+        losses = moves = 0
+        for t in data["trials"]:
+            rows, flags = t["rows"], t["flags"]
+            self.assertTrue(3 <= len(rows) <= 9)
+            self.assertEqual(len(flags), 1+len(rows))
+            self.assertTrue(set(flags) <= {0, 1, 3})
+            for i, (x, y, z, dx, dy, h, w) in enumerate(rows):
+                self.assertTrue(all(type(v) is int and v % 50 == 0 for v in rows[i][:6]))
+                self.assertTrue(0 <= x < x+dx <= 1200 and 0 <= y < y+dy <= 800)
+                self.assertTrue(0 <= z < z+h <= 1500 and type(w) is int and 1 <= w <= 30)
+                tops = [c+f for a, b, c, d, e, f, _ in rows[:i]
+                        if x < a+d and a < x+dx and y < b+e and b < y+dy]
+                self.assertEqual(z, max(tops, default=0))
+                self.assertTrue(i == 0 or tops)
+            counts.update(flags)
+            if t["group"] == "stable" or flags[0] == 3:
+                self.assertEqual(set(flags), {3})
+            if t["group"] == "force":
+                self.assertIn(flags[0], {1, 3})
+                losses += 0 in flags
+                moves += flags.count(0)
+        self.assertEqual([counts[i] for i in range(4)], data["counts"])
+        self.assertEqual([losses, moves], [data["losses"], data["lostMoves"]])
+        self.assertGreaterEqual(losses, 5)

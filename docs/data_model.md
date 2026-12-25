@@ -64,7 +64,7 @@ A pallet is identified by its palletId and uses its own state list. `rap.nextSta
 
 ## Approved definitions and open warehouse origin
 
-The following rules were approved on 2026-12-25 JST for P2. P1 implements the post-loading destination change. P2-1 now implements [recall state changes and task selection](recall_model.md), including event sorting, system and human recall transitions, dispatch, pallet updates, safety outcomes and counts. The original P1 record schema, event validator and recall labels remain unchanged. Full scheduling, physical checks and placement search remain outside this release.
+The following rules were approved on 2026-12-25 JST for P2. P1 implements the post-loading destination change. P2-1 now implements [recall state changes and task selection](recall_model.md), including event sorting, system and human recall transitions, dispatch, pallet updates, safety outcomes and counts. The original P1 record schema, event validator and recall labels remain unchanged. P2-2 adds a [static pallet safety gate](safety_gate.md) and handling of rejected loads. Full scheduling, arm motion and placement search remain outside this release.
 
 - **Recall after loading.** A vehicle departs on schedule without stopping or unloading. A request for a loaded box moves from Requested to HandedToHuman. After dispatch a person contacts the recipient, and simulated tracking ends. Count these shipments separately from successful recalls. A robot can still retrieve a requested box waiting on a pallet before loading.
 - **Simultaneous events.** In descending priority use TaskCompletion, SafetyGateRejection, RobotFailure, AisleClosure, RobotRecovery, AisleReopening, LowBattery, BoxArrival, RecallRequest, OrderChange and OrderArrival. Break ties within a type by ID with a zero-padded six-digit suffix such as `ev-000010`.
@@ -154,7 +154,7 @@ The v10 functions share a temporary geometric representation. The planner writes
 - `[polygon,ratio,ok] = rap.supportPolygon(placed,polygons,box)` takes a matching m-by-1 cell column of inherited support polygons and one 1-by-6 proposed box. Keep each polygon paired with its row when reordering. Start with `cell(0,1)`.
 - Each polygon is a k-by-2 matrix of x,y coordinates in the same frame. Vertices run counterclockwise from the lexicographically smallest pair, with no closing duplicate or collinear intermediate point. A degenerate hull gives `zeros(0,2)` and a false verdict. The ratio is a scalar fraction of actual contact area. Preserve the polygon and ratio even when the center fails.
 
-The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. For a lower box already classified as contacting the candidate, intersect its inherited support polygon with the new footprint including the boundary. Retain even a single edge or a single point in the convex hull input. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v19.md) for the independent audit.
+The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. For a lower box already classified as contacting the candidate, intersect its inherited support polygon with the new footprint including the boundary. Retain even a single edge or a single point in the convex hull input. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v20.md) for the independent audit.
 
 Instruction 06 section 9 originally requested a 1 mm grid check for support. Since v10 the independent reference has used exact rational arithmetic. A subsequent 1 mm grid review agreed on all 90 cases.
 
@@ -191,7 +191,7 @@ Derive each rotated span from the angle and the original dimensions. There is no
 | `totalWeightKg` | Scalar double, the sum of box masses in loading order, excluding pallet tare. |
 | `topMm` | Scalar double, the maximum box top elevation above the deck in mm. |
 
-The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v19.md#diagnostic-order).
+The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v20.md#diagnostic-order).
 
 ## Expected restacking cost
 
