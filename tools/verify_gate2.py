@@ -19,7 +19,7 @@ import run_local as local
 import windows_job
 
 
-def fixture(automatic=6):
+def fixture(automatic=7):
     spec = pkg.load_manifest()
     common = dict(stage="S7", codeVersion=pkg.RELEASE, computeVersion=spec["stages"]["S7"]["computeVersion"],
                   frameworkVersion=spec["framework"]["version"], matlabVersion="fixture", platform="SYNTHETIC")
@@ -67,6 +67,22 @@ def stub(items, i, table, labels):
 
 
 class Gate2Checks(unittest.TestCase):
+    def test_gate2_requires_every_lower_close(self):
+        for n in (7, 6, 5):
+            summary, _ = fixture(n)
+            gate = summary["probes"][-1]["details"]
+            self.assertEqual(gate["done"], [n, 7, 6])
+            self.assertEqual(gate["conditions"], [True, True, True, n == 7])
+            self.assertIs(gate["qualified"], n == 7)
+        rows = [p["details"] for p in fixture(7)[0]["probes"][:-1]]
+        rows[1]["outcome"] = "arrange"
+        self.assertTrue(report.verdict(rows)["qualified"])
+        rows[3]["outcome"] = "arrange"
+        actual = report.verdict(rows)
+        self.assertEqual(actual["done"], [6, 6, 6])
+        self.assertEqual(actual["conditions"], [True, True, True, False])
+        self.assertFalse(actual["qualified"])
+
     def test_gate2_release(self):
         stages = pkg.load_manifest()["stages"]
         self.assertEqual(list(stages), ["S1", "S2", "S4", "S5", "S6", "S7"])
@@ -197,7 +213,7 @@ class Gate2Checks(unittest.TestCase):
     @patch.object(report, "projected", stub)
     def test_gate2_unfavorable_and_read_only(self, _):
         from verify_t1 import BatchDouble, scratch
-        s, refs = fixture(5)
+        s, refs = fixture(6)
         expected = {"orders": refs+[None]*180}
         with scratch("gate2") as folder, redirect_stdout(io.StringIO()):
             root = Path(folder).resolve()
@@ -220,6 +236,11 @@ class Gate2Checks(unittest.TestCase):
                 before = {p: (p.stat().st_mtime_ns, p.read_bytes()) for p in folder.iterdir()}
                 result = json.loads((folder/report.JSON).read_bytes())
                 self.assertFalse(result["gate"]["qualified"])
+                self.assertEqual(result["gate"]["done"], [6, 7, 6])
+                text = (folder/report.MD).read_text(encoding="ascii")
+                self.assertIn("Gate 2 is not qualified", text)
+                self.assertIn("Condition 4 failed", text)
+                self.assertIn("6/7 (required 7/7) - fail", text)
                 self.assertEqual(result["gate"]["conditions"], [True, True, True, False])
                 self.assertFalse({"orderId", "fromMm", "toMm", "layout"} & set(result["runs"][0]))
                 report.main(["--compare", str(bundle)])

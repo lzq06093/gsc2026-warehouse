@@ -1,6 +1,8 @@
 # P2-5 v24 review guide
 
-Read [the fixed selection and audit protocol](recall_gate.md) before inspecting any outcomes. B0 is the first option in both selections. The three tiers, seeds, gate window and lower completion threshold are fixed in advance.
+Read [the fixed selection and audit protocol](recall_gate.md) before inspecting any outcomes. B0 is the first option in both selections. The three tiers, seeds and gate window are unchanged. The user required all seven lower cases to close automatically before the first S7 results were available. The correction is recorded at 2026-12-25 19:26 JST.
+
+**Gate 2 is not qualified.** Case 4 ended in an `arrange` handoff, leaving six lower completions out of seven. The handoff in case 2 concerned a middle request and does not affect the fourth condition. The first three conditions hold.
 
 ## Reproduction
 
@@ -16,12 +18,14 @@ The comparisons use existing archives. The S7 comparison also reconstructs the r
 | Component | Computation version |
 |---|---|
 | Framework | `fb74aeca1d133477c` |
-| S1 | `ca5674d284bc52f51` |
+| S1 | `c071632f2e806e895` |
 | S2 | `c9c8fe0401de9e053` |
 | S4 | `c5e9d1b5c89c3b5f4` |
 | S5 | `ce242df384a857d65` |
 | S6 | `c16c8e1c655ad2e38` |
-| S7 | `c0605b6edb20af13c` |
+| S7 | `cffc612c2fd94fc63` |
+
+The first S7 evidence is retained as `dist/T2_v24_S7_local_results_first_6of7.zip`. Its verdict used the previous threshold. For the two-run comparison, match all twenty scenario records and layouts, then every action, box number, source, destination, rotation, route, yaw, leg and joint row exactly. Compare final joints, outcomes and all replay measurements separately. Elapsed times and run metadata may differ.
 
 ## Review points
 

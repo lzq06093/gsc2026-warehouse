@@ -89,11 +89,29 @@ classdef recallGateTest < matlab.unittest.TestCase
 
         function fourConditions(tc)
             rows = records();
-            six = rap.recallVerdict(rows);
-            tc.verifyTrue(six.qualified);
-            tc.verifyEqual(six.done,[6 7 6]);
+            seven = rap.recallVerdict(rows);
+            tc.verifyTrue(seven.qualified);
+            tc.verifyEqual(seven.done,[7 7 6]);
+            tc.verifyEqual(seven.conditions,true(1,4));
             tc.verifyEqual(failures(rows),~logical(eye(4)));
             tc.verifyError(@() rap.recallVerdict(rows(1:19)),'rap:RecallRows');
+        end
+
+        function allLowerRequestsMustClose(tc)
+            rows = records();
+            rows(2).outcome = "arrange";
+            seven = rap.recallVerdict(rows);
+            tc.verifyEqual(seven.done,[7 6 6]);
+            tc.verifyTrue(seven.qualified);
+            rows(4).outcome = "arrange";
+            six = rap.recallVerdict(rows);
+            tc.verifyEqual(six.done,[6 6 6]);
+            tc.verifyEqual(six.conditions,[true true true false]);
+            tc.verifyFalse(six.qualified);
+            rows(1).outcome = "heavy";
+            five = rap.recallVerdict(rows);
+            tc.verifyEqual(five.done,[5 6 6]);
+            tc.verifyFalse(five.qualified);
         end
 
         function stageAndProbes(tc)
@@ -228,7 +246,6 @@ for k = 1:20
     rows(k) = struct('scenario',struct('tier',tiers(mod(k-1,3)+1),'index',k), ...
         'audit',struct('collisions',0,'unstable',0,'mismatches',0),'outcome',"done");
 end
-rows(1).outcome = "heavy";
 end
 
 function result = failures(rows)

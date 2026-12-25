@@ -251,7 +251,7 @@ def check_run(d, expected):
 def verdict(rows):
     totals = {k: sum(d["audit"][k] for d in rows) for k in COUNTS}
     done = [sum(d["scenario"]["tier"] == tier and d["outcome"] == "done" for d in rows) for tier in TIERS]
-    flags = [totals[k] == 0 for k in COUNTS]+[done[0] >= 6]
+    flags = [totals[k] == 0 for k in COUNTS]+[done[0] == 7]
     return dict(**totals, done=done, conditions=flags, qualified=all(flags))
 
 
@@ -307,9 +307,16 @@ def render(report):
     writer.writerows(rows)
     csv_data = table.getvalue().encode("ascii")
     report = dict(report, csvSha256=local.sha(csv_data))
-    brief = "meets" if result["qualified"] else "does not meet"
+    brief = "qualified" if result["qualified"] else "not qualified"
+    explanation = []
+    if not result["conditions"][3]:
+        lower = [f"Case {r['index']} ({r['outcome']})" for r in rows
+                 if r["tier"] == "lower" and r["outcome"] != "done"]
+        explanation = [f"Condition 4 failed. All seven lower cases must close automatically. "
+                       f"Lower handoffs include {', '.join(lower)}.", ""]
     lines = ["# Automatic recall on the gate partition", "",
-             f"This preliminary local run **{brief} all four conditions**. Repeat the formal decision in GitHub Actions.",
+             f"**Gate 2 is {brief}** in this preliminary local run. Repeat the formal decision in GitHub Actions.",
+             "", *explanation,
              "A fixed pseudorandom permutation selects the requested box within each eligible tier. "
              "Order numbers are ranks within the 200 gate orders. Each run requests one box.", "",
              "| Case | Tier | Order | Config | Pallet | Box | Above | Moves | Outcome | Poses | Collisions | Unstable | Mismatches |",
@@ -326,7 +333,7 @@ def render(report):
     for name, ok in zip([f"Collision count {result['collisions']} (required 0)",
                          f"Unstable surface count {result['unstable']} (required 0)",
                          f"Replay mismatch count {result['mismatches']} (required 0)",
-                         f"Automatic lower completions {lo}/7 (required at least 6)"], result["conditions"], strict=True):
+                         f"Automatic lower completions {lo}/7 (required 7/7)"], result["conditions"], strict=True):
         lines.append(f"- {name} - {'pass' if ok else 'fail'}")
     lines += ["", "## Handoffs", ""]
     reasons = {"heavy": "payload margin below the allowed threshold",

@@ -19,7 +19,7 @@ for k = 1:20
     counts = counts+values;
     done(target) = done(target)+(r.outcome == "done");
 end
-conditions = [counts == 0 done(1) >= 6];
+conditions = [counts == 0 done(1) == 7];
 v = struct('collisions',counts(1),'unstable',counts(2),'mismatches',counts(3), ...
     'done',done,'conditions',conditions,'qualified',all(conditions));
 end

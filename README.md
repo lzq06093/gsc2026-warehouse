@@ -16,7 +16,9 @@ The [single-box planner](docs/motion_planning.md) tests six legs between a suppl
 
 The [automatic recall loop](docs/recall_run.md) pairs this planner with two side tables, the ledger and the gate. Use `[cell,steps] = rap.runRecall(rap.recallStation(),ledger)` for a batch. To add requests between actions, use `rap.openCell` and `rap.stepRecall`. A failed search hands the pallet to a person. The [v24 review guide](docs/review_v24.md) explains the reproduction checks.
 
-[Gate 2](docs/recall_gate.md) selects twenty scenarios in advance from the 200 gate orders. It replays whole recalls, checks stability and clearance independently and requires at least six automatic completions among seven lower requests, with zero collisions, instability or replay mismatches. Use the saved S7 evidence for read-only verification with `python -B tools/recall_report.py --compare dist/T2_v24_S7_local_results.zip`. The tracked [local report](results/p2_recall.md) is preliminary. Formal verification requires GitHub Actions.
+**[Gate 2](docs/recall_gate.md) is not qualified in the preliminary local run.** All seven lower requests must end with automatic closure. Six did. Case 4 required a human handoff (`arrange`) because the greedy rebuild search found no complete sequence. Case 2 also required a handoff, in the middle tier. The audit found zero collisions, unstable surfaces and replay mismatches.
+
+The [local report](results/p2_recall.md) covers twenty fixed scenarios from the 200 gate orders. Verify the evidence read-only with `python -B tools/recall_report.py --compare dist/T2_v24_S7_local_results.zip`. A successful comparison confirms reproducibility even when the gate fails. Formal verification requires GitHub Actions.
 
 ## Provisional P1 results
 

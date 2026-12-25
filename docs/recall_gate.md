@@ -47,7 +47,13 @@ Check source poses, joint continuity from home and between legs (1e-9 degrees), 
 
 ## Prespecified decision
 
-All four conditions are required. The totals across the twenty cases must be zero for collisions, unstable surfaces and mismatches. At least six of the seven lower cases must end with Close. A handoff is recorded with its reason and never counted as an automatic completion. A failed condition remains reportable. Do not change the sample or retry to obtain a favorable outcome.
+All four conditions are required. The totals across the twenty cases must be zero for collisions, unstable surfaces and mismatches. All seven lower cases must end with Close. One lower handoff fails condition 4. A handoff is recorded with its reason and never counted as an automatic completion. A failed condition remains reportable. Do not change the sample or retry to obtain a favorable outcome.
+
+## Local decision and threshold history
+
+**Gate 2 is not qualified.** Six of seven lower cases closed automatically. Case 4 required a handoff (`arrange`) when the greedy search found no complete rebuild sequence. The other handoff, case 2, belongs to the middle tier. The three audit counts are zero.
+
+The original implementation accepted six or more lower completions. The user required all seven while the first S7 run was in progress, before the results were available. The task specification records the correction at 2026-12-25 19:26 JST. The first archive reflects the earlier implementation. The revised verdict changes the S7 computation version and requires a fresh run of the same cases. The sampling and motion policies remain fixed.
 
 ## Local evidence
 
