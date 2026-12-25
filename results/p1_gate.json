@@ -1,0 +1,117 @@
+{
+  "source": {
+    "codeVersion": "v17",
+    "computeVersion": "c16c8e1c655ad2e38",
+    "frameworkVersion": "fb74aeca1d133477c",
+    "matlabVersion": "25.1.0.2943329 (R2025a)",
+    "platform": "PCWIN64",
+    "codeZipSha256": "921d6f766581f311ad654eb91a92ce3c378ed71296259c0bec304784642d6ec7",
+    "resultBundleSha256": "336c5489b34aeb40fca5cbf5a9590b267748ddd627febf796ae33c37879e4a11",
+    "dataSha256": "6ecc91d92b9ce88de113ac66c45a450ac3eec303018f14cd73e4bd0eaf8eb3cc",
+    "frozenSha256": "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960",
+    "csvSha256": "5df07947ec4e8a75e02d1de10403dbf638541637fd1c3894a2ec2f4aff51a82a",
+    "simpleRule": "B1"
+  },
+  "baseline": {
+    "meanErc": 5.1134294614,
+    "totalPallets": 404
+  },
+  "comparisons": [
+    {
+      "budget": "loose",
+      "proposal": "M1R",
+      "simpleRule": "B1",
+      "orderCount": 200,
+      "simpleMeanErc": 1.5487525884,
+      "proposalMeanErc": 1.3548132735,
+      "meanDifference": -0.1939393149,
+      "bootstrapLow": -0.3436192313,
+      "bootstrapHigh": -0.0232589634,
+      "tLow": -0.3574944542,
+      "tHigh": -0.0303841756,
+      "overLimitCount": 0,
+      "statistics": {
+        "simplePallets": 500,
+        "proposalPallets": 481,
+        "percentDifference": -12.5222915739,
+        "negative": 172,
+        "equal": 0,
+        "positive": 28
+      }
+    },
+    {
+      "budget": "loose",
+      "proposal": "M1",
+      "simpleRule": "B1",
+      "orderCount": 200,
+      "simpleMeanErc": 1.5487525884,
+      "proposalMeanErc": 2.7477041377,
+      "meanDifference": 1.1989515494,
+      "bootstrapLow": 1.0917907641,
+      "bootstrapHigh": 1.3093046084,
+      "tLow": 1.0910176054,
+      "tHigh": 1.3068854933,
+      "overLimitCount": 0,
+      "statistics": {
+        "simplePallets": 500,
+        "proposalPallets": 408,
+        "percentDifference": 77.4140142458,
+        "negative": 7,
+        "equal": 0,
+        "positive": 193
+      }
+    },
+    {
+      "budget": "tight",
+      "proposal": "M1R",
+      "simpleRule": "B1",
+      "orderCount": 200,
+      "simpleMeanErc": 3.0354434692,
+      "proposalMeanErc": 2.6961292423,
+      "meanDifference": -0.3393142268,
+      "bootstrapLow": -0.5995435244,
+      "bootstrapHigh": -0.0714143997,
+      "tLow": -0.6000685506,
+      "tHigh": -0.0785599031,
+      "overLimitCount": 0,
+      "statistics": {
+        "simplePallets": 404,
+        "proposalPallets": 403,
+        "percentDifference": -11.1784070522,
+        "negative": 129,
+        "equal": 44,
+        "positive": 27
+      }
+    },
+    {
+      "budget": "tight",
+      "proposal": "M1",
+      "simpleRule": "B1",
+      "orderCount": 200,
+      "simpleMeanErc": 3.0354434692,
+      "proposalMeanErc": 2.7598085370,
+      "meanDifference": -0.2756349321,
+      "bootstrapLow": -0.5435326772,
+      "bootstrapHigh": -0.0110894447,
+      "tLow": -0.5430458321,
+      "tHigh": -0.0082240321,
+      "overLimitCount": 0,
+      "statistics": {
+        "simplePallets": 404,
+        "proposalPallets": 402,
+        "percentDifference": -9.0805490174,
+        "negative": 75,
+        "equal": 0,
+        "positive": 125
+      }
+    }
+  ],
+  "gate": {
+    "violations": 0,
+    "looseBootstrapHigh": -0.0232589634,
+    "differenceBelowZero": true,
+    "looseOverLimitCount": 0,
+    "overLimitWithinFour": true,
+    "conditions2to4": true
+  }
+}
