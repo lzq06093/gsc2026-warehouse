@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v18"
+RELEASE = "v19"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = f"p1_code_{RELEASE}.zip"
@@ -22,7 +22,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v11": (2026, 12, 27, 12, 0, 0), "v12": (2026, 12, 28, 12, 0, 0),
             "v13": (2026, 12, 29, 12, 0, 0), "v14": (2026, 12, 30, 12, 0, 0),
             "v15": (2026, 12, 31, 12, 0, 0), "v16": (2027, 1, 1, 12, 0, 0),
-            "v17": (2027, 1, 2, 12, 0, 0), "v18": (2027, 1, 3, 12, 0, 0)}
+            "v17": (2027, 1, 2, 12, 0, 0), "v18": (2027, 1, 3, 12, 0, 0),
+            "v19": (2027, 1, 4, 12, 0, 0)}
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -73,6 +74,13 @@ FILES = (
     "src/+rap/solverResult.m",
     "src/+rap/nextStates.m",
     "src/+rap/probeS1.m",
+    "src/+rap/applyEvent.m",
+    "src/+rap/makeLedger.m",
+    "src/+rap/recallCounts.m",
+    "src/+rap/recallTargets.m",
+    "src/+rap/recallTasks.m",
+    "src/+rap/sortEvents.m",
+    "src/+rap/validateLedger.m",
     "src/+rap/StageStore.m",
     "src/+rap/runStage.m",
     "src/+rap/stageBudget.m",
@@ -103,6 +111,8 @@ FILES = (
     "tests/fixtures/compare_expected.json",
     "tests/stageRunTest.m",
     "tests/gateRunTest.m",
+    "tests/recallTest.m",
+    "tests/fixtures/recall_expected.json",
     "tests/fixtures/packing_expected.json",
     "tests/fixtures/plans_expected.json",
     "tests/fixtures/orders_small.json",
@@ -110,7 +120,8 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v18.md",
+    "docs/review_v19.md",
+    "docs/recall_model.md",
     "docs/limitations.md",
     "docs/computation_versions.md",
     "docs/genai/log.md",
@@ -128,6 +139,8 @@ FILES = (
     "tools/gate_report.py",
     "tools/gate_reference.py",
     "tools/verify_gate.py",
+    "tools/reference_recall.py",
+    "tools/verify_recall.py",
     "tools/windows_job.py",
     "tools/check_windows_job.py",
 )

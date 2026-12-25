@@ -26,6 +26,7 @@ import reference_small as small
 import reference_compare as comparison
 import freeze_p1
 import verify_gate
+from verify_recall import RecallChecks, boundary_code
 import run_local
 import windows_job
 from package_t1 import (ROOT, FILES, RELEASE, ZIP_TIME, build_bytes,
@@ -236,7 +237,7 @@ class LocalReview(unittest.TestCase):
             self.assertIn(token, checks)
         self.assertNotIn("probeArray", checks)
         for name in ("contractsTest", "recoveryTest", "dataTest", "packingTest", "ercTest", "methodsTest",
-                     "smallExactTest", "compareTest", "stageRunTest", "gateRunTest"):
+                     "smallExactTest", "compareTest", "stageRunTest", "gateRunTest", "recallTest"):
             self.assertIn(f"'{name}.m'", checks)
             variable = "methodsSuite" if name == "methodsTest" else name.removesuffix("Test")
             self.assertIn(f"reshape({variable},1,[])", checks)
@@ -247,7 +248,7 @@ class LocalReview(unittest.TestCase):
         for filename in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
                          "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
                          "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m",
-                         "tests/gateRunTest.m"):
+                         "tests/gateRunTest.m", "tests/recallTest.m"):
             code = read(filename)
             names = check_methods(code, filename)
             self.assertTrue(names)
@@ -267,11 +268,12 @@ class LocalReview(unittest.TestCase):
             read("tests/contractsTest.m"), "tests/contractsTest.m")))
         self.assertGreaterEqual(counts[1], 50)
         # Preserve all earlier suite counts after subtracting the five new cases.
-        self.assertEqual(counts, [44, 50, 31, 31, 17, 15, 10, 14, 9, 6])
-        earlier = [n-added for n, added in zip(counts, (1, 0, 3, 0, 1, 0, 0, 0, 0, 0), strict=True)]
+        self.assertEqual(counts[:10], [44, 50, 31, 31, 17, 15, 10, 14, 9, 6])
+        earlier = [n-added for n, added in zip(counts[:10], (1, 0, 3, 0, 1, 0, 0, 0, 0, 0), strict=True)]
         for end, total in enumerate((43, 93, 121, 152, 168, 183, 193, 207, 216, 222), 1):
             self.assertEqual(sum(earlier[:end]), total)
-        self.assertEqual(sum(counts), 227)
+        self.assertEqual(sum(counts[:10]), 227)
+        self.assertGreaterEqual(counts[10], 14)
         self.assertEqual(sum(counts), run_local.expected_tests())
 
     def test_empty_or_commented_assertions_rejected(self):
@@ -304,7 +306,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v18.md", FILES)
+        self.assertIn("docs/review_v19.md", FILES)
+        self.assertNotIn("docs/review_v18.md", FILES)
         self.assertNotIn("docs/review_v17.md", FILES)
         for name in ("docs/limitations.md", "tools/gate_reference.py", "tools/verify_gate.py"):
             self.assertIn(name, FILES)
@@ -397,7 +400,7 @@ class LocalReview(unittest.TestCase):
             if member.endswith(".m"):
                 code = read(member)
                 self.assertNotRegex(code, r"(?i)OnlineOnly|WindowsOnly")
-                self.assertNotRegex(code, r"\b(?:parfor|parpool|mex|codegen|system|webwrite|"
+                self.assertNotRegex(boundary_code(member, code), r"\b(?:parfor|parpool|mex|codegen|system|webwrite|"
                                     r"webread|new_system|sim|rng)\b")
                 if member not in ("src/+rap/probeS2.m", "src/+rap/tuningOrders.m", "src/+rap/gateOrders.m"):
                     self.assertNotIn("bed-bpp_v1", code)
@@ -410,8 +413,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v18")
-            self.assertEqual(ZIP_TIME[RELEASE], (2027, 1, 3, 12, 0, 0))
+            self.assertEqual(RELEASE, "v19")
+            self.assertEqual(ZIP_TIME[RELEASE], (2027, 1, 4, 12, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v18"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v17"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v16"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v15"])
@@ -902,7 +906,7 @@ class PlanChecks(unittest.TestCase):
             "src/+rap/candidates.m": "f204b0fe881a2f3fa6d35209d3a0e47ac846ef4d747601878909857b7d0b0797",
             "src/+rap/supportPolygon.m": "fdc913b4fa404704a4c51244e17cc76ec4aa70092ccf49dcb8a69fac7ff9195a",
             "tests/fixtures/packing_expected.json": "effbcf78305ee479ce041a282a8097dc7b8e84590b35f3b40c021bc8ed11c738",
-            "src/+rap/probeS1.m": "e67ed2cefd4e4938dd38dbc549400150dea8b4cd9d87846b25d5208ac41a5b63",
+            "src/+rap/probeS1.m": "052df302c30acfe7f8725d879fabe4d98d6ec828c71693b4a054e8a7ed14a92c",
             "src/+rap/tuningOrders.m": "478c49e4c40588756d5bd52de1b3b464af38274f31ccaba5f55a9032a312a360",
             "src/+rap/gateSettings.m": "546069c408c5c09c68a78ff6f63bba0b7e69ae49c88eef9f51a29699066dc64c",
             "src/+rap/pickPlan.m": "75edef238c9d09f87dd3ed1f39f730c5c18f703b9b1795e9fa1e374b0aadf510",
@@ -1082,7 +1086,7 @@ class PackingChecks(unittest.TestCase):
 class OrderChecks(unittest.TestCase):
     def test_frozen_suites_and_data_test_integration(self):
         suites = {
-            "tests/dataTest.m": "cb940914aa3d8c9a8d0483964fdb4a0a97f5723fdbec797d9d271a99f383220e",
+            "tests/dataTest.m": "c9097cc2be01bb4c854b910670cba6db543df4f8de115df6d4f0776ea6da6758",
             "tests/contractsTest.m": "53af4d68dc41b99fc806e1a02c706032568537543150227fc4ba0739892ca251",
             "tests/recoveryTest.m": "c3ae9767b04b8262f9a63d9a4ddabcb787338893d70c0cf18646b99af209156f",
         }

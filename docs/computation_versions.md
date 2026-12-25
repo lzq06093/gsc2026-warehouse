@@ -30,3 +30,7 @@ Changing any gate inputs after viewing real gate results cannot authorize a seco
 For the exact v16 S5 archive use commit `7611dff`. For v17 S6 use `f98286b`. The ZIP includes the AI work log. Subsequent log additions change the archive digest even when the computation digests are identical. Preserve the original ZIPs beside their evidence bundles.
 
 Only S1 changes in v18. The state label Held stays in the shared configuration, although the automatic transition table now isolates it. Python validation and post hoc interval calculations do not modify the saved gate observations. For candidate results, use `gate_report.py --compare` to compare verified computations with different provenance. `--rebuild` checks consistency within the three original results files.
+
+## P2-1 recall checks
+
+The v19 S1 computation adds seven MATLAB functions, the eleventh test suite and its synthetic recall fixture. It includes the collector change and the replacement synthetic ID in the data tests. The P1 stage manifests, original gate reports and frozen settings remain unchanged. P2-1 registers no new production stage. Use the explicit S1 entry point for MATLAB tests. The archived S6 comparison is read-only and requires the original input to verify the earlier evidence.

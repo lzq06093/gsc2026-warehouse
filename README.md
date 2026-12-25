@@ -4,7 +4,13 @@ How can a warehouse pack boxes so that a later recall requires fewer extra moves
 
 P1 covers order selection, static 3D packing, stability checks, recall-risk scoring and paired comparisons. The first local decision and data review are complete. **All results remain provisional.** No formal GitHub Actions run or dynamic warehouse experiment has been performed.
 
-## Provisional results
+## P2 in progress
+
+The [recall station](docs/recall_model.md) starts from an audited pallet plan. It orders incoming events, tracks boxes, pallets and requests, offers the next tasks and records safety rejections or human handoffs. After loading, shipment proceeds even if a recall arrives. The P2 tests use only synthetic orders.
+
+This release covers discrete state changes. Collision and stability checks during handling, arm motion and the search for new positions remain future work. The original P1 results below are unchanged. See the [v19 review guide](docs/review_v19.md) for state exploration and coverage.
+
+## Provisional P1 results
 
 On 200 distinct BED-BPP orders, the primary comparison found **12.5% lower mean planned ERC for M1R than for B1**. M1R had lower ERC on 172 orders and higher ERC on 28. All methods used synthetic recall probabilities with a 3% mean. The planner knew the same probabilities that the evaluator used.
 
@@ -41,7 +47,7 @@ python -B tools/gate_report.py --rebuild
 python -B tools/gate_reference.py
 ~~~
 
-The first two commands verify the state tables, test inventory, packaging and synthetic cases. The last two require the files in `results/`, which are kept outside the code ZIP.
+The first two commands verify the state tables, test inventory, packaging and synthetic cases, including the independent P2 recall oracle. The last two require the files in `results/`, which are kept outside the code ZIP.
 
 - `--rebuild` uses the CSV and the JSON source block to regenerate the JSON and Markdown in memory. A byte match establishes internal consistency among the three files. It cannot prove that they came from the recorded run.
 - `gate_reference.py` reads only the anonymous CSV as experimental input, checks its SHA-256 and verifies twelve post hoc 95% intervals. It uses 20,000 resamples per comparison and restarts the same random stream for each. The prespecified gate calculation used a separate 10,000-resample procedure. The reference calculation has no role in the decision.
@@ -83,17 +89,17 @@ The Windows launcher creates a fresh working copy under `out/local/` and runs MA
 
 The launcher records the development verdict separately from the MATLAB stage status. The local machine lacks Statistics and Machine Learning Toolbox. A missing `normcdf` leaves S1 at `ERROR` even when all tests pass. The development check accepts only the documented missing-toolbox exception, with the required probes and all tests passing without reuse. Keep private run folders and raw identifiers out of public releases.
 
-For direct MATLAB testing, extract `p1_code_v18.zip` into a new folder, enter that folder and call `START_HERE("S1")`. An incomplete stage preserves its result ZIP before raising `rap:IncompleteStage`. Inspect the diagnostics before considering recovery. Running `START_HERE` without an argument can advance to later stages.
+For direct MATLAB testing, extract `p1_code_v19.zip` into a new folder, enter that folder and call `START_HERE("S1")`. An incomplete stage preserves its result ZIP before raising `rap:IncompleteStage`. Inspect the diagnostics before considering recovery. Running `START_HERE` without an argument can advance to later stages.
 
 ## Project map
 
 | Component | Contents |
 |---|---|
-| `src/+rap/` | MATLAB state contracts, data preparation, geometry, scoring and stage probes |
+| `src/+rap/` | MATLAB state contracts, recall station, data preparation, geometry, scoring and stage probes |
 | `tests/` | MATLAB suites and deterministic synthetic fixtures |
 | `tools/` | Python reference calculations, release packaging and local checks |
 | `config/` | Frozen selection used by S1 and S6 |
 | `results/` | Anonymous gate records and provisional summaries |
-| `docs/` | [Current review guide](docs/review_v18.md), [computation versions](docs/computation_versions.md) and [work log](docs/genai/log.md) |
+| `docs/` | [Current review guide](docs/review_v19.md), [computation versions](docs/computation_versions.md) and [work log](docs/genai/log.md) |
 
-S1 checks the environment and runs the tests. S2 validates the dataset and groups. S4 measures runtime, S5 tunes and S6 compares. S1 already includes the full test suite, so there is no separate S3. Files `docs/review_v04.md` through `docs/review_v17.md` are historical records of earlier releases.
+S1 checks the environment and runs the tests. S2 validates the dataset and groups. S4 measures runtime, S5 tunes and S6 compares. S1 already includes the full test suite, so there is no separate S3. Files `docs/review_v04.md` through `docs/review_v18.md` are historical records of earlier releases.

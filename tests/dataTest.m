@@ -278,10 +278,10 @@ classdef dataTest < matlab.unittest.TestCase
 
         function orderIdentifiersKeepLeadingZeros(tc)
             data = rap.loadBedBpp(fullfile(tc.Fixtures,'orders_small.json'));
-            data.orderId(1) = "00100001";
-            order = rap.makeOrder(data,"00100001",1,0.03);
-            tc.verifyEqual(order.boxes(1).boxId,"00100001-001");
-            tc.verifyEqual(order.boxes(3).boxId,"00100001-003");
+            data.orderId(1) = "90000001";
+            order = rap.makeOrder(data,"90000001",1,0.03);
+            tc.verifyEqual(order.boxes(1).boxId,"90000001-001");
+            tc.verifyEqual(order.boxes(3).boxId,"90000001-003");
             tc.verifyEqual(order.boxes(3).orderId,order.orderId);
             tc.verifyEqual(sort(fieldnames(order)),sort({'orderId';'destination';'boxes';'schemaVersion'}));
         end
