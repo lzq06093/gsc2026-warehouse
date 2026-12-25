@@ -1,0 +1,131 @@
+function issues = validateWarehouse(W)
+%VALIDATEWAREHOUSE Check one snapshot, including reservations made before pickup.
+issues = strings(0,1);
+try
+    inspect(W);
+catch ex
+    issues(end+1,1) = string(ex.message);
+end
+end
+
+function inspect(W)
+map = W.map;
+ids = [W.boxes.boxId];
+n = numel(W.owner);
+require(numel(ids) == n && numel(unique(ids)) == n && isequal(ids,W.ids),'box inventory');
+require(numel(unique([W.orders.orderId])) == numel(W.orders),'order identity');
+require(isequal(sort([W.members{:}]),1:n),'order partitions');
+for m = 1:numel(W.orders)
+    require(all(W.owner(W.members{m}) == m),'order assignment');
+end
+require(islogical(W.known) && numel(W.known)==numel(W.orders),'order status');
+require(numel(W.assigned)==n && numel(W.shelf)==numel(map.slots) && ...
+    numel(W.feed)==size(map.lanes,1) && ~any(W.shelf(W.slotCount+1:end)), 'address inventory');
+assigned = reshape(W.assigned(W.assigned>0),1,[]);
+busy = reshape(W.robotJobs(W.robotJobs>0),1,[]);
+require(isequal(sort(assigned),sort(busy)) && numel(unique(busy))==numel(busy), ...
+    'robot assignment');
+shelf = zeros(size(W.shelf));
+feed = zeros(size(W.feed));
+onRobot = false(size(W.robotJobs));
+member = zeros(1,n);
+require(numel(W.pallets)==numel(W.sequence),'pallet count');
+if ~isempty(W.pallets)
+    require(numel(unique([W.pallets.palletId]))==numel(W.pallets),'duplicate pallet');
+end
+for p = 1:numel(W.pallets)
+    deck = W.pallets(p);
+    m = find([W.orders.orderId] == deck.orderId,1);
+    require(~isempty(m) && any(W.orders(m).palletIds == deck.palletId),'pallet order');
+    plan = W.plans{m};
+    planned = plan.pallets([plan.pallets.palletId] == deck.palletId);
+    seq = W.sequence{p};
+    require(isscalar(planned) && isequal(planned.boxIds,ids(seq)) && ...
+        isequal(deck.boxIds,reshape(ids(seq(1:numel(deck.boxIds))),1,[])),'pallet order or membership');
+    require(ismember(deck.state,["Open" "Closed" "Loaded" "Shipped"]) && ...
+        (deck.state == "Open") == (numel(deck.boxIds) < numel(seq)),'pallet status');
+    weight = 0;
+    top = 0;
+    for i = seq(1:numel(deck.boxIds))
+        b = W.boxes(i);
+        member(i) = member(i)+1;
+        pos = plan.placements([plan.placements.boxId] == b.boxId);
+        require(isequal(b.palletId,deck.palletId) && b.place == deck.palletId && ...
+            b.positionFrame == "Pallet" && isequal(b.positionMm,pos.xyzMm) && ...
+            b.rotationDeg == pos.rotationDeg && b.orderId == deck.orderId,'pallet pose');
+        if ismember(deck.state,["Loaded" "Shipped"])
+            require(b.state == deck.state,'outbound state');
+        else
+            require(b.state == "OnPallet",'deck state');
+        end
+        weight = weight+b.weightKg;
+        top = max(top,b.positionMm(3)+b.heightMm);
+    end
+    require(abs(weight-deck.totalWeightKg) <= 1e-9 && abs(top-deck.topMm) <= 1e-6,'pallet totals');
+end
+for i = 1:n
+    b = W.boxes(i);
+    require(isequal(b.orderId,W.orders(W.owner(i)).orderId) && islogical(b.arrived) && ...
+        isscalar(b.arrived) && b.arrived == (b.place ~= ""),'box identity or arrival');
+    require(member(i) <= 1 && (member(i)==1) == ~ismissing(b.palletId),'exclusive deck membership');
+    riding = ~ismissing(b.robotId);
+    if member(i)
+        require(~riding && ~W.assigned(i) && b.handoff == "",'pallet exclusivity');
+        continue
+    end
+    require(isscalar(b.rotationDeg) && isnan(b.rotationDeg),'orientation outside a pallet');
+    if W.assigned(i)
+        j = W.assigned(i);
+        job = W.jobs(j);
+        require(W.robotJobs(job.robot)==j && job.boxId==ids(i) && isnan(job.droppedS) && ...
+            riding==isfinite(job.pickedS) && (riding || b.place == job.fromPlace),'active job');
+        [shelf,feed] = reserve(map,job.toPlace,i,shelf,feed);
+    end
+    if riding || ~b.arrived
+        require(b.positionFrame == "Unknown" && isequaln(b.positionMm,NaN(1,3)),'unknown pose');
+        if riding
+            require(W.assigned(i)>0 && ~onRobot(job.robot) && b.robotId=="R"+string(job.robot) && ...
+                b.place==b.robotId,'robot exclusivity');
+            onRobot(job.robot) = true;
+            require((job.kind=="Supply" && b.state=="InTransit") || ...
+                (ismember(job.kind,["Store" "Reject"]) && b.state=="Received"),'carried state');
+        else
+            require(b.state == "Received" && ~W.assigned(i) && b.handoff == "",'expected box');
+        end
+    else
+        a = find(map.names==b.place,1);
+        require(~isempty(a) && b.positionFrame=="Warehouse" && ...
+            isequal(b.positionMm,map.positions(a,:)),'warehouse pose');
+        [shelf,feed] = reserve(map,b.place,i,shelf,feed);
+        if startsWith(b.place,"S")
+            require(b.state=="Stored" && b.handoff=="" && b.heightMm <= map.slots(a-2).clearMm,'rack state');
+        elseif startsWith(b.place,"F")
+            require(b.state=="Staged" && b.handoff=="" && ~W.assigned(i),'staging state');
+        else
+            require(b.state=="Received" && (b.place~="HOLD" || ...
+                (ismember(b.handoff,["invalid" "size" "weight" "armLoad"]) && ~W.assigned(i))),'intake state');
+        end
+    end
+end
+require(isequal(shelf,W.shelf) && isequal(feed,W.feed),'stock and reservations');
+end
+
+function [shelf,feed] = reserve(map,place,i,shelf,feed)
+if startsWith(place,"S")
+    slot = find(map.names==place,1)-2;
+    require(shelf(slot)==0,'rack collision');
+    shelf(slot) = i;
+elseif startsWith(place,"F")
+    pos = find(map.names==place,1)-2-numel(shelf);
+    require(feed(pos)==0,'staging collision');
+    feed(pos) = i;
+else
+    require(any(map.names == place),'unknown address');
+end
+end
+
+function require(condition,detail)
+if ~condition
+    error('rap:WarehouseState','Invalid %s.',detail);
+end
+end

@@ -2,9 +2,13 @@
 
 How can a warehouse pack boxes so that a later recall requires fewer extra moves? This project compares pallet layouts in MATLAB. It models expected restacking cost (ERC) as the expected number of extra moves needed to reach recalled boxes. Python checks the calculations and reproduces the reports.
 
-P1 covers order selection, static 3D packing, stability checks, recall-risk scoring and paired comparisons. The first local decision and data review are complete. **All results remain provisional.** No formal GitHub Actions run or dynamic warehouse experiment has been performed.
+P1 covers order selection, static 3D packing, stability checks, recall-risk scoring and paired comparisons. The first local decision and data review are complete. **All results remain provisional.** Formal GitHub Actions validation and a warehouse evaluation on real orders remain pending.
 
-## P2 in progress
+## P3 warehouse flow
+
+The [warehouse ledger](docs/warehouse_flow.md) tracks synthetic boxes through intake, storage, sorting, palletizing, loading and departure. The new S1 suite checks four complete examples, including all 1,039 events and 315 transport jobs. Robot travel uses shortest grid distances without traffic. The arm uses a fixed duration per placement. No recall is scheduled in this model. See the [v27 review guide](docs/review_v27.md) for inputs and read-only checks.
+
+## P2 recall station
 
 The [recall station](docs/recall_model.md) starts from an audited pallet plan. It orders incoming events, tracks boxes, pallets and requests, offers the next tasks and records safety rejections or human handoffs. After loading, shipment proceeds even if a recall arrives. S1 uses synthetic orders. The separate S7 stage uses only the gate partition.
 
@@ -14,7 +18,7 @@ The station uses the [UR20 arm model](docs/arm_model.md). It computes forward po
 
 The [single-box planner](docs/motion_planning.md) tests six legs between a supplied source and destination. It checks an approximate payload curve, selects a fixed posture and searches a small ordered set of routes with adaptive clearance checks. It does not choose the box, choose a destination, update the ledger or replace the pallet stability gate. The workcell is synthetic. See the motion notes for the distinction between sampled and continuous margins.
 
-The [automatic recall loop](docs/recall_run.md) pairs this planner with two side tables, the ledger and the gate. Use `[cell,steps] = rap.runRecall(rap.recallStation(),ledger)` for a batch. To add requests between actions, use `rap.openCell` and `rap.stepRecall`. The arm returns home before departure. A blocked station can exchange pallets automatically before resorting to a human handoff. The [v26 review guide](docs/review_v26.md) explains the timing and reproduction checks.
+The [automatic recall loop](docs/recall_run.md) pairs this planner with two side tables, the ledger and the gate. Use `[cell,steps] = rap.runRecall(rap.recallStation(),ledger)` for a batch. To add requests between actions, use `rap.openCell` and `rap.stepRecall`. The arm returns home before departure. A blocked station can exchange pallets automatically before resorting to a human handoff. The [cell model](docs/cell_model.md) describes timing and reproduction checks.
 
 ### Timed recall in Simulink
 
@@ -113,7 +117,7 @@ The Windows launcher creates a fresh working copy under `out/local/` and runs MA
 
 The launcher records the development verdict separately from the MATLAB stage status. The local machine lacks Statistics and Machine Learning Toolbox. A missing `normcdf` leaves S1 at `ERROR` even when all tests pass. The development check accepts only the documented missing-toolbox exception, with the required probes and all tests passing without reuse. Keep private run folders and raw identifiers out of public releases.
 
-For direct MATLAB testing, extract `p1_code_v26.zip` into a new folder, enter that folder and call `START_HERE("S1")`. An incomplete stage preserves its result ZIP before raising `rap:IncompleteStage`. Inspect the diagnostics before considering recovery. Running `START_HERE` without an argument can advance to later stages.
+For direct MATLAB testing, extract `p1_code_v27.zip` into a new folder, enter that folder and call `START_HERE("S1")`. An incomplete stage preserves its result ZIP before raising `rap:IncompleteStage`. Inspect the diagnostics before considering recovery. Running `START_HERE` without an argument can advance to later stages.
 
 For the separate model comparison, add `tools` to the MATLAB path and call `check_arm_model()` with Robotics System Toolbox installed. This check uses the installed UR10e visuals and does not distribute them. The S1 arm suite needs only base MATLAB. The full S1 environment checks above remain unchanged.
 
@@ -128,6 +132,6 @@ To render the illustrative transfer with base MATLAB, use `addpath('tools')` and
 | `tools/` | Python reference calculations, release packaging and local checks |
 | `config/` | Frozen selection used by S1, S6, S7 and S8 |
 | `results/` | Anonymous gate records and provisional summaries |
-| `docs/` | [Current review guide](docs/review_v26.md), [computation versions](docs/computation_versions.md) and [work log](docs/genai/log.md) |
+| `docs/` | [Current review guide](docs/review_v27.md), [computation versions](docs/computation_versions.md) and [work log](docs/genai/log.md) |
 
-S1 checks the environment and runs the tests. S2 validates the dataset and groups. S4 measures runtime, S5 tunes and S6 compares. S7 runs the fixed recall gate. S8 checks the timing model. S1 already includes the full MATLAB unit test suite, so there is no separate S3. Files `docs/review_v04.md` through `docs/review_v25.md` are historical records of earlier releases.
+S1 checks the environment and runs the tests. S2 validates the dataset and groups. S4 measures runtime, S5 tunes and S6 compares. S7 runs the fixed recall gate. S8 checks the timing model. S1 already includes the full MATLAB unit test suite, so there is no separate S3. Files `docs/review_v04.md` through `docs/review_v26.md` are historical records of earlier releases.

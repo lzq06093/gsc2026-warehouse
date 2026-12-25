@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v26"
+RELEASE = "v27"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = f"p1_code_{RELEASE}.zip"
@@ -30,7 +30,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v23": (2027, 1, 8, 12, 0, 0),
             "v24": (2027, 1, 9, 12, 0, 0),
             "v25": (2027, 1, 10, 12, 0, 0),
-            "v26": (2027, 1, 11, 12, 0, 0)}
+            "v26": (2027, 1, 11, 12, 0, 0),
+            "v27": (2027, 1, 12, 12, 0, 0)}
 MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m")
 FILES = (
     "START_HERE.m",
@@ -149,6 +150,19 @@ FILES = (
     "src/+rap/sampling.m",
     "src/+rap/seededOrder.m",
     "src/+rap/splitOrders.m",
+    "src/+rap/applyWarehouse.m",
+    "src/+rap/auditWarehouse.m",
+    "src/+rap/chooseSlot.m",
+    "src/+rap/decideWarehouse.m",
+    "src/+rap/inboundSchedule.m",
+    "src/+rap/inspectBox.m",
+    "src/+rap/openWarehouse.m",
+    "src/+rap/runWarehouse.m",
+    "src/+rap/validateWarehouse.m",
+    "src/+rap/warehouseEvent.m",
+    "src/+rap/warehouseMap.m",
+    "src/+rap/warehousePlan.m",
+    "src/+rap/warehouseReport.m",
     "tests/contractsTest.m",
     "tests/recoveryTest.m",
     "tests/dataTest.m",
@@ -172,6 +186,8 @@ FILES = (
     "tests/recallGateTest.m",
     "tests/newPalletTest.m",
     "tests/cellTest.m",
+    "tests/warehouseTest.m",
+    "tests/fixtures/warehouse_expected.json",
     "tests/fixtures/cell_expected.json",
     "tests/fixtures/new_pallet_expected.json",
     "tests/fixtures/audit_expected.json",
@@ -187,7 +203,8 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v26.md",
+    "docs/review_v27.md",
+    "docs/warehouse_flow.md",
     "docs/cell_model.md",
     "docs/recall_gate.md",
     "docs/recall_run.md",
@@ -225,6 +242,8 @@ FILES = (
     "tools/cell_report.py",
     "tools/reference_cell.py",
     "tools/verify_cell.py",
+    "tools/reference_warehouse.py",
+    "tools/verify_warehouse.py",
     "tools/verify_new_pallet.py",
     "tools/reference_audit.py",
     "tools/recall_report.py",

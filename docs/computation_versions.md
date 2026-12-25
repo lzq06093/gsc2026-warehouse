@@ -52,3 +52,7 @@ The [v25 review](review_v25.md) adds home motion and pallet exchange. S1 uses th
 ## Timed station (v26)
 
 The [v26 review](review_v26.md) adds S8. Its dependency closure includes the frozen P1 settings, gate selection, recall planner, cell builder, controller, servo wiring, loop, measurements and both synthetic fixtures. The earlier S7 calculation remains `c55a7a5c42745048b`. The nine framework files and S2, S4, S5 and S6 remain unchanged. S1 now includes cellTest. The registry and code labels are derived. The diagram and film exporters are release-only tools. Preserve the code ZIP used for the run before appending the log.
+
+## Warehouse ledger and flow (v27)
+
+The [v27 review](review_v27.md) adds warehouse functions, warehouseTest and a synthetic fixture to S1. No stage was added. The nine framework files retain `fb74aeca1d133477c`. S2, S4, S5, S6, S7 and S8 retain their previous dependency lists and computation versions. The S8 evidence reader now compares against the archived release for read-only review. Fresh results must match the current release. Retain the source ZIP used for S1 before appending the run log.

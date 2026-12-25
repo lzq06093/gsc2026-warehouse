@@ -26,6 +26,34 @@ def example(k):
 
 
 class CellChecks(unittest.TestCase):
+    @staticmethod
+    def earlier_summary():
+        manifest = pkg.load_manifest()
+        labels = dict(stage="S8", codeVersion="v26", computeVersion=manifest["stages"]["S8"]["computeVersion"],
+                      frameworkVersion=manifest["framework"]["version"], matlabVersion="fixture", platform="test")
+        probes = [dict(labels, name=job, status="passed", diagnostic="", seconds=1, checkedJST="test",
+                       attemptId=job, interruptions=0, halted=False, details={}) for job in reports.JOBS]
+        return dict(labels, status="COMPLETE", selectionMode="explicit", previousStagesComplete=False,
+                    reviewRequired=True, startedJST="test", attempted=len(probes), reused=0, remaining=0,
+                    priorSeconds=0, logWarnings="", probes=probes, secondsBeforeExport=1, resultZip="test.zip")
+
+    def test_current_launcher_rejects_old_release(self):
+        with patch.object(reports, "routes") as reader:
+            with self.assertRaisesRegex(ValueError, "incompatible S8 evidence"):
+                reports.validate(self.earlier_summary(), "v26")
+            reader.assert_not_called()
+
+    def test_archived_release_advances_to_route_check(self):
+        summary = self.earlier_summary()
+        with patch.object(reports, "routes", side_effect=ValueError("synthetic route boundary")) as reader:
+            with self.assertRaisesRegex(ValueError, "synthetic route boundary"):
+                reports.validate(summary, "v26", release=summary["codeVersion"])
+            reader.assert_called_once_with()
+            summary["computeVersion"] = "different"
+            with self.assertRaisesRegex(ValueError, "incompatible S8 evidence"):
+                reports.validate(summary, "v26", release=summary["codeVersion"])
+            reader.assert_called_once_with()
+
     def test_time_parameters(self):
         p = ref.P
         self.assertEqual((p.stepS, p.jointSpeed, p.jointAccel, p.lineSpeed, p.lineAccel),
@@ -87,7 +115,7 @@ class CellChecks(unittest.TestCase):
         self.assertNotRegex(build, r"Stateflow|Simscape|Robotics|simtest")
         self.assertEqual(build.count("functionBlock(name,"), 2)
         self.assertTrue({"tools/show_cell.m", "tools/verify_cell.py", "tools/cell_report.py",
-                         "tools/reference_cell.py", "docs/review_v26.md", "docs/cell_model.md"} <= set(pkg.FILES))
+                         "tools/reference_cell.py", "docs/review_v27.md", "docs/cell_model.md"} <= set(pkg.FILES))
 
     def test_evidence_damage(self):
         d, expected = example(0)

@@ -5,7 +5,7 @@ The experiment estimates how many extra moves a recall might require, given a pl
 ## Assumptions and population
 
 1. **Full knowledge of risk.** The planner and evaluator use the same synthetic recall probabilities. The planner therefore knows the model probabilities in advance. The gate experiment used only a 3% mean recall rate. It cannot estimate the effect of forecast errors, different rates or real recalls.
-2. **Planned moves.** Expected restacking cost (ERC) comes from the planned positions. Every modeled move costs one unit. No box was physically moved and there was no dynamic warehouse simulation. ERC gives no measurement of actual moves, time, energy or money.
+2. **Planned moves.** Expected restacking cost (ERC) comes from the planned positions. Every modeled move costs one unit. P1 moved no physical boxes and used static plans. ERC gives no measurement of actual moves, time, energy or money.
 3. **Physical constraints.** The height ceiling of 1,500 mm and load limit of 1,000 kg are assumptions. The source lacks fragility and load-bearing information, so the model does not enforce those constraints.
 4. **Selection.** The sample contains 200 distinct BED-BPP orders bound for `euro-pallet`, each with 10 to 90 boxes that fit individually. Orders with identical multisets of dimensions after horizontal normalization were deduplicated. These results do not establish an effect for other orders, destinations or populations.
 
@@ -41,3 +41,7 @@ Extra pallets were approved by the project owner on 2026-12-25. The exchange pol
 ## Timed cell
 
 The [S8 cell model](cell_model.md) assumes servo gain and lag. Its speeds are settings. No measured hardware performance is claimed. It omits motor torque, box inertia and the possibility of losing suction under acceleration. A drop after confirmation is deferred to P4. Full stops between segments tend to lengthen modeled arm motion. Pallet exchange, robot transport, computer vision and planning time are excluded. The twenty selected cases do not characterize general demand. Resuming when the stop signal clears is a simulation convention. Real equipment requires safety-controller confirmation before resumption.
+
+## Synthetic warehouse flow
+
+In the [warehouse simulation](warehouse_flow.md), robots travel independently without collision avoidance, congestion or charging. Travel times can therefore be optimistic. All durations are model settings, including the packing time derived from earlier simulated moves. The packing arm consumes time without planning an individual route, verifying reachability or checking arm collisions for each box. Access to upper shelves assumes an additional lifting device. Each process uses one simple rule. The input data do not support separate zones for valuables or special storage conditions. These examples provide functional checks only. They establish neither performance on real orders nor operational safety.

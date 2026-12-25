@@ -62,14 +62,14 @@ A pallet is identified by its palletId and uses its own state list. `rap.nextSta
 
 `rap.validateEvent(event)` requires a scalar struct with a nonblank string eventId, a real finite nonnegative scalar double timeS, a scalar string type and a payload field. Supported type labels are OrderArrival, BoxArrival, RecallRequest, OrderChange, RobotFailure, RobotRecovery, AisleClosure, AisleReopening, LowBattery, TaskCompletion and SafetyGateRejection.
 
-## Approved definitions and open warehouse origin
+## Approved definitions and warehouse origin
 
-The following rules were approved on 2026-12-25 JST for P2. P1 implements the post-loading destination change. P2-1 now implements [recall state changes and task selection](recall_model.md), including event sorting, system and human recall transitions, dispatch, pallet updates, safety outcomes and counts. The original P1 record schema, event validator and recall labels remain unchanged. P2-2 adds a [static pallet safety gate](safety_gate.md) and handling of rejected loads. Full scheduling, arm motion and placement search remain outside this release.
+The following rules were approved on 2026-12-25 JST for P2. P1 implements the post-loading destination change. P2-1 now implements [recall state changes and task selection](recall_model.md), including event sorting, system and human recall transitions, dispatch, pallet updates, safety outcomes and counts. The original P1 record schema, event validator and recall labels remain unchanged. P2-2 adds a [static pallet safety gate](safety_gate.md) and handling of rejected loads. Later P2 work adds arm motion and placement search. P3 adds synthetic warehouse scheduling.
 
 - **Recall after loading.** A vehicle departs on schedule without stopping or unloading. A request for a loaded box moves from Requested to HandedToHuman. After dispatch a person contacts the recipient, and simulated tracking ends. Count these shipments separately from successful recalls. A robot can still retrieve a requested box waiting on a pallet before loading.
 - **Simultaneous events.** In descending priority use TaskCompletion, SafetyGateRejection, RobotFailure, AisleClosure, RobotRecovery, AisleReopening, LowBattery, BoxArrival, RecallRequest, OrderChange and OrderArrival. Break ties within a type by ID with a zero-padded six-digit suffix such as `ev-000010`.
 - **Recall progress.** None leads to Requested. Requested leads to InProgress or HandedToHuman. InProgress leads to Completed or HandedToHuman. Only a human can complete a handoff. Completion requires Returned, and Completed is terminal. Shipped requests remain HandedToHuman in the simulation. Requests cannot be withdrawn.
-- **Position frame.** The P2 ledger adds `positionFrame` for `positionMm`. Unknown uses a NaN position. Pallet uses the same corner and axes as `xyzMm` in section 6.5. Warehouse uses a floor corner, with the exact origin still open for P3. P2 does not use that frame.
+- **Position frame.** The P2 ledger adds `positionFrame` for `positionMm`. Unknown uses a NaN position. Pallet uses the same corner and axes as `xyzMm` in section 6.5. On 2026-12-25 JST the user fixed the Warehouse origin at the left floor corner as seen from inbound facing into the building. Positive x runs right along the inbound wall, y into the building and z upward. Warehouse positions use the centre of the bottom face. P2 does not use that frame. See the [warehouse ledger](warehouse_flow.md) for the grid, stops and box positions.
 
 ## Order
 

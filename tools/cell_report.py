@@ -99,10 +99,10 @@ def check(d, expected, name):
     test(d["matched"] is (control_job or within(r, expected)), "limit flags")
 
 
-def validate(summary, version):
+def validate(summary, version, *, release=pkg.RELEASE):
     m = pkg.load_manifest()
     require(isinstance(summary, dict) and set(summary) == local.SUMMARY_FIELDS
-            and summary["codeVersion"] == version == pkg.RELEASE and summary["stage"] == "S8"
+            and summary["codeVersion"] == version == release and summary["stage"] == "S8"
             and summary["status"] == "COMPLETE" and summary["selectionMode"] == "explicit"
             and summary["computeVersion"] == m["stages"]["S8"]["computeVersion"]
             and summary["frameworkVersion"] == m["framework"]["version"]
@@ -183,7 +183,7 @@ def render(report):
 def reports(bundle, write=False):
     raw = Path(bundle).read_bytes()
     proof, summary = freeze_p1.verified_result(raw, "S8", write=write)
-    validate(summary, proof["codeVersion"])
+    validate(summary, proof["codeVersion"], release=proof["codeVersion"])
     rows = [public(x["details"]) for x in summary["probes"][5:]]
     require(proof.get("allWithinLimits") is all(x["matched"] for x in rows), "Inconsistent launcher checks.")
     source = dict(codeVersion=proof["codeVersion"], computeVersion=proof["computeVersion"],
