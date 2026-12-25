@@ -93,6 +93,40 @@ W.rotation = NaN(1,n);
 W.armBusy = false;
 W.peakStored = 0;
 W.peakInbound = 0;
+if isfield(options,'traffic')
+    must(islogical(options.traffic) && isscalar(options.traffic));
+end
+traffic = isfield(options,'traffic') && options.traffic;
+if isfield(options,'stops')
+    must(traffic);
+end
+if traffic
+    W.traffic = true;
+    W.paths = num2cell(W.robotCells,2).';
+    W.failed = false(size(W.robotJobs));
+    W.pickDue = NaN(size(W.robotJobs));
+    W.dropDue = NaN(size(W.robotJobs));
+    W.reroutes = 0;
+    W.resetRoutes = false;
+    W.stops = zeros(0,3);
+    if isfield(options,'stops')
+        stops = options.stops;
+        must(integer(stops) && ismatrix(stops) && (size(stops,2)==3 || isequal(size(stops),[0 0])));
+        if ~isempty(stops)
+            must(all(stops(:,1)>=1 & stops(:,1)<=robots & stops(:,3)>=1));
+            W.stops = sortrows(double(stops),[2 1]);
+        end
+    end
+    last = -Inf(size(W.robotJobs));
+    for row = W.stops.'
+        r = row(1);
+        id = "R"+string(r);
+        must(row(2)>last(r));
+        last(r) = row(2)+row(3);
+        W = rap.warehouseEvent(W,row(2),"RobotFailure","","",id);
+        W = rap.warehouseEvent(W,last(r),"RobotRecovery","","",id);
+    end
+end
 end
 
 function ok = integer(x)

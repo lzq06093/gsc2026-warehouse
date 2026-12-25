@@ -85,7 +85,7 @@ def decks(key, boxes, given):
             for j, deck in enumerate(plan["pallets"], 1)]
 
 
-def simulate(data):
+def simulate(data, *, fleet=None):
     orders, robots, capacity = data["orders"], data["robots"], data["slotCount"]
     if type(robots) is not int or not 1 <= robots <= 5 or type(capacity) is not int or not 0 <= capacity <= 320:
         raise ValueError("rap:WarehouseInput")
@@ -118,7 +118,7 @@ def simulate(data):
     def push(at, kind, item=""):
         nonlocal number
         number += 1
-        priority = {"BoxArrival": 1, "OrderArrival": 2}.get(kind, 0)
+        priority = {"RobotFailure": 1, "RobotRecovery": 2, "BoxArrival": 3, "OrderArrival": 4}.get(kind, 0)
         heappush(runs, (at, priority, number, kind, item))
 
     def choose(b):
@@ -182,6 +182,9 @@ def simulate(data):
         incoming = [b for b in arrivals if locations.get(b) in PORTS]
         candidates.extend(("Reject", b, None) for b in incoming if why[b])
         candidates.extend(("Store", b, None) for b in incoming if not why[b] and owner[b] not in released)
+        if fleet is not None:
+            fleet.assign(now, candidates, idle, carried, reserved, locations, choose, jobs, push)
+            return
         for kind, b, lane in candidates:
             if not idle:
                 break
@@ -214,6 +217,8 @@ def simulate(data):
     for b in arrivals:
         push(rows[b][4], "BoxArrival", b)
     push(CLOCK.truck-CLOCK.window, "TruckReady")
+    if fleet is not None:
+        fleet.schedule(push)
     while runs:
         now = runs[0][0]
         if now > CLOCK.limit:
@@ -231,6 +236,9 @@ def simulate(data):
                 waiting_at = Counter(locations.values())
                 locations[box] = location = min(PORTS, key=waiting_at.__getitem__)
                 outcome = why[box] or "accepted"
+            elif kind in ("RobotFailure", "RobotRecovery"):
+                rid = f"R{arg}"
+                fleet.status(kind, arg)
             elif kind in ("Pick", "Drop"):
                 box = arg
                 job = carried[box]
@@ -239,7 +247,8 @@ def simulate(data):
                     if job[8] in RACKS:
                         del reserved[job[8]]
                     locations[box] = location = rid
-                    push(job[7], "Drop", box)
+                    if job[7] is not None:
+                        push(job[7], "Drop", box)
                 else:
                     locations[box] = location = job[9]
                     idle[job[1]] = STOPS[location]
@@ -289,6 +298,8 @@ def simulate(data):
             events.append([serial, now, kind, rid, box, pid, order, location, outcome])
             high_in = max(high_in, sum(loc in PORTS for loc in locations.values()))
             high_stock = max(high_stock, sum(loc in RACKS for loc in locations.values()))
+        if fleet is not None:
+            fleet.update(now, runs, carried, push)
         dispatch()
     reports = [dict(orderId=k, boxes=len(ids[k]), held=sum(bool(why[b]) for b in ids[k]),
                     pallets=len(member[k]), releaseS=released[k], closedS=closed.get(k), shippedS=shipped.get(k),

@@ -9,6 +9,11 @@ a = e.payload;
 entry = struct('eventId',e.eventId,'timeS',e.timeS,'type',e.type,'kind',"",'robotId',"", ...
     'boxId',"",'palletId',"",'orderId',"",'place',"",'outcome',"done");
 switch e.type
+    case {"RobotFailure","RobotRecovery"}
+        entry.robotId = a.robotId;
+        r = str2double(extractAfter(a.robotId,1));
+        W.failed(r) = e.type == "RobotFailure";
+        W.resetRoutes = true;
     case "OrderArrival"
         entry.orderId = a.orderId;
         W.known([W.orders.orderId] == a.orderId) = true;
@@ -52,13 +57,23 @@ switch e.type
                 W.boxes(i).positionMm = NaN(1,3);
                 W.boxes(i).robotId = a.robotId;
                 entry.place = a.robotId;
-                due = W.timeS+W.map.travel(job.fromCell,job.toCell)*t.cellS+t.dropS;
-                W = rap.warehouseEvent(W,due,"Drop",a.boxId,"",a.robotId);
+                if isfield(W,'traffic')
+                    W.pickDue(job.robot) = NaN;
+                    due = W.dropDue(job.robot);
+                else
+                    due = W.timeS+W.map.travel(job.fromCell,job.toCell)*t.cellS+t.dropS;
+                end
+                if isfinite(due)
+                    W = rap.warehouseEvent(W,due,"Drop",a.boxId,"",a.robotId);
+                end
             case "Drop"
                 j = W.assigned(i);
                 job = W.jobs(j);
                 W.jobs(j).droppedS = W.timeS;
                 W.robotJobs(job.robot) = 0;
+                if isfield(W,'traffic')
+                    W.dropDue(job.robot) = NaN;
+                end
                 W.robotCells(job.robot,:) = job.toCell;
                 W.assigned(i) = 0;
                 address = find(W.map.names == job.toPlace,1);

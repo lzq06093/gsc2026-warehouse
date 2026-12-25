@@ -17,4 +17,7 @@ while ~isempty(W.events)
     end
     W = rap.decideWarehouse(W);
 end
+if isfield(W,'traffic')
+    W.paths = rap.robotTracks(W);
+end
 end

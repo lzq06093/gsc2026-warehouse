@@ -142,15 +142,16 @@ recallGate = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','recallGat
 newPallet = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','newPalletTest.m'));
 cellSuite = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','cellTest.m'));
 warehouse = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','warehouseTest.m'));
+traffic = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','trafficTest.m'));
 if isempty(contracts) || isempty(recovery) || isempty(data) || isempty(packing) || ...
         isempty(erc) || isempty(methodsSuite) || isempty(smallExact) || isempty(compare) || isempty(stageRun) || ...
-        isempty(gateRun) || isempty(recall) || isempty(safety) || isempty(arm) || isempty(move) || isempty(runSuite) || isempty(recallGate) || isempty(newPallet) || isempty(cellSuite) || isempty(warehouse)
-    error('rap:MissingTests','All nineteen project suites must contain tests.');
+        isempty(gateRun) || isempty(recall) || isempty(safety) || isempty(arm) || isempty(move) || isempty(runSuite) || isempty(recallGate) || isempty(newPallet) || isempty(cellSuite) || isempty(warehouse) || isempty(traffic)
+    error('rap:MissingTests','All twenty project suites must contain tests.');
 end
 suite = [reshape(contracts,1,[]) reshape(recovery,1,[]) reshape(data,1,[]) ...
     reshape(packing,1,[]) reshape(erc,1,[]) reshape(methodsSuite,1,[]) reshape(smallExact,1,[]) ...
     reshape(compare,1,[]) reshape(stageRun,1,[]) reshape(gateRun,1,[]) reshape(recall,1,[]) ...
-    reshape(safety,1,[]) reshape(arm,1,[]) reshape(move,1,[]) reshape(runSuite,1,[]) reshape(recallGate,1,[]) reshape(newPallet,1,[]) reshape(cellSuite,1,[]) reshape(warehouse,1,[])];
+    reshape(safety,1,[]) reshape(arm,1,[]) reshape(move,1,[]) reshape(runSuite,1,[]) reshape(recallGate,1,[]) reshape(newPallet,1,[]) reshape(cellSuite,1,[]) reshape(warehouse,1,[]) reshape(traffic,1,[])];
 [transcript, results] = evalc('run(suite)');
 info = rap.stageTestReport(results,numel(suite),transcript);
 end

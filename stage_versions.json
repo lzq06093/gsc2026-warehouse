@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c39bf33dc3be051f5",
-      "sha256": "39bf33dc3be051f54429ab15a4fc3b627462f00c96575af6909fcd119c86f9f9",
+      "computeVersion": "c71481f48d51ca400",
+      "sha256": "71481f48d51ca40081c4a1c194c515556b8d081f813337d68c177c357e5d0fe1",
       "files": [
         "START_HERE.m",
         "config/frozen_p1.json",
@@ -33,7 +33,9 @@
         "src/+rap/armShapes.m",
         "src/+rap/arrangeBack.m",
         "src/+rap/assignRecall.m",
+        "src/+rap/assignRobots.m",
         "src/+rap/auditRecall.m",
+        "src/+rap/auditTraffic.m",
         "src/+rap/auditWarehouse.m",
         "src/+rap/blockers.m",
         "src/+rap/bootstrapMean.m",
@@ -86,6 +88,7 @@
         "src/+rap/pickPlan.m",
         "src/+rap/planErc.m",
         "src/+rap/planMove.m",
+        "src/+rap/planRoute.m",
         "src/+rap/poseGap.m",
         "src/+rap/probeS1.m",
         "src/+rap/probeS2.m",
@@ -104,6 +107,7 @@
         "src/+rap/recallTasks.m",
         "src/+rap/recallVerdict.m",
         "src/+rap/rectangleOverlap.m",
+        "src/+rap/robotTracks.m",
         "src/+rap/routeLeg.m",
         "src/+rap/runConfig.m",
         "src/+rap/runRecall.m",
@@ -115,6 +119,7 @@
         "src/+rap/seededOrder.m",
         "src/+rap/segmentBox.m",
         "src/+rap/segmentPair.m",
+        "src/+rap/settleRoutes.m",
         "src/+rap/simCell.m",
         "src/+rap/smallExact.m",
         "src/+rap/solverResult.m",
@@ -169,6 +174,7 @@
         "tests/fixtures/safety_expected.json",
         "tests/fixtures/small_expected.json",
         "tests/fixtures/split_cases.json",
+        "tests/fixtures/traffic_expected.json",
         "tests/fixtures/transitions.json",
         "tests/fixtures/warehouse_expected.json",
         "tests/gateRunTest.m",
@@ -183,6 +189,7 @@
         "tests/safetyTest.m",
         "tests/smallExactTest.m",
         "tests/stageRunTest.m",
+        "tests/trafficTest.m",
         "tests/warehouseTest.m"
       ]
     },

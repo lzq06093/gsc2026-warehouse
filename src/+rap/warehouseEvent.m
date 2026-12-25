@@ -13,6 +13,9 @@ type = "TaskCompletion";
 if kind == "OrderArrival"
     type = kind;
     payload = struct('orderId',boxId);
+elseif kind == "RobotFailure" || kind == "RobotRecovery"
+    type = kind;
+    payload = struct('robotId',robotId);
 elseif kind == "BoxArrival"
     type = kind;
     payload = struct('boxId',boxId);

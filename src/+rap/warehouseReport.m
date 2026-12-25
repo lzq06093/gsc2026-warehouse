@@ -23,4 +23,16 @@ end
 r = struct('orders',orders,'endS',W.timeS,'events',numel(W.log),'jobs',numel(W.jobs), ...
     'busyS',busy,'peakStored',W.peakStored,'peakInbound',W.peakInbound, ...
     'directSupply',direct,'handoffs',handoffs);
+if isfield(W,'traffic')
+    tracks = rap.robotTracks(W);
+    extra = 0;
+    for j = W.jobs
+        origin = tracks{j.robot}(j.assignedS+1,:);
+        travel = W.map.travel(origin,j.fromCell)+W.map.travel(j.fromCell,j.toCell);
+        extra = extra+j.droppedS-j.assignedS-travel-W.map.time.pickS-W.map.time.dropS;
+    end
+    r.extraS = extra;
+    r.reroutes = W.reroutes;
+    r.moves = cellfun(@(p) nnz(any(diff(p,1,1)~=0,2)),tracks);
+end
 end

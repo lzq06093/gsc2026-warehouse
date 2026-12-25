@@ -79,6 +79,13 @@ for i = 1:n
         job = W.jobs(j);
         require(W.robotJobs(job.robot)==j && job.boxId==ids(i) && isnan(job.droppedS) && ...
             riding==isfinite(job.pickedS) && (riding || b.place == job.fromPlace),'active job');
+        if isfield(W,'traffic')
+            % An interrupted carry retains both the box and its reservation.
+            % Drop can remain unscheduled until a later route is found.
+            r = job.robot;
+            require(~riding || isnan(W.pickDue(r)),'pickup already completed');
+            require(isnan(W.dropDue(r)) || W.dropDue(r)>=W.timeS,'expired drop');
+        end
         [shelf,feed] = reserve(map,job.toPlace,i,shelf,feed);
     end
     if riding || ~b.arrived

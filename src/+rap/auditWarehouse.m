@@ -1,14 +1,17 @@
-function issues = auditWarehouse(map,inbound,W)
+function issues = auditWarehouse(map,inbound,W,traffic)
 %AUDITWAREHOUSE Independent replay. Only the planned decks and event log are evidence.
 issues = strings(0,1);
 try
-    replay(map,inbound,W.plans,W.log);
+    if nargin<4
+        traffic = false;
+    end
+    replay(map,inbound,W.plans,W.log,traffic);
 catch ex
     issues(end+1,1) = string(ex.message);
 end
 end
 
-function replay(map,inbound,plans,log)
+function replay(map,inbound,plans,log,traffic)
 t = map.time;
 orders = [inbound.order];
 keys = [orders.orderId];
@@ -57,9 +60,16 @@ for m = 1:n
 end
 require(~isempty(log) && numel(unique(ids))==N && numel(unique(pids))==numel(pids),'identities');
 serial = str2double(extractAfter([log.eventId],"ev-"));
-require(isequal(sort(serial),1:numel(log)) && isequal([log.eventId],compose("ev-%06d",serial)), ...
+validIds = isequal(sort(serial),1:numel(log));
+if traffic
+    validIds = all(serial>=1 & serial<=999999) && numel(unique(serial))==numel(log);
+end
+require(validIds && isequal([log.eventId],compose("ev-%06d",serial)), ...
     'event identity or missing event');
 types = ["TaskCompletion" "BoxArrival" "OrderArrival"];
+if traffic
+    types = ["TaskCompletion" "RobotFailure" "RobotRecovery" "BoxArrival" "OrderArrival"];
+end
 [found,priorityCode] = ismember([log.type],types);
 require(all(found) && issortedrows([[log.timeS].' priorityCode.' serial.']),'event order');
 where = strings(1,N);
@@ -98,7 +108,10 @@ for k = 1:numel(log)
     place = "";
     outcome = "done";
     kind = "";
-    if r.type == "OrderArrival"
+    if traffic && (r.type=="RobotFailure" || r.type=="RobotRecovery")
+        robot = r.robotId;
+        require(any(robot=="R"+string(1:numel(carry))),'robot identity');
+    elseif r.type == "OrderArrival"
         m = serial(k);
         require(m<=n && ~known(m) && now==inbound(m).knownS,'order arrival');
         order = keys(m);
@@ -133,7 +146,12 @@ for k = 1:numel(log)
                         (startsWith(where(i),"IN-") || startsWith(where(i),"S")),'pickup ownership');
                     source = map.stops(at,:);
                     travel = map.travel(position(j,:),source)*t.cellS;
-                    require(now >= max(available(j),since(i))+travel+t.pickS,'pickup time');
+                    earliest = max(available(j),since(i))+travel;
+                    if traffic
+                        % A returning robot can travel before a box arrives.
+                        earliest = max(available(j)+travel,since(i));
+                    end
+                    require(now >= earliest+t.pickS,'pickup time');
                     carry(j) = i;
                     position(j,:) = source;
                     pickSource(j) = where(i);
@@ -144,7 +162,8 @@ for k = 1:numel(log)
                     at = find(map.names==place,1);
                     require(~isempty(at),'drop address');
                     dest = map.stops(at,:);
-                    require(now == since(i)+map.travel(position(j,:),dest)*t.cellS+t.dropS,'drop time');
+                    earliest = since(i)+map.travel(position(j,:),dest)*t.cellS+t.dropS;
+                    require(now==earliest || (traffic && now>earliest),'drop time');
                     if bad(i) ~= ""
                         require(place=="HOLD",'reject destination');
                         outcome = bad(i);

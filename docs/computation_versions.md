@@ -56,3 +56,7 @@ The [v26 review](review_v26.md) adds S8. Its dependency closure includes the fro
 ## Warehouse ledger and flow (v27)
 
 The [v27 review](review_v27.md) adds warehouse functions, warehouseTest and a synthetic fixture to S1. No stage was added. The nine framework files retain `fb74aeca1d133477c`. S2, S4, S5, S6, S7 and S8 retain their previous dependency lists and computation versions. The S8 evidence reader now compares against the archived release for read-only review. Fresh results must match the current release. Retain the source ZIP used for S1 before appending the run log.
+
+## Optional warehouse traffic (v28)
+
+The [v28 review](review_v28.md) adds the routing functions, trafficTest and synthetic traffic fixture to S1. The default warehouse behaviour and the original warehouse fixture and test file are retained. The framework and S2, S4, S5, S6, S7 and S8 retain their full dependency lists and computation versions. There is no new stage. Preserve the exact versioned code archive alongside the S1 evidence before appending the run log.
