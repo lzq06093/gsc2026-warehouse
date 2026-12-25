@@ -71,7 +71,7 @@ These sampled UR10e discrepancies cannot establish a clearance margin for UR20.
 
 An inverse cosine argument outside [-1,1] by less than 1e-12 is clipped. A larger excess or equality at the threshold removes that branch. Each angle is in (-180,180]. Merge solutions whose circular differences are below 1e-6 degrees in every joint. Sort lexicographically after rounding comparison keys to six decimals and return the original angles. The result has zero to eight rows and six columns. An unreachable pose gives a 0-by-6 matrix.
 
-For downward poses, q2 + q3 + q4 equals q5 modulo 360 degrees. Linear joint interpolation keeps the flange down if q5 is identical and the two endpoint sums are exactly equal, including the winding. This says nothing about collisions between endpoints. Selecting extra revolutions on joints other than the elbow is deferred to P2-4.
+For downward poses, q2 + q3 + q4 equals q5 modulo 360 degrees. Linear joint interpolation keeps the flange down if q5 is identical and the two endpoint sums are exactly equal, including the winding. This says nothing about collisions between endpoints. The [single-box planner](motion_planning.md) selects one unwrapped branch with a fixed shoulder convention.
 
 ## Workcell and geometry
 
@@ -103,8 +103,8 @@ Negative capsule clearance indicates intersection. For held objects, positive ov
 - `segmentPair(a,b,c,d)` tests four endpoint projections and the interior common perpendicular. Parallel and point segments require only boundary checks.
 - `rectangleOverlap(p,q)` takes rows [cx cy length width yawDeg] and checks projections on both pairs of local axes.
 
-`rap.drawCell(file,arm,qDeg,cell)` uses the same shapes for a hidden equal-scale figure and closes it after printing a 1600 by 1200 PNG. An existing path raises `rap:FileExists`. Invalid model, pose, geometry or drawing inputs raise `rap:ArmInput`.
+`rap.drawCell(file,arm,qDeg,cell)` uses the same shapes for a hidden equal-scale figure and closes it after printing a 1600 by 1200 PNG. For a sequence, supply an optional fifth argument `limitsMm` with two rows containing the finite lower and upper XYZ bounds. Each lower coordinate must be strictly below the corresponding upper one. This selects a fixed view. Omitting the argument retains the original automatic framing. An existing path raises `rap:FileExists`. Invalid model, pose, geometry or drawing inputs raise `rap:ArmInput`.
 
 ## Limits
 
-This model omits torque, payload curves, speed, acceleration, cables, hoses and link deflection. Inverse, workcell and drawing queries exclude non-downward poses. No base location, clearance threshold, continuous path or physical deployment is selected. The example base is a synthetic fixture only.
+The single-pose model omits torque, payload curves, speed, acceleration, cables, hoses and link deflection. Inverse, workcell and drawing queries exclude non-downward poses. The separate motion planner supplies a synthetic base, geometric bounds and a payload approximation. Neither the example base nor the motion station is a physical installation specification.

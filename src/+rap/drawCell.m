@@ -1,8 +1,13 @@
-function drawCell(file,arm,qDeg,cell)
+function drawCell(file,arm,qDeg,cell,limitsMm)
 %DRAWCELL Render the same capsule and prism geometry used by the distance queries.
-if nargin ~= 4 || ~((isstring(file) && isscalar(file) && ~ismissing(file)) || ...
+if nargin < 4 || ~((isstring(file) && isscalar(file) && ~ismissing(file)) || ...
         (ischar(file) && isrow(file))) || strlength(strip(string(file))) == 0
     error('rap:ArmInput','Expected a PNG path, arm, angle row and workcell.');
+end
+if nargin == 5 && (~isa(limitsMm,'double') || ~isreal(limitsMm) || ...
+        ~isequal(size(limitsMm),[2 3]) || ~all(isfinite(limitsMm),'all') || ...
+        any(limitsMm(1,:) >= limitsMm(2,:)))
+    error('rap:ArmInput','Expected finite lower and upper XYZ bounds.');
 end
 file = string(file);
 [parent,stem,ext] = fileparts(file);
@@ -53,7 +58,17 @@ grid(ax,'on');
 set(ax,'DataAspectRatio',[1 1 1],'FontName','Arial','FontSize',11, ...
     'XColor',ink,'YColor',ink,'ZColor',ink,'Color',[0.97 0.98 0.99], ...
     'GridAlpha',0.13,'TickDir','out','Projection','orthographic');
-camva(ax,camva(ax)*1.17);
+if nargin == 5
+    set(ax,'XLim',limitsMm(:,1).','YLim',limitsMm(:,2).','ZLim',limitsMm(:,3).');
+    view(ax,105,27);
+    target = mean(limitsMm,1);
+    span = norm(diff(limitsMm,1,1));
+    camera = [cosd(15)*cosd(27) sind(15)*cosd(27) sind(27)];
+    set(ax,'CameraTarget',target,'CameraPosition',target+4*span*camera, ...
+        'CameraUpVector',[0 0 1],'CameraViewAngle',12.8);
+else
+    camva(ax,camva(ax)*1.17);
+end
 xlabel(ax,'X (mm)');
 ylabel(ax,'Y (mm)');
 zlabel(ax,'Z (mm)');

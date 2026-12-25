@@ -161,6 +161,20 @@ classdef armTest < matlab.unittest.TestCase
             tc.verifyGreaterThanOrEqual(numel(results),24);
         end
 
+        function fixedDrawingLimits(tc)
+            c = sampleCell();
+            q = [0 -90 -90 -90 90 0];
+            folder = fullfile(fileparts(fileparts(mfilename('fullpath'))),'out');
+            file = limitFile(folder);
+            bounds = [-600 -1200 -300;2200 1200 2500];
+            tc.verifyError(@() rap.drawCell(file,tc.Arm,q,c,bounds.'),'rap:ArmInput');
+            tc.verifyError(@() rap.drawCell(file,tc.Arm,q,c,flipud(bounds)),'rap:ArmInput');
+            tc.verifyError(@() rap.drawCell(file,tc.Arm,q,c,NaN(2,3)),'rap:ArmInput');
+            rap.drawCell(file,tc.Arm,q,c,bounds);
+            tc.verifySize(imread(file),[1200 1600 3]);
+            tc.verifyError(@() rap.drawCell(file,tc.Arm,q,c,bounds),'rap:FileExists');
+        end
+
         function drawings(tc)
             [files,q,c] = drawSamples(tc.Arm);
             before = imread(files(1));
@@ -171,6 +185,13 @@ classdef armTest < matlab.unittest.TestCase
             tc.verifyEqual(imread(files(1)),before);
         end
     end
+end
+
+function file = limitFile(folder)
+if ~isfolder(folder)
+    mkdir(folder);
+end
+file = string(tempname(folder))+".png";
 end
 
 function result = checkFlanges(arm,q,expected)

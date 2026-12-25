@@ -12,9 +12,9 @@ import reference_arm as ref
 class ArmChecks(unittest.TestCase):
     def test_model_and_scope(self):
         stage = pkg.load_manifest()["stages"]
-        standalone = {"tools/armTree.m", "tools/check_arm_model.m"}
+        standalone = {"tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m"}
         self.assertEqual(set(pkg.MODEL_TOOLS), standalone)
-        self.assertTrue(standalone | {"docs/arm_model.md", "docs/review_v21.md",
+        self.assertTrue(standalone | {"docs/arm_model.md", "docs/review_v22.md",
                                       "tools/verify_arm.py", "tools/reference_arm.py"} <= set(pkg.FILES))
         with patch.object(pkg, "FILES", pkg.FILES+("tools/extra.m",)):
             self.assertIn("C1: file location not allowed: tools/extra.m", pkg.source_layout_errors())

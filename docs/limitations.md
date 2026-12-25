@@ -26,4 +26,8 @@ The [pallet safety gate](safety_gate.md) models rigid boxes at rest. It omits fr
 
 ## UR20 geometric approximation
 
-[Arm calculations](arm_model.md) use nominal geometry. Capsule radii are project assumptions. The installed UR10e cross-check found vertices outside the approximations on all seven visual bodies. There is no measured UR20 coverage guarantee. Signed distances are for a single configuration and cover only the listed pairs. The flange must face downward for inverse and workcell queries. No swept volume, clearance margin, robot mounting decision, speed, acceleration, joint torque, payload curve, hose, cable or deflection model is provided. A geometric solution does not establish physical feasibility.
+[Arm calculations](arm_model.md) use nominal geometry. Capsule radii are project assumptions. The installed UR10e cross-check found vertices outside the approximations on all seven visual bodies. There is no measured UR20 coverage guarantee. Signed distances are for a single configuration and cover only the listed pairs. The flange must face downward for inverse and workcell queries. The original arm queries alone do not check swept motion or choose a mounting point. A geometric solution does not establish physical feasibility.
+
+## Single-box motion
+
+The [motion planner](motion_planning.md) uses an assumed suction tool and synthetic station dimensions. Its load curve is an approximate reading of a plot with a 0.95 factor. Only one posture family, two neighborhood sizes and five joint routes are searched. Failure can mean that the selected family or routes are insufficient. A successful model check does not certify equipment. The bounds cover the modeled geometric pairs only. They exclude speed and acceleration, torque, suction capability, landing impact, hoses, cables, box deformation, pose errors and unmodeled objects. The film is illustrative and does not specify physical timing.
