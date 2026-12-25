@@ -34,7 +34,7 @@ while ~isempty(q)
     links = [gap.linkObstacleMm gap.linkHeldMm gap.linkLinkMm];
     leg.linkMm = min(leg.linkMm,min(links));
     slack = min((links-station.linkMarginMm)./[1 2 2]);
-    if slack < 0
+    if slack < -1e-6
         return
     end
     if z == zTo

@@ -62,7 +62,7 @@ fault = "heavy";
 above = rap.blockers(v.rows(v.deck,:));
 cover = any(above(ismember(v.deck,v.pending),:),1);
 for i = [v.pending v.deck(cover)]
-    if rap.loadMargin(s,v.boxes(i).weightKg,v.boxes(i).heightMm) < 0
+    if rap.loadMargin(s,v.boxes(i).weightKg,v.boxes(i).heightMm) < -1e-6
         return
     end
 end

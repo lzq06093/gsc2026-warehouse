@@ -18,7 +18,7 @@ empty = zeros(0,3);
 blank = struct('name',"",'kind',"",'qDeg',zeros(0,6),'loaded',false);
 plan = struct('accepted',false,'reason',"reach",'legs',repmat(blank,1,0), ...
     'endDeg',zeros(0,6),'linkMm',NaN,'heldMm',NaN,'route',NaN,'flangeZMm',NaN,'yawDeg',NaN);
-if rap.loadMargin(station,move.weightKg,src(6)) < 0
+if rap.loadMargin(station,move.weightKg,src(6)) < -1e-6
     plan.reason = "heavy";
     return
 end

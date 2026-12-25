@@ -1,0 +1,88 @@
+{
+  "boundary": {
+    "route": [
+      0,
+      1
+    ],
+    "flangeZMm": [
+      700.0,
+      500.0
+    ],
+    "heldMm": 20.000000000000455,
+    "linkMm": 111.29999999999995,
+    "endDeg": [
+      25.121285270090823,
+      -184.19903826577234,
+      -95.21636885862752,
+      9.415407124399863,
+      90,
+      25.121285270090823
+    ]
+  },
+  "A": {
+    "poses": 467,
+    "collisions": 0,
+    "unstable": 0,
+    "mismatches": 0,
+    "linkMm": 111.29999999999995,
+    "linkHeldMm": 137.75848066702954,
+    "linkLinkMm": 328.3149628243017,
+    "carryMm": -50.0,
+    "verticalMm": 2.2737367544323206e-13
+  },
+  "obstacle": {
+    "poses": 467,
+    "collisions": 1,
+    "unstable": 0,
+    "mismatches": 0,
+    "linkMm": -28.250073127314074,
+    "linkHeldMm": 137.75848066702954,
+    "linkLinkMm": 328.3149628243017,
+    "carryMm": 150.0,
+    "verticalMm": 2.2737367544323206e-13
+  },
+  "D": {
+    "poses": 4267,
+    "collisions": 0,
+    "unstable": 0,
+    "mismatches": 0,
+    "linkMm": 111.29999999999995,
+    "linkHeldMm": 137.7583849922991,
+    "linkLinkMm": 233.41270448416105,
+    "carryMm": -24.124765700689295,
+    "verticalMm": 1.2505552149377763e-12
+  },
+  "E": {
+    "poses": 4667,
+    "collisions": 0,
+    "unstable": 0,
+    "mismatches": 0,
+    "linkMm": 111.29999999999995,
+    "linkHeldMm": 137.75843380047644,
+    "linkLinkMm": 270.4896051024636,
+    "carryMm": -30.43956966193332,
+    "verticalMm": 4.547473508864641e-13
+  },
+  "G": {
+    "poses": 3240,
+    "collisions": 0,
+    "unstable": 0,
+    "mismatches": 0,
+    "linkMm": 111.29999999999995,
+    "linkHeldMm": 137.75838392071202,
+    "linkLinkMm": 295.0366936728163,
+    "carryMm": -38.16825208252271,
+    "verticalMm": 4.547473508864641e-13
+  },
+  "I": {
+    "poses": 666,
+    "collisions": 0,
+    "unstable": 0,
+    "mismatches": 0,
+    "linkMm": 68.71327242546897,
+    "linkHeldMm": 137.75838387180565,
+    "linkLinkMm": 424.9634967906736,
+    "carryMm": -29.966655970092688,
+    "verticalMm": 4.547473508864641e-13
+  }
+}

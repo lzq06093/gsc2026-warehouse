@@ -66,7 +66,12 @@ class Recall:
     def __init__(self, rows, requests):
         self.deck = {j: tuple(row[:6]) for j, row in enumerate(rows, 1)}
         self.size = {j: b[3:] for j, b in self.deck.items()}
-        self.mass = {j: b[-1] for j, b in enumerate(rows, 1)}
+        # The optional eighth value records an initial quarter-turn on the deck.
+        for j, b in enumerate(rows, 1):
+            if len(b) == 8 and b[7] == 90:
+                self.size[j] = (b[4], b[3], b[5])
+        self.mass = {j: b[6] for j, b in enumerate(rows, 1)}
+        self.last_plan = None
         self.wanted = list(requests)
         self.store = {}
         self.original = {}
@@ -89,12 +94,12 @@ class Recall:
         links = motion.gaps(q, (), obstacles, False)[:3]
         self.near |= any(abs(v-motion.LINK) <= 1e-5 for v in links)
         hits = set()
-        if links[0] < motion.LINK:
+        if links[0] < motion.LINK-TOL:
             points = motion.ends(q)
             for j, other in group.items():
-                if j in self.deck and motion.nearest_boxes(points,[motion.limits(other)],range(1, 8)) < motion.LINK:
+                if j in self.deck and motion.nearest_boxes(points,[motion.limits(other)],range(1, 8)) < motion.LINK-TOL:
                     hits.add(j)
-        return min(links) >= motion.LINK, hits
+        return min(links) >= motion.LINK-TOL, hits
 
     def ordered(self, group):
         rank = {j: i for i, j in enumerate(self.deck)}
@@ -205,6 +210,7 @@ class Recall:
                             for d in (self.deck, after))):
                 return self.end("gate"), ""
         self.preview(action)
+        self.last_plan = plan
         self.q = plan["endDeg"]
         return dict(kind=kind, box=i, source=src, dest=dest, rotation=angle,
                     link=round(plan["linkMm"], 9), route=plan["route"]), ""
@@ -236,7 +242,7 @@ class Recall:
     def requested(self):
         self.todo.clear()
         covers = set().union(*(above(self.deck, i) for i in self.wanted if i in self.deck))
-        if any(motion.margin(self.mass[i], self.size[i][2]) < 0 for i in covers.union(self.wanted)):
+        if any(motion.margin(self.mass[i], self.size[i][2]) < -TOL for i in covers.union(self.wanted)):
             return self.end("heavy")
         buffered = [i for i in self.wanted if i in self.store]
         if buffered:
@@ -330,7 +336,7 @@ def audit(state, all_ids, requests, returned):
             assert b[2] == 0 or 5*area >= 4*b[3]*b[4]
 
 
-def run(rows, requests, after=0, late=0):
+def run(rows, requests, after=0, late=0, trace=None, snapshot=None):
     state = Recall(rows, requests)
     ids = set(state.deck)
     asked, returned, history = set(requests), set(), []
@@ -341,11 +347,16 @@ def run(rows, requests, after=0, late=0):
             state.wanted.append(late)
         entry = state.step()
         history.append(entry)
+        if trace is not None:
+            trace.append((entry, state.last_plan if entry['box'] else None))
         if entry["kind"] == "Extract":
             returned.add(entry["box"])
         audit(state, ids, asked, returned)
         assert len(history) <= 500
     assert state.finish == "done" or history[-1]["kind"] == "Handover"
+    if snapshot is not None:
+        snapshot.update(deck=state.deck, store=state.store, returned=returned, requested=asked,
+                        handed=state.finish != "done")
     return dict(rows=rows, requests=requests, after=after, late=late, steps=history,
                 final=list(state.q), status=state.finish, failures=state.retries), state.near
 

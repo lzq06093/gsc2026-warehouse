@@ -28,6 +28,8 @@ import freeze_p1
 import verify_gate
 from verify_move import MoveChecks
 from verify_run import RunChecks
+from verify_gate2 import Gate2Checks
+from verify_dependencies import DependencyChecks
 from verify_arm import ArmChecks
 from verify_safety import SafetyChecks
 from verify_recall import RecallChecks, boundary_code
@@ -225,7 +227,7 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(constant("name"), '"S1"')
         self.assertIn("c.stages(1).computeVersion = versions.S1;", read("src/+rap/stageRegistry.m"))
         self.assertEqual(constant("probe"), "@rap.probeS1")
-        self.assertEqual(list(run_local.JUDGES), ["S1", "S2", "S4", "S5", "S6"])
+        self.assertEqual(list(run_local.JUDGES), ["S1", "S2", "S4", "S5", "S6", "S7"])
         self.assertTrue(entry.startswith("function START_HERE(stageName)"))
         self.assertIn("rap.dispatchStage(root,stageName,rap.stageRegistry())", entry)
         self.assertIn("rap.runStage(root,stage.probe", read("src/+rap/dispatchStage.m"))
@@ -241,7 +243,7 @@ class LocalReview(unittest.TestCase):
             self.assertIn(token, checks)
         self.assertNotIn("probeArray", checks)
         for name in ("contractsTest", "recoveryTest", "dataTest", "packingTest", "ercTest", "methodsTest",
-                     "smallExactTest", "compareTest", "stageRunTest", "gateRunTest", "recallTest", "safetyTest", "armTest", "moveTest", "runTest"):
+                     "smallExactTest", "compareTest", "stageRunTest", "gateRunTest", "recallTest", "safetyTest", "armTest", "moveTest", "runTest", "recallGateTest"):
             self.assertIn(f"'{name}.m'", checks)
             variable = "methodsSuite" if name == "methodsTest" else "runSuite" if name == "runTest" else name.removesuffix("Test")
             self.assertIn(f"reshape({variable},1,[])", checks)
@@ -252,7 +254,7 @@ class LocalReview(unittest.TestCase):
         for filename in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
                          "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
                          "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m",
-                         "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m", "tests/moveTest.m", "tests/runTest.m"):
+                         "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m", "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m"):
             code = read(filename)
             names = check_methods(code, filename)
             self.assertTrue(names)
@@ -290,7 +292,7 @@ class LocalReview(unittest.TestCase):
 
     def test_version_binding(self):
         versions = package_t1.stage_versions()
-        self.assertEqual(list(versions), ["S1", "S2", "S4", "S5", "S6"])
+        self.assertEqual(list(versions), ["S1", "S2", "S4", "S5", "S6", "S7"])
         real = package_t1.read_member
         for path in ("src/+rap/solverResult.m", "tests/contractsTest.m"):
             def changed(name):
@@ -310,7 +312,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v23.md", FILES)
+        self.assertIn("docs/review_v24.md", FILES)
+        self.assertNotIn("docs/review_v23.md", FILES)
         self.assertNotIn("docs/review_v22.md", FILES)
         self.assertNotIn("docs/review_v21.md", FILES)
         self.assertNotIn("docs/review_v20.md", FILES)
@@ -421,8 +424,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v23")
-            self.assertEqual(ZIP_TIME[RELEASE], (2027, 1, 8, 12, 0, 0))
+            self.assertEqual(RELEASE, "v24")
+            self.assertEqual(ZIP_TIME[RELEASE], (2027, 1, 9, 12, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v23"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v21"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v20"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v19"])
@@ -574,7 +578,7 @@ def check_exact_options(source):
 class ComparisonChecks(unittest.TestCase):
     def test_eighth_suite_and_dependencies(self):
         spec = package_t1.load_manifest()
-        self.assertEqual(list(spec["stages"]), ["S1", "S2", "S4", "S5", "S6"])
+        self.assertEqual(list(spec["stages"]), ["S1", "S2", "S4", "S5", "S6", "S7"])
         self.assertEqual(spec["framework"]["version"], "fb74aeca1d133477c")
         self.assertEqual(spec["stages"]["S2"]["computeVersion"], "c9c8fe0401de9e053")
         names = ("gateSettings", "pickPlan", "tuneSettings", "comparePlans", "bootstrapMean", "tInterval")
@@ -681,7 +685,7 @@ class SmallChecks(unittest.TestCase):
     def test_fixed_sample_and_release(self):
         path = "tests/fixtures/small_expected.json"
         spec = package_t1.load_manifest()["stages"]
-        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6"])
+        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6", "S7"])
         for name in ("src/+rap/smallExact.m", "src/+rap/compareSmall.m", "tests/smallExactTest.m", path):
             self.assertIn(name, FILES)
             self.assertIn(name, spec["S1"]["files"])
@@ -750,7 +754,7 @@ class SmallChecks(unittest.TestCase):
 class MethodChecks(unittest.TestCase):
     def test_methods_release_and_frozen_code(self):
         spec = package_t1.load_manifest()["stages"]
-        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6"])
+        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6", "S7"])
         for path in ("src/+rap/boxOrder.m", "src/+rap/methodConfigs.m", "src/+rap/runConfig.m",
                      "tests/methodsTest.m", "tests/fixtures/methods_expected.json"):
             self.assertIn(path, FILES)
@@ -843,7 +847,7 @@ class MethodChecks(unittest.TestCase):
 class ErcChecks(unittest.TestCase):
     def test_release_and_fifth_suite(self):
         manifest = package_t1.load_manifest()
-        self.assertEqual(list(manifest["stages"]), ["S1", "S2", "S4", "S5", "S6"])
+        self.assertEqual(list(manifest["stages"]), ["S1", "S2", "S4", "S5", "S6", "S7"])
         self.assertEqual(manifest["framework"]["version"], "fb74aeca1d133477c")
         self.assertEqual(manifest["stages"]["S2"]["computeVersion"], "c9c8fe0401de9e053")
         for member in ("src/+rap/blockers.m", "src/+rap/erc.m", "src/+rap/planErc.m",
@@ -917,7 +921,7 @@ class PlanChecks(unittest.TestCase):
             "src/+rap/candidates.m": "f204b0fe881a2f3fa6d35209d3a0e47ac846ef4d747601878909857b7d0b0797",
             "src/+rap/supportPolygon.m": "fdc913b4fa404704a4c51244e17cc76ec4aa70092ccf49dcb8a69fac7ff9195a",
             "tests/fixtures/packing_expected.json": "effbcf78305ee479ce041a282a8097dc7b8e84590b35f3b40c021bc8ed11c738",
-            "src/+rap/probeS1.m": "9ee6a143c93d9f4f6d06a3d929f0544ff27822a551de4111bd57c5c5329485ae",
+            "src/+rap/probeS1.m": "405d326c9a2ee13cf59c97990eda1c16b73d9315dcc6b3961331fb85086c19fa",
             "src/+rap/tuningOrders.m": "478c49e4c40588756d5bd52de1b3b464af38274f31ccaba5f55a9032a312a360",
             "src/+rap/gateSettings.m": "546069c408c5c09c68a78ff6f63bba0b7e69ae49c88eef9f51a29699066dc64c",
             "src/+rap/pickPlan.m": "75edef238c9d09f87dd3ed1f39f730c5c18f703b9b1795e9fa1e374b0aadf510",
@@ -1011,7 +1015,7 @@ class PackingChecks(unittest.TestCase):
 
     def test_geometry_archive_and_frozen_versions(self):
         spec = package_t1.load_manifest()
-        self.assertEqual(list(spec["stages"]), ["S1", "S2", "S4", "S5", "S6"])
+        self.assertEqual(list(spec["stages"]), ["S1", "S2", "S4", "S5", "S6", "S7"])
         self.assertEqual(spec["framework"]["version"], "fb74aeca1d133477c")
         self.assertEqual(spec["stages"]["S2"]["computeVersion"], "c9c8fe0401de9e053")
         for member in ("src/+rap/candidates.m", "src/+rap/supportPolygon.m",
@@ -1265,264 +1269,6 @@ class OrderChecks(unittest.TestCase):
                 fixture.refresh()
                 with self.assertRaisesRegex(ValueError, "dataset name outside probeS2"):
                     package_t1.stage_versions()
-
-
-class DependencyChecks(unittest.TestCase):
-    def test_c1_source_locations(self):
-        for member in ("src/helper.m", "src/+rap/private/helper.m", "src/+data/helper.m",
-                       "src/+rap/table.mat"):
-            expected = f"C1: file location not allowed: {member}"
-            with self.subTest(member=member), dependency_fixture() as f:
-                f.write(member, "% invalid location\n")
-                with self.assertRaises(ValueError) as caught:
-                    package_t1.stage_versions()
-                self.assertIn(expected, str(caught.exception).splitlines())
-            with self.subTest(registered=member), dependency_fixture() as f:
-                f.add_file(member, "% invalid location\n")
-                f.refresh()
-                for check in (package_t1.stage_versions, package_t1.build_bytes):
-                    with self.assertRaises(ValueError) as caught:
-                        check()
-                    self.assertEqual(str(caught.exception), expected)
-
-    def test_c1_root_member(self):
-        with dependency_fixture() as f:
-            f.add_file("helper.m", "function helper()\nend\n")
-            f.refresh()
-            with self.assertRaises(ValueError) as caught:
-                package_t1.stage_versions()
-            self.assertEqual(str(caught.exception), "C1: file location not allowed: helper.m")
-
-    def test_c1_untracked_stage_helper(self):
-        with dependency_fixture() as f:
-            f.add_file("src/helper.m", "function helper()\nend\n")
-            member = "src/+rap/ownS2.m"
-            f.write(member, (f.root / member).read_text(encoding="utf-8") + "helper();\n")
-            f.refresh()
-            self.assertNotIn("src/helper.m", f.manifest["stages"]["S2"]["files"])
-            with self.assertRaises(ValueError) as caught:
-                package_t1.stage_versions()
-            self.assertEqual(str(caught.exception), "C1: file location not allowed: src/helper.m")
-
-    def test_c2_injected_concatenations(self):
-        for expression, field in (("[boxes.fragile]", "fragile"),
-                                  ("[order.boxes.valuable]", "valuable"),
-                                  ("vertcat(b.uprightOnly)", "uprightOnly")):
-            for member in ("src/+rap/ownS2.m", "START_HERE.m", "tests/sampleTest.m"):
-                with self.subTest(expression=expression, member=member), dependency_fixture() as f:
-                    if member not in f.files:
-                        f.add_file(member, "function sampleTest()\nend\n")
-                        f.refresh()
-                        package_t1.stage_versions()
-                    text = (f.root / member).read_text(encoding="utf-8")
-                    f.write(member, text + "x = " + expression + ";\n")
-                    f.refresh()
-                    with self.assertRaises(ValueError) as caught:
-                        package_t1.stage_versions()
-                    self.assertEqual(str(caught.exception),
-                        f"C2: {member}:{text.count(chr(10)) + 1}: direct concatenation of {field}")
-
-    def test_c2_lexical_cases(self):
-        positives = (("horzcat(b.fragile)", 1, "fragile"),
-                     ("cat(1,b.fragile)", 1, "fragile"),
-                     ("[boxes(idx).fragile]", 1, "fragile"),
-                     ("[(b.valuable)]", 1, "valuable"),
-                     ("x = [ ... ignored\n b.uprightOnly];", 2, "uprightOnly"),
-                     ("x = b'; y = [b.valuable];", 1, "valuable"),
-                     ("[b.fragile, y] = f();", 1, "fragile"),
-                     ("[b.fragile(1)]", 1, "fragile"),
-                     ("[b.fragile == true]", 1, "fragile"))
-        for source, line, field in positives:
-            with self.subTest(source=source):
-                self.assertEqual(package_t1.flag_concatenations(source), [(line, field)])
-                self.assertEqual(len(package_t1.mask_matlab(source)), len(source))
-        negatives = ('["fragile" "valuable"]', "[b.fragileUnknown]", "{b.fragile}",
-                     "[f(b.fragile) 1]", "% [b.fragile]\n", 'x = "[b.fragile]";',
-                     "x = '[b.fragile]';", "x = 'a''[b.fragile]';",
-                     "%{\n[b.fragile]\n%{\n[b.valuable]\n%}\n%}\n",
-                     'x = "a""[b.fragile]";', "... [b.fragile]\n x = 1;")
-        for source in negatives:
-            with self.subTest(source=source):
-                self.assertEqual(package_t1.flag_concatenations(source), [])
-                self.assertEqual(len(package_t1.mask_matlab(source)), len(source))
-        for member in FILES:
-            if member.endswith(".m"):
-                source = read(member)
-                self.assertEqual(len(package_t1.mask_matlab(source)), len(source), member)
-
-    def test_c3_document_characters(self):
-        package_t1.stage_versions()
-        real = package_t1.read_member
-        for member in FILES:
-            if not member.endswith(".md"):
-                continue
-            for char in ("\u4e2d", "\u3042", "\u30a2", "\u3002", "\uff0c"):
-                def damaged(path):
-                    return real(path) + (("\n" + char + "\n").encode("utf-8")
-                                         if path == member else b"")
-                with self.subTest(member=member, char=ascii(char)), patch.object(
-                        package_t1, "read_member", damaged):
-                    with self.assertRaises(ValueError) as caught:
-                        package_t1.stage_versions()
-                    self.assertEqual(str(caught.exception),
-                        f"C3: {member}:{real(member).count(bytes([10])) + 2}: Chinese or Japanese character")
-
-    def changes(self, fixture, before):
-        after = fixture.labels()
-        return {n for n in before if before[n] != after[n]}
-
-    def test_chapter4_register_stage(self):
-        with dependency_fixture() as f:
-            before = f.labels()
-            f.add_stage("S4")
-            f.manifest["stages"]["S1"]["files"] = package_t1.computation_files()
-            self.assertEqual(self.changes(f, before), {"S1"})
-            self.assertEqual(set(f.labels()) - set(before), {"S4"})
-            f.refresh()
-            self.assertEqual(set(package_t1.stage_versions()), {"S1", "S2", "S3", "S4"})
-
-    def test_chapter4_framework_only(self):
-        for member in package_t1.FRAMEWORK_FILES:
-            with self.subTest(member=member), dependency_fixture() as f:
-                before = f.labels()
-                f.change(member)
-                self.assertEqual(self.changes(f, before), {"S1", "framework"})
-                with self.assertRaises(ValueError) as caught:
-                    package_t1.stage_versions()
-                self.assertRegex(str(caught.exception), "S1.*computeVersion")
-                self.assertRegex(str(caught.exception), "framework:.*version")
-                f.refresh()
-                package_t1.stage_versions()
-
-    def test_chapter4_own_computation(self):
-        with dependency_fixture() as f:
-            before = f.labels()
-            f.change("src/+rap/ownS2.m")
-            self.assertEqual(self.changes(f, before), {"S1", "S2"})
-            f.refresh()
-            package_t1.stage_versions()
-
-    def test_chapter4_shared_computation(self):
-        with dependency_fixture() as f:
-            before = f.labels()
-            f.change("src/+rap/shared.m")
-            self.assertEqual(self.changes(f, before), {"S1", "S2", "S3"})
-            f.refresh()
-            package_t1.stage_versions()
-
-    def test_chapter4_omitted_dependency(self):
-        with dependency_fixture() as f:
-            f.manifest["stages"]["S2"]["files"].remove("src/+rap/shared.m")
-            f.refresh()  # Even updated hashes cannot hide an incomplete closure.
-            with self.assertRaisesRegex(ValueError, r"S2:.*src/\+rap/shared\.m"):
-                package_t1.stage_versions()
-
-    def test_chapter4_registry_extra_code(self):
-        for mutation in (lambda text: text + "extra = 1;\n",
-                         lambda text: text.replace("c.s1Jobs =", "extra = 1; c.s1Jobs ="),
-                         lambda text: "%{\n" + text + "%}\n"):
-            with dependency_fixture() as f:
-                member = "src/+rap/stageRegistry.m"
-                f.write(member, mutation((f.root / member).read_text(encoding="utf-8")))
-                with self.assertRaisesRegex(ValueError, "stageRegistry.m"):
-                    package_t1.stage_versions()
-
-    def test_chapter4_revision(self):
-        for name in ("S1", "S2"):
-            with self.subTest(stage=name), dependency_fixture() as f:
-                before = f.labels()
-                f.manifest["stages"][name]["revision"] += 1
-                self.assertEqual(self.changes(f, before), {name})
-                f.refresh()
-                package_t1.stage_versions()
-        for value in (0, -1, True, 1.0, "1"):
-            with self.subTest(value=value), dependency_fixture() as f:
-                f.manifest["stages"]["S2"]["revision"] = value
-                f.save()
-                with self.assertRaisesRegex(ValueError, "S2: revision"):
-                    package_t1.stage_versions()
-
-    def test_chapter4_unlisted_fixture(self):
-        with dependency_fixture() as f:
-            f.write("tests/fixtures/unlisted.json", "{}\n")
-            for check in (package_t1.stage_versions, package_t1.build_bytes):
-                with self.assertRaisesRegex(ValueError, "tests/fixtures/unlisted.json"):
-                    check()
-
-    def test_chapter4_docs_and_python(self):
-        for member in ("README.md", "tools/tool.py"):
-            with self.subTest(member=member), dependency_fixture() as f:
-                before = f.labels()
-                f.change(member)
-                self.assertEqual(self.changes(f, before), set())
-                package_t1.stage_versions()
-
-    def test_forbidden_and_unreachable_dependencies(self):
-        for member in ("START_HERE.m", "src/+rap/codeVersion.m", "src/+rap/ownS3.m"):
-            with self.subTest(member=member), dependency_fixture() as f:
-                spec = f.manifest["stages"]["S2"]
-                spec["files"] = sorted(spec["files"] + [member])
-                f.refresh()
-                with self.assertRaises(ValueError) as caught:
-                    package_t1.stage_versions()
-                self.assertIn("S2:", str(caught.exception))
-                self.assertIn(member, str(caught.exception))
-
-    def test_missing_case_and_dynamic_references(self):
-        for text, expected in (("rap.missing();", "missing.m"),
-                               ("rap.Shared();", "Shared.m"),
-                               ("import rap.*", "dynamic"),
-                               ("feval('x');", "dynamic"),
-                               ("str2func('x');", "dynamic"),
-                               ("eval('x');", "dynamic"),
-                               ("evalc('x');", "dynamic"),
-                               ("evalin('base','x');", "dynamic")):
-            with self.subTest(text=text), dependency_fixture() as f:
-                f.write("src/+rap/ownS2.m", "rap.shared();\n" + text + "\n")
-                f.refresh()
-                with self.assertRaises(ValueError) as caught:
-                    package_t1.stage_versions()
-                self.assertIn("S2:", str(caught.exception))
-                self.assertIn(expected, str(caught.exception))
-
-    def test_manifest_types_and_stage_contract(self):
-        for action in (lambda m: m["stages"]["S2"].pop("files"),
-                       lambda m: m["stages"]["S2"].update(files=True),
-                       lambda m: m.update(framework=None),
-                       lambda m: m.update(stages=[]),
-                       lambda m: m["framework"].update(version=3),
-                       lambda m: m["stages"].update(framework=m["stages"]["S2"])):
-            with dependency_fixture() as f:
-                action(f.manifest)
-                f.save()
-                with self.assertRaises(ValueError):
-                    package_t1.stage_versions()
-        for member, text, expected in (
-                ("src/+rap/stageS2.m", 'stage.name = "wrong";\n', "S2:"),
-                ("src/+rap/stageUnused.m", "% unregistered\n", "Unregistered stage"),
-                ("src/+rap/codeVersion.m", "%{\nlabel = 1;\n%}\n", "codeVersion.m")):
-            with dependency_fixture() as f:
-                if member not in f.files:
-                    f.add_file(member, text)
-                else:
-                    f.write(member, text)
-                # Bind all content hashes without repairing the tested label or settings.
-                f.manifest["stages"]["S1"]["files"] = package_t1.computation_files()
-                versions = package_t1.computed_versions(f.manifest)
-                f.manifest["framework"].update(versions["framework"])
-                for name, values in versions["stages"].items():
-                    f.manifest["stages"][name].update(values)
-                f.save()
-                with self.assertRaisesRegex(ValueError, expected):
-                    package_t1.stage_versions()
-
-    def test_windows_layout_and_manual_check_syntax(self):
-        if ct.sizeof(ct.c_void_p) == 8:
-            self.assertEqual(ct.sizeof(windows_job.JOBOBJECT_BASIC_LIMIT_INFORMATION), 64)
-            self.assertEqual(ct.sizeof(windows_job.JOBOBJECT_EXTENDED_LIMIT_INFORMATION), 144)
-        self.assertEqual(windows_job.JOBOBJECT_BASIC_LIMIT_INFORMATION.LimitFlags.offset, 16)
-        ast.parse(read("tools/check_windows_job.py"), filename="tools/check_windows_job.py")
-        self.assertEqual(set(run_local.JUDGES), set(package_t1.stage_versions()))
 
 
 def synthetic_summary(n):
@@ -1977,7 +1723,7 @@ def tuning_fixture(stage):
 class StageRunChecks(unittest.TestCase):
     def test_registration_and_reader_boundary(self):
         spec = package_t1.load_manifest()["stages"]
-        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6"])
+        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6", "S7"])
         for stage in ("S4", "S5"):
             self.assertEqual(package_t1.dependency_errors(stage, spec[stage]), [])
             for name in ("runSettings", "tuningOrders", "runConfig", "stage"+stage, "probe"+stage):
@@ -1988,7 +1734,8 @@ class StageRunChecks(unittest.TestCase):
         self.assertIn("tools/freeze_p1.py", FILES)
         self.assertIn("config/frozen_p1.json", FILES)
         self.assertIn("tools/gate_report.py", FILES)
-        self.assertEqual(hashlib.sha256(read_member("tests/stageRunTest.m")).hexdigest(),
+        original = read_member("tests/stageRunTest.m").replace(b'"S6" "S7"]', b'"S6"]')
+        self.assertEqual(hashlib.sha256(original).hexdigest(),
                          "ebc046328159384a111b5e8e4d2179ccd2a61b01b08ddaab196347a443c2cad2")
         f = "tests/stageRunTest.m"
         self.assertIn(f, spec["S1"]["files"])

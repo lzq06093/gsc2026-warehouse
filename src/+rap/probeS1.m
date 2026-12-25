@@ -138,15 +138,16 @@ safety = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','safetyTest.m'
 arm = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','armTest.m'));
 move = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','moveTest.m'));
 runSuite = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','runTest.m'));
+recallGate = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','recallGateTest.m'));
 if isempty(contracts) || isempty(recovery) || isempty(data) || isempty(packing) || ...
         isempty(erc) || isempty(methodsSuite) || isempty(smallExact) || isempty(compare) || isempty(stageRun) || ...
-        isempty(gateRun) || isempty(recall) || isempty(safety) || isempty(arm) || isempty(move) || isempty(runSuite)
-    error('rap:MissingTests','All fifteen project suites must contain tests.');
+        isempty(gateRun) || isempty(recall) || isempty(safety) || isempty(arm) || isempty(move) || isempty(runSuite) || isempty(recallGate)
+    error('rap:MissingTests','All sixteen project suites must contain tests.');
 end
 suite = [reshape(contracts,1,[]) reshape(recovery,1,[]) reshape(data,1,[]) ...
     reshape(packing,1,[]) reshape(erc,1,[]) reshape(methodsSuite,1,[]) reshape(smallExact,1,[]) ...
     reshape(compare,1,[]) reshape(stageRun,1,[]) reshape(gateRun,1,[]) reshape(recall,1,[]) ...
-    reshape(safety,1,[]) reshape(arm,1,[]) reshape(move,1,[]) reshape(runSuite,1,[])];
+    reshape(safety,1,[]) reshape(arm,1,[]) reshape(move,1,[]) reshape(runSuite,1,[]) reshape(recallGate,1,[])];
 [transcript, results] = evalc('run(suite)');
 info = rap.stageTestReport(results,numel(suite),transcript);
 end

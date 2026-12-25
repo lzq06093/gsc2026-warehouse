@@ -28,7 +28,7 @@ while true
     leg.heldMm = min(leg.heldMm,-gap.heldOverlapMm);
     slack = min([(links-station.linkMarginMm)./[1 2 2] ...
         -gap.heldOverlapMm-station.heldMarginMm]);
-    if slack < 0
+    if slack < -1e-6
         return
     end
     if t == 1

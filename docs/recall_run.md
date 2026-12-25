@@ -2,6 +2,8 @@
 
 The dispatch policy, search order, workcell layout and handoff rules below are a **project design decision**. The model uses one active pallet, an empty suction tool at step boundaries, two temporary decks and a return table. All dimensions are in millimeters in the pallet frame. Masses are in kilograms and angles in degrees.
 
+The [gate protocol](recall_gate.md) defines independent post-run checks and the fixed sampling rule.
+
 ## Entry points
 
 Start with an audited [ledger](recall_model.md) containing the recall requests. Use either the batch call or the step interface.
@@ -34,7 +36,7 @@ A box row is [x y z dx dy h] with the minimum corner and oriented spans. A step 
 
 ## Access and positions
 
-`[ok,hits] = rap.graspCheck(s,boxMm,obstacles)` solves for the empty tool above the center of the top face at yaw zero. It requires at least 50 mm for link-to-obstacle, link-to-held and link-to-link minima. The tool's overlap with a solid is ignored for this preliminary test. The logical column flags each obstacle with link clearance below 50 mm. An unsolved pose returns false with no hits. A scalar query uses the reduced gap calculation. Obstacles include all six fixed solids and all other boxes on the active deck and both side tables. The [motion planner](motion_planning.md) adds the fixed solids itself.
+`[ok,hits] = rap.graspCheck(s,boxMm,obstacles)` solves for the empty tool above the center of the top face at yaw zero. It uses a nominal 50 mm threshold with 1e-6 mm tolerance for link-to-obstacle, link-to-held and link-to-link minima. The tool's overlap with a solid is ignored for this preliminary test. The logical column flags each obstacle with link clearance below 50 minus 1e-6 mm. An unsolved pose returns false with no hits. A scalar query uses the reduced gap calculation. Obstacles include all six fixed solids and all other boxes on the active deck and both side tables. The [motion planner](motion_planning.md) adds the fixed solids itself.
 
 `rap.openSpots(placed,sizeMm,rotationsDeg,loadKg,weightKg)` preserves the order of `rap.candidates` and keeps rows accepted by `rap.supportPolygon`. The seventh column is the rotation. Build inherited support polygons in placement order. **Both temporary tables follow the same support rules as the pallet**, including 80% direct contact and the inherited region check.
 
@@ -42,7 +44,7 @@ Project each table separately onto a 1200 by 800 deck by subtracting its origin.
 
 ## Pending requests
 
-Clear any existing rebuild agenda. Consider active requests in arrival order. Check the load margin of all requested boxes and their direct and indirect pallet blockers before any move. A negative margin causes an immediate `heavy` handoff.
+Clear any existing rebuild agenda. Consider active requests in arrival order. Check the load margin of all requested boxes and their direct and indirect pallet blockers before any move. A margin below -1e-6 kg causes an immediate `heavy` handoff.
 
 1. Give requested stored boxes priority. Try Extract on each clear, accessible one. For a covered one, consider its clear accessible blockers in reverse storage order. Try Shift to another storage pose that leaves the requested box outside the new box's direct and indirect coverage. Exhausting this class gives `buffer`.
 2. Otherwise try the ordinary Extract or Buffer offers in their ledger order, skipping inaccessible sources. Extract keeps the orientation, with the base at zero and the box centered on the return table.

@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v23"
+RELEASE = "v24"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = f"p1_code_{RELEASE}.zip"
@@ -27,8 +27,9 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v20": (2027, 1, 5, 12, 0, 0),
             "v21": (2027, 1, 6, 12, 0, 0),
             "v22": (2027, 1, 7, 12, 0, 0),
-            "v23": (2027, 1, 8, 12, 0, 0)}
-MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m")
+            "v23": (2027, 1, 8, 12, 0, 0),
+            "v24": (2027, 1, 9, 12, 0, 0)}
+MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m")
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -62,6 +63,11 @@ FILES = (
     "src/+rap/stageS4.m",
     "src/+rap/stageS5.m",
     "src/+rap/stageS6.m",
+    "src/+rap/stageS7.m",
+    "src/+rap/probeS7.m",
+    "src/+rap/recallScenario.m",
+    "src/+rap/recallVerdict.m",
+    "src/+rap/auditRecall.m",
     "src/+rap/probeS6.m",
     "src/+rap/checkpointRows.m",
     "src/+rap/gateOrders.m",
@@ -148,6 +154,8 @@ FILES = (
     "tests/armTest.m",
     "tests/moveTest.m",
     "tests/runTest.m",
+    "tests/recallGateTest.m",
+    "tests/fixtures/audit_expected.json",
     "tests/fixtures/run_expected.json",
     "tests/fixtures/move_expected.json",
     "tests/fixtures/arm_expected.json",
@@ -160,7 +168,8 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v23.md",
+    "docs/review_v24.md",
+    "docs/recall_gate.md",
     "docs/recall_run.md",
     "docs/motion_planning.md",
     "docs/arm_model.md",
@@ -192,6 +201,10 @@ FILES = (
     "tools/verify_move.py",
     "tools/reference_run.py",
     "tools/verify_run.py",
+    "tools/verify_gate2.py",
+    "tools/reference_audit.py",
+    "tools/recall_report.py",
+    "tools/verify_dependencies.py",
     "tools/verify_arm.py",
     *MODEL_TOOLS,
     "tools/windows_job.py",
@@ -264,7 +277,7 @@ def sampling_errors():
             errors.append(f"{member}: forbidden tuning reader call")
         if member == "src/+rap/gateOrders.m":
             errors.extend(gate_source_errors(text))
-        elif member != "src/+rap/probeS6.m" and re.search(r"\bgateOrders\b", text, re.I):
+        elif member not in ("src/+rap/probeS6.m", "src/+rap/probeS7.m") and re.search(r"\bgateOrders\b", text, re.I):
             errors.append(f"{member}: forbidden gate reader call")
         if member == "src/+rap/probeS2.m":
             errors.extend(probe_output_errors(text))
@@ -541,8 +554,8 @@ def dependency_errors(name, spec):
             errors.append(f"{name}: dynamic dependency in {member}")
         pending.extend(f"src/+rap/{ref}.m" for ref in
                        re.findall(r"\brap\s*\.\s*(\w+)", text))
-    if name == "S6" and FROZEN not in spec["files"]:
-        errors.append("S6: frozen settings omitted")
+    if name in ("S6", "S7") and FROZEN not in spec["files"]:
+        errors.append(f"{name}: frozen settings omitted")
     for member in sorted(seen - set(spec["files"])):
         errors.append(f"{name}: dependency omitted: {member}")
     for member in spec["files"]:

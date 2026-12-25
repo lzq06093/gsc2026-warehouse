@@ -208,7 +208,7 @@ class Trial:
         self.link, self.held = min(self.link, a, b, c), min(self.held, d)
         self.near |= min(abs(a-LINK), abs(b-LINK), abs(c-LINK), abs(d-HELD)) <= 1e-5
         free = min(a-LINK, (b-LINK)/2, (c-LINK)/2, d-HELD)
-        return max(10., free) if free >= 0 else None
+        return max(10., free) if free >= -TOL else None
 
     def joint(self, path, load, obstacles):
         for a, b in zip(path, path[1:]):
@@ -319,7 +319,7 @@ def plan(source, dest, weight, boxes, start):
         return dict(reason=code), state.near
     headroom = margin(weight, source[5])
     state.near |= abs(headroom) <= 1e-5
-    if headroom < 0:
+    if headroom < -TOL:
         return fail("heavy")
     if contacted(source, obstacles) or contacted(dest, obstacles):
         return fail("covered")

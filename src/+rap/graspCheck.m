@@ -12,7 +12,7 @@ if isempty(q)
     return
 end
 empty = zeros(0,3);
-limit = station.linkMarginMm;
+limit = station.linkMarginMm-1e-6;
 if nargout < 2
     g = rap.poseGap(station,q,empty,obstacles);
     ok = min([g.linkObstacleMm g.linkHeldMm g.linkLinkMm]) >= limit;

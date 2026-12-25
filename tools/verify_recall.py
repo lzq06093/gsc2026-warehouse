@@ -27,11 +27,12 @@ class RecallChecks(unittest.TestCase):
         spec = package.load_manifest()
         self.assertEqual(spec["framework"]["version"], "fb74aeca1d133477c")
         self.assertEqual([v["computeVersion"] for k, v in spec["stages"].items() if k != "S1"],
-                         ["c9c8fe0401de9e053", "c5e9d1b5c89c3b5f4", "ce242df384a857d65", "c16c8e1c655ad2e38"])
+                         ["c9c8fe0401de9e053", "c5e9d1b5c89c3b5f4", "ce242df384a857d65", "c16c8e1c655ad2e38",
+                          package.stage_versions()["S7"]])
         added = MATLAB | {"tests/fixtures/recall_expected.json"}
         self.assertTrue(added <= set(spec["stages"]["S1"]["files"]))
         self.assertTrue(added | {"tools/reference_recall.py", "tools/verify_recall.py",
-                                 "docs/recall_model.md", "docs/review_v23.md"} <= set(package.FILES))
+                                 "docs/recall_model.md", "docs/review_v24.md"} <= set(package.FILES))
         for path in MATLAB:
             text = package.read_member(path).decode("utf-8")
             self.assertNotRegex(text, r"(?i)\b(?:loadBedBpp|gateOrders|tuningOrders|rand|randi|rng|sim)\b")

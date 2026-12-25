@@ -12,9 +12,9 @@ import reference_arm as ref
 class ArmChecks(unittest.TestCase):
     def test_model_and_scope(self):
         stage = pkg.load_manifest()["stages"]
-        standalone = {"tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m"}
+        standalone = {"tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m"}
         self.assertEqual(set(pkg.MODEL_TOOLS), standalone)
-        self.assertTrue(standalone | {"docs/arm_model.md", "docs/review_v23.md",
+        self.assertTrue(standalone | {"docs/arm_model.md", "docs/review_v24.md",
                                       "tools/verify_arm.py", "tools/reference_arm.py"} <= set(pkg.FILES))
         with patch.object(pkg, "FILES", pkg.FILES+("tools/extra.m",)):
             self.assertIn("C1: file location not allowed: tools/extra.m", pkg.source_layout_errors())
@@ -26,7 +26,7 @@ class ArmChecks(unittest.TestCase):
         self.assertTrue(added <= set(stage["S1"]["files"]))
         for k, spec in stage.items():
             self.assertFalse(standalone & set(spec["files"]))
-            if k != "S1":
+            if k not in ("S1", "S7"):
                 self.assertFalse(added & set(spec["files"]))
         for name in core | {"tests/armTest.m"}:
             self.assertNotRegex(pkg.read_member(name).decode(),

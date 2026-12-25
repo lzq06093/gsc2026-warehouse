@@ -91,7 +91,7 @@ Each segment lies inside its axis-aligned bounding box. The distance between bou
 
 Both leg queries return `accepted`, `linkMm`, `heldMm` and `poses`. The reported minima are measured at checked poses. A vertical leg reports NaN for held clearance because it checks the full swept prisms instead. The counts include evaluated gap poses, excluding trial heights used only to bound the step.
 
-Write a, b, c for the three link minima and f for minus the maximum held overlap. Reject a sampled pose if any link minimum is below 50, or f is below 20 on a joint leg. Compute
+Write a, b, c for the three link minima and f for minus the maximum held overlap. The nominal limits are 50 for link distances and 20 for joint-leg carried clearance. Reject only if the inner minimum below is less than -1e-6 mm, before applying the 10 mm floor. This project design decision avoids changing routes on floating-point noise at exact contact margins.
 
 ~~~text
 L = max(10, min(a - 50, (b - 50)/2, (c - 50)/2, f - 20))
@@ -123,7 +123,7 @@ On an interval let m be the minimum elbow sine magnitude. The cosine k is affine
 
 ### Between samples
 
-A point at most half a subinterval from an endpoint moves at most L/2 from that endpoint's geometry. When the minimum slack determines L, the available slack covers even the full interval, with a factor of two for two moving sets. When the 10 mm floor determines L, the nearest sampled endpoint bounds single-set loss by 5 mm and two-set loss by 10 mm. The modeled minima between checks are therefore 45 mm from a link to a fixed obstacle, 40 mm between checked links or a link and a held object, and 15 mm between a carried prism and an obstacle on a joint leg. Vertical held-object motion uses the swept-contact rule instead. These claims concern only the geometric pairs defined by the model.
+A point at most half a subinterval from an endpoint moves at most L/2 from that endpoint's geometry. When the minimum slack determines L, the available slack covers even the full interval, with a factor of two for two moving sets. When the 10 mm floor determines L, the nearest sampled endpoint bounds single-set loss by 5 mm and two-set loss by 10 mm. The modeled minima between checks are therefore 45 mm from a link to a fixed obstacle, 40 mm between checked links or a link and a held object, and 15 mm between a carried prism and an obstacle on a joint leg. Vertical held-object motion uses the swept-contact rule instead. These nominal bounds concern only the geometric pairs defined by the model and carry the stated numerical tolerance. The [post-run audit](recall_gate.md) samples independently.
 
 ## Planning and rejection order
 
@@ -138,7 +138,7 @@ A point at most half a subinterval from an endpoint moves at most L/2 from that 
 | lower | Vertical | Box | None |
 | retreat | Vertical | Empty | Destination |
 
-First reject negative load margin as `heavy`. Reject `covered` if another box or fixed object overlaps by more than 1e-6 mm in both horizontal directions and rises more than 1e-6 mm above either placement's bottom. At pickup try yaw multiples of 90 in [-720,720]. Among reachable candidates minimize absolute q6 change from the starting angle. Break ties within 1e-6 degrees toward smaller yaw. Failure gives `reach`.
+First reject a load margin below -1e-6 kg as `heavy`. Reject `covered` if another box or fixed object overlaps by more than 1e-6 mm in both horizontal directions and rises more than 1e-6 mm above either placement's bottom. At pickup try yaw multiples of 90 in [-720,720]. Among reachable candidates minimize absolute q6 change from the starting angle. Break ties within 1e-6 degrees toward smaller yaw. Failure gives `reach`.
 
 For each placement, consider boxes with both horizontal gaps strictly below 25 mm, then below 800 mm. Take the larger of the placement bottom and the highest neighbor top, add the lift allowance, box height and tool height to get flange height. Ignore fixed objects for this calculation. Collapse equal heights.
 

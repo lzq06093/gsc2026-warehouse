@@ -6,7 +6,7 @@ P1 covers order selection, static 3D packing, stability checks, recall-risk scor
 
 ## P2 in progress
 
-The [recall station](docs/recall_model.md) starts from an audited pallet plan. It orders incoming events, tracks boxes, pallets and requests, offers the next tasks and records safety rejections or human handoffs. After loading, shipment proceeds even if a recall arrives. The P2 tests use only synthetic orders.
+The [recall station](docs/recall_model.md) starts from an audited pallet plan. It orders incoming events, tracks boxes, pallets and requests, offers the next tasks and records safety rejections or human handoffs. After loading, shipment proceeds even if a recall arrives. S1 uses synthetic orders. The separate S7 stage uses only the gate partition.
 
 The [safety gate](docs/safety_gate.md) checks current and proposed pallet layouts, lift obstructions and pre-load refusals. An independent static force model tests how conservative the gate is. The caller must check a proposed action before recording completion. The original P1 results below are unchanged.
 
@@ -14,7 +14,9 @@ The station uses the [UR20 arm model](docs/arm_model.md). It computes forward po
 
 The [single-box planner](docs/motion_planning.md) tests six legs between a supplied source and destination. It checks an approximate payload curve, selects a fixed posture and searches a small ordered set of routes with adaptive clearance checks. It does not choose the box, choose a destination, update the ledger or replace the pallet stability gate. The workcell is synthetic. See the motion notes for the distinction between sampled and continuous margins.
 
-The [automatic recall loop](docs/recall_run.md) pairs this planner with two side tables, the ledger and the gate. Use `[cell,steps] = rap.runRecall(rap.recallStation(),ledger)` for a batch. To add requests between actions, use `rap.openCell` and `rap.stepRecall`. A failed search hands the pallet to a person. The [v23 review guide](docs/review_v23.md) explains the synthetic checks and timing markers.
+The [automatic recall loop](docs/recall_run.md) pairs this planner with two side tables, the ledger and the gate. Use `[cell,steps] = rap.runRecall(rap.recallStation(),ledger)` for a batch. To add requests between actions, use `rap.openCell` and `rap.stepRecall`. A failed search hands the pallet to a person. The [v24 review guide](docs/review_v24.md) explains the reproduction checks.
+
+[Gate 2](docs/recall_gate.md) selects twenty scenarios in advance from the 200 gate orders. It replays whole recalls, checks stability and clearance independently and requires at least six automatic completions among seven lower requests, with zero collisions, instability or replay mismatches. Use the saved S7 evidence for read-only verification with `python -B tools/recall_report.py --compare dist/T2_v24_S7_local_results.zip`. The tracked [local report](results/p2_recall.md) is preliminary. Formal verification requires GitHub Actions.
 
 ## Provisional P1 results
 
@@ -95,7 +97,7 @@ The Windows launcher creates a fresh working copy under `out/local/` and runs MA
 
 The launcher records the development verdict separately from the MATLAB stage status. The local machine lacks Statistics and Machine Learning Toolbox. A missing `normcdf` leaves S1 at `ERROR` even when all tests pass. The development check accepts only the documented missing-toolbox exception, with the required probes and all tests passing without reuse. Keep private run folders and raw identifiers out of public releases.
 
-For direct MATLAB testing, extract `p1_code_v23.zip` into a new folder, enter that folder and call `START_HERE("S1")`. An incomplete stage preserves its result ZIP before raising `rap:IncompleteStage`. Inspect the diagnostics before considering recovery. Running `START_HERE` without an argument can advance to later stages.
+For direct MATLAB testing, extract `p1_code_v24.zip` into a new folder, enter that folder and call `START_HERE("S1")`. An incomplete stage preserves its result ZIP before raising `rap:IncompleteStage`. Inspect the diagnostics before considering recovery. Running `START_HERE` without an argument can advance to later stages.
 
 For the separate model comparison, add `tools` to the MATLAB path and call `check_arm_model()` with Robotics System Toolbox installed. This check uses the installed UR10e visuals and does not distribute them. The S1 arm suite needs only base MATLAB. The full S1 environment checks above remain unchanged.
 
@@ -108,8 +110,8 @@ To render the illustrative transfer with base MATLAB, use `addpath('tools')` and
 | `src/+rap/` | MATLAB state contracts, recall station, data preparation, geometry, scoring and stage probes |
 | `tests/` | MATLAB suites and deterministic synthetic fixtures |
 | `tools/` | Python reference calculations, release packaging and local checks |
-| `config/` | Frozen selection used by S1 and S6 |
+| `config/` | Frozen selection used by S1, S6 and S7 |
 | `results/` | Anonymous gate records and provisional summaries |
-| `docs/` | [Current review guide](docs/review_v23.md), [computation versions](docs/computation_versions.md) and [work log](docs/genai/log.md) |
+| `docs/` | [Current review guide](docs/review_v24.md), [computation versions](docs/computation_versions.md) and [work log](docs/genai/log.md) |
 
-S1 checks the environment and runs the tests. S2 validates the dataset and groups. S4 measures runtime, S5 tunes and S6 compares. S1 already includes the full test suite, so there is no separate S3. Files `docs/review_v04.md` through `docs/review_v22.md` are historical records of earlier releases.
+S1 checks the environment and runs the tests. S2 validates the dataset and groups. S4 measures runtime, S5 tunes and S6 compares. S7 runs the fixed recall gate. S1 already includes the full test suite, so there is no separate S3. Files `docs/review_v04.md` through `docs/review_v23.md` are historical records of earlier releases.

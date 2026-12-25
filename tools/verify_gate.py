@@ -114,7 +114,7 @@ def synthetic_checks(scratch, tuning_fixture, batch_double, dependency_fixture):
     class GateChecks(unittest.TestCase):
         def test_reader_and_manifest(self):
             spec = package.load_manifest()["stages"]
-            self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6"])
+            self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6", "S7"])
             self.assertEqual([spec[s]["computeVersion"] for s in ("S2", "S4", "S5")],
                              ["c9c8fe0401de9e053", "c5e9d1b5c89c3b5f4", "ce242df384a857d65"])
             self.assertIn(package.FROZEN, spec["S1"]["files"])
