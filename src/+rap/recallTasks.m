@@ -1,9 +1,10 @@
-function [tasks, clearIds] = recallTasks(ledger)
+function [tasks, clearIds, extra] = recallTasks(ledger)
 %RECALLTASKS Offer every eligible action in the highest nonempty class.
 % The second output exposes the unblocked deck boxes for manual handling.
 pid = ledger.activePalletId;
 tasks = repmat(struct('kind',"",'palletId',pid,'boxId',string(missing)),1,0);
 clearIds = strings(1,0);
+extra = tasks;
 if ismissing(pid)
     return
 end
@@ -43,6 +44,15 @@ elseif ~isempty(buffer)
     tasks = offer("PlaceBack",pid,fliplr(buffer));
 else
     tasks = offer("Close",pid,string(missing));
+end
+% Optional access moves never displace a normal priority class.
+if nargout >= 3 && ~isempty(deck) && isempty(held) && (~isempty(pending) || ~isempty(buffer))
+    normal = [tasks([tasks.kind] == "Buffer").boxId];
+    eligible = ismember(deck,clearIds) & [boxes(idx).recallState] == "None";
+    if ~isempty(normal)
+        eligible = eligible & ~ismember(deck,normal);
+    end
+    extra = offer("MakeRoom",pid,fliplr(deck(eligible)));
 end
 end
 

@@ -23,7 +23,7 @@ loadMm = move.fromMm(4:6);
 if mod(plan.yawDeg(1),180) ~= 0
     loadMm = loadMm([2 1 3]);
 end
-limits = [-350 -1900 -250;2150 1000 2550];
+limits = [-1500 -1900 -250;2150 1000 2550];
 writer = VideoWriter(fullfile(folder,'move_A.mp4'),'MPEG-4');
 writer.FrameRate = 30;
 writer.Quality = 94;

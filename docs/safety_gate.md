@@ -2,13 +2,15 @@
 
 The gate checks boxes on one pallet. Calling the gate before committing a move is a project design decision. The station can record a failed physical placement for recovery tests, so a successful state transition alone gives no evidence of stability.
 
+The [automatic recall loop](recall_run.md) checks Buffer, MakeRoom, Extract and PlaceBack after planning and before logging completion. A refusal hands off the first ordinary offer. Shift changes only physical storage. Return immediately follows Extract and has no separate gate query.
+
 ## Calling the gate
 
 Start with a consistent [station ledger](recall_model.md). Choose an enabled automatic operation, provide a pose for PlaceBack and submit the completion payload to `rap.safetyGate(ledger,task)`. Use a scalar struct with exactly these six fields.
 
 | Field | Required value |
 |---|---|
-| `kind` | Buffer, Extract, PlaceBack or Load as a scalar string |
+| `kind` | Buffer, MakeRoom, Extract, PlaceBack or Load as a scalar string |
 | `actor` | `"system"` |
 | `palletId` | Nonblank pallet ID |
 | `boxId` | Nonblank box ID, or `string(missing)` for Load |
@@ -30,7 +32,7 @@ Input errors take precedence over physical phases.
 
 1. `rap:GateInput` indicates a malformed payload, unsupported task, invalid actor or incorrect pose or placeholders.
 2. `rap:UnknownPallet` comes before `rap:UnknownBox`.
-3. `rap:IllegalTask` indicates incompatible state or ownership. Buffer requires an on-deck box on this pallet. Extract also permits a buffered box from this pallet. PlaceBack requires that buffered state. Load requires a nonempty Closed pallet. The event handler additionally checks outstanding recalls and task eligibility.
+3. `rap:IllegalTask` indicates incompatible state or ownership. Buffer or MakeRoom requires an on-deck box on this pallet. Extract also permits a buffered box from this pallet. PlaceBack requires that buffered state. Load requires a nonempty Closed pallet. The event handler additionally checks outstanding recalls and task eligibility.
 
 A finite forbidden rotation is a geometric rotation issue in the after phase.
 
@@ -47,8 +49,8 @@ Stop at the first failing phase. Return a scalar with fields `accepted` (logical
 | Phase | Operations | Check |
 |---|---|---|
 | before | All four | Audit the original pallet with its saved totals. |
-| lift | Buffer and on-deck Extract | Use rotated horizontal spans and the transitive closure in `rap.blockers`. In deck order report each obstruction as `lift: <upper ID> rests above <target ID>`. |
-| after | Buffer, Extract and PlaceBack | Audit a private copy after removing the lifted box or appending the replacement at its proposed pose. Recompute mass and height. A buffered extraction leaves the deck unchanged. |
+| lift | Buffer, MakeRoom and on-deck Extract | Use rotated horizontal spans and the transitive closure in `rap.blockers`. In deck order report each obstruction as `lift: <upper ID> rests above <target ID>`. |
+| after | Buffer, MakeRoom, Extract and PlaceBack | Audit a private copy after removing the lifted box or appending the replacement at its proposed pose. Recompute mass and height. A buffered extraction leaves the deck unchanged. |
 
 Both deck audits return the full issue column of the failing phase. A successful lift cannot deprive another box of support. The implementation still recomputes the after phase to check this invariant.
 

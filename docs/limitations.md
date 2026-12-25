@@ -31,3 +31,7 @@ The [pallet safety gate](safety_gate.md) models rigid boxes at rest. It omits fr
 ## Single-box motion
 
 The [motion planner](motion_planning.md) uses an assumed suction tool and synthetic station dimensions. Its load curve is an approximate reading of a plot with a 0.95 factor. Only one posture family, two neighborhood sizes and five joint routes are searched. Failure can mean that the selected family or routes are insufficient. A successful model check does not certify equipment. The bounds cover the modeled geometric pairs only. They exclude speed and acceleration, torque, suction capability, landing impact, hoses, cables, box deformation, pose errors and unmodeled objects. The film is illustrative and does not specify physical timing.
+
+## Automatic recall
+
+The [recall loop](recall_run.md) uses two finite side tables and greedy rebuilding. An `arrange` handoff means the search exhausted its prescribed orders, positions and extra removals. A different sequence may work. A Shift changes physical storage order without adding a Buffer event. MakeRoom counts separately from P1 blocker removals. Timestamps represent event order at the current ledger time. The simulation assumes immediate clearance of the return table, omits human recovery duration and evaluates synthetic episodes only. Its tests give no production success rate or cycle time.

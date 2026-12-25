@@ -129,7 +129,7 @@ bid = a.boxId;
 if ~label(pid) || ~label(kind) || ~isstring(bid) || ~isscalar(bid)
     badInput();
 end
-if ismember(kind,["Buffer" "Extract" "Return" "PlaceBack"])
+if ismember(kind,["Buffer" "Extract" "Return" "PlaceBack" "MakeRoom"])
     if ~label(bid)
         badInput();
     end
@@ -169,7 +169,12 @@ yes = false;
 if ledger.activePalletId ~= pid || ismissing(ledger.activePalletId)
     return
 end
-for task = rap.recallTasks(ledger)
+if kind == "MakeRoom"
+    [~,~,enabled] = rap.recallTasks(ledger);
+else
+    enabled = rap.recallTasks(ledger);
+end
+for task = enabled
     if kind == task.kind && (bid == task.boxId || (ismissing(bid) && ismissing(task.boxId)))
         yes = true;
         return
@@ -208,9 +213,9 @@ function L = finish(L,p,j,a)
 pid = a.palletId;
 bid = a.boxId;
 switch a.kind
-    case {"Buffer","Extract"}
+    case {"Buffer","Extract","MakeRoom"}
         L.pallets(p).boxIds(L.pallets(p).boxIds == bid) = [];
-        if a.kind == "Buffer"
+        if a.kind == "Buffer" || a.kind == "MakeRoom"
             L = moveBox(L,j,"Buffered");
             L.bufferIds(end+1) = bid;
         else

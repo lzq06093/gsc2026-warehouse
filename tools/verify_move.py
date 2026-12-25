@@ -24,7 +24,7 @@ class MoveChecks(unittest.TestCase):
             if key != "S1":
                 self.assertFalse(additions & set(stage["files"]))
         self.assertTrue({"tools/film_move.m", "tools/reference_move.py", "tools/verify_move.py",
-                         "docs/motion_planning.md", "docs/review_v22.md"} <= set(pkg.FILES))
+                         "docs/motion_planning.md", "docs/review_v23.md"} <= set(pkg.FILES))
         for path in members | {"tests/moveTest.m", "tools/film_move.m"}:
             code = pkg.read_member(path).decode()
             self.assertNotRegex(code, r"(?i)\b(?:loadrobot|rigidBody\w*|armTree|rand|randn|rng|randperm|"
@@ -45,7 +45,7 @@ class MoveChecks(unittest.TestCase):
             "segmentBox": "78c7afdcfcb0beb27dc7e87eb7fc618ebb46607a261da656a42ab57d791f6203",
             "segmentPair": "856666079b99fb3a9883e11f522c994d9689f1bcfb7b5a76a604d59e30674922",
             "rectangleOverlap": "1b514e0012fc85cf83d3da434215ab5c2eb72587bf710adedb5443ccd021680f",
-            "recallStation": "bc00a003ed24c7f4e21dd12d684aac631ce74113be45a7e332e5cfd2ef8bda92",
+            "recallStation": "303614aec8b03cfcefdfbb4bbbc297d14aa85437ce61b4ca8c47f4bbcf84c08e",
         }
         for name, digest in frozen.items():
             self.assertEqual(sha256(pkg.read_member("src/+rap/"+name+".m")).hexdigest(), digest, name)

@@ -13,6 +13,12 @@ classdef recallTest < matlab.unittest.TestCase
         end
     end
 
+    methods (Static)
+        function stats = accessGraph()
+            stats = graph(fixedScene([5 6]),true);
+        end
+    end
+
     methods (Test)
         function priorityAndIds(tc)
             events = eventList();
@@ -288,9 +294,9 @@ if kind == 'Q'
     e = envelope(k,k,"RecallRequest",struct('boxId',s.ids(index)));
     return
 end
-names = ["Buffer" "Extract" "Return" "PlaceBack" "Close" "Load" "Ship" "Release"];
-name = names('BERPCLSU' == upper(kind));
-if contains("BERP",upper(kind))
+names = ["Buffer" "Extract" "Return" "PlaceBack" "Close" "Load" "Ship" "Release" "MakeRoom"];
+name = names('BERPCLSUM' == upper(kind));
+if contains("BERPM",upper(kind))
     box = s.ids(index);
     pallet = s.pids(s.owner(index));
 else
@@ -466,11 +472,17 @@ fprintf('V19_TRACES runs=%d steps=%d boxes=%s pallets=%s recalls=%s\n', ...
     numel(trials),sum(sizes),seen{1},seen{2},seen{3});
 end
 
-function stats = graph(s)
+function stats = graph(s,includeAccess)
+if nargin == 1
+    includeAccess = false;
+end
 % Complete exploration, including illegal completions and return reachability.
 candidates = {'Q1','Q2'};
 for k = 'BERPberp'
     candidates(end+1:end+2) = {[k '1'],[k '2']};
+end
+if includeAccess
+    candidates(end+1:end+4) = {'M1','M2','m1','m2'};
 end
 for k = 'CLSUclsu'
     candidates{end+1} = [k '1'];
@@ -530,7 +542,11 @@ while true
     reachable = more;
 end
 stats = [numel(queue) accepted rejected nnz(reachable)];
-fprintf('V20_GRAPH states=%d accepted=%d rejected=%d finishable=%d\n',stats);
+if includeAccess
+    fprintf('V23_GRAPH states=%d accepted=%d rejected=%d finishable=%d\n',stats);
+else
+    fprintf('V20_GRAPH states=%d accepted=%d rejected=%d finishable=%d\n',stats);
+end
 end
 
 function [average,counts,exact] = allSubsets(s)

@@ -84,9 +84,22 @@ class Model:
         priority[5].append(("C", p))
         return priority[min(priority)]
 
-    def legal(self, s):
+    def extra(self, s):
+        p = s.active
+        if not p or any(self.location(s, j) == "T" for j in self.on(p)):
+            return []
+        if not any(self.home[j] == p for j in s.pending+s.buffer):
+            return []
+        ordinary = {j for code, j in self.tasks(s) if code == "B"}
+        deck = s.decks[p-1]
+        return [("M", j) for j in reversed(deck) if not self.blockers(deck, j)
+                and s.recall[j-1] == "N" and j not in ordinary]
+
+    def legal(self, s, make_room=False):
         """Construct the set of possible completions, independent of event parsing."""
         options = set(self.tasks(s))
+        if make_room:
+            options.update(self.extra(s))
         for p, mode in enumerate(s.modes, 1):
             deck = s.decks[p-1]
             if mode == "C" and deck and not set(s.pending).intersection(deck):
@@ -141,9 +154,9 @@ class Model:
             outcome = "handedToHuman"
         elif kind == "X":
             return s, "rejected"
-        elif kind in "BE":
+        elif kind in "BEM":
             decks[p-1] = tuple(b for b in deck if b != j)
-            if kind == "B":
+            if kind in "BM":
                 buffer += (j,)
             else:
                 buffer = tuple(b for b in buffer if b != j)
@@ -171,7 +184,7 @@ class Model:
         return State(tuple(decks), modes, active, buffer, recall, pending), outcome
 
 
-def enumerate_states(model):
+def enumerate_states(model, make_room=False):
     """Breadth-first reachability followed by a reverse search from all terminal nodes."""
     initial = model.start
     todo = deque([initial])
@@ -181,12 +194,14 @@ def enumerate_states(model):
     candidates = [(k, b) for k in BOX_KINDS+BOX_KINDS.lower() for b in model.home]
     candidates += [(k, p) for k in PALLET_KINDS+PALLET_KINDS.lower()
                    for p in range(1, len(initial.decks)+1)]
+    if make_room:
+        candidates += [(k, b) for k in "Mm" for b in model.home]
     while todo:
         state = todo.popleft()
         if all(mode == "S" or (mode == "C" and not deck)
                for mode, deck in zip(state.modes, state.decks)):
             terminal.add(state)
-        legal = model.legal(state)
+        legal = model.legal(state, make_room)
         actions = [("Q", b) for b in model.home]
         actions += [("F", j) for kind, j in model.tasks(state) if kind in "BEP"]
         actions += [("D", p) for kind, p in sorted(legal) if kind == "L"]
@@ -302,7 +317,7 @@ def trace(model, actions):
             else:
                 requests.append(j)
         else:
-            assert (op, j) in model.legal(s)
+            assert (op, j) in model.legal(s, make_room=True)
             counts[1] += op == "R"
             counts[2] += op == "r"
             counts[5] += op.upper() == "B"

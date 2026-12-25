@@ -1,6 +1,6 @@
 # Single-box motion in the recall station
 
-Given the current UR20 joints, one source, one destination and all other boxes, the planner either returns a six-leg motion or gives a failure reason. All station settings and motion policies here are **project design decisions** for a synthetic workcell. The geometry is in pallet coordinates, with millimeters, kilograms and degrees. The [recall ledger](recall_model.md) and [pallet safety gate](safety_gate.md) remain separate. No box or replacement location is selected here.
+Given the current UR20 joints, one source, one destination and all other boxes, the planner either returns a six-leg motion or gives a failure reason. All station settings and motion policies here are **project design decisions** for a synthetic workcell. The geometry is in pallet coordinates, with millimeters, kilograms and degrees. The [recall ledger](recall_model.md) and [pallet safety gate](safety_gate.md) remain separate. The [recall loop](recall_run.md) selects boxes and replacement locations before calling this planner.
 
 ## Reproduce transfer A
 
@@ -8,7 +8,7 @@ Given the current UR20 joints, one source, one destination and all other boxes, 
 addpath('src')
 s = rap.recallStation();
 move = struct('fromMm',[0 0 0 600 400 200], ...
-              'toMm',[s.bufferOriginMm 600 400 200],'weightKg',12);
+              'toMm',[s.bufferOriginMm(1,:) 600 400 200],'weightKg',12);
 other = [600 0 0 600 400 200];
 result = rap.planMove(s,s.homeDeg,move,other);
 disp(result)
@@ -29,16 +29,17 @@ Use `result.endDeg` as the next starting configuration only after an accepted mo
 | linkMarginMm | 50, including 20 for motion and 30 for uncertain link thickness |
 | heldMarginMm | 20 on joint legs |
 | liftMm | 50 above the selected neighborhood |
-| bufferOriginMm | [0 -1700 0], a 1200 by 800 deck |
+| bufferOriginMm | [0 -1700 0] behind and [-1300 -850 0] to the left, each 1200 by 800 |
 | returnCenterMm | [1500 -450 0] |
 | homeDeg | Fixed posture at flange [1300 -450 1800], yaw zero |
 
-Each row of `fixedMm` is a minimum corner and three positive extents. All five rows participate in checking.
+Each row of `fixedMm` is a minimum corner and three positive extents. All six rows participate in checking.
 
 | Solid | [x y z dx dy h] |
 |---|---|
 | Pallet | [0 0 -150 1200 800 150] |
-| Buffer | [0 -1700 -150 1200 800 150] |
+| Rear buffer | [0 -1700 -150 1200 800 150] |
+| Left buffer | [-1300 -850 -150 1200 800 150] |
 | Return table | [1100 -850 -150 800 800 150] |
 | Base column | [475 -575 -150 250 250 1350] |
 | Floor | [-1500 -3000 -250 4500 5000 100] |

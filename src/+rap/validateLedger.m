@@ -161,14 +161,18 @@ for t = 1:numel(e)
             group = home == p;
             held = group & state == "InTransit";
             must(~any(held) || r.kind == "Return",'outstanding return');
-            if ismember(r.kind,["Buffer" "Extract" "Return" "PlaceBack"])
+            if ismember(r.kind,["Buffer" "Extract" "Return" "PlaceBack" "MakeRoom"])
                 must(~isempty(j) && (manualTask || p == active),'box task');
                 progress = "InProgress";
                 if manualTask
                     progress = "HandedToHuman";
                 end
                 switch r.kind
-                    case "Buffer"
+                    case {"Buffer","MakeRoom"}
+                        if r.kind == "MakeRoom"
+                            must(~manualTask && any(group & (rec == "InProgress" | ...
+                                state == "Buffered")),'access move without automatic work');
+                        end
                         must(state(j) == "OnPallet" && rec(j) == "None",'buffer action');
                         buffer(end+1) = j;
                         state(j) = "Buffered";
