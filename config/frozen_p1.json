@@ -1,0 +1,62 @@
+{
+  "schema": "frozen_p1/1",
+  "codeVersion": "v16",
+  "codeZipSha256": "74c39159df25e6dfe4e73a30cb23936579ced6a5ec8540a46549f2303864b7a8",
+  "computeVersion": "ce242df384a857d65",
+  "matlabVersion": "25.1.0.2943329 (R2025a)",
+  "platform": "PCWIN64",
+  "resultBundleSha256": "349a8d6e21c1c3cd65089e47f6a64e11e36ab592c417687af96a0b160bf33a28",
+  "dataSha256": "6ecc91d92b9ce88de113ac66c45a450ac3eec303018f14cd73e4bd0eaf8eb3cc",
+  "orderCount": 50,
+  "orderIdsSha256": "12dd808e0f56db7c08cdf1e58b65e5528b9d8acf41d57a9ba8252496a632312d",
+  "meanRecallRate": 0.03,
+  "recallLabel": "synthetic recall probabilities",
+  "palletLimit": "B0 pallets + 1",
+  "simpleRule": "B1",
+  "methods": [
+    {
+      "method": "B1",
+      "configIds": [
+        "B1-3",
+        "B1-4",
+        "B1-7",
+        "B1-8"
+      ],
+      "meanErc": 1.426454446479596,
+      "tiedCount": 1
+    },
+    {
+      "method": "B2",
+      "configIds": [
+        "B2-2",
+        "B2-6",
+        "B2-7",
+        "B2-8"
+      ],
+      "meanErc": 2.742179970303299,
+      "tiedCount": 1
+    },
+    {
+      "method": "M1",
+      "configIds": [
+        "M1-1",
+        "M1-2",
+        "M1-7",
+        "M1-8"
+      ],
+      "meanErc": 2.4066262267414054,
+      "tiedCount": 1
+    },
+    {
+      "method": "M1R",
+      "configIds": [
+        "M1R-3",
+        "M1R-5",
+        "M1R-6",
+        "M1R-8"
+      ],
+      "meanErc": 0.8586089631950449,
+      "tiedCount": 2
+    }
+  ]
+}
