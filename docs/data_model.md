@@ -2,7 +2,7 @@
 
 ## Stage evidence
 
-The record schema stays at v1. S1 checks the environment and runs the contracts, recovery, data, packing, ERC, methods, small-grid, comparison and stage-run suites. S2 reads orders from a separately supplied source. S4 and S5 use the tuning prefix with synthetic recall probabilities.
+The record schema stays at v1. S1 checks the environment and runs the contracts, recovery, data, packing, ERC, methods, small-grid, comparison, stage-run and gate-run suites. S2 reads orders from a separately supplied source. S4 and S5 use the tuning prefix with synthetic recall probabilities.
 
 | Location | Contents |
 |---|---|
@@ -11,7 +11,7 @@ The record schema stays at v1. S1 checks the environment and runs the contracts,
 | `summary.json` | Current codeVersion, computeVersion, stage, selectionMode (`automatic` or `explicit`), previousStagesComplete, platform, frameworkVersion, matlabVersion, resultZip, status, timing, counts, warnings and per-probe records. An empty probe slot means no result. The first stage has no unfinished predecessor. |
 | `session_log.csv` | JST start and end, stage, attempted, reused, remaining, matlab_version, code_version, compute_version, status and seconds. A blank end time denotes interruption. The stage-local log supplies cumulative time across release labels. The global log is under `out/`. |
 
-The computation identifier is bound to the stage revision and dependency digest in [the manifest](../stage_versions.json). The framework has a separate digest used only for provenance. S1 covers all `.m` and `tests/` files except `codeVersion.m` and `stageRegistry.m`; other stages cover their computation closure and explicitly listed inputs. A different MATLAB version or platform (`computer`) invalidates cached probe results without resetting cumulative time for that computation. An interrupted attempt from another version or platform is charged and its marker removed without reusing its result. Framework version differences alone do not prevent reuse. A summary with a different platform cannot advance automatic stage selection. The Windows launcher stores private run evidence separately. Its development verdict never changes a recorded stage status.
+The computation identifier is bound to the stage revision and dependency digest in [the manifest](../stage_versions.json). The framework has a separate digest used only for provenance. S1 covers the frozen selection and all `.m` and `tests/` files except `codeVersion.m` and `stageRegistry.m`; other stages cover their computation closure and explicitly listed inputs. A different MATLAB version or platform (`computer`) invalidates cached probe results without resetting cumulative time for that computation. An interrupted attempt from another version or platform is charged and its marker removed without reusing its result. Framework version differences alone do not prevent reuse. A summary with a different platform cannot advance automatic stage selection. The Windows launcher stores private run evidence separately. Its development verdict never changes a recorded stage status.
 
 Units are mm, kg and elapsed simulation seconds. Recall values in P1 are **synthetic recall probabilities**. No state transition is executed by this package.
 
@@ -153,7 +153,7 @@ The v10 functions share a temporary geometric representation. The planner writes
 - `[polygon,ratio,ok] = rap.supportPolygon(placed,polygons,box)` takes a matching m-by-1 cell column of inherited support polygons and one 1-by-6 proposed box. Keep each polygon paired with its row when reordering. Start with `cell(0,1)`.
 - Each polygon is a k-by-2 matrix of x,y coordinates in the same frame. Vertices run counterclockwise from the lexicographically smallest pair, with no closing duplicate or collinear intermediate point. A degenerate hull gives `zeros(0,2)` and a false verdict. The ratio is a scalar fraction of actual contact area. Preserve the polygon and ratio even when the center fails.
 
-The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v16.md) for the independent audit.
+The deck supports the entire base. Above it, both horizontal overlaps must exceed the configured tolerance and the absolute vertical gap must be at most that tolerance. Compare the contact fraction directly with the configured minimum. The center must be inside the inherited hull with at least the configured clearance from every edge. See the [review guide](review_v17.md) for the independent audit.
 
 ## Placement and pallet records
 
@@ -188,7 +188,7 @@ Derive each rotated span from the angle and the original dimensions. There is no
 | `totalWeightKg` | Scalar double, the sum of box masses in loading order, excluding pallet tare. |
 | `topMm` | Scalar double, the maximum box top elevation above the deck in mm. |
 
-The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v16.md#diagnostic-order).
+The checker independently accumulates the mass and recomputes the maximum elevation. It compares saved totals within 1e-9 kg and 1e-6 mm, respectively. The actual weight and height limits remain inclusive without extra slack. See the [diagnostic order](review_v17.md#diagnostic-order).
 
 ## Expected restacking cost
 
@@ -385,7 +385,7 @@ The paired bootstrap uses a local MRG32k3a stream with seed 20270108 and a 1000-
 
 ## Timing, tuning and frozen settings
 
-The v16 registry is S1, S2, S4, S5 in that order. S1 includes the full suite assigned to S3 in instruction 06. The existing B1 and M1R postponement rule `max(1, floor(theta*k+0.5))` for positive theta and positive high-risk count k still awaits user approval. Step one permits only synthetic tuning and an explicit timing run through `run_local.py --stage S4` on the external orders. Real tuning and freezing require separate authorization.
+The v16 registry is S1, S2, S4, S5 in that order. S1 includes the full suite assigned to S3 in instruction 06. The existing B1 and M1R postponement rule `max(1, floor(theta*k+0.5))` for positive theta and positive high-risk count k was approved by the user on 2026-12-25 JST before real tuning. The reviewed v16 selection is frozen.
 
 ### Order-level functions
 
@@ -427,3 +427,33 @@ The following seven decisions come from the **v16 task brief**. Instruction 06 l
 | `methods` | B1, B2, M1, M1R in order. Each entry contains `method`, `configIds`, `meanErc` and `tiedCount` in order. |
 
 `tools/freeze_p1.py` verifies the bundle checksums and run record, requires a successful local development verdict and rechecks the S5 evidence against the independent input reference. Its default mode compares any existing file without writing.
+
+## Gate evidence and reports
+
+The v17 registry contains S1, S2, S4, S5 and S6 in that order. Step one ends with S1. Real gate execution and publication of the local provisional summaries require a separate instruction. Once the outcomes are seen, preserve them and do not modify the methods and reassess them on these same orders.
+
+### S6 computation
+
+- `[tuned,configs] = rap.frozenSettings(file)` defaults to `config/frozen_p1.json`. The scalar `tuned` holds `simpleRule` and a 1-by-4 `choices` row with only `method` and `configIds`. The 1-by-17 catalog row starts with B0 and then contains four settings each for B1, B2, M1 and M1R in that order.
+- `rap.gateOrders(count)` uses the same compact in-memory read and split as the tuning reader. It materializes a 1-by-count prefix from `groups.gate1` for integer counts 1 through 200. Use shuffled ranks 51 through 250, inclusive, and mean 0.03. The recall probabilities are synthetic.
+- `rap.checkpointRows(folder,stage,jobs)` reads the named MAT records in the requested order. Check the job name, stage, passed status, current computation version, MATLAB version, platform and scalar details. Missing or incompatible records prevent comparison.
+- `rap.probeS6(name,folder,source,settings)` defaults to the gate reader and frozen selection. Tests inject synthetic orders and may supply a different settings function. Jobs `o001` through `o200` retain the nine fields from `rap.runSettings` with 17 entries per measurement vector. Nonzero issue counts fail the job. The last job, `compare`, checks all 200 rows, uses `rap.collectRuns` and checks the frozen column order. Its only details field is `comparisons`, the full result of `rap.comparePlans`. There is no further tuning.
+
+### Evidence before decision
+
+The launcher independently reproduces the selected IDs and risk summaries for ranks 51 through 250. It requires 201 fresh, ordered, passed checks and the exact field sets. All 3,400 times must be positive, counts positive integers, ERC finite and nonnegative, and issue counts zero. Recalculate all four comparisons with the Python reference in loose M1R, loose M1, tight M1R, tight M1 order. Require the same per-order selections, pallet counts, over-limit flags and totals, with absolute tolerance 1e-9 on costs, signed differences and the seven aggregate measures.
+
+Only valid evidence receives `gate`. Report `violations`, the loose M1R `looseBootstrapHigh` and `differenceBelowZero` (strictly negative), `looseOverLimitCount` and `overLimitWithinFour` (at most four), and `conditions2to4` (zero violations and both tests true). Use full precision before presentation. Leave condition 1 to S1.
+
+### Six conventions specified by the v17 task brief
+
+Instruction 06 leaves the following six decisions to the **v17 task brief**.
+
+1. Reject malformed settings with `rap:FrozenSettings`. Enforce the exact ordered v16 fields above, including nested method fields, schema, count 50, recall rate and label, pallet limit and simple rule. Require all four families in order, each with four distinct matching catalog IDs in strictly increasing suffix order.
+2. S6 uses a 1,200-second session, a 120-second reserve and a 14,400-second cumulative limit. The explicit Windows launch in step two uses a 1,500-second timeout.
+3. An unfavorable result remains a passed comparison when the evidence is valid. The launcher keeps `local_dev_check` true and returns 0 even if `conditions2to4` is false.
+4. Under `results/`, `p1_gate_runs.csv` contains `gateIndex,configId,pallets,erc` and 3,400 rows in gate and configuration order. Use indices 1 through 200 and retain the source ERC digits. Omit order IDs from all three files. `p1_gate.json` records source versions and checksums, the frozen simple rule, baseline, comparisons, reference statistics and conditions. `p1_gate.md` presents both budgets and both proposals in English. Compute the summaries from the CSV. JSON uses ten fractional digits and Markdown four. Keep existing files unchanged if contents differ.
+5. The reference statistics are B0 mean ERC and total pallets, plus each comparison's two pallet totals, mean difference as a percentage of the simple mean, and counts of negative, equal and positive differences. Count absolute differences at most 1e-9 as equal. A zero denominator gives an undefined percentage (JSON null). These statistics have no effect on the decision.
+6. Only check mode accepts earlier S5 or S6 evidence. Require the archived code ZIP with the recorded checksum and matching framework, computation version and dependency bytes. Keep the full evidence and independent reference checks. Writes require the current release.
+
+In rebuild mode read the CSV and the JSON source block, regenerate the summaries and compare both files byte for byte. No MATLAB, evidence bundle or raw orders are needed. The source block is supplied provenance during rebuild. Use bundle mode to verify that provenance independently. The formal GitHub Actions run will reuse the same 200 orders, so it can establish reproducibility only.

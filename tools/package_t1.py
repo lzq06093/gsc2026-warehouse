@@ -9,7 +9,9 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v16"
+RELEASE = "v17"
+FROZEN = "config/frozen_p1.json"
+FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = f"p1_code_{RELEASE}.zip"
 # ZIP clocks have two-second resolution. Fixed JST wall times keep rebuilds identical.
 ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
@@ -19,7 +21,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v09": (2026, 12, 25, 12, 0, 0), "v10": (2026, 12, 26, 12, 0, 0),
             "v11": (2026, 12, 27, 12, 0, 0), "v12": (2026, 12, 28, 12, 0, 0),
             "v13": (2026, 12, 29, 12, 0, 0), "v14": (2026, 12, 30, 12, 0, 0),
-            "v15": (2026, 12, 31, 12, 0, 0), "v16": (2027, 1, 1, 12, 0, 0)}
+            "v15": (2026, 12, 31, 12, 0, 0), "v16": (2027, 1, 1, 12, 0, 0),
+            "v17": (2027, 1, 2, 12, 0, 0)}
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -52,6 +55,12 @@ FILES = (
     "src/+rap/probeS2.m",
     "src/+rap/stageS4.m",
     "src/+rap/stageS5.m",
+    "src/+rap/stageS6.m",
+    "src/+rap/probeS6.m",
+    "src/+rap/checkpointRows.m",
+    "src/+rap/gateOrders.m",
+    "src/+rap/frozenSettings.m",
+    FROZEN,
     "src/+rap/probeS4.m",
     "src/+rap/probeS5.m",
     "src/+rap/runSettings.m",
@@ -93,6 +102,7 @@ FILES = (
     "tests/compareTest.m",
     "tests/fixtures/compare_expected.json",
     "tests/stageRunTest.m",
+    "tests/gateRunTest.m",
     "tests/fixtures/packing_expected.json",
     "tests/fixtures/plans_expected.json",
     "tests/fixtures/orders_small.json",
@@ -100,7 +110,7 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v16.md",
+    "docs/review_v17.md",
     "docs/computation_versions.md",
     "docs/genai/log.md",
     "tools/transitions.py",
@@ -114,6 +124,7 @@ FILES = (
     "tools/package_t1.py",
     "tools/run_local.py",
     "tools/freeze_p1.py",
+    "tools/gate_report.py",
     "tools/windows_job.py",
     "tools/check_windows_job.py",
 )
@@ -160,9 +171,9 @@ def source_layout_errors():
 
 
 def sampling_errors():
-    """Only S2 and the tuning prefix reader may access the external dataset."""
+    """Only S2 and the tuning and gate readers may access the external dataset."""
     errors = []
-    readers = ("src/+rap/probeS2.m", "src/+rap/tuningOrders.m")
+    readers = ("src/+rap/probeS2.m", "src/+rap/tuningOrders.m", "src/+rap/gateOrders.m")
     for member in FILES:
         if not member.endswith(".m") or not (ROOT / member).is_file():
             continue
@@ -171,7 +182,7 @@ def sampling_errors():
             for hit in re.finditer(r"\b(?:rand|randn|randi|randperm|rng|RandStream)\b", text, re.I):
                 errors.append(f"{member}: forbidden random function {hit[0]}")
         if member not in readers and ("bed-bpp_v1" in text.lower() or "p1_data" in text.lower()):
-            errors.append(f"{member}: dataset name outside probeS2 or tuningOrders")
+            errors.append(f"{member}: dataset name outside probeS2, tuningOrders or gateOrders")
         for name in ("loadBedBpp", "splitOrders"):
             if member not in (f"src/+rap/{name}.m", "tests/dataTest.m", *readers):
                 if re.search(rf"\b{name}\b", text, re.I):
@@ -181,6 +192,10 @@ def sampling_errors():
         elif member not in ("src/+rap/probeS4.m", "src/+rap/probeS5.m") and re.search(
                 r"\btuningOrders\b", text, re.I):
             errors.append(f"{member}: forbidden tuning reader call")
+        if member == "src/+rap/gateOrders.m":
+            errors.extend(gate_source_errors(text))
+        elif member != "src/+rap/probeS6.m" and re.search(r"\bgateOrders\b", text, re.I):
+            errors.append(f"{member}: forbidden gate reader call")
         if member == "src/+rap/probeS2.m":
             errors.extend(probe_output_errors(text))
     return errors
@@ -199,6 +214,22 @@ def tuning_source_errors(text):
     # Pin the complete reviewed reader as well, including path and cache handling.
     if hashlib.sha256(text.encode()).hexdigest() != "478c49e4c40588756d5bd52de1b3b464af38274f31ccaba5f55a9032a312a360":
         errors.append("tuningOrders: reader changed, review data access before updating its digest")
+    return errors
+
+
+def gate_source_errors(text):
+    code = mask_matlab(text)
+    errors = []
+    if re.search(r"\b(?:tuning|final)\b", text, re.I) or re.findall(
+            r"\bgroups\s*\.\s*(\w+)", code) != ["gate1"]:
+        errors.append("gateOrders: only the gate group is permitted")
+    for required in ("rap.loadBedBpp(file,78279099)", "rap.splitOrders(data)",
+                     "rap.makeOrder(compact,gate.orderId(k),gate.shuffledIndex(k),0.03)"):
+        if code.count(required) != 1:
+            errors.append("gateOrders: unexpected read, split, rank or recall rate")
+    # Pin the complete reviewed reader as well, including path and cache handling.
+    if hashlib.sha256(text.encode()).hexdigest() != "756737a19b00516a2d15ddfca8b0c97a5396954e333641e01036e70dbed7eb73":
+        errors.append("gateOrders: reader changed, review data access before updating its digest")
     return errors
 
 
@@ -347,7 +378,7 @@ def stage_digest(files, revision=None):
 
 
 def computation_files():
-    return sorted(p for p in FILES if (p.endswith(".m") or p.startswith("tests/"))
+    return sorted(p for p in FILES if (p.endswith(".m") or p.startswith("tests/") or p == FROZEN)
                   and p not in LABEL_FILES)
 
 
@@ -440,6 +471,8 @@ def dependency_errors(name, spec):
             errors.append(f"{name}: dynamic dependency in {member}")
         pending.extend(f"src/+rap/{ref}.m" for ref in
                        re.findall(r"\brap\s*\.\s*(\w+)", text))
+    if name == "S6" and FROZEN not in spec["files"]:
+        errors.append("S6: frozen settings omitted")
     for member in sorted(seen - set(spec["files"])):
         errors.append(f"{name}: dependency omitted: {member}")
     for member in spec["files"]:
@@ -457,6 +490,8 @@ def stage_versions():
     errors.extend(sampling_errors())
     errors.extend(flag_concatenation_errors())
     errors.extend(documentation_errors())
+    if "S6" in manifest["stages"] and hashlib.sha256(read_member(FROZEN)).hexdigest() != FROZEN_SHA:
+        errors.append("S6: frozen settings differ from the approved selection")
     if manifest["framework"]["files"] != list(FRAMEWORK_FILES):
         errors.append("framework: incomplete or unordered dependency list")
     registered = {f"src/+rap/stage{n}.m" for n in manifest["stages"]}

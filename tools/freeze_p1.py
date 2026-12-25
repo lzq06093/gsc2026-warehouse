@@ -37,16 +37,38 @@ def members(z):
     return set(names)
 
 
-def verify_code(digest):
-    # An append-only log update after freezing may change the current rebuild.
-    if run_local.sha(build_bytes()) == digest:
+def verify_code(digest, version=RELEASE, stage="S5", *, write=False):
+    """Require a matching archive and identical computation inputs for older reads."""
+    require(isinstance(version, str) and re.fullmatch(r"v[0-9]{2,}", version), "Invalid release.")
+    previous = version != RELEASE
+    if previous:
+        require(not write and int(version[1:]) < int(RELEASE[1:]),
+                "Only check mode accepts earlier releases.")
+    elif run_local.sha(build_bytes()) == digest:
         return
-    saved = ROOT / "dist" / f"p1_code_{RELEASE}.zip"
+    saved = ROOT / "dist" / f"p1_code_{version}.zip"
     require(saved.is_file() and saved.resolve() == saved, "Verified release ZIP required.")
     binary = saved.read_bytes()
     require(run_local.sha(binary) == digest, "Release checksum mismatch.")
     with ZipFile(io.BytesIO(binary)) as z:
-        require(tuple(z.namelist()) == FILES and z.testzip() is None, "Invalid release ZIP.")
+        require(len(set(z.namelist())) == len(z.namelist()) and z.testzip() is None,
+                "Invalid release ZIP.")
+        if previous:
+            manifest = read_json(z.read("stage_versions.json"))
+            current = run_local.load_manifest()
+            require(manifest["framework"] == current["framework"] and
+                    manifest["stages"][stage] == current["stages"][stage],
+                    "Archive computation or framework mismatch.")
+            labels = z.read("src/+rap/codeVersion.m").decode("utf-8").splitlines()
+            require(f'value = "{version}";' in labels and
+                    f'versions.{stage} = "{current["stages"][stage]["computeVersion"]}";' in labels and
+                    f'framework = "{current["framework"]["version"]}";' in labels,
+                    "Archived version labels differ.")
+            for name in current["stages"][stage]["files"] + current["framework"]["files"]:
+                require(z.read(name) == run_local.read_member(name), "Archived dependency mismatch.")
+            return
+        # The release log may have grown since this run.
+        require(tuple(z.namelist()) == FILES, "Invalid release ZIP.")
         for name in FILES:
             current = (ROOT/name).read_bytes()
             old = z.read(name)
@@ -54,7 +76,7 @@ def verify_code(digest):
                     "Release source mismatch.")
 
 
-def verified_result(payload):
+def verified_result(payload, stage="S5", *, write=False):
     with ZipFile(io.BytesIO(payload)) as outer:
         names = members(outer)
         require(len(names) == 4 and "SHA256SUMS.txt" in names, "Invalid evidence member list.")
@@ -64,21 +86,22 @@ def verified_result(payload):
         records = [n for n in names if n.startswith("run-") and n.endswith(".json")]
         require(len(records) == 1, "Missing run record.")
         proof = read_json(outer.read(records[0]))
+        version = proof.get("codeVersion")
         run_id = proof.get("run_id")
         archive = proof.get("result_zip")
         require(isinstance(run_id, str) and run_id and isinstance(archive, str) and
                 names == {f"run-{run_id}.json", f"batch-{run_id}.log", archive, "SHA256SUMS.txt"} and
-                archive.startswith(f"results_{RELEASE}_S5_") and archive.endswith("_JST.zip"),
+                archive.startswith(f"results_{version}_{stage}_") and archive.endswith("_JST.zip"),
                 "Run and archive identity mismatch.")
-        require(proof.get("stage") == "S5" and proof.get("codeVersion") == RELEASE and
-                proof.get("computeVersion") == stage_versions()["S5"] and
-                proof.get("local_dev_check") is True and proof.get("s5_complete") is True and
+        require(proof.get("stage") == stage and
+                proof.get("computeVersion") == stage_versions()[stage] and
+                proof.get("local_dev_check") is True and proof.get(stage.lower()+"_complete") is True and
                 proof.get("timed_out") is False and proof.get("official") is False and
                 proof.get("reasons") == [] and run_local._number_equals(proof.get("matlab_exit"), 0),
-                "Expected fresh, successful local S5 evidence.")
+                f"Expected fresh, successful local {stage} evidence.")
         require(proof.get("inputSha256Before") == proof.get("inputSha256After") == run_local.DATA_SHA256,
                 "Input checksum mismatch.")
-        verify_code(proof.get("codeZipSha256"))
+        verify_code(proof.get("codeZipSha256"), version, stage, write=write)
         with ZipFile(io.BytesIO(outer.read(archive))) as inner:
             files = members(inner)
             require("summary.json" in files and run_local.DATA_NAME not in files, "Invalid result ZIP.")
@@ -90,11 +113,12 @@ def verified_result(payload):
     return proof, summary
 
 
-def frozen_bytes(bundle):
+def frozen_bytes(bundle, *, write=False):
     payload = Path(bundle).read_bytes()
-    proof, summary = verified_result(payload)
+    proof, summary = verified_result(payload, write=write)
     expected = run_local.preflight(ROOT / "data" / "raw" / run_local.DATA_NAME, "S5")
-    verdict = run_local.judge_s5(summary, RELEASE, expected)
+    version = proof["codeVersion"]
+    verdict = run_local.judge_s5(summary, version, expected, checked_release=version)
     require(verdict["local_dev_check"] is True, "Independent S5 verification failed.")
     ids = [r["orderId"] for r in expected["orders"]]
     tune = summary["probes"][-1]["details"]
@@ -111,7 +135,7 @@ def frozen_bytes(bundle):
 
 
 def freeze(bundle, write=False):
-    content = frozen_bytes(bundle)
+    content = frozen_bytes(bundle, write=write)
     target = ROOT / "config" / "frozen_p1.json"
     require(target.resolve() == target, "Refusing a redirected destination.")
     if write:

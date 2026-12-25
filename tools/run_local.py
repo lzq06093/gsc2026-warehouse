@@ -19,7 +19,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from package_t1 import FILES, RELEASE, ROOT, build_bytes, read_member, verify, stage_versions
 from windows_job import run_batch
-from package_t1 import load_manifest
+from package_t1 import load_manifest, FROZEN, FROZEN_SHA
 import reference_orders
 import reference_compare
 
@@ -41,7 +41,8 @@ def expected_tests():
     total = 0
     for member in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
                    "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
-                   "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m"):
+                   "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m",
+                   "tests/gateRunTest.m"):
         source = read_member(member).decode("utf-8")
         blocks = re.findall(r"(?ms)^    methods \(Test\)\n(.*?)^    end$", source)
         count = sum(len(re.findall(r"(?m)^        function \w+\(tc\)", b)) for b in blocks)
@@ -171,7 +172,8 @@ def preflight(source, stage="S2"):
     if stage == "S2":
         expected = reference_orders.s2_answers(json.loads(raw))
     else:
-        expected = tuning_reference(json.loads(raw), {"S4": 10, "S5": 50}[stage])
+        expected = tuning_reference(json.loads(raw), {"S4": 10, "S5": 50, "S6": 200}[stage],
+                                    offset=50 if stage == "S6" else 0)
     data = expected["data"]
     for key, target in REQUIRED_COUNTS.items():
         if not _number_equals(data.get(key), target):
@@ -248,8 +250,8 @@ def judge_s2(summary, version, expected):
                 previousStagesComplete=summary.get("previousStagesComplete"))
 
 
-def tuning_reference(document, count):
-    """Apply the S2 selection checks but only derive risks for the requested prefix."""
+def tuning_reference(document, count, offset=0):
+    """Apply the S2 selection checks but only derive risks for the requested ranks."""
     counts, ids = reference_orders.select(document, reference_orders.Rules())
     data = reference_orders.dataset_counts(document, counts)
     data["uniqueIds"] = ids
@@ -257,7 +259,7 @@ def tuning_reference(document, count):
         raise InputError("Too few distinct eligible orders.")
     expected = []
     permutation = reference_orders.seeded_order(len(ids), reference_orders.SEED)
-    for rank, position in enumerate(permutation[:count], 1):
+    for rank, position in enumerate(permutation[offset:offset+count], offset+1):
         key = ids[position-1]
         n = len(document[key]["item_sequence"])
         _, high = reference_orders.recall(n, 0.03, 100000+rank)
@@ -311,13 +313,15 @@ RECORD_FIELDS = set("""name status diagnostic details seconds stage computeVersi
 IDENTITY = ("orderId", "boxCount", "highRiskCount", "highRiskSequenceSum")
 
 
-def check_tuning_stage(summary, version, expected, stage):
-    """Check the complete evidence, returning only counts and timings to the caller."""
+def check_tuning_stage(summary, version, expected, stage, checked_release=RELEASE, labels=None):
+    """Check the full ordered evidence before returning the individual order rows."""
     timing = stage == "S4"
-    count = 10 if timing else 50
-    jobs = [f"o{i:02d}" for i in range(1, count+1)]+([] if timing else ["tune"])
+    count = {"S4": 10, "S5": 50, "S6": 200}[stage]
+    labels = list(reference_compare.LABELS) if labels is None else labels
+    jobs = ([f"o{i:03d}" for i in range(1, 201)]+["compare"] if stage == "S6" else
+            [f"o{i:02d}" for i in range(1, count+1)]+([] if timing else ["tune"]))
     manifest = load_manifest()
-    if (set(_object(summary)) != SUMMARY_FIELDS or version != RELEASE or summary["codeVersion"] != version
+    if (set(_object(summary)) != SUMMARY_FIELDS or version != checked_release or summary["codeVersion"] != version
             or summary["stage"] != stage or summary["status"] != "COMPLETE"
             or summary["computeVersion"] != manifest["stages"][stage]["computeVersion"]
             or summary["frameworkVersion"] != manifest["framework"]["version"]
@@ -347,6 +351,8 @@ def check_tuning_stage(summary, version, expected, stage):
             raise ValueError("Invalid checkpoint identity, order or status.")
         attempts.add(probe["attemptId"])
         details = probe["details"]
+        if name == "compare":
+            continue
         if name == "tune":
             if not tuning_matches(details, rows):
                 raise ValueError("Tuning differs from the independent reference.")
@@ -354,25 +360,25 @@ def check_tuning_stage(summary, version, expected, stage):
         target = targets[index]
         if (set(_object(details)) != fields or set(_object(target)) != set(IDENTITY)
                 or any(not equal_value(details[k], target[k]) for k in IDENTITY)
-                or details["configId"] != list(reference_compare.LABELS)
-                or not vector(details["issueCounts"], 33, lambda x: _number_equals(x, 0))
-                or not vector(details["seconds"], 33, lambda x: number(x) and x > 0)):
+                or details["configId"] != labels
+                or not vector(details["issueCounts"], len(labels), lambda x: _number_equals(x, 0))
+                or not vector(details["seconds"], len(labels), lambda x: number(x) and x > 0)):
             raise ValueError("Invalid order identity, risk totals, fields, settings or timing.")
         if timing:
             if not bounded(details["readSeconds"], 600):
                 raise ValueError("Invalid source duration.")
-        elif (not vector(details["pallets"], 33, lambda x: number(x) and x > 0 and x == int(x))
-              or not vector(details["erc"], 33, lambda x: number(x) and x >= 0)):
+        elif (not vector(details["pallets"], len(labels), lambda x: number(x) and x > 0 and x == int(x))
+              or not vector(details["erc"], len(labels), lambda x: number(x) and x >= 0)):
             raise ValueError("Invalid tuning measurements.")
         rows.append(details)
     return rows
 
 
-def judge_tuning(summary, version, expected, stage):
+def judge_tuning(summary, version, expected, stage, checked_release=RELEASE):
     verdict = {stage.lower()+"_complete": False, "local_dev_check": False, "reasons": [],
                "previousStagesComplete": _object(summary).get("previousStagesComplete")}
     try:
-        rows = check_tuning_stage(summary, version, expected, stage)
+        rows = check_tuning_stage(summary, version, expected, stage, checked_release)
         if stage == "S4":
             times = [x for row in rows for x in row["seconds"]]
             mean = math.fsum(times)/len(times)
@@ -395,11 +401,104 @@ def judge_s4(summary, version, expected):
     return judge_tuning(summary, version, expected, "S4")
 
 
-def judge_s5(summary, version, expected):
-    return judge_tuning(summary, version, expected, "S5")
+def judge_s5(summary, version, expected, *, checked_release=RELEASE):
+    return judge_tuning(summary, version, expected, "S5", checked_release)
 
 
-JUDGES = {"S1": judge_s1, "S2": judge_s2, "S4": judge_s4, "S5": judge_s5}
+GATE_METRICS = ("simpleMeanErc", "proposalMeanErc", "meanDifference",
+                "bootstrapLow", "bootstrapHigh", "tLow", "tHigh")
+
+
+def gate_catalog():
+    raw = read_member(FROZEN)
+    if sha(raw) != FROZEN_SHA:
+        raise ValueError("Frozen selection changed.")
+    settings = json.loads(raw)
+    labels = ["B0"]+[k for m in settings["methods"] for k in m["configIds"]]
+    return labels, settings["simpleRule"]
+
+
+def gate_table(rows):
+    return [tuple((int(p), Fraction(str(e))) for p, e in zip(row["pallets"], row["erc"], strict=True))
+            for row in rows]
+
+
+def gate_comparisons(table, labels, simple_rule, ids):
+    """Recompute paired decisions in the 17-column order, without tuning again."""
+    if len(table) != 200 or len(ids) != 200 or len(labels) != 17:
+        raise ValueError("Expected 200 gate rows and 17 settings.")
+    selected = [dict(cols=range(i, i+4)) for i in (1, 5, 9, 13)]
+    tuned = (("B1", "B2").index(simple_rule), selected)
+    results = []
+    for i, decisions in enumerate(reference_compare.decisions(table, tuned)):
+        values = reference_compare.summary(table, decisions)
+        details = dict(orderId=list(ids), simpleConfigId=[], simplePallets=[], simpleErc=[],
+                       proposalConfigId=[], proposalPallets=[], proposalErc=[], difference=[], overLimit=[])
+        for row, (s, p, over, difference) in zip(table, decisions, strict=True):
+            for key, index in (("simple", s), ("proposal", p)):
+                details[key+"ConfigId"].append(labels[index])
+                details[key+"Pallets"].append(row[index][0])
+                details[key+"Erc"].append(float(row[index][1]))
+            details["difference"].append(float(difference))
+            details["overLimit"].append(over)
+        results.append(dict(budget=("loose", "tight")[i//2], proposal=("M1R", "M1")[i % 2],
+                            simpleRule=simple_rule, orderCount=len(table),
+                            **dict(zip(GATE_METRICS, values[:7], strict=True)),
+                            overLimitCount=values[7], orders=details))
+    return results
+
+
+def gate_conditions(comparisons, violations):
+    main = comparisons[0]
+    high, count = main["bootstrapHigh"], main["overLimitCount"]
+    return dict(violations=violations, looseBootstrapHigh=high, differenceBelowZero=high < 0,
+                looseOverLimitCount=count, overLimitWithinFour=count <= 4,
+                conditions2to4=violations == 0 and high < 0 and count <= 4)
+
+
+def comparison_matches(actual, expected):
+    if set(_object(actual)) != set(expected) or set(_object(actual["orders"])) != set(expected["orders"]):
+        return False
+    for key, value in expected.items():
+        if key in GATE_METRICS:
+            if not number(actual[key]) or abs(actual[key]-value) > 1e-9:
+                return False
+        elif key != "orders" and not equal_value(actual[key], value):
+            return False
+    for key, values in expected["orders"].items():
+        column = actual["orders"][key]
+        if key in ("simpleErc", "proposalErc", "difference"):
+            if not vector(column, 200, number) or any(
+                    abs(a-b) > 1e-9 for a, b in zip(column, values, strict=True)):
+                return False
+        elif not equal_value(column, values):
+            return False
+    return True
+
+
+def judge_s6(summary, version, expected, *, checked_release=RELEASE):
+    """A valid comparison may fail the decision criteria without failing the run."""
+    verdict = dict(s6_complete=False, local_dev_check=False, reasons=[],
+                   previousStagesComplete=_object(summary).get("previousStagesComplete"))
+    try:
+        labels, simple_rule = gate_catalog()
+        rows = check_tuning_stage(summary, version, expected, "S6", checked_release, labels)
+        details = summary["probes"][-1]["details"]
+        if (set(_object(details)) != {"comparisons"} or
+                not vector(details["comparisons"], 4, lambda c: isinstance(c, dict))):
+            raise ValueError("Invalid comparison fields.")
+        results = gate_comparisons(gate_table(rows), labels, simple_rule, [r["orderId"] for r in rows])
+        if not all(comparison_matches(a, b) for a, b in zip(details["comparisons"], results, strict=True)):
+            raise ValueError("Comparison differs from the independent reference.")
+        gate = gate_conditions(results, sum(sum(r["issueCounts"]) for r in rows))
+    except (ArithmeticError, TypeError, KeyError, IndexError, ValueError, OSError):
+        verdict["reasons"].append("S6: invalid gate evidence or reference mismatch.")
+        return verdict
+    verdict.update(s6_complete=True, local_dev_check=True, gate=gate)
+    return verdict
+
+
+JUDGES = {"S1": judge_s1, "S2": judge_s2, "S4": judge_s4, "S5": judge_s5, "S6": judge_s6}
 
 
 def judge(summary, version, expected_tests, stage="S1"):
@@ -552,7 +651,10 @@ def main(argv=None):
     verdict = judge(summary, RELEASE, reference if args.stage != "S1" else count, args.stage)
     if timed_out:
         problems.append(f"Batch timed out after {args.timeout_seconds} seconds.")
+    if args.stage == "S6" and rc != 0:
+        problems.append("S6 requires a successful MATLAB exit.")
     if problems:
+        verdict.pop("gate", None)
         verdict["local_dev_check"] = False
     verdict["reasons"] = problems + verdict["reasons"]
     fields = _object(summary)
