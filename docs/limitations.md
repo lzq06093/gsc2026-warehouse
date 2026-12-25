@@ -23,3 +23,7 @@ The intervals calculated after seeing the results describe sensitivity only. The
 ## P2 static safety checks
 
 The [pallet safety gate](safety_gate.md) models rigid boxes at rest. It omits friction, impact on placement, shaking in transit, crushing and errors of a few millimeters in the commanded pose. Exactly 80% contact satisfies the area rule. The center must be inside the inherited support region with clearance of at least 1e-6 mm. A center on the edge fails. There is no further safety margin. The separate equilibrium check can accept a marginal load or a layout that relies on a counterweight. Neither calculation verifies arm reach, arm collisions or physical equipment safety.
+
+## UR20 geometric approximation
+
+[Arm calculations](arm_model.md) use nominal geometry. Capsule radii are project assumptions. The installed UR10e cross-check found vertices outside the approximations on all seven visual bodies. There is no measured UR20 coverage guarantee. Signed distances are for a single configuration and cover only the listed pairs. The flange must face downward for inverse and workcell queries. No swept volume, clearance margin, robot mounting decision, speed, acceleration, joint torque, payload curve, hose, cable or deflection model is provided. A geometric solution does not establish physical feasibility.

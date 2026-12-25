@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v20"
+RELEASE = "v21"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = f"p1_code_{RELEASE}.zip"
@@ -24,7 +24,9 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v15": (2026, 12, 31, 12, 0, 0), "v16": (2027, 1, 1, 12, 0, 0),
             "v17": (2027, 1, 2, 12, 0, 0), "v18": (2027, 1, 3, 12, 0, 0),
             "v19": (2027, 1, 4, 12, 0, 0),
-            "v20": (2027, 1, 5, 12, 0, 0)}
+            "v20": (2027, 1, 5, 12, 0, 0),
+            "v21": (2027, 1, 6, 12, 0, 0)}
+MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m")
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -76,6 +78,15 @@ FILES = (
     "src/+rap/nextStates.m",
     "src/+rap/probeS1.m",
     "src/+rap/applyEvent.m",
+    "src/+rap/armModel.m",
+    "src/+rap/armForward.m",
+    "src/+rap/armInverse.m",
+    "src/+rap/armShapes.m",
+    "src/+rap/armClearance.m",
+    "src/+rap/drawCell.m",
+    "src/+rap/segmentBox.m",
+    "src/+rap/segmentPair.m",
+    "src/+rap/rectangleOverlap.m",
     "src/+rap/forceBalance.m",
     "src/+rap/palletIssues.m",
     "src/+rap/safetyGate.m",
@@ -118,6 +129,9 @@ FILES = (
     "tests/recallTest.m",
     "tests/fixtures/recall_expected.json",
     "tests/safetyTest.m",
+    "tests/armTest.m",
+    "tests/fixtures/arm_expected.json",
+    "tests/fixtures/arm_cell_expected.json",
     "tests/fixtures/safety_expected.json",
     "tests/fixtures/packing_expected.json",
     "tests/fixtures/plans_expected.json",
@@ -126,7 +140,8 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v20.md",
+    "docs/review_v21.md",
+    "docs/arm_model.md",
     "docs/safety_gate.md",
     "docs/recall_model.md",
     "docs/limitations.md",
@@ -150,6 +165,9 @@ FILES = (
     "tools/verify_recall.py",
     "tools/reference_safety.py",
     "tools/verify_safety.py",
+    "tools/reference_arm.py",
+    "tools/verify_arm.py",
+    *MODEL_TOOLS,
     "tools/windows_job.py",
     "tools/check_windows_job.py",
 )
@@ -190,7 +208,8 @@ def source_layout_errors():
     invalid = {p.relative_to(ROOT).as_posix()
                for p in (ROOT / "src").rglob("*") if p.is_file()
                and not re.fullmatch(allowed_source, p.relative_to(ROOT).as_posix(), re.ASCII)}
-    invalid.update(p for p in FILES if p.lower().endswith(".m") and not re.fullmatch(
+    invalid.update(p for p in FILES if p.lower().endswith(".m") and p not in MODEL_TOOLS
+                   and not re.fullmatch(
         rf"START_HERE\.m|{allowed_source}|tests/[A-Za-z]\w*\.m", p, re.ASCII))
     return [f"C1: file location not allowed: {p}" for p in sorted(invalid)]
 
@@ -404,7 +423,7 @@ def stage_digest(files, revision=None):
 
 def computation_files():
     return sorted(p for p in FILES if (p.endswith(".m") or p.startswith("tests/") or p == FROZEN)
-                  and p not in LABEL_FILES)
+                  and p not in LABEL_FILES and p not in MODEL_TOOLS)
 
 
 def load_manifest():
