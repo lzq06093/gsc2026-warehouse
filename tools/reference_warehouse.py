@@ -22,7 +22,7 @@ COLUMNS = (3, 4, 7, 8, 11, 12, 15, 16, 19, 20)
 AISLES = {(c, r) for c in range(1, 23) for r in range(1, 15)
           if c not in COLUMNS or not 4 <= r <= 11}
 PORTS = ("IN-1", "IN-2")
-STOPS = {"IN-1": (6, 1), "IN-2": (14, 1), "HOLD": (21, 14)}
+STOPS = {"IN-1": (6, 1), "IN-2": (14, 1), "HOLD": (21, 14), "RET": (2, 14)}
 FEEDS = {lane: [f"F{lane}-{k}" for k in range(1, 7)] for lane in (1, 2)}
 for lane, feed in FEEDS.items():
     for k, name in enumerate(feed, 1):

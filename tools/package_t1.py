@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v28"
+RELEASE = "v29"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = f"p1_code_{RELEASE}.zip"
@@ -32,7 +32,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v25": (2027, 1, 10, 12, 0, 0),
             "v26": (2027, 1, 11, 12, 0, 0),
             "v27": (2027, 1, 12, 12, 0, 0),
-            "v28": (2027, 1, 13, 12, 0, 0)}
+            "v28": (2027, 1, 13, 12, 0, 0),
+            "v29": (2027, 1, 14, 12, 0, 0)}
 MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m")
 FILES = (
     "START_HERE.m",
@@ -169,6 +170,16 @@ FILES = (
     "src/+rap/planRoute.m",
     "src/+rap/robotTracks.m",
     "src/+rap/settleRoutes.m",
+    "src/+rap/auditRecallFlow.m",
+    "src/+rap/flowCancel.m",
+    "src/+rap/flowDeck.m",
+    "src/+rap/flowPending.m",
+    "src/+rap/flowRecord.m",
+    "src/+rap/flowRemaining.m",
+    "src/+rap/flowSeal.m",
+    "src/+rap/flowState.m",
+    "src/+rap/refitPallet.m",
+    "src/+rap/warehouseArm.m",
     "tests/contractsTest.m",
     "tests/recoveryTest.m",
     "tests/dataTest.m",
@@ -194,6 +205,8 @@ FILES = (
     "tests/cellTest.m",
     "tests/warehouseTest.m",
     "tests/trafficTest.m",
+    "tests/recallFlowTest.m",
+    "tests/fixtures/recall_flow_expected.json",
     "tests/fixtures/traffic_expected.json",
     "tests/fixtures/warehouse_expected.json",
     "tests/fixtures/cell_expected.json",
@@ -211,7 +224,8 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v28.md",
+    "docs/review_v29.md",
+    "docs/warehouse_recall.md",
     "docs/robot_traffic.md",
     "docs/warehouse_flow.md",
     "docs/cell_model.md",
@@ -255,6 +269,8 @@ FILES = (
     "tools/verify_warehouse.py",
     "tools/reference_traffic.py",
     "tools/verify_traffic.py",
+    "tools/reference_recall_flow.py",
+    "tools/verify_recall_flow.py",
     "tools/verify_new_pallet.py",
     "tools/reference_audit.py",
     "tools/recall_report.py",

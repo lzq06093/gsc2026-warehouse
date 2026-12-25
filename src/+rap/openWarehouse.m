@@ -127,6 +127,45 @@ if traffic
         W = rap.warehouseEvent(W,last(r),"RobotRecovery","","",id);
     end
 end
+if isfield(options,'arm')
+    must(traffic && isa(options.arm,'function_handle') && isscalar(options.arm));
+end
+if isfield(options,'recalls')
+    requests = options.recalls;
+    must(traffic && (isempty(requests) || (isstruct(requests) && isrow(requests) && ...
+        all(isfield(requests,{'boxId','timeS'})))));
+    if isempty(requests)
+        return
+    end
+    previous = 0;
+    for a = requests
+        must(label(a.boxId) && integer(a.timeS) && isscalar(a.timeS));
+        i = find(W.ids==a.boxId,1);
+        must(~isempty(i) && a.timeS>=previous && a.timeS>=inbound(W.owner(i)).knownS);
+        previous = double(a.timeS);
+        W = rap.warehouseEvent(W,previous,"RecallRequest",a.boxId);
+    end
+    W.arm = @rap.warehouseArm;
+    if isfield(options,'arm')
+        W.arm = options.arm;
+    end
+    W.requests = repmat(struct('boxId',"",'timeS',0,'stage',"",'state',"",'endedS',NaN,'deferred',false),1,0);
+    W.deckLog = repmat(struct('timeS',0,'palletId',"",'why',"",'stacked',0,'boxes',struct([])),1,0);
+    W.armCalls = repmat(struct('timeS',0,'palletId',"",'wanted',strings(1,0),'reply',struct()),1,0);
+    W.request = zeros(1,n);
+    W.processed = false(1,n);
+    W.returning = false(1,n);
+    W.loading = false(1,0);
+    W.cancelled = false(1,0);
+    W.placing = 0;
+    W.stand = 0;
+    W.take = [];
+    W.departures = zeros(size(W.orders));
+    W.metrics = struct('earlyRuns',0,'finalRuns',0,'failedRuns',0,'armS',0, ...
+        'extraPallets',0,'cancelledPallets',0,'cancelledLoads',0);
+    W.pallets = repmat(struct('palletId',"",'orderId',"",'state',"Open",'boxIds',strings(1,0), ...
+        'totalWeightKg',0,'topMm',0,'needsHuman',false),1,0);
+end
 end
 
 function ok = integer(x)

@@ -35,4 +35,24 @@ if isfield(W,'traffic')
     r.reroutes = W.reroutes;
     r.moves = cellfun(@(p) nnz(any(diff(p,1,1)~=0,2)),tracks);
 end
+if isfield(W,'requests')
+    for m = 1:numel(W.orders)
+        b = W.boxes(W.members{m});
+        orders(m).state = W.orders(m).state;
+        orders(m).returned = nnz([b.state]=="Returned");
+        orders(m).withHuman = nnz([b.state]=="OnPallet" & [b.place]=="HOLD");
+        orders(m).shipped = nnz([b.state]=="Shipped");
+        orders(m).pallets = 0;
+        if ~isempty(W.pallets)
+            orders(m).pallets = nnz([W.pallets.orderId]==W.orders(m).orderId & ~W.cancelled);
+        end
+        orders(m).departures = W.departures(m);
+    end
+    r.orders = orders;
+    counts = W.metrics;
+    counts.accepted = numel(W.requests);
+    counts.completed = nnz(arrayfun(@(q) q.state=="Completed",W.requests));
+    counts.handedToHuman = nnz(arrayfun(@(q) q.state=="HandedToHuman",W.requests));
+    r.recalls = counts;
+end
 end

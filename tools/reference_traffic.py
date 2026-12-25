@@ -338,8 +338,8 @@ class Fleet:
                     if not dest:
                         continue
                 else:
-                    dest = "HOLD"
-                if dest != "HOLD":
+                    dest = "RET" if kind == "Return" else "HOLD"
+                if dest not in ("RET", "HOLD"):
                     reserved[dest] = box
                 batch.append((kind, box, dest))
                 if len(batch) == len(available):
@@ -356,7 +356,7 @@ class Fleet:
                 start, end = wh.STOPS[origin], wh.STOPS[dest]
                 result = plan(r, self.paths, t, [start, end])
                 if result is None:
-                    if dest != "HOLD":
+                    if dest not in ("RET", "HOLD"):
                         del reserved[dest]
                     skipped.add(b)
                     cancelled = True

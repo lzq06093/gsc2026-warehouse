@@ -165,3 +165,7 @@ The history audit infers original ownership from the first mention with a pallet
 For simultaneous, independent requests, process the first offered task each time without rejections. Each non-requested blocker above at least one requested box is buffered once. A requested blocker is extracted directly. The number of Buffer moves therefore equals the number of additional boxes moved under the P1 definition. For each box multiply its non-recall probability by the probability that at least one box it blocks is requested, then sum these contributions.
 
 For the four-box bridge with probabilities 0.01, 0.2, 0.01 and 0.05, averaging all 16 subsets gives 0.411044 Buffer moves, equal to `rap.erc`. This is a conditional expectation for that policy. It does not predict the effects of staggered arrivals, correlated requests, safety rejections, time or physical trajectories.
+
+## Single-box ledger checks
+
+A logical selection from a scalar string can produce an empty 0-by-0 array. The ledger uses 1-by-0 rows for empty membership lists. In v29 the selected deck, buffer and request IDs are reshaped into rows before the same sorted identity checks. Invalid membership is still rejected, including an omitted deck member, a spurious buffer entry and a missing request.

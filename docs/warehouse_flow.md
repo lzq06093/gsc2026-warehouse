@@ -18,7 +18,7 @@ The floor has 22 columns and 20 rows of 1,000 mm squares. The origin, approved o
          ^ origin at floor corner below column 1
 ```
 
-Each row range repeats the indicated pattern. I marks the IN-1 and IN-2 stops. R marks R1 through R5 from left to right. Each numbered lane has spaces 1 through 6, also from left to right. T is the unused returns stop, H is HOLD, # marks a rack and dots mark open floor. There are 228 walkable cells. All distances count orthogonal steps on this grid. The MATLAB map stores all pairs of shortest distances. The Python reference uses a breadth-first search from each requested stop.
+Each row range repeats the indicated pattern. I marks the IN-1 and IN-2 stops. R marks R1 through R5 from left to right. Each numbered lane has spaces 1 through 6, also from left to right. T is the RET returns stop, H is HOLD, # marks a rack and dots mark open floor. There are 228 walkable cells. All distances count orthogonal steps on this grid. The MATLAB map stores all pairs of shortest distances. The Python reference uses a breadth-first search from each requested stop.
 
 The [MiR250 specifications](https://mobile-industrial-robots.com/products/robots/mir250/specifications) provide the design reference for the 800 by 580 mm footprint, 250 kg payload, 2.0 m/s maximum speed and 1,700 mm minimum passing width. Main aisles span two cells. The footprint diagonal is about 988 mm, so centred turns in distinct cells fit geometrically. Default travel ignores other vehicles. With the traffic option enabled, robots reserve both ends of every step. The model assumes a separate rack lift for higher shelves. The reference vehicle itself does not provide that lift.
 
@@ -53,6 +53,10 @@ report = rap.warehouseReport(W);
 
 Here `orders` is a row of synthetic P1 orders. The example shows both resource defaults. The robot count can be 1 through 5. Duplicate identifiers or invalid times raise `rap:WarehouseInput`. The planner option takes one order and returns a section 6.5 plan. The default, `rap.warehousePlan`, compares B0 and four frozen B1 settings under the B0 count plus one. The selected count limits the second comparison of B0 and four frozen M1R settings. The four fixture cases explicitly use B0 alone. The release check passes the accepted boxes and their plan to `rap.makeLedger`. The planned placements stay separate from actual contents.
 
+## Optional pre-load recall
+
+The [recall extension](warehouse_recall.md) changes release, task priorities, pallet handling and loading only when requests are present. Apply the recall replay in that mode. The default rules below remain the baseline for a warehouse without requests.
+
 ## Traffic option
 
 Set `opts.traffic = true` for [robot routing and temporary stops](robot_traffic.md). The following process rules describe the default mode. In traffic mode, route settlement precedes lane admission and batch assignment replaces the nearest-robot rule. A scheduled stop or recovery invalidates route suffixes once per affected timestamp. W.paths contains the tracks. After the last event, `rap.robotTracks(W)` returns the history through that second. Use the fourth argument true for log replay and run the separate trajectory audit.
@@ -78,4 +82,4 @@ Schedule notices in input order, then box arrivals by time and input indices, th
 
 W.log has one row per event with ID, time, type, kind, robotId, boxId, palletId, orderId, place and outcome. Unused labels are empty. Arrivals record acceptance or the rejection reason, HOLD repeats the reason and a final placement records closed. Other outcomes are done. `rap.warehouseReport` counts boxes, handoffs, pallets, timestamps and positive lateness per order. Empty orders have no closure, shipment or lateness. The overall report includes final time, event and job counts, busy seconds per robot, peak storage and inbound counts sampled after each event, direct supplies and rejection totals by reason.
 
-`rap.validateWarehouse` reconciles a snapshot including assignments, exclusive occupancy, pose, deck membership, mass and height. `rap.auditWarehouse` reconstructs arrivals, positions, travel bounds, lane order, arm timing, pallet delivery and truck contents from input, plans and log alone. The independent Python simulation also checks exact dispatch decisions against the synthetic fixture. See the [review guide](review_v28.md) and [limits](limitations.md).
+`rap.validateWarehouse` reconciles a snapshot including assignments, exclusive occupancy, pose, deck membership, mass and height. `rap.auditWarehouse` reconstructs arrivals, positions, travel bounds, lane order, arm timing, pallet delivery and truck contents from input, plans and log alone. The independent Python simulation also checks exact dispatch decisions against the synthetic fixture. See the [review guide](review_v29.md) and [limits](limitations.md).

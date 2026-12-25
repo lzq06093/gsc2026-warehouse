@@ -1,4 +1,4 @@
-"""Reproduce S8 timing from the checked v25 trajectories, without running S7."""
+"""Reproduce S8 timing from the verified v29 regression of the second evaluation."""
 from __future__ import annotations
 
 import argparse
@@ -17,8 +17,11 @@ import reference_cell as ref
 import run_local as local
 
 ROOT = pkg.ROOT
-ROUTES = "T2_v25_S7_local_results.zip"
-ROUTE_DIGEST = "176a6f8d88963de300cac443f7e55c6995cc21bbd4db19a67158c60ea6065191"
+ROUTES = "T2_v29_S7_local_results.zip"
+ROUTE_VERSION = "c1709230b687edfeb"
+# The byte digest of the new ZIP is known only after S7. Pin the entire
+# reviewed v25 payload independently, excluding only the two runtime fields.
+DETAILS_DIGEST = "cb0e957f91934f5c1377c68f7cee8fbcc0da99be2d86a47ae738a4ee93320797"
 CSV, JSON, MD = "p2_cell_runs.csv", "p2_cell.json", "p2_cell.md"
 JOBS = tuple(f"c{i:02}" for i in range(1, 6))+tuple(f"r{i:02}" for i in range(1, 21))
 TIERS = ("lower", "middle", "upper")
@@ -30,12 +33,34 @@ def close(a, b, tolerance):
     return local.number(a) and local.number(b) and abs(a-b) <= tolerance
 
 
+def route_digest():
+    """Use the published S7 source, or its pre-publication checksum during regression."""
+    report = ROOT/"results"/"p2_recall.json"
+    pin = ROOT/"dist"/(ROUTES+".sha256")
+    source = freeze_p1.read_json(report.read_bytes())["source"] if report.is_file() else {}
+    if source.get("codeVersion") == "v29":
+        require(source["computeVersion"] == ROUTE_VERSION, "Wrong S7 report computation.")
+        digest = source["resultBundleSha256"]
+        if pin.exists():
+            require(pin.read_text(encoding="ascii").strip() == digest, "S7 archive registration differs.")
+        return digest
+    require(pin.resolve() == pin and pin.is_file(), "Missing pre-publication S7 checksum.")
+    return pin.read_text(encoding="ascii").strip()
+
+
+def route_details(summary):
+    records = [{k: v for k, v in probe["details"].items() if k not in ("recallSeconds", "auditSeconds")}
+               for probe in summary["probes"]]
+    return local.sha(json.dumps(records, sort_keys=True, separators=(",", ":"), allow_nan=False).encode())
+
+
 def routes():
     payload = (ROOT/"dist"/ROUTES).read_bytes()
-    require(local.sha(payload) == ROUTE_DIGEST, "Expected the reviewed second recall archive.")
+    require(local.sha(payload) == route_digest(), "Expected the reviewed second recall archive.")
     proof, summary = freeze_p1.verified_result(payload, "S7")
-    require(proof["codeVersion"] == "v25" and summary["status"] == "COMPLETE"
-            and proof["computeVersion"] == "c55a7a5c42745048b", "Wrong route release.")
+    require(proof["codeVersion"] == "v29" and summary["status"] == "COMPLETE"
+            and proof["computeVersion"] == ROUTE_VERSION, "Wrong route release.")
+    require(route_details(summary) == DETAILS_DIGEST, "Regression differs from reviewed S7 details.")
     selected = summary["probes"][6:-1]
     require(len(selected) == 20 and all(p["name"] == JOBS[5+i] and p["status"] == "passed"
             for i, p in enumerate(selected)), "Invalid route inventory.")
@@ -180,16 +205,22 @@ def render(report):
             MD: ("\n".join(lines)+"\n").encode("ascii")}
 
 
-def reports(bundle, write=False):
+def build_report(bundle, write=False):
     raw = Path(bundle).read_bytes()
     proof, summary = freeze_p1.verified_result(raw, "S8", write=write)
     validate(summary, proof["codeVersion"], release=proof["codeVersion"])
     rows = [public(x["details"]) for x in summary["probes"][5:]]
     require(proof.get("allWithinLimits") is all(x["matched"] for x in rows), "Inconsistent launcher checks.")
     source = dict(codeVersion=proof["codeVersion"], computeVersion=proof["computeVersion"],
-                  codeZipSha256=proof["codeZipSha256"], resultSha256=local.sha(raw), routeSha256=ROUTE_DIGEST,
+                  codeZipSha256=proof["codeZipSha256"], resultSha256=local.sha(raw), routeSha256=route_digest(),
                   frameworkVersion=summary["frameworkVersion"], matlabVersion=proof["matlabVersion"])
     report = dict(schema="p2_cell/1", source=source, runs=rows, times=aggregate(rows))
+    return report
+
+
+def reports(bundle, write=False):
+    report = build_report(bundle, write)
+    rows = report["runs"]
     data = render(report)
     folder = ROOT/"results"
     require(folder.is_dir() and folder.resolve() == folder, "Invalid report folder.")
@@ -203,7 +234,7 @@ def reports(bundle, write=False):
                 stream.write(content)
     for name, content in data.items():
         require((folder/name).read_bytes() == content, "Reconstructed file differs: "+name)
-    print("Reproduced five controls and twenty v25 trajectories, including every segment end sample.")
+    print("Reproduced five controls and twenty v29 trajectories, including every segment end sample.")
     print(f"Within limits: {sum(x['matched'] for x in rows)}/20.")
     print(json.dumps(report["times"]))
 

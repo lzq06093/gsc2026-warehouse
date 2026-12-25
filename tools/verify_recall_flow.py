@@ -1,0 +1,149 @@
+"""Offline regression checks for the synthetic warehouse recall fixture."""
+from copy import deepcopy
+import hashlib
+import json
+from pathlib import Path
+import re
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import cell_report
+import package_t1 as pkg
+import reference_recall_flow as ref
+import verify_traffic
+
+
+def check_flow(case):
+    """Recompute solely from scheduled inputs, original plans and arm replies."""
+    expected = ref.simulate({key: case[key] for key in ref.INPUTS})
+    for key in ("events", "jobs", "tracks", "decks", "requests", "report"):
+        if case[key] != expected[key]:
+            raise ValueError(f"Invalid {key} for {case['name']}")
+
+
+class RecallFlowChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = json.loads(ref.FIXTURE.read_bytes())
+        cls.cases = {c["name"]: c for c in cls.data["cases"]}
+
+    def test_recall_flow_examples(self):
+        self.assertEqual(ref.expected_bytes(), ref.FIXTURE.read_bytes())
+        self.assertEqual((len(self.cases), len(self.data["refits"]), len(self.data["arms"])), (21, 10, 3))
+        self.assertEqual(sum(len(c["events"]) for c in self.cases.values()), 1433)
+        self.assertEqual(sum(len(c["jobs"]) for c in self.cases.values()), 327)
+        for case in self.cases.values():
+            with self.subTest(name=case["name"]):
+                check_flow(case)
+                paths = [verify_traffic.decode((18+i, 1), steps) for i, steps in enumerate(case["tracks"])]
+                verify_traffic.check_grid(paths)
+                self.assertTrue(all(len(p) == case["report"]["endS"]+1 for p in paths))
+                if case["recalls"]:
+                    for o in case["report"]["orders"]:
+                        self.assertEqual(o["boxes"], o["held"]+o["returned"]+o["withHuman"]+o["shipped"])
+                else:
+                    self.assertNotIn("recalls", case["report"])
+
+    def test_recall_flow_edits(self):
+        for col, bad in ((0, "1"), (1, "571"), (2, "Load"), (4, "X01-001"), (7, "RET"), (8, "duplicate")):
+            case = deepcopy(self.cases["small-206"])
+            k = next(i for i, e in enumerate(case["events"]) if "|RecallRequest|" in e)
+            row = case["events"][k].split("|")
+            self.assertNotEqual(row[col], bad)
+            row[col] = bad
+            case["events"][k] = "|".join(row)
+            with self.subTest(column=col), self.assertRaisesRegex(ValueError, "Invalid events"):
+                check_flow(case)
+        for key in ("requests", "decks", "jobs", "tracks"):
+            case = deepcopy(self.cases["small-206"])
+            case[key].pop()
+            with self.assertRaisesRegex(ValueError, "Invalid "+key):
+                check_flow(case)
+        case = deepcopy(self.cases["small-3615"])
+        k = next(i for i, e in enumerate(case["events"]) if "|Fetch|" in e)
+        case["events"].insert(k, "40|1260|Load|||X01-P01||TRUCK|")
+        with self.assertRaisesRegex(ValueError, "Invalid events"):
+            check_flow(case)
+
+    def test_recall_flow_arm_key(self):
+        for key, value in (("timeS", 830), ("palletId", "X01-P02"), ("want", ["X01-002"])):
+            c = deepcopy(self.cases["small-206"])
+            c["arm"][0][key] = value
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, "No reply"):
+                ref.simulate(c)
+        case = deepcopy(self.cases["dense-5066"])
+        case["arm"].reverse()
+        check_flow(case)
+
+    def test_recall_flow_refit(self):
+        cases = {r["name"]: r for r in self.data["refits"]}
+        for name, c in cases.items():
+            with self.subTest(case=name):
+                self.assertEqual(ref.refit(c["boxes"], c["placed"], c["rest"]), c["result"])
+        self.assertNotEqual(cases["overhang"]["result"], cases["overhang"]["rest"])
+        self.assertIsNone(cases["heavy"]["result"])
+        self.assertIsNone(cases["full"]["result"])
+
+    def test_recall_flow_exchange(self):
+        with tempfile.TemporaryDirectory(dir=pkg.ROOT) as tmp:
+            a, b = Path(tmp)/"input.json", Path(tmp)/"output.json"
+            source = ref.inputs()
+            for data, expected in ((source, self.data), (source["cases"][0], self.data["cases"][0]),
+                                   (source["refits"], self.data["refits"])):
+                a.write_text(json.dumps(data), encoding="utf-8")
+                ref.main(["--input", str(a), "--output", str(b)])
+                self.assertEqual(json.loads(b.read_bytes()), expected)
+
+    def test_recall_flow_scope(self):
+        manifest = pkg.load_manifest()
+        self.assertEqual(manifest["framework"]["version"], "fb74aeca1d133477c")
+        self.assertEqual(list(manifest["stages"]), ["S1", "S2", "S4", "S5", "S6", "S7", "S8"])
+        bound = {"tests/recallFlowTest.m", "tests/fixtures/recall_flow_expected.json"}
+        source = {"src/+rap/"+n+".m" for n in ("refitPallet", "warehouseArm", "auditRecallFlow",
+                  "flowState", "flowDeck", "flowRecord", "flowCancel", "flowSeal", "flowPending", "flowRemaining")}
+        bound.update(source)
+        self.assertTrue(bound <= set(manifest["stages"]["S1"]["files"]))
+        for key, stage in manifest["stages"].items():
+            if key != "S1":
+                self.assertTrue(bound.isdisjoint(stage["files"]))
+            if key in ("S1", "S7", "S8"):
+                self.assertIn("src/+rap/validateLedger.m", stage["files"])
+        self.assertTrue(bound | {"tools/reference_recall_flow.py", "tools/verify_recall_flow.py",
+                                 "docs/warehouse_recall.md", "docs/review_v29.md"} <= set(pkg.FILES))
+        for path in source | {"tests/recallFlowTest.m", "tools/reference_recall_flow.py"}:
+            self.assertNotRegex(pkg.read_member(path).decode(),
+                                r"(?i)data[/\\]raw|loadBedBpp|Simulink|\b(?:rand\w*|rng|sim)\s*\(")
+        replay = pkg.read_member("src/+rap/auditRecallFlow.m").decode()
+        self.assertEqual(set(re.findall(r"\bW\.(\w+)", replay)), {"log", "jobs", "armCalls", "deckLog"})
+        self.assertNotRegex(replay, r"applyWarehouse|decideWarehouse|refitPallet")
+        self.assertIn("rap.runRecall(", pkg.read_member("src/+rap/warehouseArm.m").decode())
+        for name, digest in (
+                ("tests/trafficTest.m", "75b55598149fba7b693d146fbdc3ec1e13b3fde6ab06b3d75928870f2fc65ef6"),
+                ("tests/fixtures/traffic_expected.json",
+                 "e8f7037297b26551117c0d4c67021f83c87ec8a92038959874c4629184563bf6"),
+                ("src/+rap/auditWarehouse.m", "693f5a852ec3f1ace5b05062f475b934c86bc166f625994ff1ad1686ad7003f5"),
+                ("src/+rap/auditTraffic.m", "c454be63cd6a2d3e301830097f6c85227eaed84e1c07e2c65dc8779e77584f22")):
+            self.assertEqual(hashlib.sha256(pkg.read_member(name)).hexdigest(), digest)
+
+    def test_recall_regression_route_digest(self):
+        a = dict(probes=[dict(details=dict(recallSeconds=1, auditSeconds=2, steps=[1, 2]))])
+        digest = cell_report.route_details(a)
+        a["probes"][0]["details"]["auditSeconds"] += 1
+        self.assertEqual(cell_report.route_details(a), digest)
+        a["probes"][0]["details"]["steps"][0] = 3
+        self.assertNotEqual(cell_report.route_details(a), digest)
+        with tempfile.TemporaryDirectory(dir=pkg.ROOT) as tmp, patch.object(cell_report, "ROOT", Path(tmp)):
+            root = Path(tmp)
+            (root/"dist").mkdir()
+            (root/"results").mkdir()
+            path = root/"dist"/(cell_report.ROUTES+".sha256")
+            with self.assertRaisesRegex(ValueError, "Missing pre-publication"):
+                cell_report.route_digest()
+            path.write_text(digest, encoding="ascii")
+            self.assertEqual(cell_report.route_digest(), digest)
+            source = dict(codeVersion="v29", computeVersion=cell_report.ROUTE_VERSION, resultBundleSha256=digest)
+            (root/"results"/"p2_recall.json").write_text(json.dumps(dict(source=source)), encoding="utf-8")
+            path.write_text("a"*64, encoding="ascii")
+            with self.assertRaisesRegex(ValueError, "registration differs"):
+                cell_report.route_digest()

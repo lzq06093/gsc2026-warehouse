@@ -95,7 +95,7 @@ class WarehouseChecks(unittest.TestCase):
     def test_warehouse_scope(self):
         m = pkg.load_manifest()
         stable = dict(S2="c9c8fe0401de9e053", S4="c5e9d1b5c89c3b5f4", S5="ce242df384a857d65",
-                      S6="c16c8e1c655ad2e38", S7="c55a7a5c42745048b", S8="caaee29c28a1d1f3a")
+                      S6="c16c8e1c655ad2e38", S7="c1709230b687edfeb", S8="c2308e3ed440ffaa8")
         self.assertEqual(m["framework"]["version"], "fb74aeca1d133477c")
         self.assertEqual(list(m["stages"]), ["S1", *stable])
         names = ("warehouseMap", "inboundSchedule", "warehousePlan", "warehouseEvent", "inspectBox",
@@ -107,7 +107,7 @@ class WarehouseChecks(unittest.TestCase):
         for key, version in stable.items():
             self.assertEqual(m["stages"][key]["computeVersion"], version)
             self.assertTrue(bound.isdisjoint(m["stages"][key]["files"]))
-        self.assertTrue(bound | {"docs/warehouse_flow.md", "docs/review_v28.md", "tools/verify_warehouse.py",
+        self.assertTrue(bound | {"docs/warehouse_flow.md", "docs/review_v29.md", "tools/verify_warehouse.py",
                                  "tools/reference_warehouse.py"} <= set(pkg.FILES))
         for name in matlab | {"tools/reference_warehouse.py"}:
             code = pkg.read_member(name).decode()

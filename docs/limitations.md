@@ -49,3 +49,7 @@ In the default [warehouse simulation](warehouse_flow.md), robots travel independ
 ## Robot traffic
 
 The [traffic model](robot_traffic.md) plans one robot at a time and gives earlier routes priority. It does not guarantee minimum total time. The specified jams and sampled trials cleared, but there is no proof that every jam can be resolved. Robots share an exact clock, move one cell per second and have no acceleration, turn time or localization error. The nominal difference between cell spacing and the footprint diagonal is only about 12 mm. Real vehicles need greater separation. A failure stops a robot at a cell centre and is observed immediately. Charging, aisle closures and failures without recovery are outside the model.
+
+## Pre-load recall
+
+The [warehouse recall policy](warehouse_recall.md) preserves feasible old poses and takes the first stable alternative for each displaced box. This greedy rule has no optimality guarantee. The station plans its physical actions, but the warehouse uses 18 seconds per transfer and 30 seconds per exchange. Fetch and convey durations are assumptions. Empty pallets are assumed always available. A failed final extraction hands the remaining pallet to a person without another strategy. Requests are observed instantly. The controls and sampled schedules provide no general proof of freedom from stalls.

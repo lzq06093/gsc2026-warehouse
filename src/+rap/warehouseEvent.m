@@ -16,7 +16,7 @@ if kind == "OrderArrival"
 elseif kind == "RobotFailure" || kind == "RobotRecovery"
     type = kind;
     payload = struct('robotId',robotId);
-elseif kind == "BoxArrival"
+elseif kind == "BoxArrival" || kind == "RecallRequest"
     type = kind;
     payload = struct('boxId',boxId);
 else

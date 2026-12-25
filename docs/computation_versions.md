@@ -60,3 +60,7 @@ The [v27 review](review_v27.md) adds warehouse functions, warehouseTest and a sy
 ## Optional warehouse traffic (v28)
 
 The [v28 review](review_v28.md) adds the routing functions, trafficTest and synthetic traffic fixture to S1. The default warehouse behaviour and the original warehouse fixture and test file are retained. The framework and S2, S4, S5, S6, S7 and S8 retain their full dependency lists and computation versions. There is no new stage. Preserve the exact versioned code archive alongside the S1 evidence before appending the run log.
+
+## Warehouse recall and singleton regression (v29)
+
+S1 adds the [recall tests](review_v29.md) and synthetic controls. Only validateLedger.m changed inside the existing S7 and S8 closures. Their computation versions are now `c1709230b687edfeb` and `c2308e3ed440ffaa8`. The framework, S2, S4, S5 and S6 retain their exact manifests. Keep the original v25 and v26 evidence. The regression compares the complete result details before refreshing the current reports. The old archives cannot be relabelled with a new computation version.

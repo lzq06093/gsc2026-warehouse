@@ -60,8 +60,8 @@ map.slotOrder = order.';
 [~,order] = sortrows([nearest (1:5).']);
 map.blockOrder = order.';
 % One address per port, rack position and staging position. HOLD accepts many boxes.
-map.names = ["IN-1" "IN-2" [slots.slotId] "F1-"+string(1:6) "F2-"+string(1:6) "HOLD"];
-map.stops = [map.inbound;vertcat(slots.access);map.lanes;map.hold];
+map.names = ["IN-1" "IN-2" [slots.slotId] "F1-"+string(1:6) "F2-"+string(1:6) "RET" "HOLD"];
+map.stops = [map.inbound;vertcat(slots.access);map.lanes;map.returns;map.hold];
 map.positions = [(map.stops-0.5)*map.cellMm zeros(numel(map.names),1)];
 map.positions(1:2,2) = 0;
 map.positions(3:322,:) = [(vertcat(slots.cell)-0.5)*map.cellMm [slots.floorMm].'];

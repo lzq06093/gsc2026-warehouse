@@ -90,7 +90,7 @@ class CellChecks(unittest.TestCase):
     def test_model_scope(self):
         m = pkg.load_manifest()
         self.assertEqual(m["framework"]["version"], "fb74aeca1d133477c")
-        self.assertEqual(m["stages"]["S7"]["computeVersion"], "c55a7a5c42745048b")
+        self.assertEqual(m["stages"]["S7"]["computeVersion"], "c1709230b687edfeb")
         s8 = m["stages"]["S8"]
         self.assertEqual(pkg.dependency_errors("S8", s8), [])
         files = set(s8["files"])
@@ -115,7 +115,7 @@ class CellChecks(unittest.TestCase):
         self.assertNotRegex(build, r"Stateflow|Simscape|Robotics|simtest")
         self.assertEqual(build.count("functionBlock(name,"), 2)
         self.assertTrue({"tools/show_cell.m", "tools/verify_cell.py", "tools/cell_report.py",
-                         "tools/reference_cell.py", "docs/review_v28.md", "docs/cell_model.md"} <= set(pkg.FILES))
+                         "tools/reference_cell.py", "docs/review_v29.md", "docs/cell_model.md"} <= set(pkg.FILES))
 
     def test_evidence_damage(self):
         d, expected = example(0)

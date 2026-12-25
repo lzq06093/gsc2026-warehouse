@@ -71,4 +71,8 @@ Each observation retains the scenario, the complete initial layout by numeric in
 
 Both the launcher and `tools/recall_report.py` independently rebuild the frozen packing choices from the original gate rows. They compare the selected settings and pallet counts with the P1 gate CSV, then compare the layout and chosen box, every action and pose, routes and joint rows, including final angles within 1e-6 degrees. The Python geometric audit only replays synthetic cases. The real geometric inspection in these archives is the MATLAB calculation pending separate review.
 
-Run `python -B tools/recall_report.py --bundle dist/T2_v25_S7_local_results.zip --write` once to create the three reports. The read-only `--compare` mode checks archive provenance, reconstructs results and compares them with the stored files. A reproducible unfavorable outcome still exits successfully. Local evidence is preliminary. The formal gate must be repeated in GitHub Actions.
+Use `python -B tools/recall_report.py --compare dist/T2_v29_S7_local_results.zip` for the current regression. The read-only `--compare` mode checks archive provenance, reconstructs results and compares them with the stored files. A reproducible unfavorable outcome still exits successfully. Local evidence is preliminary. The formal gate must be repeated in GitHub Actions.
+
+## v29 regression of the second decision
+
+The singleton fix removes false ledger errors for an empty selection from one box. The v29 regression repeats the same six controls and twenty scenarios. Publication of the [v29 report](../results/p2_recall.md) requires exact agreement with the second decision on all twenty scenarios, including every move, position, path, count and reason. Only release provenance and measured program runtimes change in the report. This remains evaluation 2. See the [regression record](genai/log.md) for the comparison.

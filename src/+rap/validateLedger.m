@@ -66,9 +66,9 @@ for k = 1:numel(p)
     end
 end
 on = ismember([b.state],["OnPallet" "Loaded" "Shipped"]);
-must(isequal(sort(members),sort(ids(on))),'deck membership');
-must(isequal(sort(L.bufferIds),sort(ids([b.state] == "Buffered"))),'buffer membership');
-must(isequal(sort(L.requestIds),sort(ids([b.recallState] ~= "None"))),'request membership');
+must(isequal(sort(members),sort(reshape(ids(on),1,[]))),'deck membership');
+must(isequal(sort(L.bufferIds),sort(reshape(ids([b.state] == "Buffered"),1,[]))),'buffer membership');
+must(isequal(sort(L.requestIds),sort(reshape(ids([b.recallState] ~= "None"),1,[]))),'request membership');
 auditHistory(L,ids,[p.palletId]);
 end
 

@@ -10,6 +10,7 @@ end
 
 function inspect(W)
 map = W.map;
+flow = isfield(W,'requests');
 ids = [W.boxes.boxId];
 n = numel(W.owner);
 require(numel(ids) == n && numel(unique(ids)) == n && isequal(ids,W.ids),'box inventory');
@@ -37,20 +38,43 @@ for p = 1:numel(W.pallets)
     deck = W.pallets(p);
     m = find([W.orders.orderId] == deck.orderId,1);
     require(~isempty(m) && any(W.orders(m).palletIds == deck.palletId),'pallet order');
-    plan = W.plans{m};
-    planned = plan.pallets([plan.pallets.palletId] == deck.palletId);
-    seq = W.sequence{p};
-    require(isscalar(planned) && isequal(planned.boxIds,ids(seq)) && ...
-        isequal(deck.boxIds,reshape(ids(seq(1:numel(deck.boxIds))),1,[])),'pallet order or membership');
-    require(ismember(deck.state,["Open" "Closed" "Loaded" "Shipped"]) && ...
-        (deck.state == "Open") == (numel(deck.boxIds) < numel(seq)),'pallet status');
+    if flow
+        seq = W.sequence{p};
+        require(all(W.owner(seq)==m) && numel(unique(seq))==numel(seq),'current deck plan');
+        require(~W.cancelled(p) || (isempty(seq) && isempty(deck.boxIds)),'cancelled deck');
+        % An Extract precedes the final rebuild. Ignore the returned members
+        % of the old prefix until the atomic plan replacement.
+        if (~isempty(W.take) && W.take.p==p) || deck.needsHuman
+            seq = seq([W.boxes(seq).state]~="Returned");
+        end
+        require(isequal(deck.boxIds,reshape(ids(seq(1:numel(deck.boxIds))),1,[])),'live membership');
+        require(ismember(deck.state,["Open" "Closed" "Loaded" "Shipped"]) && ...
+            (deck.state=="Open" || numel(deck.boxIds)==numel(seq)),'live deck status');
+        require(~deck.needsHuman || deck.state=="Open",'handed deck');
+    else
+        plan = W.plans{m};
+        planned = plan.pallets([plan.pallets.palletId] == deck.palletId);
+        seq = W.sequence{p};
+        require(isscalar(planned) && isequal(planned.boxIds,ids(seq)) && ...
+            isequal(deck.boxIds,reshape(ids(seq(1:numel(deck.boxIds))),1,[])),'pallet order or membership');
+        require(ismember(deck.state,["Open" "Closed" "Loaded" "Shipped"]) && ...
+            (deck.state == "Open") == (numel(deck.boxIds) < numel(seq)),'pallet status');
+    end
     weight = 0;
     top = 0;
     for i = seq(1:numel(deck.boxIds))
         b = W.boxes(i);
         member(i) = member(i)+1;
-        pos = plan.placements([plan.placements.boxId] == b.boxId);
-        require(isequal(b.palletId,deck.palletId) && b.place == deck.palletId && ...
+        address = deck.palletId;
+        if flow
+            pos = struct('xyzMm',W.xyz(i,:),'rotationDeg',W.rotation(i));
+            if deck.needsHuman
+                address = "HOLD";
+            end
+        else
+            pos = plan.placements([plan.placements.boxId] == b.boxId);
+        end
+        require(isequal(b.palletId,deck.palletId) && b.place == address && ...
             b.positionFrame == "Pallet" && isequal(b.positionMm,pos.xyzMm) && ...
             b.rotationDeg == pos.rotationDeg && b.orderId == deck.orderId,'pallet pose');
         if ismember(deck.state,["Loaded" "Shipped"])
@@ -67,6 +91,12 @@ for i = 1:n
     b = W.boxes(i);
     require(isequal(b.orderId,W.orders(W.owner(i)).orderId) && islogical(b.arrived) && ...
         isscalar(b.arrived) && b.arrived == (b.place ~= ""),'box identity or arrival');
+    if flow && W.request(i)
+        q = W.requests(W.request(i));
+        require(q.boxId==b.boxId && q.state==b.recallState && ...
+            (q.state=="Completed")== (b.state=="Returned") && ...
+            isfinite(q.endedS)==ismember(q.state,["Completed" "HandedToHuman"]),'request status');
+    end
     require(member(i) <= 1 && (member(i)==1) == ~ismissing(b.palletId),'exclusive deck membership');
     riding = ~ismissing(b.robotId);
     if member(i)
@@ -94,7 +124,7 @@ for i = 1:n
             require(W.assigned(i)>0 && ~onRobot(job.robot) && b.robotId=="R"+string(job.robot) && ...
                 b.place==b.robotId,'robot exclusivity');
             onRobot(job.robot) = true;
-            require((job.kind=="Supply" && b.state=="InTransit") || ...
+            require((ismember(job.kind,["Supply" "Return"]) && b.state=="InTransit") || ...
                 (ismember(job.kind,["Store" "Reject"]) && b.state=="Received"),'carried state');
         else
             require(b.state == "Received" && ~W.assigned(i) && b.handoff == "",'expected box');
@@ -107,7 +137,10 @@ for i = 1:n
         if startsWith(b.place,"S")
             require(b.state=="Stored" && b.handoff=="" && b.heightMm <= map.slots(a-2).clearMm,'rack state');
         elseif startsWith(b.place,"F")
-            require(b.state=="Staged" && b.handoff=="" && ~W.assigned(i),'staging state');
+            require(b.state=="Staged" && b.handoff=="" && (~W.assigned(i) || (flow && job.kind=="Return")),'staging state');
+        elseif flow && b.place=="RET"
+            require(b.state=="Returned" && b.recallState=="Completed" && W.request(i)>0 && ...
+                ~W.assigned(i) && b.handoff=="",'returned box');
         else
             require(b.state=="Received" && (b.place~="HOLD" || ...
                 (ismember(b.handoff,["invalid" "size" "weight" "armLoad"]) && ~W.assigned(i))),'intake state');

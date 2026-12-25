@@ -14,6 +14,11 @@ switch e.type
         r = str2double(extractAfter(a.robotId,1));
         W.failed(r) = e.type == "RobotFailure";
         W.resetRoutes = true;
+    case "RecallRequest"
+        i = find(W.ids==a.boxId,1);
+        entry.boxId = a.boxId;
+        entry.place = W.boxes(i).place;
+        [W,entry.outcome] = receive(W,i);
     case "OrderArrival"
         entry.orderId = a.orderId;
         W.known([W.orders.orderId] == a.orderId) = true;
@@ -31,6 +36,9 @@ switch e.type
         entry.outcome = "accepted";
         if reason ~= ""
             entry.outcome = reason;
+            if isfield(W,'requests') && W.request(i)
+                W = rap.flowState(W,i,"HandedToHuman");
+            end
         end
     case "TaskCompletion"
         entry.kind = a.kind;
@@ -48,7 +56,10 @@ switch e.type
                 j = W.assigned(i);
                 job = W.jobs(j);
                 W.jobs(j).pickedS = W.timeS;
-                if job.kind == "Supply"
+                if job.kind == "Supply" || job.kind=="Return"
+                    if job.kind=="Return"
+                        W.feed(W.feed==i) = 0;
+                    end
                     W.boxes(i) = advance(W.boxes(i),"InTransit","box");
                     W.shelf(W.shelf == i) = 0;
                 end
@@ -81,6 +92,9 @@ switch e.type
                 entry.place = job.toPlace;
                 if job.kind == "Supply"
                     W.boxes(i) = advance(W.boxes(i),"Staged","box");
+                elseif job.kind=="Return"
+                    W.boxes(i) = advance(W.boxes(i),"Returned","box");
+                    W = rap.flowState(W,i,"Completed");
                 elseif job.kind == "Store"
                     W.boxes(i) = advance(W.boxes(i),"Stored","box");
                 else
@@ -101,7 +115,13 @@ switch e.type
                 deck.totalWeightKg = deck.totalWeightKg+b.weightKg;
                 deck.topMm = max(deck.topMm,b.positionMm(3)+b.heightMm);
                 W.armBusy = numel(deck.boxIds) == numel(W.sequence{p});
-                if W.armBusy
+                W.pallets(p) = deck;
+                if isfield(W,'requests')
+                    W.placing = 0;
+                    if W.armBusy
+                        [W,entry.outcome] = rap.flowSeal(W,p);
+                    end
+                elseif W.armBusy
                     deck = advance(deck,"Closed","pallet");
                     W.lanes(W.lanes == p) = 0;
                     entry.outcome = "closed";
@@ -111,8 +131,20 @@ switch e.type
                     if W.orders(m).palletIds(end) == a.palletId
                         W.orders(m).closedS = W.timeS;
                     end
+                    W.pallets(p) = deck;
                 end
-                W.pallets(p) = deck;
+            case "Return"
+                W = extract(W,p,i);
+                entry.place = "RET";
+            case "Recall"
+                [W,entry.outcome] = finishTake(W,p);
+            case "Fetch"
+                assert(any(rap.nextStates(W.pallets(p).state,"pallet",true)=="Open"), ...
+                    'rap:WarehouseInput','Invalid deck for fetch.');
+                W.pallets(p).state = "Open";
+                W.stand = p;
+                W.armBusy = false;
+                entry.place = "CELL";
             case "NewPallet"
                 W.armBusy = false;
             case "Convey"
@@ -127,21 +159,30 @@ switch e.type
                         ~W.outbound(p) || ~rap.safetyGate(W,task).accepted
                     error('rap:LoadRefused','Pallet failed the pre-load check.');
                 end
+                if isfield(W,'requests')
+                    assert(W.loading(p) && isempty(rap.flowPending(W,p)), ...
+                        'rap:LoadRefused','Unexpected or recalled deck.');
+                    W.loading(p) = false;
+                end
                 W = moveDeck(W,p,"Loaded");
                 W.outbound(p) = false;
                 entry.place = "TRUCK";
             case "Depart"
-                for m = find([W.orders.state] == "Loading")
-                    decks = find([W.pallets.orderId] == W.orders(m).orderId);
-                    assert(all([W.pallets(decks).state] == "Loaded"),'rap:LoadRefused','Incomplete load.');
-                    for p = decks
-                        W = moveDeck(W,p,"Shipped");
+                if isfield(W,'requests')
+                    W = depart(W);
+                else
+                    for m = find([W.orders.state] == "Loading")
+                        decks = find([W.pallets.orderId] == W.orders(m).orderId);
+                        assert(all([W.pallets(decks).state] == "Loaded"),'rap:LoadRefused','Incomplete load.');
+                        for p = decks
+                            W = moveDeck(W,p,"Shipped");
+                        end
+                        W.orders(m).state = "Shipped";
+                        W.orders(m).shippedS = W.timeS;
                     end
-                    W.orders(m).state = "Shipped";
-                    W.orders(m).shippedS = W.timeS;
-                end
-                if any(~ismember([W.orders.state],["Empty" "Shipped"]))
-                    W = rap.warehouseEvent(W,W.timeS+t.truckS-t.openS,"TruckReady");
+                    if any(~ismember([W.orders.state],["Empty" "Shipped"]))
+                        W = rap.warehouseEvent(W,W.timeS+t.truckS-t.openS,"TruckReady");
+                    end
                 end
             otherwise
                 error('rap:WarehouseInput','Unrecognized completion.');
@@ -181,6 +222,15 @@ for m = W.priority
         continue
     end
     decks = find([W.pallets.orderId] == W.orders(m).orderId);
+    if isfield(W,'requests')
+        decks = rap.flowRemaining(W,m);
+        if isempty(decks) || ~all(W.outbound(decks)) || any(arrayfun(@(p) ~isempty(rap.flowPending(W,p)),decks))
+            continue
+        end
+        if n==0
+            decks = decks(1:min(end,floor(t.openS/t.loadS)));
+        end
+    end
     if ~all(W.outbound(decks))
         continue
     end
@@ -189,9 +239,153 @@ for m = W.priority
     end
     W.orders(m).state = "Loading";
     for p = decks
+        if isfield(W,'requests')
+            W.loading(p) = true;
+        end
         n = n+1;
         W = rap.warehouseEvent(W,W.timeS+n*t.loadS,"Load","",W.pallets(p).palletId);
     end
 end
 W = rap.warehouseEvent(W,W.timeS+t.openS,"Depart");
+end
+
+function [W,outcome] = receive(W,i)
+if W.request(i)
+    outcome = "duplicate";
+    return
+end
+b = W.boxes(i);
+if ~b.arrived
+    stage = "expected";
+elseif b.handoff~=""
+    stage = "rejected";
+elseif b.place=="HOLD"
+    stage = "withHuman";
+elseif b.state=="Loaded" || b.state=="Shipped"
+    stage = lower(b.state);
+elseif b.state=="OnPallet"
+    p = find([W.pallets.palletId]==b.palletId,1);
+    if W.loading(p)
+        stage = "loading";
+    elseif W.pallets(p).state=="Closed"
+        stage = "closed";
+    else
+        stage = "stacking";
+    end
+elseif ~ismissing(b.robotId)
+    stage = "storing";
+    if W.jobs(W.assigned(i)).kind=="Supply"
+        stage = "supplying";
+    end
+elseif startsWith(b.place,"IN-")
+    stage = "inbound";
+else
+    stage = lower(b.state);
+end
+W.requests(end+1) = struct('boxId',b.boxId,'timeS',W.timeS,'stage',stage, ...
+    'state',"Requested",'endedS',NaN,'deferred',false);
+W.request(i) = numel(W.requests);
+W.boxes(i).recallState = "Requested";
+outcome = "accepted";
+if ismember(stage,["withHuman" "loaded" "shipped" "rejected"])
+    W = rap.flowState(W,i,"HandedToHuman");
+    outcome = "handedToHuman";
+end
+end
+
+function W = extract(W,p,i)
+deck = W.pallets(p);
+deck.boxIds(deck.boxIds==W.ids(i)) = [];
+[~,idx] = ismember(deck.boxIds,W.ids);
+deck.totalWeightKg = sum([W.boxes(idx).weightKg]);
+deck.topMm = max([0 W.xyz(idx,3).'+[W.boxes(idx).heightMm]]);
+W.pallets(p) = deck;
+b = advance(W.boxes(i),"InTransit","box");
+b = advance(b,"Returned","box");
+b.palletId = string(missing);
+b.rotationDeg = NaN;
+W.boxes(i) = deposit(W.map,b,find(W.map.names=="RET",1));
+W = rap.flowState(W,i,"Completed");
+end
+
+function [W,outcome] = finishTake(W,p)
+action = W.take;
+W.take = [];
+W.armBusy = false;
+reply = action.reply;
+if ~reply.ok
+    W.metrics.failedRuns = W.metrics.failedRuns+1;
+    W.pallets(p).needsHuman = true;
+    [~,idx] = ismember(W.pallets(p).boxIds,W.ids);
+    for i = idx
+        W.boxes(i).place = "HOLD";
+        if W.request(i) && isnan(W.requests(W.request(i)).endedS)
+            W = rap.flowState(W,i,"HandedToHuman");
+        end
+    end
+    W.armBusy = true;
+    W = rap.warehouseEvent(W,W.timeS+W.map.time.swapS,"NewPallet");
+    outcome = "handedToHuman";
+    return
+end
+primary = action.rows{1};
+n = size(primary,1);
+if action.early
+    W = rap.flowRecord(W,p,"early",[primary;action.rest],n);
+    outcome = "done";
+    if isempty(action.rest)
+        [W,outcome] = rap.flowSeal(W,p);
+    end
+    return
+end
+W = rap.flowRecord(W,p,"after",primary,n);
+m = find([W.orders.orderId]==W.pallets(p).orderId,1);
+for k = 2:numel(action.rows)
+    j = numel(W.pallets)+1;
+    oid = W.orders(m).orderId;
+    pid = oid+string(sprintf('-P%02d',numel(W.orders(m).palletIds)+1));
+    W.orders(m).palletIds(end+1) = pid;
+    W.pallets(j) = struct('palletId',pid,'orderId',oid,'state',"Closed",'boxIds',strings(1,0), ...
+        'totalWeightKg',0,'topMm',0,'needsHuman',false);
+    W.outbound(j) = false;
+    W.cancelled(j) = false;
+    W.loading(j) = false;
+    W = rap.flowRecord(W,j,"extra",action.rows{k},size(action.rows{k},1));
+    W.metrics.extraPallets = W.metrics.extraPallets+1;
+    W.orders(m).closedS = W.timeS;
+    W = rap.warehouseEvent(W,W.timeS+W.map.time.conveyS,"Convey","",pid);
+end
+if n==0
+    W = rap.flowCancel(W,p);
+    outcome = "empty";
+else
+    [W,outcome] = rap.flowSeal(W,p);
+end
+end
+
+function W = depart(W)
+for m = find([W.orders.state]=="Loading")
+    group = rap.flowRemaining(W,m);
+    loaded = group;
+    if ~isempty(group)
+        loaded = group([W.pallets(group).state]=="Loaded");
+    end
+    if ~isempty(loaded)
+        for p = loaded
+            W = moveDeck(W,p,"Shipped");
+        end
+        W.departures(m) = W.departures(m)+1;
+        W.orders(m).shippedS = W.timeS;
+    end
+    if ~isempty(rap.flowRemaining(W,m))
+        W.orders(m).state = "Released";
+    elseif W.departures(m)>0
+        W.orders(m).state = "Shipped";
+    else
+        W.orders(m).state = "Empty";
+    end
+end
+if any(~ismember([W.orders.state],["Empty" "Shipped"])) || any(isnan([W.requests.endedS]))
+    W = rap.warehouseEvent(W,W.timeS+W.map.time.truckS-W.map.time.openS,"TruckReady");
+end
 end
