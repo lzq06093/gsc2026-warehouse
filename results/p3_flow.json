@@ -1,0 +1,3647 @@
+{
+  "schema": "flow/1",
+  "release": "v35",
+  "computeVersion": "c3b1eaf4a9f9d47c8",
+  "official": false,
+  "gate": {
+    "series": "gate",
+    "checks": [
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    ],
+    "conditions": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true
+    ],
+    "qualified": true,
+    "failed": []
+  },
+  "rows": [
+    {
+      "index": 1,
+      "mode": "stock",
+      "ranks": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "dropped": [],
+      "boxes": 264,
+      "endS": 9000,
+      "events": 2697,
+      "jobs": 528,
+      "eventsSha256": "3cdfc0e40bd9422e5a5d0d97be695e94bb167ef022e59ecaaa53f9caccbdc255",
+      "jobsSha256": "7b994f6ea3a69eb4fbb08a28b9d45c4de73a852c8f272dac928e02963e5eac84",
+      "decksSha256": "d1de6312c76bacbb408bab81934cf3454ebacca16bcef25302ad50e6ffafc9e9",
+      "tracksSha256": "c1bb0b445125ed6663d26ef7e50cbcc5d5a2a58bc59a3e973cf9793510d5f366",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 0,
+        "replayed": 0,
+        "ticks": 2067,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [],
+      "orders": [
+        {
+          "rank": 1,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 54,
+          "human": 0
+        },
+        {
+          "rank": 2,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 46,
+          "human": 0
+        },
+        {
+          "rank": 3,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 63,
+          "human": 0
+        },
+        {
+          "rank": 4,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 42,
+          "human": 0
+        },
+        {
+          "rank": 5,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 59,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 0,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 0
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2376,
+          2376
+        ],
+        "rack": [
+          2772,
+          2772,
+          2772,
+          2772,
+          2772,
+          2772,
+          2772,
+          2772
+        ],
+        "station": [
+          1710,
+          2020,
+          1970
+        ],
+        "robot": [
+          3478,
+          3520,
+          1247,
+          1553,
+          1309,
+          3336,
+          3298
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.264,
+          0.264
+        ],
+        "rack": [
+          0.308,
+          0.308,
+          0.308,
+          0.308,
+          0.308,
+          0.308,
+          0.308,
+          0.308
+        ],
+        "station": [
+          0.19,
+          0.224444444,
+          0.218888889
+        ],
+        "robot": [
+          0.386444444,
+          0.391111111,
+          0.138555556,
+          0.172555556,
+          0.145444444,
+          0.370666667,
+          0.366444444
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 2,
+      "mode": "through",
+      "ranks": [
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "dropped": [],
+      "boxes": 245,
+      "endS": 5400,
+      "events": 2494,
+      "jobs": 489,
+      "eventsSha256": "ceac408dbe5d30699a6d83f27fc1f5c44ce6750d1462202864725e3f593cb57e",
+      "jobsSha256": "ca6697454a9066f5b28b95cce00bd21c4fcf38eaa7182a3685832a5fca3c432c",
+      "decksSha256": "298fbcff9b5eb9b7d33272c24bd6a3dd1b2e1c8e4dd5a5e764305e547e14434b",
+      "tracksSha256": "6abc4406dea41b30e4e6a488048da1571336206ac7cfd9e2994b47b9cc988ab1",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 0,
+        "replayed": 0,
+        "ticks": 1771,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [],
+      "orders": [
+        {
+          "rank": 4,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 42,
+          "human": 0
+        },
+        {
+          "rank": 5,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 59,
+          "human": 0
+        },
+        {
+          "rank": 6,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 46,
+          "human": 0
+        },
+        {
+          "rank": 7,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 43,
+          "human": 0
+        },
+        {
+          "rank": 8,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 55,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 0,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 0
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2250,
+          2160
+        ],
+        "rack": [
+          2688,
+          2688,
+          2646,
+          2604,
+          2436,
+          2394,
+          2520,
+          2436
+        ],
+        "station": [
+          2410,
+          1920,
+          960
+        ],
+        "robot": [
+          2810,
+          2875,
+          2302,
+          2402,
+          2474,
+          2784,
+          3045
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.416666667,
+          0.4
+        ],
+        "rack": [
+          0.497777778,
+          0.497777778,
+          0.49,
+          0.482222222,
+          0.451111111,
+          0.443333333,
+          0.466666667,
+          0.451111111
+        ],
+        "station": [
+          0.446296296,
+          0.355555556,
+          0.177777778
+        ],
+        "robot": [
+          0.52037037,
+          0.532407407,
+          0.426296296,
+          0.444814815,
+          0.458148148,
+          0.515555556,
+          0.563888889
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 3,
+      "mode": "through",
+      "ranks": [
+        7,
+        8,
+        9,
+        10,
+        11
+      ],
+      "dropped": [],
+      "boxes": 258,
+      "endS": 5400,
+      "events": 2613,
+      "jobs": 513,
+      "eventsSha256": "1298fe65bfc2c824ece7d880b6c0612ad912dd2358ec2c28d35bb490fbac5657",
+      "jobsSha256": "dab02ea1e8dbf0b791b7b366eb2b78bd3c5dea0c4356957ebefc45d3ed6bbf4e",
+      "decksSha256": "99175505e705f48669c00ad6cbec158acdfafd9637f6a7ceb5dadcf7626dadf0",
+      "tracksSha256": "d6a2dc9f969020bd02b04cd76ce08254e9eeef75adb5e9e8b0fe95e8f8951388",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 0,
+        "replayed": 0,
+        "ticks": 1898,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "expected",
+          "actual": "expected",
+          "box": 209,
+          "startS": 0,
+          "endS": 2430,
+          "timeS": 1215,
+          "candidates": 258,
+          "selected": 209,
+          "state": "Completed",
+          "waitS": 1827
+        }
+      ],
+      "orders": [
+        {
+          "rank": 7,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 43,
+          "human": 0
+        },
+        {
+          "rank": 8,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 55,
+          "human": 0
+        },
+        {
+          "rank": 9,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 46,
+          "human": 0
+        },
+        {
+          "rank": 10,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 62,
+          "human": 0
+        },
+        {
+          "rank": 11,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 51,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 0,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 0
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2358,
+          2286
+        ],
+        "rack": [
+          2646,
+          2730,
+          2856,
+          2688,
+          2604,
+          2520,
+          2688,
+          2520
+        ],
+        "station": [
+          1980,
+          2170,
+          1380
+        ],
+        "robot": [
+          3150,
+          3066,
+          2613,
+          2511,
+          2469,
+          3012,
+          3014
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.436666667,
+          0.423333333
+        ],
+        "rack": [
+          0.49,
+          0.505555556,
+          0.528888889,
+          0.497777778,
+          0.482222222,
+          0.466666667,
+          0.497777778,
+          0.466666667
+        ],
+        "station": [
+          0.366666667,
+          0.401851852,
+          0.255555556
+        ],
+        "robot": [
+          0.583333333,
+          0.567777778,
+          0.483888889,
+          0.465,
+          0.457222222,
+          0.557777778,
+          0.558148148
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 4,
+      "mode": "through",
+      "ranks": [
+        10,
+        11,
+        12,
+        13,
+        14
+      ],
+      "dropped": [],
+      "boxes": 287,
+      "endS": 5400,
+      "events": 2900,
+      "jobs": 570,
+      "eventsSha256": "9dee7c696ae2553a4e95d669aa03c25d06148898613a45545767aba4040e74de",
+      "jobsSha256": "97d89be948c0f54e58e8a7a1c4c7efe0e2ac03574acb5d268913da0ea311cb45",
+      "decksSha256": "a5de2aade23d353558e2152f89a0621baa2e261ca8c549ce0b1b0701c0d473af",
+      "tracksSha256": "aa41a80b99c490d062ffbadc6d95a07b25c1d315598ba8f4a683535aa8bb9fd3",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 0,
+        "replayed": 0,
+        "ticks": 2145,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "inbound",
+          "actual": "inbound",
+          "box": 190,
+          "startS": 2210,
+          "endS": 2676,
+          "timeS": 2443,
+          "candidates": 287,
+          "selected": 190,
+          "state": "Completed",
+          "waitS": 260
+        }
+      ],
+      "orders": [
+        {
+          "rank": 10,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 62,
+          "human": 0
+        },
+        {
+          "rank": 11,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 52,
+          "human": 0
+        },
+        {
+          "rank": 12,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 59,
+          "human": 0
+        },
+        {
+          "rank": 13,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 53,
+          "human": 0
+        },
+        {
+          "rank": 14,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 60,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 0,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 0
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2646,
+          2520
+        ],
+        "rack": [
+          3108,
+          3066,
+          3066,
+          2940,
+          2940,
+          2772,
+          2940,
+          2814
+        ],
+        "station": [
+          2440,
+          1940,
+          1730
+        ],
+        "robot": [
+          3568,
+          3432,
+          2778,
+          2747,
+          2800,
+          3357,
+          3550
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.49,
+          0.466666667
+        ],
+        "rack": [
+          0.575555556,
+          0.567777778,
+          0.567777778,
+          0.544444444,
+          0.544444444,
+          0.513333333,
+          0.544444444,
+          0.521111111
+        ],
+        "station": [
+          0.451851852,
+          0.359259259,
+          0.32037037
+        ],
+        "robot": [
+          0.660740741,
+          0.635555556,
+          0.514444444,
+          0.508703704,
+          0.518518519,
+          0.621666667,
+          0.657407407
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 5,
+      "mode": "stock",
+      "ranks": [
+        13,
+        14,
+        15,
+        16,
+        17
+      ],
+      "dropped": [],
+      "boxes": 290,
+      "endS": 10800,
+      "events": 2958,
+      "jobs": 580,
+      "eventsSha256": "d65876ac3c51e2082c214cc6d1baec6da2e0a7735dda1a55787493e3a90d623e",
+      "jobsSha256": "e6a70b7a55ffd22d54f809c8e43f5f1cb02e3bdb875e5ca6486210105db7b46b",
+      "decksSha256": "dba5424f9b420fca4f87217fd9b6fad665b9d647246f87a7c0b4bd4410daa74c",
+      "tracksSha256": "e26e8fd90e3003d2c9eb965fd58f5a3741a4e476ab7ed13cacefecd03b6bcb44",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 0,
+        "replayed": 0,
+        "ticks": 2280,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "rack",
+          "actual": "rack",
+          "box": 82,
+          "startS": 5400,
+          "endS": 6109,
+          "timeS": 5754,
+          "candidates": 290,
+          "selected": 82,
+          "state": "Completed",
+          "waitS": 114
+        }
+      ],
+      "orders": [
+        {
+          "rank": 13,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 54,
+          "human": 0
+        },
+        {
+          "rank": 14,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 59,
+          "human": 0
+        },
+        {
+          "rank": 15,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 69,
+          "human": 0
+        },
+        {
+          "rank": 16,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 46,
+          "human": 0
+        },
+        {
+          "rank": 17,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 61,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 0,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 0
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2610,
+          2610
+        ],
+        "rack": [
+          3108,
+          3024,
+          3108,
+          3024,
+          3024,
+          3024,
+          3024,
+          3024
+        ],
+        "station": [
+          2320,
+          1810,
+          2070
+        ],
+        "robot": [
+          3843,
+          3850,
+          1779,
+          1442,
+          1746,
+          3487,
+          3870
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.241666667,
+          0.241666667
+        ],
+        "rack": [
+          0.287777778,
+          0.28,
+          0.287777778,
+          0.28,
+          0.28,
+          0.28,
+          0.28,
+          0.28
+        ],
+        "station": [
+          0.214814815,
+          0.167592593,
+          0.191666667
+        ],
+        "robot": [
+          0.355833333,
+          0.356481481,
+          0.164722222,
+          0.133518519,
+          0.161666667,
+          0.32287037,
+          0.358333333
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 6,
+      "mode": "stock",
+      "ranks": [
+        16,
+        17,
+        18,
+        19,
+        20
+      ],
+      "dropped": [],
+      "boxes": 249,
+      "endS": 9000,
+      "events": 2537,
+      "jobs": 498,
+      "eventsSha256": "878be81080baa18e636db83b20e116f67d574695a7ebdc5ec9c9cbdd6422023e",
+      "jobsSha256": "bfc256193b5adeb80a302ded79a57ccdc33ae4082027ac9af557af6f4886843d",
+      "decksSha256": "c9302c6f146d3ae7e18e2bc258b5ce9dbf04c005187fa280d0e7991424a0b678",
+      "tracksSha256": "580566f85d31a09f110834a9177fd7bcb436b1fe8b7617f4fa5f753b26906444",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 0,
+        "replayed": 0,
+        "ticks": 1973,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "robot",
+          "actual": "robot",
+          "box": 196,
+          "startS": 7324,
+          "endS": 7347,
+          "timeS": 7335,
+          "candidates": 249,
+          "selected": 196,
+          "state": "Completed",
+          "waitS": 12
+        }
+      ],
+      "orders": [
+        {
+          "rank": 16,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 46,
+          "human": 0
+        },
+        {
+          "rank": 17,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 61,
+          "human": 0
+        },
+        {
+          "rank": 18,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 35,
+          "human": 0
+        },
+        {
+          "rank": 19,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 49,
+          "human": 0
+        },
+        {
+          "rank": 20,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 57,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 0,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 0
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2250,
+          2232
+        ],
+        "rack": [
+          2688,
+          2604,
+          2604,
+          2604,
+          2604,
+          2604,
+          2604,
+          2604
+        ],
+        "station": [
+          1750,
+          1940,
+          1600
+        ],
+        "robot": [
+          3274,
+          3084,
+          1702,
+          1233,
+          1275,
+          2976,
+          3287
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.25,
+          0.248
+        ],
+        "rack": [
+          0.298666667,
+          0.289333333,
+          0.289333333,
+          0.289333333,
+          0.289333333,
+          0.289333333,
+          0.289333333,
+          0.289333333
+        ],
+        "station": [
+          0.194444444,
+          0.215555556,
+          0.177777778
+        ],
+        "robot": [
+          0.363777778,
+          0.342666667,
+          0.189111111,
+          0.137,
+          0.141666667,
+          0.330666667,
+          0.365222222
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 7,
+      "mode": "through",
+      "ranks": [
+        19,
+        20,
+        21,
+        22,
+        23
+      ],
+      "dropped": [],
+      "boxes": 228,
+      "endS": 5400,
+      "events": 2318,
+      "jobs": 455,
+      "eventsSha256": "02b784e86b39a91e531dcfdc0e341a410555605feaf1f96f8137c7a2d2bf52b1",
+      "jobsSha256": "af1f0a48374cffe12a9798f5f11f5d0ee77281e1d0f3457fd678dc43a17288db",
+      "decksSha256": "0e30f1ea029d0f793478f9f27681a0b19649a2c4e888df0424933ab607016c26",
+      "tracksSha256": "48eea9ab16440de706f3b1ec5209083564a21f92285d000454caec80d470cda8",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 0,
+        "replayed": 0,
+        "ticks": 1682,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "feed",
+          "actual": "feed",
+          "box": 40,
+          "startS": 592,
+          "endS": 666,
+          "timeS": 629,
+          "candidates": 163,
+          "selected": 24,
+          "state": "Completed",
+          "waitS": 20
+        }
+      ],
+      "orders": [
+        {
+          "rank": 19,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 48,
+          "human": 0
+        },
+        {
+          "rank": 20,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 58,
+          "human": 0
+        },
+        {
+          "rank": 21,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 49,
+          "human": 0
+        },
+        {
+          "rank": 22,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 49,
+          "human": 0
+        },
+        {
+          "rank": 23,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 23,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 1,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 1
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2070,
+          2034
+        ],
+        "rack": [
+          2478,
+          2352,
+          2394,
+          2352,
+          2352,
+          2352,
+          2352,
+          2310
+        ],
+        "station": [
+          1980,
+          1770,
+          1140
+        ],
+        "robot": [
+          2691,
+          2703,
+          2275,
+          2324,
+          2462,
+          2728,
+          2752
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.383333333,
+          0.376666667
+        ],
+        "rack": [
+          0.458888889,
+          0.435555556,
+          0.443333333,
+          0.435555556,
+          0.435555556,
+          0.435555556,
+          0.435555556,
+          0.427777778
+        ],
+        "station": [
+          0.366666667,
+          0.327777778,
+          0.211111111
+        ],
+        "robot": [
+          0.498333333,
+          0.500555556,
+          0.421296296,
+          0.43037037,
+          0.455925926,
+          0.505185185,
+          0.50962963
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 8,
+      "mode": "stock",
+      "ranks": [
+        22,
+        23,
+        24,
+        25,
+        26
+      ],
+      "dropped": [],
+      "boxes": 236,
+      "endS": 9000,
+      "events": 2417,
+      "jobs": 472,
+      "eventsSha256": "0f77c365543b881eb178577dd82a6874a0611ff0c55abcfdc5dd2dee71a01ffa",
+      "jobsSha256": "f63615afe482e00e165b3067f2782c45774f1e6aa5369f4fcf6003f4fe3a091d",
+      "decksSha256": "1ec6846e3e053e54c7e222dbf6eec8ea59fde37912288c1c81fb1adc22f04d3a",
+      "tracksSha256": "d19501d4dc15cf6aaa06273ec123e4b49f77c24a26a790754dd013beb2fa1c02",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 514,
+        "replayed": 1,
+        "ticks": 1884,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "deck",
+          "actual": "deck",
+          "box": 211,
+          "startS": 7615,
+          "endS": 7755,
+          "timeS": 7685,
+          "candidates": 223,
+          "selected": 199,
+          "state": "Completed",
+          "waitS": 88
+        }
+      ],
+      "orders": [
+        {
+          "rank": 22,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 49,
+          "human": 0
+        },
+        {
+          "rank": 23,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 23,
+          "human": 0
+        },
+        {
+          "rank": 24,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 46,
+          "human": 0
+        },
+        {
+          "rank": 25,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 63,
+          "human": 0
+        },
+        {
+          "rank": 26,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 54,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 1,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 1
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2124,
+          2124
+        ],
+        "rack": [
+          2520,
+          2520,
+          2520,
+          2520,
+          2436,
+          2436,
+          2436,
+          2436
+        ],
+        "station": [
+          1700,
+          1798,
+          1630
+        ],
+        "robot": [
+          3173,
+          2895,
+          1621,
+          1346,
+          1093,
+          2788,
+          3043
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.236,
+          0.236
+        ],
+        "rack": [
+          0.28,
+          0.28,
+          0.28,
+          0.28,
+          0.270666667,
+          0.270666667,
+          0.270666667,
+          0.270666667
+        ],
+        "station": [
+          0.188888889,
+          0.199777778,
+          0.181111111
+        ],
+        "robot": [
+          0.352555556,
+          0.321666667,
+          0.180111111,
+          0.149555556,
+          0.121444444,
+          0.309777778,
+          0.338111111
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 9,
+      "mode": "through",
+      "ranks": [
+        25,
+        26,
+        27,
+        28,
+        29
+      ],
+      "dropped": [],
+      "boxes": 318,
+      "endS": 7200,
+      "events": 3240,
+      "jobs": 636,
+      "eventsSha256": "51fda20593913f7285de1f71870316eaaba07b10a64e00d124976ab7b6655b45",
+      "jobsSha256": "803bf9c616d452f0d89d739616355004f3bd6ace2afa2d1ace9d4fb32318c8d9",
+      "decksSha256": "39fc6ac7292bab59dfa20494606f22071d3d568b16292fd79c29c1c99b66746b",
+      "tracksSha256": "3426451431080972e97c04719e4c19552d689a470b7158b3730967ebf2776773",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 3352,
+        "replayed": 1,
+        "ticks": 2357,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "sealed",
+          "actual": "sealed",
+          "box": 140,
+          "startS": 2789,
+          "endS": 3420,
+          "timeS": 3104,
+          "candidates": 318,
+          "selected": 140,
+          "state": "Completed",
+          "waitS": 114
+        }
+      ],
+      "orders": [
+        {
+          "rank": 25,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 63,
+          "human": 0
+        },
+        {
+          "rank": 26,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 55,
+          "human": 0
+        },
+        {
+          "rank": 27,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 50,
+          "human": 0
+        },
+        {
+          "rank": 28,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 84,
+          "human": 0
+        },
+        {
+          "rank": 29,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 65,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 1,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 1
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2880,
+          2844
+        ],
+        "rack": [
+          3444,
+          3276,
+          3444,
+          3360,
+          3234,
+          3192,
+          3360,
+          3360
+        ],
+        "station": [
+          2970,
+          2490,
+          1500
+        ],
+        "robot": [
+          3788,
+          3966,
+          3079,
+          2981,
+          3011,
+          3537,
+          3808
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.4,
+          0.395
+        ],
+        "rack": [
+          0.478333333,
+          0.455,
+          0.478333333,
+          0.466666667,
+          0.449166667,
+          0.443333333,
+          0.466666667,
+          0.466666667
+        ],
+        "station": [
+          0.4125,
+          0.345833333,
+          0.208333333
+        ],
+        "robot": [
+          0.526111111,
+          0.550833333,
+          0.427638889,
+          0.414027778,
+          0.418194444,
+          0.49125,
+          0.528888889
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 10,
+      "mode": "through",
+      "ranks": [
+        28,
+        29,
+        30,
+        31,
+        32
+      ],
+      "dropped": [],
+      "boxes": 315,
+      "endS": 7200,
+      "events": 3178,
+      "jobs": 626,
+      "eventsSha256": "26212be9d2662b184e6caac766d44748ce801559a799c4a84d905907e05849f0",
+      "jobsSha256": "4737c4a3f0bc08374d2a599dafb5a6d683c14f230eb88f91eea8732b3ce84a31",
+      "decksSha256": "1f6dfdaefd2af04353dec1a320b36cdbcaf8caa415242ad54f2c3bf9425f5930",
+      "tracksSha256": "c8c8a620d14173c23a88f79bedcdf1bb0898dc8b4bd3b754e2047dda2dbf5771",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 0,
+        "replayed": 0,
+        "ticks": 2244,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "expected",
+          "actual": "expected",
+          "box": 92,
+          "startS": 0,
+          "endS": 1050,
+          "timeS": 525,
+          "candidates": 315,
+          "selected": 92,
+          "state": "Completed",
+          "waitS": 652
+        },
+        {
+          "wanted": "expected",
+          "actual": "expected",
+          "box": 235,
+          "startS": 0,
+          "endS": 2470,
+          "timeS": 1235,
+          "candidates": 166,
+          "selected": 86,
+          "state": "Completed",
+          "waitS": 1967
+        },
+        {
+          "wanted": "expected",
+          "actual": "expected",
+          "box": 272,
+          "startS": 0,
+          "endS": 2700,
+          "timeS": 1350,
+          "candidates": 56,
+          "selected": 13,
+          "state": "Completed",
+          "waitS": 2168
+        }
+      ],
+      "orders": [
+        {
+          "rank": 28,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 84,
+          "human": 0
+        },
+        {
+          "rank": 29,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 64,
+          "human": 0
+        },
+        {
+          "rank": 30,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 55,
+          "human": 0
+        },
+        {
+          "rank": 31,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 54,
+          "human": 0
+        },
+        {
+          "rank": 32,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 55,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 0,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 0
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2862,
+          2808
+        ],
+        "rack": [
+          3276,
+          3318,
+          3276,
+          3360,
+          3192,
+          3192,
+          3234,
+          3192
+        ],
+        "station": [
+          2560,
+          2580,
+          1460
+        ],
+        "robot": [
+          3915,
+          3981,
+          2987,
+          3001,
+          3085,
+          3700,
+          3778
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.3975,
+          0.39
+        ],
+        "rack": [
+          0.455,
+          0.460833333,
+          0.455,
+          0.466666667,
+          0.443333333,
+          0.443333333,
+          0.449166667,
+          0.443333333
+        ],
+        "station": [
+          0.355555556,
+          0.358333333,
+          0.202777778
+        ],
+        "robot": [
+          0.54375,
+          0.552916667,
+          0.414861111,
+          0.416805556,
+          0.428472222,
+          0.513888889,
+          0.524722222
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 11,
+      "mode": "through",
+      "ranks": [
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "dropped": [],
+      "boxes": 270,
+      "endS": 5400,
+      "events": 2722,
+      "jobs": 536,
+      "eventsSha256": "a4bbaec9c02bbfc250da6b8066eb4f709ed0d66072db8984519baeff09160f96",
+      "jobsSha256": "19cd0635a1a84965b5a8e353a577d5611f0262c3717c72b79d81343b1f61580f",
+      "decksSha256": "834c62d8a3858580b15b42de21f74da7d3161967dc9095b3e11b63901c15b5ed",
+      "tracksSha256": "53189bd605cd44d51d7b7fa5e590d96f69d4cbd18b6cbacaef04be592eed9e8e",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 0,
+        "replayed": 0,
+        "ticks": 1936,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "inbound",
+          "actual": "inbound",
+          "box": 153,
+          "startS": 1160,
+          "endS": 1272,
+          "timeS": 1216,
+          "candidates": 270,
+          "selected": 153,
+          "state": "Completed",
+          "waitS": 88
+        },
+        {
+          "wanted": "inbound",
+          "actual": "inbound",
+          "box": 184,
+          "startS": 2250,
+          "endS": 2695,
+          "timeS": 2472,
+          "candidates": 95,
+          "selected": 9,
+          "state": "Completed",
+          "waitS": 250
+        },
+        {
+          "wanted": "inbound",
+          "actual": "inbound",
+          "box": 243,
+          "startS": 2640,
+          "endS": 3307,
+          "timeS": 2973,
+          "candidates": 44,
+          "selected": 17,
+          "state": "Completed",
+          "waitS": 370
+        }
+      ],
+      "orders": [
+        {
+          "rank": 31,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 55,
+          "human": 0
+        },
+        {
+          "rank": 32,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 56,
+          "human": 0
+        },
+        {
+          "rank": 33,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 63,
+          "human": 0
+        },
+        {
+          "rank": 34,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 50,
+          "human": 0
+        },
+        {
+          "rank": 35,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 43,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 0,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 0
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2502,
+          2358
+        ],
+        "rack": [
+          2856,
+          2730,
+          2814,
+          2688,
+          2730,
+          2646,
+          2814,
+          2814
+        ],
+        "station": [
+          2110,
+          1770,
+          1820
+        ],
+        "robot": [
+          3389,
+          3278,
+          2909,
+          2692,
+          2577,
+          3039,
+          3055
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.463333333,
+          0.436666667
+        ],
+        "rack": [
+          0.528888889,
+          0.505555556,
+          0.521111111,
+          0.497777778,
+          0.505555556,
+          0.49,
+          0.521111111,
+          0.521111111
+        ],
+        "station": [
+          0.390740741,
+          0.327777778,
+          0.337037037
+        ],
+        "robot": [
+          0.627592593,
+          0.607037037,
+          0.538703704,
+          0.498518519,
+          0.477222222,
+          0.562777778,
+          0.565740741
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 12,
+      "mode": "stock",
+      "ranks": [
+        34,
+        35,
+        36,
+        37,
+        38
+      ],
+      "dropped": [],
+      "boxes": 239,
+      "endS": 9000,
+      "events": 2440,
+      "jobs": 478,
+      "eventsSha256": "b44cbf1a0cc113d2e8bb697c1db1c336a20abcade04e51085f6ce28954a28ac1",
+      "jobsSha256": "d086ac5d2602d751852ff6680351b9974ebb4b21e3398750f28aa9d73df53377",
+      "decksSha256": "63a1741926c0289324745872c6fdeec6125af5f32d4745ebe26260248a329785",
+      "tracksSha256": "4278e3e68afd7cb3104411aa8d201d051b3824226f5c7e78abb5d7ac39b7427b",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 0,
+        "replayed": 0,
+        "ticks": 1909,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "rack",
+          "actual": "rack",
+          "box": 208,
+          "startS": 5400,
+          "endS": 7779,
+          "timeS": 6589,
+          "candidates": 239,
+          "selected": 208,
+          "state": "Completed",
+          "waitS": 83
+        },
+        {
+          "wanted": "rack",
+          "actual": "rack",
+          "box": 207,
+          "startS": 5400,
+          "endS": 7793,
+          "timeS": 6596,
+          "candidates": 1,
+          "selected": 1,
+          "state": "Completed",
+          "waitS": 86
+        },
+        {
+          "wanted": "rack",
+          "actual": "robot",
+          "box": 119,
+          "startS": 6747,
+          "endS": 6760,
+          "timeS": 6753,
+          "candidates": 110,
+          "selected": 12,
+          "state": "Completed",
+          "waitS": 34
+        }
+      ],
+      "orders": [
+        {
+          "rank": 34,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 51,
+          "human": 0
+        },
+        {
+          "rank": 35,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 44,
+          "human": 0
+        },
+        {
+          "rank": 36,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 53,
+          "human": 0
+        },
+        {
+          "rank": 37,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 36,
+          "human": 0
+        },
+        {
+          "rank": 38,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 52,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 1,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 1
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2160,
+          2142
+        ],
+        "rack": [
+          2520,
+          2520,
+          2520,
+          2520,
+          2520,
+          2436,
+          2520,
+          2520
+        ],
+        "station": [
+          1500,
+          1700,
+          1900
+        ],
+        "robot": [
+          3072,
+          3330,
+          1183,
+          1205,
+          1529,
+          2854,
+          3019
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.24,
+          0.238
+        ],
+        "rack": [
+          0.28,
+          0.28,
+          0.28,
+          0.28,
+          0.28,
+          0.270666667,
+          0.28,
+          0.28
+        ],
+        "station": [
+          0.166666667,
+          0.188888889,
+          0.211111111
+        ],
+        "robot": [
+          0.341333333,
+          0.37,
+          0.131444444,
+          0.133888889,
+          0.169888889,
+          0.317111111,
+          0.335444444
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 13,
+      "mode": "stock",
+      "ranks": [
+        37,
+        38,
+        39,
+        40,
+        41
+      ],
+      "dropped": [],
+      "boxes": 247,
+      "endS": 9000,
+      "events": 2526,
+      "jobs": 494,
+      "eventsSha256": "7c3db344311529e002d0323c909814607e09d45f335dfae44f1b3f878fab9ae2",
+      "jobsSha256": "7c23634f6f634a93f5c5bc2948eed2e60a64ea6ddbf19fcc660417a1cb73d7dc",
+      "decksSha256": "5cc74e81103b3a7db49ef0e5a202b3628bf6c8949be822bce261abd42b2d3ac0",
+      "tracksSha256": "8165bb9d2d040c646dcca29a812831f07a9a9dd7ef630b978f5df8ef189ac6b8",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 0,
+        "replayed": 0,
+        "ticks": 1943,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "robot",
+          "actual": "robot",
+          "box": 216,
+          "startS": 7930,
+          "endS": 7943,
+          "timeS": 7936,
+          "candidates": 247,
+          "selected": 216,
+          "state": "Completed",
+          "waitS": 37
+        },
+        {
+          "wanted": "robot",
+          "actual": "robot",
+          "box": 223,
+          "startS": 7997,
+          "endS": 8019,
+          "timeS": 8008,
+          "candidates": 4,
+          "selected": 3,
+          "state": "Completed",
+          "waitS": 30
+        },
+        {
+          "wanted": "robot",
+          "actual": "robot",
+          "box": 234,
+          "startS": 7996,
+          "endS": 8023,
+          "timeS": 8009,
+          "candidates": 1,
+          "selected": 1,
+          "state": "Completed",
+          "waitS": 19
+        }
+      ],
+      "orders": [
+        {
+          "rank": 37,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 36,
+          "human": 0
+        },
+        {
+          "rank": 38,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 54,
+          "human": 0
+        },
+        {
+          "rank": 39,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 50,
+          "human": 0
+        },
+        {
+          "rank": 40,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 47,
+          "human": 0
+        },
+        {
+          "rank": 41,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 57,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 1,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 1
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2232,
+          2214
+        ],
+        "rack": [
+          2604,
+          2604,
+          2604,
+          2604,
+          2604,
+          2604,
+          2604,
+          2520
+        ],
+        "station": [
+          2160,
+          1530,
+          1630
+        ],
+        "robot": [
+          3113,
+          3011,
+          1587,
+          1410,
+          1572,
+          3002,
+          3236
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.248,
+          0.246
+        ],
+        "rack": [
+          0.289333333,
+          0.289333333,
+          0.289333333,
+          0.289333333,
+          0.289333333,
+          0.289333333,
+          0.289333333,
+          0.28
+        ],
+        "station": [
+          0.24,
+          0.17,
+          0.181111111
+        ],
+        "robot": [
+          0.345888889,
+          0.334555556,
+          0.176333333,
+          0.156666667,
+          0.174666667,
+          0.333555556,
+          0.359555556
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 14,
+      "mode": "through",
+      "ranks": [
+        40,
+        41,
+        42,
+        43,
+        44
+      ],
+      "dropped": [],
+      "boxes": 275,
+      "endS": 5400,
+      "events": 2797,
+      "jobs": 549,
+      "eventsSha256": "88cdc50ab7fffa72bdc6411746c26b142f88fa585a8f2f0f407308bfe7467376",
+      "jobsSha256": "df7dc06e0f888bed89ea86b03aff8d858e011cb72e1490ab4347f28946274406",
+      "decksSha256": "d0ff251b30ea20133c130e0d08cda2e697ec0ccb98a9d59ccd808cfc215c4320",
+      "tracksSha256": "21078e5af002c781a2c3e4a892c51da2953e1fa07619302f49a28787ccba85b0",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 0,
+        "replayed": 0,
+        "ticks": 2028,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "feed",
+          "actual": "feed",
+          "box": 6,
+          "startS": 618,
+          "endS": 666,
+          "timeS": 642,
+          "candidates": 197,
+          "selected": 4,
+          "state": "Completed",
+          "waitS": 24
+        },
+        {
+          "wanted": "feed",
+          "actual": "feed",
+          "box": 157,
+          "startS": 1936,
+          "endS": 1995,
+          "timeS": 1965,
+          "candidates": 155,
+          "selected": 71,
+          "state": "Completed",
+          "waitS": 20
+        },
+        {
+          "wanted": "feed",
+          "actual": "feed",
+          "box": 64,
+          "startS": 2168,
+          "endS": 2180,
+          "timeS": 2174,
+          "candidates": 95,
+          "selected": 4,
+          "state": "Completed",
+          "waitS": 26
+        }
+      ],
+      "orders": [
+        {
+          "rank": 40,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 46,
+          "human": 0
+        },
+        {
+          "rank": 41,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 59,
+          "human": 0
+        },
+        {
+          "rank": 42,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 51,
+          "human": 0
+        },
+        {
+          "rank": 43,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 45,
+          "human": 0
+        },
+        {
+          "rank": 44,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 71,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 3,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 2
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2484,
+          2466
+        ],
+        "rack": [
+          2856,
+          2856,
+          2856,
+          2940,
+          2856,
+          2856,
+          2940,
+          2772
+        ],
+        "station": [
+          2240,
+          2340,
+          1310
+        ],
+        "robot": [
+          3346,
+          2967,
+          2878,
+          2778,
+          2805,
+          3162,
+          3320
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.46,
+          0.456666667
+        ],
+        "rack": [
+          0.528888889,
+          0.528888889,
+          0.528888889,
+          0.544444444,
+          0.528888889,
+          0.528888889,
+          0.544444444,
+          0.513333333
+        ],
+        "station": [
+          0.414814815,
+          0.433333333,
+          0.242592593
+        ],
+        "robot": [
+          0.61962963,
+          0.549444444,
+          0.532962963,
+          0.514444444,
+          0.519444444,
+          0.585555556,
+          0.614814815
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 15,
+      "mode": "stock",
+      "ranks": [
+        43,
+        44,
+        45,
+        46,
+        47
+      ],
+      "dropped": [],
+      "boxes": 271,
+      "endS": 9000,
+      "events": 2770,
+      "jobs": 542,
+      "eventsSha256": "fde3b2ab36c80207ef1f9d49cd2b1a84261e9e6f9fa2579fc0349a432a7d1197",
+      "jobsSha256": "9ee3e0ec5e1897dd8cab27157445c78e66fad8f04a4005a2b80ef89d647a53b2",
+      "decksSha256": "0ad50feb0658b66b986c8a67b739eeaf01adefac728c3292d8b996abdc11ffad",
+      "tracksSha256": "b4807a87ec461c14324475caef59956fa5487ebd2c0664fab52e751b4d6f4b64",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 25312,
+        "replayed": 3,
+        "ticks": 2180,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "deck",
+          "actual": "deck",
+          "box": 102,
+          "startS": 5603,
+          "endS": 6406,
+          "timeS": 6004,
+          "candidates": 259,
+          "selected": 98,
+          "state": "Completed",
+          "waitS": 708
+        },
+        {
+          "wanted": "deck",
+          "actual": "deck",
+          "box": 165,
+          "startS": 7059,
+          "endS": 7159,
+          "timeS": 7109,
+          "candidates": 154,
+          "selected": 53,
+          "state": "Completed",
+          "waitS": 68
+        },
+        {
+          "wanted": "deck",
+          "actual": "deck",
+          "box": 208,
+          "startS": 7230,
+          "endS": 7402,
+          "timeS": 7316,
+          "candidates": 86,
+          "selected": 27,
+          "state": "Completed",
+          "waitS": 122
+        }
+      ],
+      "orders": [
+        {
+          "rank": 43,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 45,
+          "human": 0
+        },
+        {
+          "rank": 44,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 70,
+          "human": 0
+        },
+        {
+          "rank": 45,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 62,
+          "human": 0
+        },
+        {
+          "rank": 46,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 42,
+          "human": 0
+        },
+        {
+          "rank": 47,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 49,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 3,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 3
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2448,
+          2430
+        ],
+        "rack": [
+          2856,
+          2856,
+          2856,
+          2856,
+          2856,
+          2856,
+          2772,
+          2856
+        ],
+        "station": [
+          1968,
+          2034,
+          2444
+        ],
+        "robot": [
+          3703,
+          3693,
+          1439,
+          850,
+          1632,
+          3364,
+          3571
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.272,
+          0.27
+        ],
+        "rack": [
+          0.317333333,
+          0.317333333,
+          0.317333333,
+          0.317333333,
+          0.317333333,
+          0.317333333,
+          0.308,
+          0.317333333
+        ],
+        "station": [
+          0.218666667,
+          0.226,
+          0.271555556
+        ],
+        "robot": [
+          0.411444444,
+          0.410333333,
+          0.159888889,
+          0.094444444,
+          0.181333333,
+          0.373777778,
+          0.396777778
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 16,
+      "mode": "through",
+      "ranks": [
+        46,
+        47,
+        48,
+        49,
+        50
+      ],
+      "dropped": [],
+      "boxes": 270,
+      "endS": 5400,
+      "events": 2758,
+      "jobs": 539,
+      "eventsSha256": "18d031bf2570d5a1c33022c7ddee9fa35aad1e55cae2ff93e7ab554c2b09659b",
+      "jobsSha256": "9ad6e3cf64b08fdbba49e5a937b7ffd719dfb6d2b3b2cdf47b0065707f4f3a66",
+      "decksSha256": "4e2a2a85065304f7439e93aa65609e96ce314d60bc7bb88d47d49d4c2dd3db6d",
+      "tracksSha256": "f7d7ffbfeabc9d22ca872a6fd93d6852c7e581e7b44f2a68c821ef251c95bd74",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 10192,
+        "replayed": 3,
+        "ticks": 1997,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "sealed",
+          "actual": "sealed",
+          "box": 42,
+          "startS": 1114,
+          "endS": 3120,
+          "timeS": 2117,
+          "candidates": 270,
+          "selected": 42,
+          "state": "Completed",
+          "waitS": 96
+        },
+        {
+          "wanted": "sealed",
+          "actual": "sealed",
+          "box": 135,
+          "startS": 2701,
+          "endS": 3360,
+          "timeS": 3030,
+          "candidates": 227,
+          "selected": 92,
+          "state": "Completed",
+          "waitS": 168
+        },
+        {
+          "wanted": "sealed",
+          "actual": "sealed",
+          "box": 184,
+          "startS": 2920,
+          "endS": 4980,
+          "timeS": 3950,
+          "candidates": 125,
+          "selected": 39,
+          "state": "Completed",
+          "waitS": 78
+        }
+      ],
+      "orders": [
+        {
+          "rank": 46,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 42,
+          "human": 0
+        },
+        {
+          "rank": 47,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 49,
+          "human": 0
+        },
+        {
+          "rank": 48,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 52,
+          "human": 0
+        },
+        {
+          "rank": 49,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 67,
+          "human": 0
+        },
+        {
+          "rank": 50,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 57,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 3,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 3
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2448,
+          2412
+        ],
+        "rack": [
+          2982,
+          2814,
+          2856,
+          2856,
+          2772,
+          2688,
+          2772,
+          2730
+        ],
+        "station": [
+          2538,
+          1988,
+          1774
+        ],
+        "robot": [
+          3248,
+          3135,
+          2705,
+          2606,
+          2742,
+          3052,
+          3118
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.453333333,
+          0.446666667
+        ],
+        "rack": [
+          0.552222222,
+          0.521111111,
+          0.528888889,
+          0.528888889,
+          0.513333333,
+          0.497777778,
+          0.513333333,
+          0.505555556
+        ],
+        "station": [
+          0.47,
+          0.368148148,
+          0.328518519
+        ],
+        "robot": [
+          0.601481481,
+          0.580555556,
+          0.500925926,
+          0.482592593,
+          0.507777778,
+          0.565185185,
+          0.577407407
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 17,
+      "mode": "through",
+      "ranks": [
+        49,
+        50,
+        51,
+        52,
+        53
+      ],
+      "dropped": [],
+      "boxes": 225,
+      "endS": 5400,
+      "events": 2296,
+      "jobs": 449,
+      "eventsSha256": "e4dee0ef6b199c080e4e2caf232fb664700bfc203065564c157c1c369ceadab5",
+      "jobsSha256": "3fd0c67b47e537359e2e0075d63dcd882f7a7f196b988ac0454b59294a753fcc",
+      "decksSha256": "44d2fe60b115ed3a725112a6816d11d13ac59520a007a2fcc3a35ed707cd740a",
+      "tracksSha256": "82921cd4af5557875ab23c106ffffa767919debfa97b6b51a72eedeaf5a4b52a",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 0,
+        "replayed": 0,
+        "ticks": 1698,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "rack",
+          "actual": "rack",
+          "box": 109,
+          "startS": 1056,
+          "endS": 1914,
+          "timeS": 1485,
+          "candidates": 219,
+          "selected": 107,
+          "state": "Completed",
+          "waitS": 102
+        },
+        {
+          "wanted": "robot",
+          "actual": "robot",
+          "box": 140,
+          "startS": 2379,
+          "endS": 2399,
+          "timeS": 2389,
+          "candidates": 274,
+          "selected": 104,
+          "state": "Completed",
+          "waitS": 22
+        },
+        {
+          "wanted": "feed",
+          "actual": "feed",
+          "box": 176,
+          "startS": 3040,
+          "endS": 3062,
+          "timeS": 3051,
+          "candidates": 69,
+          "selected": 34,
+          "state": "Completed",
+          "waitS": 31
+        }
+      ],
+      "orders": [
+        {
+          "rank": 49,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 68,
+          "human": 0
+        },
+        {
+          "rank": 50,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 56,
+          "human": 0
+        },
+        {
+          "rank": 51,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 29,
+          "human": 0
+        },
+        {
+          "rank": 52,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 38,
+          "human": 0
+        },
+        {
+          "rank": 53,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 31,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 1,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 1
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2124,
+          1926
+        ],
+        "rack": [
+          2436,
+          2268,
+          2436,
+          2394,
+          2310,
+          2184,
+          2352,
+          2352
+        ],
+        "station": [
+          1860,
+          1800,
+          1160
+        ],
+        "robot": [
+          2906,
+          2813,
+          2169,
+          2163,
+          2212,
+          2733,
+          2925
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.393333333,
+          0.356666667
+        ],
+        "rack": [
+          0.451111111,
+          0.42,
+          0.451111111,
+          0.443333333,
+          0.427777778,
+          0.404444444,
+          0.435555556,
+          0.435555556
+        ],
+        "station": [
+          0.344444444,
+          0.333333333,
+          0.214814815
+        ],
+        "robot": [
+          0.538148148,
+          0.520925926,
+          0.401666667,
+          0.400555556,
+          0.40962963,
+          0.506111111,
+          0.541666667
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 18,
+      "mode": "stock",
+      "ranks": [
+        52,
+        53,
+        54,
+        55,
+        56
+      ],
+      "dropped": [],
+      "boxes": 179,
+      "endS": 7200,
+      "events": 1832,
+      "jobs": 356,
+      "eventsSha256": "f67c4d2d84418c7d6d92152a1587974b350afd76a968467e2d93352e3020ebed",
+      "jobsSha256": "4493185b220927510d106205fd56bf49c2b9c6c92b3a4eacce2188c7b892371f",
+      "decksSha256": "03500a5b5b89ecf2a38544a40bbff5f8fdb471166d7a406b796489aa75c452ea",
+      "tracksSha256": "4f945f0c239fb0ac4ed2635418d45a8aeff70ce6a533f79693620f191174b50f",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 0,
+        "replayed": 0,
+        "ticks": 1428,
+        "firstBadS": []
+      },
+      "rejected": [
+        {
+          "box": 163,
+          "reason": "armLoad"
+        }
+      ],
+      "recalls": [
+        {
+          "wanted": "rack",
+          "actual": "rack",
+          "box": 66,
+          "startS": 3600,
+          "endS": 4311,
+          "timeS": 3955,
+          "candidates": 178,
+          "selected": 66,
+          "state": "Completed",
+          "waitS": 96
+        },
+        {
+          "wanted": "robot",
+          "actual": "robot",
+          "box": 175,
+          "startS": 5464,
+          "endS": 5482,
+          "timeS": 5473,
+          "candidates": 144,
+          "selected": 140,
+          "state": "Completed",
+          "waitS": 12
+        },
+        {
+          "wanted": "feed",
+          "actual": "feed",
+          "box": 153,
+          "startS": 5535,
+          "endS": 5583,
+          "timeS": 5559,
+          "candidates": 2,
+          "selected": 1,
+          "state": "Completed",
+          "waitS": 20
+        }
+      ],
+      "orders": [
+        {
+          "rank": 52,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 39,
+          "human": 0
+        },
+        {
+          "rank": 53,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 30,
+          "human": 0
+        },
+        {
+          "rank": 54,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 41,
+          "human": 0
+        },
+        {
+          "rank": 55,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 37,
+          "human": 0
+        },
+        {
+          "rank": 56,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 28,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 1,
+        "unreadable": 0,
+        "mismatch": 0,
+        "pallets": 1
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          1602,
+          1602
+        ],
+        "rack": [
+          1932,
+          1848,
+          1932,
+          1848,
+          1848,
+          1848,
+          1848,
+          1848
+        ],
+        "station": [
+          1490,
+          1150,
+          1210
+        ],
+        "robot": [
+          2525,
+          2247,
+          1248,
+          823,
+          953,
+          2017,
+          2402
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.2225,
+          0.2225
+        ],
+        "rack": [
+          0.268333333,
+          0.256666667,
+          0.268333333,
+          0.256666667,
+          0.256666667,
+          0.256666667,
+          0.256666667,
+          0.256666667
+        ],
+        "station": [
+          0.206944444,
+          0.159722222,
+          0.168055556
+        ],
+        "robot": [
+          0.350694444,
+          0.312083333,
+          0.173333333,
+          0.114305556,
+          0.132361111,
+          0.280138889,
+          0.333611111
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 19,
+      "mode": "through",
+      "ranks": [
+        55,
+        56,
+        57,
+        58,
+        59
+      ],
+      "dropped": [],
+      "boxes": 226,
+      "endS": 5400,
+      "events": 2301,
+      "jobs": 448,
+      "eventsSha256": "7ee897a28c3722ea883d9e87affe0968bebbb579af2f24f5775b7f93cf196f2d",
+      "jobsSha256": "887ccf4f0e090809f408ac8b8464e8e5e6e18cafa475e12ef6985aa38554fa9e",
+      "decksSha256": "dab40883507d500d7cd72d5287c680155fa432afacbe4fb2e2f004e3205847a5",
+      "tracksSha256": "9ef1fb86a1845801a015fd06d8d9314e08e3a12f7417a0b701d7b6feb52869c9",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 18400,
+        "replayed": 2,
+        "ticks": 1693,
+        "firstBadS": []
+      },
+      "rejected": [
+        {
+          "box": 52,
+          "reason": "armLoad"
+        }
+      ],
+      "recalls": [
+        {
+          "wanted": "deck",
+          "actual": "deck",
+          "box": 101,
+          "startS": 2042,
+          "endS": 2127,
+          "timeS": 2084,
+          "candidates": 209,
+          "selected": 92,
+          "state": "Completed",
+          "waitS": 61
+        },
+        {
+          "wanted": "sealed",
+          "actual": "sealed",
+          "box": 65,
+          "startS": 1508,
+          "endS": 3180,
+          "timeS": 2344,
+          "candidates": 212,
+          "selected": 54,
+          "state": "Completed",
+          "waitS": 312
+        }
+      ],
+      "orders": [
+        {
+          "rank": 55,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 37,
+          "human": 0
+        },
+        {
+          "rank": 56,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 27,
+          "human": 0
+        },
+        {
+          "rank": 57,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 49,
+          "human": 0
+        },
+        {
+          "rank": 58,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 62,
+          "human": 0
+        },
+        {
+          "rank": 59,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 44,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 2,
+        "unreadable": 2,
+        "mismatch": 2,
+        "pallets": 3
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          1998,
+          2052
+        ],
+        "rack": [
+          2436,
+          2268,
+          2436,
+          2352,
+          2352,
+          2142,
+          2184,
+          2310
+        ],
+        "station": [
+          2258,
+          1384,
+          1828
+        ],
+        "robot": [
+          2736,
+          2530,
+          2370,
+          2266,
+          2296,
+          2574,
+          2747
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.37,
+          0.38
+        ],
+        "rack": [
+          0.451111111,
+          0.42,
+          0.451111111,
+          0.435555556,
+          0.435555556,
+          0.396666667,
+          0.404444444,
+          0.427777778
+        ],
+        "station": [
+          0.418148148,
+          0.256296296,
+          0.338518519
+        ],
+        "robot": [
+          0.506666667,
+          0.468518519,
+          0.438888889,
+          0.41962963,
+          0.425185185,
+          0.476666667,
+          0.508703704
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    },
+    {
+      "index": 20,
+      "mode": "stock",
+      "ranks": [
+        58,
+        59,
+        60,
+        1,
+        2
+      ],
+      "dropped": [],
+      "boxes": 266,
+      "endS": 10800,
+      "events": 2733,
+      "jobs": 532,
+      "eventsSha256": "82c3d07d1752f2337db5e9de997feeb2f335cd8771e3f12e1bb5a8f8ca4bf553",
+      "jobsSha256": "967cbc1dc3254f035ac0cde53f9bcf3a9a4e6c78abaa58b518d148c0d29eeea9",
+      "decksSha256": "ea58e0cc2a29ff5feaca675b069fdef3539a344c6b6694174f7cecfb453767bf",
+      "tracksSha256": "5d34213285d5d9361941398ddaa5d73542e594581d62e381fe509b17118bcf1c",
+      "checks": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "failed": [],
+      "audit": {
+        "lost": 0,
+        "duplicate": 0,
+        "collisions": 0,
+        "unstable": 0,
+        "mismatches": 0,
+        "poses": 1302,
+        "replayed": 2,
+        "ticks": 2139,
+        "firstBadS": []
+      },
+      "rejected": [],
+      "recalls": [
+        {
+          "wanted": "deck",
+          "actual": "deck",
+          "box": 251,
+          "startS": 8077,
+          "endS": 8217,
+          "timeS": 8147,
+          "candidates": 249,
+          "selected": 234,
+          "state": "Completed",
+          "waitS": 88
+        },
+        {
+          "wanted": "sealed",
+          "actual": "sealed",
+          "box": 257,
+          "startS": 8235,
+          "endS": 8880,
+          "timeS": 8557,
+          "candidates": 81,
+          "selected": 72,
+          "state": "Completed",
+          "waitS": 78
+        }
+      ],
+      "orders": [
+        {
+          "rank": 58,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 63,
+          "human": 0
+        },
+        {
+          "rank": 59,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 44,
+          "human": 0
+        },
+        {
+          "rank": 60,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 56,
+          "human": 0
+        },
+        {
+          "rank": 1,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 53,
+          "human": 0
+        },
+        {
+          "rank": 2,
+          "state": "Shipped",
+          "lateS": 0,
+          "shipped": 44,
+          "human": 0
+        }
+      ],
+      "problems": {
+        "recall": 2,
+        "unreadable": 2,
+        "mismatch": 2,
+        "pallets": 3
+      },
+      "extraPallets": 0,
+      "splits": 0,
+      "busyS": {
+        "door": [
+          2394,
+          2394
+        ],
+        "rack": [
+          2856,
+          2772,
+          2856,
+          2772,
+          2772,
+          2772,
+          2772,
+          2772
+        ],
+        "station": [
+          1832,
+          2048,
+          1972
+        ],
+        "robot": [
+          3606,
+          3330,
+          1949,
+          1391,
+          1317,
+          3079,
+          3438
+        ]
+      },
+      "utilization": {
+        "door": [
+          0.221666667,
+          0.221666667
+        ],
+        "rack": [
+          0.264444444,
+          0.256666667,
+          0.264444444,
+          0.256666667,
+          0.256666667,
+          0.256666667,
+          0.256666667,
+          0.256666667
+        ],
+        "station": [
+          0.16962963,
+          0.18962963,
+          0.182592593
+        ],
+        "robot": [
+          0.333888889,
+          0.308333333,
+          0.180462963,
+          0.128796296,
+          0.121944444,
+          0.285092593,
+          0.318333333
+        ]
+      },
+      "difference": "",
+      "stalled": false
+    }
+  ]
+}
