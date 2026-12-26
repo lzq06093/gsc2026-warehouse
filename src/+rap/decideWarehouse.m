@@ -231,7 +231,7 @@ for r = 1:numel(W.paths)
     W.paths{r} = p(min(1:holdUntil(r)+1,size(p,1)),:);
 end
 cancel = false(size(W.events));
-for i = find([W.events.type]=="TaskCompletion")
+for i = find(string({W.events.type})=="TaskCompletion")
     a = W.events(i).payload;
     if a.kind=="Pick" || a.kind=="Drop"
         r = str2double(extractAfter(a.robotId,1));

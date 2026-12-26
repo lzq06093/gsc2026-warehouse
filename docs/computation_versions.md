@@ -67,4 +67,8 @@ S1 adds the [recall tests](warehouse_recall.md) and synthetic controls. Only val
 
 ## Scanning and two arms (v30)
 
-Only S1 changes. The [review guide](review_v30.md) covers the added suite, warehouse functions and three synthetic fixtures. The framework and every other computation retain their previous file lists and digests. The v17 S6 and v29 S7 and S8 comparisons read existing evidence. This release adds no stage.
+Only S1 changes. The [two-arm description](two_arms.md) covers the added suite, warehouse functions and three synthetic fixtures. The framework and every other computation retain their previous file lists and digests. The v17 S6 and v29 S7 and S8 comparisons read existing evidence. This release adds no stage.
+
+## Warehouse overview (v31)
+
+S1 includes the visualization functions, four synthetic fixtures, the extended two-arm tests, the scene tests and the empty-queue correction. The [external comparison and film tools](review_v31.md) ship in the source archive and run separately from S1. The external corpus, video, stills and local evidence are excluded from that archive. The framework and all other stage manifests retain their previous versions.

@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v30"
+RELEASE = "v31"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = f"p1_code_{RELEASE}.zip"
@@ -34,8 +34,9 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v27": (2027, 1, 12, 12, 0, 0),
             "v28": (2027, 1, 13, 12, 0, 0),
             "v29": (2027, 1, 14, 12, 0, 0),
-            "v30": (2027, 1, 15, 12, 0, 0)}
-MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m")
+            "v30": (2027, 1, 15, 12, 0, 0),
+            "v31": (2027, 1, 16, 12, 0, 0)}
+MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m")
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -173,6 +174,9 @@ FILES = (
     "src/+rap/settleRoutes.m",
     "src/+rap/auditRecallFlow.m",
     "src/+rap/auditTwoArms.m",
+    "src/+rap/sceneLayout.m",
+    "src/+rap/warehouseScene.m",
+    "src/+rap/drawWarehouse.m",
     "src/+rap/beginTake.m",
     "src/+rap/bookArm.m",
     "src/+rap/decideArms.m",
@@ -218,6 +222,11 @@ FILES = (
     "tests/twoArmTest.m",
     "tests/fixtures/two_arm_expected.json",
     "tests/fixtures/two_arm_more.json",
+    "tests/sceneTest.m",
+    "tests/fixtures/two_arm_gaps.json",
+    "tests/fixtures/scene_film.json",
+    "tests/fixtures/scene_expected.json",
+    "tests/fixtures/scene_more.json",
     "tests/fixtures/recall_flow_more.json",
     "tests/fixtures/traffic_expected.json",
     "tests/fixtures/warehouse_expected.json",
@@ -236,9 +245,10 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v30.md",
+    "docs/review_v31.md",
     "docs/warehouse_recall.md",
     "docs/two_arms.md",
+    "docs/warehouse_view.md",
     "docs/robot_traffic.md",
     "docs/warehouse_flow.md",
     "docs/cell_model.md",
@@ -286,6 +296,8 @@ FILES = (
     "tools/verify_recall_flow.py",
     "tools/reference_two_arms.py",
     "tools/verify_two_arms.py",
+    "tools/reference_scene.py",
+    "tools/verify_scene.py",
     "tools/verify_new_pallet.py",
     "tools/reference_audit.py",
     "tools/recall_report.py",

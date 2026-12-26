@@ -8,6 +8,16 @@ classdef twoArmTest < matlab.unittest.TestCase
         Inputs
         Options
     end
+    methods (Static)
+        function [in,opts] = decodeCase(a)
+            % Use the same original plans and ordered replies in both offline tools.
+            [in,opts] = prepare(a);
+        end
+
+        function checkCase(map,a,W,in,opts)
+            compareAll(map,{a},{W},{in},{opts});
+        end
+    end
     methods (TestClassSetup)
         function setup(tc)
             here = fileparts(mfilename('fullpath'));
@@ -15,7 +25,7 @@ classdef twoArmTest < matlab.unittest.TestCase
             tc.Map = rap.warehouseMap();
             a = fixture('two_arm_expected');
             b = fixture('two_arm_more');
-            tc.Cases = [casesOf(a) casesOf(b)];
+            tc.Cases = [casesOf(a) casesOf(b) casesOf(fixture('two_arm_gaps')) casesOf(fixture('scene_film'))];
             tc.Splits = a.splits;
             [tc.Results,tc.Inputs,tc.Options] = examples(tc.Map,tc.Cases,true);
         end
@@ -23,7 +33,7 @@ classdef twoArmTest < matlab.unittest.TestCase
     methods (Test)
         function controls(tc)
             counts = compareAll(tc.Map,tc.Cases,tc.Results,tc.Inputs,tc.Options);
-            tc.verifyEqual(counts,[27 1638 266]);
+            tc.verifyEqual(counts,[34 3504 695]);
         end
 
         function splits(tc)
@@ -108,7 +118,7 @@ classdef twoArmTest < matlab.unittest.TestCase
         end
 
         function replay(tc)
-            tc.verifyEqual(replays(tc.Map,tc.Inputs,tc.Options,tc.Results),27);
+            tc.verifyEqual(replays(tc.Map,tc.Inputs,tc.Options,tc.Results),34);
         end
 
         function corruptedEvidence(tc)
@@ -520,6 +530,11 @@ for k = 1:numel(index)
     end
     issues = rap.auditTwoArms(map,inputs{j},opts.recalls,opts.labels,W);
     detected(k) = ~isempty(issues);
+    expected = ["missing scan" "place or outcome" "scan chain" "fetch eligibility" ...
+        "problem pose or reason" "pickup source" "recalled box loaded" "problem pose or reason" "scan chain"];
+    assert(isequal(issues,"Invalid recall evidence: "+expected(k)+"."), ...
+        'test:Damage','Case %d expected %s, observed %s',k,expected(k),join(issues,", "));
+    fprintf('V31_DAMAGE %d %s\n',k,join(issues,", "));
     if k==7
         assert(any(contains(issues,"recalled box loaded")),'test:Damage','%s',join(issues,", "));
     end

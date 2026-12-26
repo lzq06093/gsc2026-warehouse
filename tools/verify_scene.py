@@ -1,0 +1,111 @@
+"""Offline reconstruction and scope checks for the warehouse overview."""
+from copy import deepcopy
+import hashlib
+import json
+from pathlib import Path
+import re
+import tempfile
+import unittest
+
+import package_t1 as pkg
+import reference_scene as ref
+import reference_two_arms as arms
+
+
+class SceneChecks(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.samples = list(ref.controls())
+        cls.film = cls.samples[-1][1]["cases"][-1]
+
+    def test_projections(self):
+        for path, data in self.samples:
+            result = ref.process(data)
+            self.assertEqual(ref.encode(result), path.read_bytes())
+            self.assertEqual(len(result["cases"]), 4)
+            self.assertEqual(sum(len(c["scenes"]) for c in result["cases"]), 287)
+            for source, case in zip(data["cases"], result["cases"], strict=True):
+                n = sum(len(o["boxes"]) for o in source["orders"])
+                for s in case["scenes"]:
+                    self.assertEqual(sum(s["counts"]), n)
+                    self.assertEqual(len(s["boxes"]), n-s["counts"][0]-s["counts"][-1])
+                    self.assertEqual(s["pallets"], sorted(s["pallets"]))
+
+    def test_additional_warehouses(self):
+        for file, size in (("two_arm_gaps", (6, 1192, 270)), ("scene_film", (1, 674, 159))):
+            path = ref.FIX/(file+".json")
+            cases = json.loads(path.read_bytes())["cases"]
+            self.assertEqual((len(cases), sum(len(c["events"]) for c in cases),
+                              sum(len(c["jobs"]) for c in cases)), size)
+            for case in cases:
+                source = {key: case[key] for key in arms.INPUTS}
+                self.assertEqual(arms.simulate(source), case)
+                if case["name"] == "s700122":
+                    self.assertEqual(case["events"][-1], "29|1976|RobotRecovery|R3|||||")
+
+    def test_read_only_sampling(self):
+        source = deepcopy(self.film)
+        times = sorted({int(row.split("|")[1]) for row in source["events"]})
+        projected = ref.reconstruct(dict(source, times=times))
+        sparse = ref.reconstruct(dict(source, times=times[::13]))
+        self.assertEqual(projected["scenes"][::13], sparse["scenes"])
+        self.assertEqual(source, self.film)
+        frames = {s["timeS"]: s for s in projected["scenes"]}
+        self.assertEqual(frames[1200]["truck"], 1)
+        self.assertEqual(frames[1800]["truck"], 0)
+        self.assertEqual(frames[1800]["counts"][-1], 33)
+        self.assertEqual(frames[3600]["counts"][-1], 104)
+        self.assertEqual(list(ref.positions((1, 1), "2E", [0, 1, 2, 7])), [(1, 1), (2, 1), (3, 1), (3, 1)])
+
+    def test_scene_inputs(self):
+        for times in ([-1], [0, 0], [8, 7], [0.5], [True], [3601]):
+            with self.subTest(times=times), self.assertRaisesRegex(ValueError, "SceneInput"):
+                ref.reconstruct(dict(self.film, times=times))
+        with tempfile.TemporaryDirectory(dir=pkg.ROOT/"out") as folder:
+            a, b = Path(folder)/"in.json", Path(folder)/"out.json"
+            for path, data in self.samples:
+                a.write_bytes(ref.encode(data))
+                ref.main(["--input", str(a), "--output", str(b)])
+                self.assertEqual(path.read_bytes(), b.read_bytes())
+
+    def test_scene_evidence(self):
+        source = deepcopy(self.film)
+        source["times"] = [1338]
+        original = ref.reconstruct(source)["scenes"][0]
+        self.assertEqual(original["counts"], [0, 11, 9, 5, 4, 76, 2, 1, 0, 0])
+        self.assertEqual(original["pending"], ["L03-024"])
+        self.assertEqual([a[0] for a in original["arms"]], ["place", "scan"])
+        source["requests"] = []
+        self.assertEqual(ref.reconstruct(source)["scenes"][0]["pending"], [])
+        source["tracks"][0] = "1."
+        self.assertNotEqual(ref.reconstruct(source)["scenes"][0]["robots"], original["robots"])
+
+    def test_scene_scope(self):
+        m = pkg.load_manifest()
+        files = {"src/+rap/"+f+".m" for f in ("warehouseScene", "sceneLayout", "drawWarehouse", "decideWarehouse")}
+        files.update({"tests/sceneTest.m", "tests/twoArmTest.m"})
+        files.update("tests/fixtures/"+f+".json" for f in ("two_arm_gaps", "scene_film", "scene_expected", "scene_more"))
+        tools = {"tools/film_warehouse.m", "tools/compare_two_arms.m"}
+        self.assertTrue(files <= set(m["stages"]["S1"]["files"]))
+        self.assertTrue(tools <= set(pkg.MODEL_TOOLS))
+        self.assertTrue((files | tools | {"tools/verify_scene.py", "tools/reference_scene.py",
+                                         "docs/warehouse_view.md", "docs/review_v31.md"}) <= set(pkg.FILES))
+        for key, stage in m["stages"].items():
+            self.assertTrue(tools.isdisjoint(stage["files"]))
+            if key != "S1":
+                self.assertTrue(files.isdisjoint(stage["files"]))
+        source = pkg.read_member("src/+rap/warehouseScene.m").decode()
+        self.assertEqual(set(re.findall(r"\bW\.(\w+)", source)),
+                         {"twoArms", "timeS", "map", "ids", "log", "deckLog", "armCalls", "requests"})
+        self.assertIn("rap.robotTracks(W)", source)
+        self.assertNotRegex(source, r"applyWarehouse|runWarehouse|decideWarehouse")
+        self.assertNotIn("docs/review_v30.md", pkg.FILES)
+        self.assertFalse(any(s.endswith((".mp4", ".png")) for s in pkg.FILES))
+
+    def test_queue_fix(self):
+        after = pkg.read_member("src/+rap/decideWarehouse.m").decode()
+        needle = 'for i = find(string({W.events.type})=="TaskCompletion")'
+        self.assertEqual(after.count(needle), 1)
+        prior = after.replace(needle, 'for i = find([W.events.type]=="TaskCompletion")')
+        self.assertEqual(hashlib.sha256(prior.encode()).hexdigest(),
+                         "ed12184cba97e725cf663ff324824a49e759e4ef11f48802aac0e1a052aed169")

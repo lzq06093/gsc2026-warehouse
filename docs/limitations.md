@@ -57,3 +57,9 @@ The [warehouse recall policy](warehouse_recall.md) preserves feasible old poses 
 ## Two scanning arms
 
 Each [scan](two_arms.md) takes two simulated seconds by assumption. Inputs specify label faults. There is no image recognition or measured scanner latency. Both arms use the same durations and retrieval calculation until a higher-payload arm is modeled separately. The ledger already gives each stacked pose, so extraction adds no scan delay. The model excludes removal of full problem pallets and the source of empty replacements. A failed label check reduces the number shipped by one box and appears in the order report. Freedom from stalls remains unproved. Large-scale validation must follow layout selection.
+
+## Warehouse overview and the empty queue
+
+The [view](warehouse_view.md) projects recorded decisions without changing the simulation. Arm bases, adjacent pallets, outbound buffers and the truck are display positions. Counts include boxes on moving pallets throughout the 60-second transfer. There is no drawn conveyor trajectory.
+
+In v28 through v30, a robot recovery as the final event could stop MATLAB. Processing the last event left the future queue empty. A numeric empty array from the field concatenation could not be compared with the task type string. The new control s700122 exposed the fault at second 1976. In v31 the route invalidation loop uses a string array even for an empty queue. The dispatch rules, ordering and acceptance criteria stay unchanged. The external comparison covers synthetic histories only.

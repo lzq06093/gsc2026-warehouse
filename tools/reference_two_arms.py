@@ -688,7 +688,13 @@ def main(argv=None):
             cli.error("Supply --input and --output together without --write.")
         args.output.write_bytes(encode(process(json.loads(args.input.read_text(encoding="utf-8-sig")))))
         return
-    for path, data in zip(FIXTURES, inputs(), strict=True):
+    samples = list(zip(FIXTURES, inputs(), strict=True))
+    for name in ("two_arm_gaps.json", "scene_film.json"):
+        path = FIXTURES[0].with_name(name)
+        stored = json.loads(path.read_bytes())
+        source = [{key: c[key] for key in INPUTS} for c in stored["cases"]]
+        samples.append((path, dict(schema=stored["schema"], cases=source)))
+    for path, data in samples:
         records = process(data)
         raw = encode(records)
         if len(raw) > 128*1024:

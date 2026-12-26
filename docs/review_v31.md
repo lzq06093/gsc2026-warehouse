@@ -1,0 +1,41 @@
+# Review of the warehouse overview
+
+The v31 [view](warehouse_view.md) samples the event history. Gate 3 belongs to v32 after layout review. No real warehouse orders are used in the new tests.
+
+## Regression and controls
+
+The additional control s700122 ends with R3 recovering at second 1976 after departure at second 1800. MATLAB versions of this project from v28 through v30 could stop on an empty event queue during route invalidation. In v31 the type comparison uses string({W.events.type}) to preserve the correct type with zero rows. No traffic policy changes.
+
+The two-arm suite checks 34 warehouses with 3504 events and 695 jobs. It verifies the exact messages for nine damaged histories. The scene suite checks 574 snapshots from eight warehouses, per-event conservation, sparse sampling, status and count read-back, constant artist count, a translated map, invalid input and PNG dimensions.
+
+## External comparison
+
+After the code commit and before S1, run the separate comparison on the supplied synthetic corpus. Keep the source outside the repository. Its SHA-256 is `017aae8bb23415fff5738c1388c598f51a06b1d5e3d15fc7e9c2e612d53bf901`.
+
+```matlab
+addpath('tools')
+[folder,summary] = compare_two_arms(file);
+```
+
+The optional second argument selects disjoint increasing indices. Use at most two MATLAB instances. Each run writes cases.jsonl and summary.json to a new folder under out. Compare every history using the same reader, supplied plans, original arm answers and checks as twoArmTest. Replay the two-arm evidence independently and verify the ten inventory counts at every distinct event second. Require 1200 matches, 245931 events, 56745 transport jobs, 29 final recoveries, zero errors, zero mismatches and no audit issues.
+
+## Local checks
+
+Run S1 alone in a fresh copy. Check the local development verdict and the stage status separately. Missing Statistics and Machine Learning Toolbox can leave S1 at ERROR despite passing all tests. Run film_warehouse after the tests. Inspect the still and decoded video at model seconds 0, 600, 1200 and 1800. The limits are 600 seconds for S1 and 500 seconds for verify_t1.py.
+
+The three comparisons below read retained evidence. There is no new computational stage. Keep prior results, settings and test names.
+
+```text
+python -B tools/transitions.py
+python -B tools/verify_t1.py
+python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip
+python -B tools/recall_report.py --compare dist/T2_v29_S7_local_results.zip
+python -B tools/cell_report.py --compare dist/T2_v29_S8_local_results.zip
+python -B tools/reference_warehouse.py
+python -B tools/reference_traffic.py
+python -B tools/reference_recall_flow.py
+python -B tools/reference_two_arms.py
+python -B tools/reference_scene.py
+```
+
+Run `python -B tools/reference_scene.py --input A.json --output B.json` to reconstruct additional cases with a times row per full recorded history. Each output case has name and scenes. With no arguments the tool compares the two stored projections. Only --write regenerates them.
