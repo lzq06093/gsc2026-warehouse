@@ -3,6 +3,13 @@ function issues = auditTraffic(map,W)
 issues = strings(0,1);
 try
     check(map,W.paths,W.jobs,W.stops,W.timeS);
+    require(~isfield(map,'express') || isfield(W,'cartTrace'),'missing express trace');
+    if isfield(W,'cartTrace')
+        if ~isfield(map,'express')
+            map = rap.expressMap(rap.heavyMap(map));
+        end
+        rap.auditCartTraffic(map,W.cartTrace,W.paths,W.timeS);
+    end
 catch ex
     issues(end+1,1) = string(ex.message);
 end

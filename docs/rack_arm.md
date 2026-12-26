@@ -15,7 +15,7 @@ assert(leg.accepted)
 [folder,report] = check_rack();
 ```
 
-The last call writes a fresh summary under out with timestamps in JST. The standalone command `python -B tools/reference_rack.py` recalculates all ten groups from the control inputs. Only --write regenerates the file. The slower independent sweep is `python -B tools/reference_rack.py --heights 100,130,160,190,220,250,280,310,340,370,400,430`. Python uses radial projections, slab distances and the prescribed stepping rule. MATLAB also checks coverage between samples. See the [review procedure](review_v38.md).
+The last call writes a fresh summary under out with timestamps in JST. The standalone command `python -B tools/reference_rack.py` recalculates all ten groups from the control inputs. Only --write regenerates the file. The slower independent sweep is `python -B tools/reference_rack.py --heights 100,130,160,190,220,250,280,310,340,370,400,430`. Python uses radial projections, slab distances and the prescribed stepping rule. MATLAB also checks coverage between samples. See the [review procedure](review_v39.md).
 
 ## Coordinate contract
 

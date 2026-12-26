@@ -148,8 +148,18 @@ for k = 1:numel(times)
                                 otherwise
                                     location(p) = e.robotId;
                             end
+                        case "Collect"
+                            where(i) = e.palletId;
+                            location(p) = e.robotId;
+                        case "CartSwap"
+                            location(p) = "MOVE";
                         case {"Convey","Load"}
                             location(p) = e.place;
+                            if e.outcome=="handedToHuman"
+                                mask = where==e.palletId;
+                                held(p) = nnz(mask);
+                                where(mask) = "HOLD";
+                            end
                         case "TruckReady"
                             truck = 1;
                         case "Depart"
@@ -162,6 +172,9 @@ for k = 1:numel(times)
                     end
             end
         end
+    end
+    if isfield(W,'cartTrace')
+        S(k).cart = rap.cartScene(W.map.express,W.cartTrace,t);
     end
     live = where~="";
     poses = zeros(numel(tracks),2);
@@ -217,13 +230,20 @@ function [doors,racks] = service(map,log,times)
 doors = repmat(["idle" ""],numel(map.belts),1,numel(times));
 racks = repmat(["idle" "" ""],numel(map.rackIn),1,numel(times));
 shelves = find([log.kind]=="Shelve");
-for j = find(ismember([log.kind],["Unload" "Shelve" "Retrieve"]))
+duration = map.time.handleS;
+if isfield(map,'express')
+    duration = duration+map.time.scanS;
+end
+for j = find(ismember([log.kind],["Unload" "Shelve" "Retrieve" "Collect"]))
     e = log(j);
     k = str2double(extractAfter(e.robotId,1));
-    if e.kind=="Unload"
-        at = times>=e.timeS-map.time.handleS & times<e.timeS;
+    if any(e.kind==["Unload" "Collect"])
+        if e.kind=="Collect"
+            k = map.bigDoor;
+        end
+        at = times>=e.timeS-duration & times<e.timeS;
         if any(at)
-            doors(k,:,at) = repmat(["unload" e.boxId],1,1,nnz(at));
+            doors(k,:,at) = repmat([lower(e.kind) e.boxId],1,1,nnz(at));
         end
         continue
     end

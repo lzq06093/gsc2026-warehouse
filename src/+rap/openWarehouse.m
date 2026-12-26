@@ -156,6 +156,7 @@ if isfield(options,'recalls')
         all(isfield(requests,{'boxId','timeS'})))));
     if isempty(requests) && ~dual
         W = rap.prioritySetup(W,inbound,options);
+W = rap.openCart(W,inbound,options);
         return
     end
     previous = 0;
@@ -220,6 +221,7 @@ if dual
     end
 end
 W = rap.prioritySetup(W,inbound,options);
+W = rap.openCart(W,inbound,options);
 end
 
 function ok = integer(x)

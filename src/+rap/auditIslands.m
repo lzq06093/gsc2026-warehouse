@@ -13,7 +13,12 @@ try
         trail = W.priorityTrace;
         promotions = W.promotions;
     end
-    replay(map,inbound,recalls,labels,W.log,W.jobs,W.deckLog,W.armCalls,W.problems,admissions,trail,promotions);
+    cart = [];
+    if isfield(map,'express')
+        need(isfield(W,'cartTrace'),'missing cart trace');
+        cart = rap.auditCart(map,inbound,W.log,W.deckLog,W.cartTrace);
+    end
+    replay(map,inbound,recalls,labels,W.log,W.jobs,W.deckLog,W.armCalls,W.problems,admissions,trail,promotions,cart);
 catch ex
     issues(end+1,1) = string(ex.message);
     if ~strcmp(ex.identifier,'rap:FlowAudit') && ~isempty(ex.stack)
@@ -22,7 +27,9 @@ catch ex
 end
 end
 
-function replay(map,inbound,recalls,labels,log,jobs,changes,calls,problems,admissions,trail,promotions)
+function replay(map,inbound,recalls,labels,log,jobs,changes,calls,problems,admissions,trail,promotions,cart)
+carrier = isstruct(cart);
+onCart = strings(1,0);
 t = map.time;
 orders = [inbound.order];
 keys = [orders.orderId];
@@ -336,7 +343,7 @@ end
         admitted = admissions(1:nextLane-1,3).';
         present = admitted(ismember(admitted,onLane));
         urgent = levels(belongs(present))==1;
-        need(isequal(reshape(trail.active{tick},1,[]),[present(urgent) present(~urgent)]),'active priority');
+        need(isequal(reshape(trail.active{tick},1,[]),reshape([present(urgent) present(~urgent)],1,[])),'active priority');
         offers = trail.transfers{tick};
         if ~isempty(offers)
             supply = offers(:,2)>0;
@@ -429,6 +436,9 @@ end
         duration = t.rackS;
         if e.kind=="Unload"
             duration = t.handleS;
+            if carrier
+                duration = duration+t.scanS;
+            end
         end
         startS = clock-duration;
         need(startS>=lastService(actor) && arrivedAt(idx)<=startS,'handler interval');
@@ -438,8 +448,13 @@ end
         if e.kind=="Unload"
             need(from==map.names(actor),'door ownership');
             front = doorLine{actor};
-            need(~isempty(front) && front(1)==idx,'door order');
-            doorLine{actor}(1) = [];
+            if carrier && actor==map.bigDoor
+                need(any(front==idx),'cart door identity');
+                doorLine{actor}(front==idx) = [];
+            else
+                need(~isempty(front) && front(1)==idx,'door order');
+                doorLine{actor}(1) = [];
+            end
             target = map.belts(actor);
             enqueue(target,idx);
         else
@@ -497,6 +512,9 @@ end
                     place = "IN-2";
                 end
                 [bad(i),heavy(i)] = screen(boxes(i),zone);
+                if carrier && cart.divert(owner(i)) && (cart.chosen(owner(i)) || clock<=cart.began(owner(i)))
+                    place = map.names(map.bigDoor);
+                end
                 if overs(i)
                     place = map.names(numel(map.belts));
                     need(e.place==place,'heavy door');
@@ -548,6 +566,41 @@ end
                     end
                 end
                 switch e.kind
+                    case "Collect"
+                        need(carrier && where(i)==map.names(map.bigDoor),'cart intake identity');
+                        need(cursor<=numel(changes),'missing cart deck');
+                        row = changes(cursor);
+                        cursor = cursor+1;
+                        need(row.why=="collect" && row.palletId==e.palletId && row.timeS==clock,'cart revision');
+                        if isempty(p)
+                            register(row,false);
+                            p = numel(pids);
+                            mode(p) = "carrier";
+                            rework(p) = false;
+                            convey(p) = NaN;
+                            onCart(end+1) = pids(p);
+                        else
+                            need(mode(p)=="carrier" && isequal(row.boxes(1:end-1),layout{p}),'cart stacked prefix');
+                            layout{p} = row.boxes;
+                            built(p) = row.stacked;
+                            verifyDeck(layout{p},boxes,ids,keys(belongs(p)));
+                        end
+                        need(ids(i)==layout{p}(end).boxId,'cart pickup');
+                        doorLine{map.bigDoor}(doorLine{map.bigDoor}==i) = [];
+                        where(i) = e.palletId;
+                        place = e.palletId;
+                    case {"CartGo","CartSwap"}
+                        need(carrier && ~isempty(p) && mode(p)=="carrier",'cart deck');
+                        place = "E-OUT";
+                        if e.kind=="CartSwap"
+                            mode(p) = "sealed";
+                            convey(p) = clock+t.conveyS;
+                        end
+                    case "CartBack"
+                        need(carrier,'unexpected vehicle');
+                        place = "E-DOCK";
+                    case "CartRetry"
+                        need(carrier,'unexpected retry');
                     case {"Unload","Shelve","Retrieve"}
                         [place,expected] = handle(e,i);
                     case {"Pick","Drop"}
@@ -617,10 +670,25 @@ end
                     case "Convey"
                         need(mode(p)=="sealed" && convey(p)==clock,'convey time');
                         convey(p) = NaN;
+                        if any(onCart==pids(p))
+                            need(e.robotId==map.express.id,'cart handoff');
+                            onCart(onCart==pids(p)) = [];
+                        else
+                            need(e.robotId=="",'unexpected conveyor actor');
+                        end
                         mode(p) = "out";
                         place = "OUT";
                         m = belongs(p);
+                        if carrier && e.robotId==map.express.id && any(label(where==pids(p))~="")
+                            mask = where==pids(p);
+                            handed(asked & mask) = true;
+                            mode(p) = "manual";
+                            where(mask) = "HOLD";
+                            expected = "handedToHuman";
+                            place = "HOLD";
+                        end
                         if rework(p) && clock<depart && ~any(asked & where==pids(p)) && ...
+                                (~carrier || ~cart.chosen(m) || cart.release(m)<clock) && ...
                                 (aboard(m) || nnz(belongs==m & ~ismember(mode,["retired" "manual" "sent"]))==1) && ...
                                 loadCount+nnz(isfinite(loadAt))<floor(t.openS/t.loadS)
                             due = max([clock loadAt(isfinite(loadAt))])+t.loadS;
@@ -970,6 +1038,9 @@ end
         count = 0;
         limit = floor(t.openS/t.loadS);
         for m = priority.'
+            if carrier && cart.chosen(m) && (cart.release(m)>=clock || any(ismember(pids(belongs==m),onCart)))
+                continue
+            end
             group = find(belongs==m & ~ismember(mode,["retired" "manual" "sent"]));
             pending = arrayfun(@(p) any(asked & where==pids(p)),group);
             ready = mode(group)=="out" & ~pending;

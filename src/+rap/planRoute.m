@@ -27,6 +27,9 @@ for j = 1:numel(paths)
     free(idx(2:end)+offsets) = false;
     tail = max(tail,last);
 end
+if isfield(map,'express')
+    [free,tail] = rap.cartReserve(map.express,free,t,tail);
+end
 if ~free(origin,1)
     return
 end

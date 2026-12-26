@@ -63,6 +63,9 @@ modes = [s.doors(:,1);s.racks(:,1);s.arms(:,1)];
 tips = h.armXY;
 for j = 1:size(s.doors,1)
     tips(j,:) = screen(h,L.belts(j,:));
+    if s.doors(j,1)=="collect"
+        tips(j,:) = screen(h,s.cart.anchor+[0.5 0.5]);
+    end
 end
 for j = 1:size(s.racks,1)
     actor = size(s.doors,1)+j;
@@ -164,6 +167,9 @@ end
 h.moving.String = "In transfer  "+string(nnz(deck=="MOVE"));
 if isfield(s,'heavy')
     emphasize(h,s,stock,queues,staged);
+end
+if isfield(s,'cart')
+    h = rap.drawCart(h,s);
 end
 if isfield(s,'priority')
     h = rap.drawPriority(h,s,stock,queues,staged);

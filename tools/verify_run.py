@@ -49,7 +49,7 @@ class RunChecks(unittest.TestCase):
         added = members | {"tests/runTest.m", FIXTURE}
         manifest = pkg.load_manifest()["stages"]
         self.assertTrue(added <= set(manifest["S1"]["files"]))
-        self.assertTrue(added | {"docs/recall_run.md", "docs/review_v38.md",
+        self.assertTrue(added | {"docs/recall_run.md", "docs/review_v39.md",
                                 "tools/reference_run.py", "tools/verify_run.py"} <= set(pkg.FILES))
         for k in ("S2", "S4", "S5", "S6"):
             self.assertFalse(added & set(manifest[k]["files"]))

@@ -61,11 +61,19 @@ outgoing = head(nd+nk+(1:nk));
 for d = find(~W.unloading)
     if numel(W.belt{d})<map.beltCount
         at = W.arrivalOrder([W.boxes(W.arrivalOrder).place]==map.names(d));
+        duration = map.time.handleS;
+        if isfield(W,'cart')
+            at = at(W.owner(at)~=W.cart.m | W.request(at)>0);
+            duration = duration+map.time.scanS;
+        end
         if ~isempty(at)
             i = at(1);
+            if isfield(W,'cart')
+                W.cart.eligible(W.owner(i)) = false;
+            end
             W.unloading(d) = i;
-            W.doorStats(d).busyS = W.doorStats(d).busyS+map.time.handleS;
-            W = rap.warehouseEvent(W,W.timeS+map.time.handleS,"Unload",W.ids(i),"","U"+string(d));
+            W.doorStats(d).busyS = W.doorStats(d).busyS+duration;
+            W = rap.warehouseEvent(W,W.timeS+duration,"Unload",W.ids(i),"","U"+string(d));
         end
     end
 end

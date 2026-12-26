@@ -36,6 +36,9 @@ switch e.type
         if isfield(W,'big') && W.big(i)
             port = W.map.bigDoor;
         end
+        if isfield(W,'cart') && (W.cart.eligible(W.owner(i)) || W.cart.selected(W.owner(i)))
+            port = W.map.bigDoor;
+        end
         if islands && reason~=""
             port = find(W.map.names=="HOLD",1);
         end
@@ -56,13 +59,15 @@ switch e.type
         if a.boxId ~= ""
             i = find(W.ids == a.boxId,1);
         end
-        if a.palletId ~= ""
+        if a.palletId ~= "" && a.kind~="Collect"
             p = find([W.pallets.palletId] == a.palletId,1);
         end
         if dual && startsWith(a.robotId,"A")
             station = str2double(extractAfter(a.robotId,1));
         end
         switch a.kind
+            case {"Collect","CartGo","CartSwap","CartBack","CartRetry"}
+                [W,entry] = rap.cartComplete(W,entry);
             case {"Unload","Shelve","Retrieve"}
                 [W,entry] = rap.islandHandling(W,entry,i);
             case "Pick"
@@ -202,9 +207,26 @@ switch e.type
                     W.arms(station).mode = "Idle";
                 end
             case "Convey"
+                if isfield(W,'cart') && a.robotId==W.map.express.id
+                    W.cart.awaiting(W.cart.awaiting==a.palletId) = [];
+                end
                 W.outbound(p) = true;
                 entry.place = "OUT";
-                if dual && W.reworked(p) && isempty(rap.flowPending(W,p))
+                if isfield(W,'cart') && a.robotId==W.map.express.id && any(W.labels(W.sequence{p})~="")
+                    % An express deck bypasses all ordinary scan positions.
+                    % Keep a known outbound label fault off the truck.
+                    W.outbound(p) = false;
+                    W.pallets(p).needsHuman = true;
+                    W.pallets(p).state = "Open";
+                    for parcel = W.sequence{p}
+                        W.boxes(parcel).place = "HOLD";
+                        if W.request(parcel) && isnan(W.requests(W.request(parcel)).endedS)
+                            W = rap.flowState(W,parcel,"HandedToHuman");
+                        end
+                    end
+                    entry.place = "HOLD";
+                    entry.outcome = "handedToHuman";
+                elseif dual && W.reworked(p) && isempty(rap.flowPending(W,p))
                     W = joinTruck(W,p);
                 end
             case "TruckReady"
@@ -275,7 +297,8 @@ function W = truck(W)
 t = W.map.time;
 n = 0;
 for m = W.priority
-    if W.orders(m).state ~= "Released"
+    if W.orders(m).state ~= "Released" || (isfield(W,'cart') && W.cart.selected(m) && ...
+            any(ismember(W.orders(m).palletIds,W.cart.awaiting)))
         continue
     end
     decks = find([W.pallets.orderId] == W.orders(m).orderId);
@@ -500,6 +523,9 @@ end
 function W = joinTruck(W,p)
 t = W.map.time;
 m = find([W.orders.orderId]==W.pallets(p).orderId,1);
+if isfield(W,'cart') && W.cart.selected(m) && ~W.cart.complete(m)
+    return
+end
 if (W.orders(m).state~="Loading" && numel(rap.flowRemaining(W,m))~=1) || ...
         nnz(W.loading)+nnz([W.pallets.state]=="Loaded")>=floor(t.openS/t.loadS)
     return

@@ -110,7 +110,7 @@ class RecallFlowChecks(unittest.TestCase):
             if key in ("S1", "S7", "S8", "S9"):
                 self.assertIn("src/+rap/validateLedger.m", stage["files"])
         self.assertTrue(bound | {"tools/reference_recall_flow.py", "tools/verify_recall_flow.py",
-                                 "docs/warehouse_recall.md", "docs/review_v38.md"} <= set(pkg.FILES))
+                                 "docs/warehouse_recall.md", "docs/review_v39.md"} <= set(pkg.FILES))
         for path in source | {"tests/recallFlowTest.m", "tools/reference_recall_flow.py"}:
             self.assertNotRegex(pkg.read_member(path).decode(),
                                 r"(?i)data[/\\]raw|loadBedBpp|Simulink|\b(?:rand\w*|rng|sim)\s*\(")
@@ -126,7 +126,17 @@ class RecallFlowChecks(unittest.TestCase):
                 ("src/+rap/auditTraffic.m", "c454be63cd6a2d3e301830097f6c85227eaed84e1c07e2c65dc8779e77584f22")):
             raw = pkg.read_member(name)
             if name == "src/+rap/auditTraffic.m":
-                # Only the directed-edge check may differ from the v31 audit.
+                # Strip exactly the express evidence extension, retaining the old hash.
+                overlay = b"""    require(~isfield(map,'express') || isfield(W,'cartTrace'),'missing express trace');
+    if isfield(W,'cartTrace')
+        if ~isfield(map,'express')
+            map = rap.expressMap(rap.heavyMap(map));
+        end
+        rap.auditCartTraffic(map,W.cartTrace,W.paths,W.timeS);
+    end
+"""
+                self.assertEqual(raw.count(overlay),1)
+                raw = raw.replace(overlay,b"")
                 added = b"""    if map.layout=="islands"
         from = p(1:end-1,:);
         dy = diff(p(:,2));

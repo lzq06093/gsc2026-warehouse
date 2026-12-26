@@ -92,14 +92,14 @@ class SceneChecks(unittest.TestCase):
         self.assertTrue(files <= set(m["stages"]["S1"]["files"]))
         self.assertTrue(tools <= set(pkg.MODEL_TOOLS))
         self.assertTrue((files | tools | {"tools/verify_scene.py", "tools/reference_scene.py",
-                                         "docs/warehouse_view.md", "docs/review_v38.md"}) <= set(pkg.FILES))
+                                         "docs/warehouse_view.md", "docs/review_v39.md"}) <= set(pkg.FILES))
         for key, stage in m["stages"].items():
             self.assertTrue(tools.isdisjoint(stage["files"]))
             if key not in ("S1", "S9"):
                 self.assertTrue(files.isdisjoint(stage["files"]))
         source = pkg.read_member("src/+rap/warehouseScene.m").decode()
         self.assertEqual(set(re.findall(r"\bW\.(\w+)", source)),
-                         {"twoArms", "timeS", "map", "ids", "log", "deckLog", "armCalls", "requests", "big", "oversize", "priorityTrace"})
+                         {"twoArms", "timeS", "map", "ids", "log", "deckLog", "armCalls", "requests", "big", "oversize", "priorityTrace", "cartTrace"})
         self.assertEqual(source.count("W.big"), 1)
         self.assertIn("S(k).heavy = W.ids(W.big);", source)
         self.assertIn("rap.robotTracks(W)", source)
@@ -113,6 +113,9 @@ class SceneChecks(unittest.TestCase):
         self.assertEqual(after.count(needle), 1)
         # Recover v31 exactly, retaining the v30 empty-queue regression fingerprint.
         edits = (
+            ("    W = handleRequests(W);\n    W = restoreTraffic(W);\n    if isfield(W,'cart')\n        W = rap.cartStep(W);\n    end", "    W = handleRequests(W);\n    W = restoreTraffic(W);"),
+            ("forced = isfield(W,'cart') && W.cart.mode==\"route\" && ~W.cart.escalated && ...\n    t-W.cart.since>=W.map.express.escalateS;\nif W.resetRoutes || forced\n    W = invalidate(W);\n    if isfield(W,'cart')\n        W = rap.cartReset(W,forced);\n    end\nend", "if W.resetRoutes\n    W = invalidate(W);\nend"),
+            ("    if W.processed(i) || ~b.arrived || (isfield(W,'cart') && W.cart.lift==i)", "    if W.processed(i) || ~b.arrived"),
             ("        W = rap.islandDispatch(W);\n    end\n    if isfield(W,'levels')\n        W = rap.priorityStep(W,@releaseOrder);\n    end\n    if isfield(W,'twoArms')", "        W = rap.islandDispatch(W);\n    end\n    if isfield(W,'twoArms')"),
             ("        active = W.admissions(ismember(W.admissions,W.lanes));\n        if isfield(W,'levels') && ~isempty(active)\n            [~,owners] = ismember([W.pallets(active).orderId],[W.orders.orderId]);\n            fast = W.levels(owners)==1;\n            active = [active(fast) active(~fast)];\n        end", "        active = W.admissions(ismember(W.admissions,W.lanes));"),
             ("function W = fillLanes(W)\nif isfield(W,'levels')\n    W = rap.priorityFill(W);\n    return\nend\nif isfield(W,'big')", "function W = fillLanes(W)\nif isfield(W,'big')"),

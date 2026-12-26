@@ -93,3 +93,7 @@ The [optional heavy area](heavy_zone.md) assumes an isolated, fenced industrial 
 ## Service levels
 
 The priority estimate includes remaining placements, exchanges and conveying. It omits traffic uncertainty, breakdowns and future requests. Priority cannot interrupt existing commitments or guarantee a truck. The local tuning pilot counts repeated ranks across two arrival modes and measures accepted cargo only. It does not estimate performance on evaluation data. Narrow shelf marks may overlap at low zoom.
+
+## Express cart
+
+The corner radius is a horizontal screen only. Whether the second intake arm can reach every placement on the E1 pallet has not been checked. No transfer mechanism or gripper sweep was modeled. The service priority override keeps stopped vehicles as obstacles. A docked carrier can require ordinary robots to detour even without collected freight. The compressed pilot schedule and shared heavy hardware are assumptions. A faulty label on an express deck causes a manual hold at the outbound handoff. That case is an exception and fails the automatic delivery checks.

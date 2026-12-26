@@ -102,6 +102,9 @@ if isfield(W,'levels')
     end
     r.priority = struct('promotions',records,'admissions',admissions,'levels',W.levels);
 end
+if isfield(W,'cart') && (~isempty(W.cartTrace.claims) || W.map.time.scanS>0)
+    r.expressCart = rap.cartReport(W);
+end
 if isfield(W,'oversize')
     side = W.oversize;
     r.sentAsItem = side.sentAsItem;

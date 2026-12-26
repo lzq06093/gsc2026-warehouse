@@ -34,3 +34,11 @@
 - v38. Use the arrival seed 20270800 + 10g + j for group g and order j in all four matched runs. Use the v35 stock and through schedules without stops or calls and keep other options at defaults.
 - v38. Compare last shipment time for accepted goods and list held boxes separately. Count a later departure once per order and show the number of missed trucks as a signed delta.
 - v38. Mark input class by shape and print the current level separately in a 278 pixel panel so timed promotions stay visible.
+
+- v39. REVIEW. Use the urgent input label for prospective IN-2 routing. Eligibility ends when ordinary unloading starts, preserving in-flight handling even if notice arrives during the lift. Only an actionable order notice permits assignment.
+- v39. Complete a committed collect lift before acting on a request received during the lift. The existing extraction handles it at OUT. An earlier request still uses the belt.
+- v39. REVIEW. At the outbound transfer, hold a cart pallet containing a configured label fault for human inspection. E1 bypasses ordinary outbound scans. Do not permit a known fault to load.
+- v39. A loaded or empty trip records its completion in the event stream. The cycle log, motion starts and one-second CartRetry events identify earlier reservations. Keep the final step on disruption and search again after any other interrupted step.
+- v39. Minimize safe arrival time, then step count. Resolve ties backwards by waiting first, then predecessor column and row. Retain the terminal footprint.
+- v39. REVIEW. Preserve the two-by-two footprint and the parking exclusions whenever E1 is enabled. Keep the zero-scan identity check on an ordinary route clear of the dock. Other routes can change at the occupied cells.
+- v39. REVIEW. Preserve the v38 ranks, levels and permutations with common heavy hardware. Use the largest uniform integer gap up to the normal cadence that fits orders 1, 2, 4 and 5 before second 900. Order 3 starts at 900 exactly. Choose this schedule before running the pilot.

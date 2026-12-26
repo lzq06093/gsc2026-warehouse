@@ -12,9 +12,9 @@ import reference_arm as ref
 class ArmChecks(unittest.TestCase):
     def test_model_and_scope(self):
         stage = pkg.load_manifest()["stages"]
-        standalone = {"tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m"}
+        standalone = {"tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m", "tools/check_cart.m", "tools/compare_cart.m"}
         self.assertEqual(set(pkg.MODEL_TOOLS), standalone)
-        self.assertTrue(standalone | {"docs/arm_model.md", "docs/review_v38.md",
+        self.assertTrue(standalone | {"docs/arm_model.md", "docs/review_v39.md",
                                       "tools/verify_arm.py", "tools/reference_arm.py"} <= set(pkg.FILES))
         with patch.object(pkg, "FILES", pkg.FILES+("tools/extra.m",)):
             self.assertIn("C1: file location not allowed: tools/extra.m", pkg.source_layout_errors())

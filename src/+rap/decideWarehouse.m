@@ -4,6 +4,9 @@ t = W.map.time;
 if isfield(W,'requests')
     W = handleRequests(W);
     W = restoreTraffic(W);
+    if isfield(W,'cart')
+        W = rap.cartStep(W);
+    end
     if isfield(W,'islands')
         W = rap.islandDispatch(W);
     end
@@ -183,8 +186,13 @@ for r = 1:n
     p = W.paths{r};
     W.robotCells(r,:) = p(min(t+1,end),:);
 end
-if W.resetRoutes
+forced = isfield(W,'cart') && W.cart.mode=="route" && ~W.cart.escalated && ...
+    t-W.cart.since>=W.map.express.escalateS;
+if W.resetRoutes || forced
     W = invalidate(W);
+    if isfield(W,'cart')
+        W = rap.cartReset(W,forced);
+    end
 end
 goals = cell(1,n);
 pending = false(1,n);
@@ -443,7 +451,7 @@ end
 for i = queue
     k = W.request(i);
     b = W.boxes(i);
-    if W.processed(i) || ~b.arrived
+    if W.processed(i) || ~b.arrived || (isfield(W,'cart') && W.cart.lift==i)
         continue
     end
     p = find(cellfun(@(s) any(s==i),W.sequence),1);

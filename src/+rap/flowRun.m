@@ -74,7 +74,7 @@ while ~isempty(W.events)
     end
 end
 W.paths = rap.robotTracks(W);
-c.traffic = rap.auditTraffic(m,W);
+c.traffic = rap.auditTraffic(W.map,W);
 c.island = rap.auditIslands(W.map,in,opts.recalls,opts.labels,W);
 c.queueEmpty = isempty(W.events);
 S = rap.warehouseScene(W,unique([W.log.timeS]));

@@ -100,12 +100,14 @@ def heavy(row):
                           .95*min(20, 24-z/50)-m) < -1e-6
 
 
-def reservations(robot, tracks, t):
+def reservations(robot, tracks, t, cart=None):
     """Step masks for [t+k,t+k+1], followed by the terminal vertex."""
     base = FLOOR | BIT[HOMES[robot]]
     others = [p for j, p in tracks.items() if j != robot]
     tail = min(LIMIT, max([0]+[len(p)-1-t for p in others]))
-    blocked = [0]*(tail+1)
+    if cart and cart.track:
+        tail = min(LIMIT,max(tail,cart.track[-1][0]+cart.step-t))
+    blocked = cart.blocks(t,tail) if cart else [0]*(tail+1)
     for path in others:
         end = min(tail, max(0, len(path)-1-t))
         prev = BIT[at(path, t)]
@@ -189,10 +191,10 @@ def leg(origin, k, free, dest, end=None):
     return out[::-1]
 
 
-def plan(robot, tracks, t, goals):
-    free, tail = reservations(robot, tracks, t)
+def plan(robot, tracks, t, goals, cart=None):
+    free, tail = reservations(robot, tracks, t, cart)
     start = at(tracks[robot], t)
-    for target in (BIT[HOMES[robot]], PARK_BITS):
+    for target in (BIT[HOMES[robot]], cart.parking if cart else PARK_BITS):
         viable = suffix(free, target, tail)
         times = choose_services(BIT[start], goals, free, viable)
         if times is None:
@@ -206,13 +208,13 @@ def plan(robot, tracks, t, goals):
     return None
 
 
-def settle(tracks, t, pending):
+def settle(tracks, t, pending, cart=None):
     order = sorted(pending, key=lambda r: (not pending[r], r))
     done = {}
     while order:
         unresolved = []
         for r in order:
-            result = plan(r, tracks, t, pending[r])
+            result = plan(r, tracks, t, pending[r],cart)
             if result is None:
                 unresolved.append(r)
             else:
@@ -222,7 +224,7 @@ def settle(tracks, t, pending):
             for r in unresolved:
                 if len(tracks[r])-1 > t or tracks[r][-1] == HOMES[r]:
                     continue
-                result = plan(r, tracks, t, [])
+                result = plan(r, tracks, t, [],cart)
                 if result and len(result[0]) > 1:
                     adopt(tracks, r, t, result[0])
                     break
@@ -238,6 +240,7 @@ class Fleet:
     def __init__(self, robots, stops):
         self.paths = {r: [HOMES[r]] for r in range(1, robots+1)}
         self.stops = stops
+        self.cart = None
         self.failed = set()
         self.changed = False
         self.reroutes = 0
@@ -264,6 +267,8 @@ class Fleet:
 
     def update(self, t, calendar, carried, push):
         active = {job[1]: job for job in carried.values()}
+        if self.cart and self.cart.force(t):
+            self.changed = True
         if self.changed:
             self.reroutes += 1
             self.changed = False
@@ -283,6 +288,8 @@ class Fleet:
                         job[7] = None
                 adopt(self.paths, r, t, [at(path, t)]*(until-t+1))
             calendar[:] = [e for e in calendar if e[3] not in ("Pick", "Drop") or e[4] in keep]
+            if self.cart:
+                self.cart.reset(t,calendar,push,self.paths)
             heapify(calendar)
         pending = {}
         for r, path in self.paths.items():
@@ -296,7 +303,7 @@ class Fleet:
                     pending[r] = [tuple(job[4])]
             elif len(path)-1 <= t and path[-1] != HOMES[r]:
                 pending[r] = []
-        for r, times in settle(self.paths, t, pending).items():
+        for r, times in settle(self.paths, t, pending, self.cart).items():
             if times:
                 job = active[r]
                 job[8-len(times):8] = times
@@ -323,7 +330,7 @@ class Fleet:
         return output
 
 
-def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=None, priority_factory=None):
+def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=None, priority_factory=None, cart_factory=None):
     case = {k: data[k] for k in INPUTS}
     robots, capacity = case["robots"], case["slotCount"]
     if not 1 <= robots <= len(HOMES) or not 0 <= capacity <= len(SLOTS):
@@ -336,6 +343,9 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     who = {b: k for k in ids for b in ids[k]}
     rows = {b: row for k in ids for b, row in zip(ids[k], spec[k]["boxes"], strict=True)}
     zone = zone_factory(rows, who) if zone_factory else None
+    cart = fleet.cart = cart_factory(spec,ids,who,rows) if cart_factory else None
+    if cart and not zone:
+        raise ValueError("Heavy zone required")
     reason = zone.reason if zone else {b: intake(rows[b]) for b in rows}
     arrivals = sorted(rows, key=lambda b: rows[b][4])
     known, released, closed, shipped = set(), {}, {}, {}
@@ -483,7 +493,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         ordered.extend(b for b in requests if pending(b))
         bad_scans.clear()
         for b in ordered:
-            if b in processed or b not in locations:
+            if b in processed or b not in locations or (cart and cart.lift and b==cart.lift[0]):
                 continue
             p = next((p for p in active(who[b]) if b in members(p, plans[p])), None)
             operation = arms[lanes[p]] if p in lanes else None
@@ -522,6 +532,9 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             job[0], job[4], job[9] = "Return", list(STOPS["RET"]), "RET"
             fleet.changed = True
         fleet.update(now, calendar, carried, push)
+        if cart:
+            cart.choose(now,priority,known,released,requests,locations,reason,worker,plans,sealed,closed,
+                        doors,fleet.paths,push,queues)
         for s, b in list(reserved.items()):
             if locations[b] == s or b in carried and carried[b][9] == s:
                 continue
@@ -736,10 +749,15 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         for d, (port, belt) in enumerate(zip(wh.PORTS, DOORS, strict=True), 1):
             actor = f"U{d}"
             if actor not in worker and queues[port] and len(queues[belt]) < CAPACITY:
-                b = queues[port][0]
+                b = next((x for x in queues[port] if not cart or who[x]!=cart.current or x in requests),None)
+                if b is None:
+                    continue
+                if cart:
+                    cart.tentative.discard(who[b])
                 worker[actor] = ("Unload", b)
-                doors[belt]["busyS"] += HANDLE
-                push(now+HANDLE, "Unload", (actor, b, belt))
+                duration = HANDLE+(SCAN if cart else 0)
+                doors[belt]["busyS"] += duration
+                push(now+duration, "Unload", (actor, b, belt))
         priority = [b for b in requests if b in returning and pending(b)]+[b for b, _ in ready]
         if ranking:
             priority.sort(key=lambda box: ranking.level[who[box]] != 1)
@@ -804,7 +822,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             for r, (kind, b, dest) in zip(assignment, batch, strict=True):
                 origin = locations[b]
                 start, end = STOPS[origin], STOPS[dest]
-                result = plan(r, fleet.paths, now, [start, end])
+                result = plan(r, fleet.paths, now, [start, end],cart)
                 if result is None:
                     if kind == "Store":
                         release_bin(b)
@@ -848,19 +866,29 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 b, order = arg, who[arg]
                 q = Counter(locations.values())
                 locations[b] = place = "HOLD" if reason[b] else min(wh.PORTS, key=q.__getitem__)
-                if zone and b in zone.boxes:
+                if zone and (b in zone.boxes or cart and cart.urgent(order) and not reason[b]):
                     locations[b] = place = wh.PORTS[-1]
                 if not reason[b]:
                     queues[place].append(b)
                 outcome = reason[b] or "accepted"
                 if reason[b] and pending(b):
                     finish(b, "HandedToHuman")
+            elif kind=="Collect":
+                b, rid = arg, cart.id
+                queues[locations[b]].remove(b)
+                del worker[cart.arm]
+                p = locations[b] = place = cart.finish_lift(b,plans,change)
+            elif kind in ("CartGo","CartSwap","CartBack","CartRetry"):
+                rid, p = cart.id,arg
+                place = cart.arrival(kind,now,push)
             elif kind in ("Unload", "Retrieve", "Shelve"):
                 rid, b, place = arg
                 del worker[rid]
                 origin = locations[b]
                 if origin in queues:
-                    if queues[origin].popleft() != b:
+                    if cart and kind=="Unload":
+                        queues[origin].remove(b)
+                    elif queues[origin].popleft() != b:
                         raise ValueError("Handler took a non-front box")
                 if place in queues:
                     queues[place].append(b)
@@ -955,9 +983,21 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                     outcome = finish_arm(j, p)
             elif kind == "Convey":
                 p, place = arg, "OUT"
-                outbound.add(p)
+                if cart and p in cart.delivering:
+                    rid = cart.id
+                    cart.delivering.remove(p)
+                if cart and rid==cart.id and any(b in labels for b in members(p,plans[p])):
+                    human.add(p)
+                    place,outcome = "HOLD","handedToHuman"
+                    for b0 in members(p,plans[p]):
+                        locations[b0] = place
+                        if pending(b0):
+                            finish(b0,"HandedToHuman")
+                else:
+                    outbound.add(p)
                 k = owner(p)
-                if (p in handled and depart is not None and now < depart and eligible(p)
+                if (p in handled and (not cart or k not in cart.selected or k in cart.complete)
+                        and depart is not None and now < depart and eligible(p)
                         and (k in aboard or len(active(k)) == 1) and len(loaded)+len(loading) < CLOCK.window//CLOCK.load):
                     end = max([now]+[x[0] for x in calendar if x[3] == "Load"])+CLOCK.load
                     if end < depart:
@@ -969,6 +1009,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 n = 0
                 for k in priority:
                     group = active(k)
+                    if cart and any(owner(p)==k for p in [*cart.delivering, *([cart.pid] if cart.pid else [])]):
+                        continue
                     if k not in released or k in aboard or not all(
                             eligible(pid) or pid in handled or pid in sealed and wanted(pid) for pid in group):
                         continue
@@ -1002,7 +1044,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         handle()
         if ranking:
             for k in priority:
-                if k in known and k not in released and all(
+                if k in known and k not in released and (not cart or k not in cart.selected) and all(
                         b in requests or b in locations and locations[b] not in wh.PORTS for b in ids[k]):
                     release(k)
             ranking.evaluate(now, waiting, owner, plans, lanes, stacked)
@@ -1040,6 +1082,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     out["report"] = {key: report[key] for key in keys}
     if ranking:
         out["report"]["priority"] = ranking.report()
+    if cart:
+        out["report"]["expressCart"] = cart.report(doors)
     if zone:
         report["handoffs"]["bigArm"] = sum(v == "bigArm" for v in reason.values())
         out["report"]["heavyZone"] = zone.describe(spec)
