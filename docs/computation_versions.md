@@ -75,8 +75,12 @@ S1 includes the visualization functions, four synthetic fixtures, the extended t
 
 ## Rack islands (v32)
 
-Only the S1 computation changes. It adds the island map and handlers, directional routing and checking, an independent replay, the island suite and two control files. The [external comparison](review_v33.md) is packaged as a standalone tool. Its two input files and local outputs are excluded. All previous tests and fixtures remain unchanged. The framework and S2, S4, S5, S6, S7 and S8 retain the v31 manifests.
+Only the S1 computation changes. It adds the island map and handlers, directional routing and checking, an independent replay, the island suite and two control files. The [external comparison](review_v34.md) is packaged as a standalone tool. Its two input files and local outputs are excluded. All previous tests and fixtures remain unchanged. The framework and S2, S4, S5, S6, S7 and S8 retain the v31 manifests.
 
 ## Side-grip station (v33)
 
-S1 now includes the [station model](rack_arm.md), rackTest, the rack controls and updated island handlers, replay, tests and two island fixtures. The [review procedure](review_v33.md) uses two standalone MATLAB tools outside the stage calculations. The framework and S2, S4, S5, S6, S7 and S8 keep their v32 manifests and identifiers. No new stage is registered. The random corpora stay external.
+S1 now includes the [station model](rack_arm.md), rackTest, the rack controls and updated island handlers, replay, tests and two island fixtures. The [review procedure](review_v34.md) uses two standalone MATLAB tools outside the stage calculations. The framework and S2, S4, S5, S6, S7 and S8 keep their v32 manifests and identifiers. No new stage is registered. The random corpora stay external.
+
+## Island view (v34)
+
+Only S1 changes. The projection, rendering code, rack playback, scene evidence, checks and fixtures enter the computation. Standalone film tools remain outside stage manifests. The v33 warehouse equations and all older fixtures retain their bytes. See the [review procedure](review_v34.md).

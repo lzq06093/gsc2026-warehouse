@@ -1,7 +1,7 @@
 function S = warehouseScene(W,times)
 %WAREHOUSESCENE Sample completed two-arm histories after all same-second decisions.
 if nargin~=2 || ~isstruct(W) || ~isscalar(W) || ~isfield(W,'twoArms') || ...
-        ~isequal(W.twoArms,true) || W.map.layout=="islands" || ...
+        ~isequal(W.twoArms,true) || ~any(W.map.layout==["rows" "islands"]) || ...
         ~isnumeric(times) || ~isreal(times) || ...
         ~isrow(times) || isempty(times) || any(~isfinite(times) | times<0 | ...
         times>W.timeS | times~=fix(times)) || any(diff(double(times))<=0)
@@ -41,6 +41,12 @@ start = [W.requests.timeS];
 finish = [W.requests.endedS];
 S = repmat(struct('timeS',0,'robots',[],'arms',[],'pallets',[],'problem',[], ...
     'truck',0,'pending',[],'counts',[],'boxes',[]),1,numel(times));
+island = W.map.layout=="islands";
+if island
+    [doors,racks] = service(W.map,events,times);
+    belts = num2cell(W.map.queueNames(:));
+    [~,dest] = ismember([events.place],W.map.queueNames);
+end
 for k = 1:numel(times)
     t = times(k);
     % Merge the three streams in the prescribed tie order, even for sparse queries.
@@ -86,6 +92,18 @@ for k = 1:numel(times)
                 case "RobotRecovery"
                     failed(r) = false;
                 case "TaskCompletion"
+                    if island && i>0 && any(e.kind==["Pick" "Drop" "Unload" "Shelve" "Retrieve"])
+                        from = find(W.map.queueNames==where(i),1);
+                        if ~isempty(from)
+                            assert(numel(belts{from})>=2 && belts{from}(2)==ids(i),'rap:SceneInput','Broken FIFO.');
+                            belts{from}(2) = [];
+                        end
+                        target = dest(event-1);
+                        if target>0
+                            belts{target}(end+1) = ids(i);
+                        end
+                        where(i) = e.place;
+                    end
                     switch e.kind
                         case "Pick"
                             where(i) = e.place;
@@ -158,6 +176,47 @@ for k = 1:numel(times)
         nnz(startsWith(loose,"S")) nnz(ismember(loose,names)) nnz(startsWith(loose,"F")) ...
         nnz(onDeck) nnz(startsWith(loose,"Q")) nnz(loose=="RET") nnz(loose=="HOLD") nnz(shipped)];
     S(k).boxes = [reshape(ids(live),[],1) reshape(where(live),[],1)];
+    if island
+        S(k).doors = doors(:,:,k);
+        S(k).racks = racks(:,:,k);
+        S(k).belts = belts;
+        a = S(k).counts;
+        S(k).counts = [a(1:2) nnz(ismember(loose,W.map.belts)) a(4) ...
+            nnz(ismember(loose,W.map.rackIn)) nnz(ismember(loose,[W.map.slots.slotId])) ...
+            nnz(ismember(loose,W.map.rackOut)) a(5:end)];
+    end
+end
+end
+
+function [doors,racks] = service(map,log,times)
+doors = repmat(["idle" ""],numel(map.belts),1,numel(times));
+racks = repmat(["idle" "" ""],numel(map.rackIn),1,numel(times));
+shelves = find([log.kind]=="Shelve");
+for j = find(ismember([log.kind],["Unload" "Shelve" "Retrieve"]))
+    e = log(j);
+    k = str2double(extractAfter(e.robotId,1));
+    if e.kind=="Unload"
+        at = times>=e.timeS-map.time.handleS & times<e.timeS;
+        if any(at)
+            doors(k,:,at) = repmat(["unload" e.boxId],1,1,nnz(at));
+        end
+        continue
+    end
+    at = times>=e.timeS-map.time.rackS & times<e.timeS;
+    if ~any(at)
+        continue
+    end
+    if e.kind=="Shelve"
+        row = ["shelve" e.boxId e.place];
+    elseif e.outcome=="passed"
+        row = ["pass" e.boxId map.rackIn(k)];
+    else
+        source = shelves(shelves<j);
+        source = source([log(source).boxId]==e.boxId);
+        assert(~isempty(source),'rap:SceneInput','No source shelf.');
+        row = ["retrieve" e.boxId log(source(end)).place];
+    end
+    racks(k,:,at) = repmat(row,1,1,nnz(at));
 end
 end
 

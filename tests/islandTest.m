@@ -70,7 +70,11 @@ classdef islandTest < matlab.unittest.TestCase
             tc.verifyNumElements(a.slots,320);
             tc.verifyEqual(a.armCount,2);
             tc.verifyFalse(isfield(a,'beltCount'));
-            tc.verifyError(@() rap.warehouseScene(tc.Runs{1},0),'rap:SceneInput');
+            bad = tc.Runs{1};
+            bad.map.layout = "unknown";
+            tc.verifyError(@() rap.warehouseScene(bad,0),'rap:SceneInput');
+            first = rap.warehouseScene(tc.Runs{1},0);
+            tc.verifySize(first.racks,[8 3]);
         end
 
         function liveStates(tc)

@@ -1,5 +1,12 @@
 function h = drawWarehouse(map,orderIds,scene,h)
 %DRAWWAREHOUSE Build an invisible overview once and update its artists in place.
+if map.layout=="islands"
+    if nargin<4
+        h = [];
+    end
+    h = rap.drawIslands(map,orderIds,scene,h);
+    return
+end
 if nargin<4 || isempty(h)
     h = create(map,reshape(string(orderIds),1,[]),size(scene.robots,1));
 end

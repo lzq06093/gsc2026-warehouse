@@ -15,7 +15,7 @@ assert(leg.accepted)
 [folder,report] = check_rack();
 ```
 
-The last call writes a fresh summary under out with timestamps in JST. The standalone command `python -B tools/reference_rack.py` recalculates all ten groups from the control inputs. Only --write regenerates the file. The slower independent sweep is `python -B tools/reference_rack.py --heights 100,130,160,190,220,250,280,310,340,370,400,430`. Python uses radial projections, slab distances and the prescribed stepping rule. MATLAB also checks coverage between samples. See the [review procedure](review_v33.md).
+The last call writes a fresh summary under out with timestamps in JST. The standalone command `python -B tools/reference_rack.py` recalculates all ten groups from the control inputs. Only --write regenerates the file. The slower independent sweep is `python -B tools/reference_rack.py --heights 100,130,160,190,220,250,280,310,340,370,400,430`. Python uses radial projections, slab distances and the prescribed stepping rule. MATLAB also checks coverage between samples. See the [review procedure](review_v34.md).
 
 ## Coordinate contract
 
@@ -91,3 +91,9 @@ The [Schmalz holding-force example](https://www.schmalz.com/en/support/know-how/
 ## Limits
 
 This is a geometric and static check with sampled kinematic accelerations. It omits torques, vibration, seal deformation, leakage and power loss. No physical grip trials were conducted. Box alignment is exact. At 430 mm a lifted load has just 10 mm nominal headroom, so a physical design would need camera alignment and error allowances. Only the specified discrete heights are checked. Island 8, intake and outbound arms and robot-to-belt handoffs are outside this model. Charging a rounded worst case of 42 seconds to every rack transfer biases warehouse times upward. See [limitations](limitations.md).
+
+## Rack cutaway (v34)
+
+Run `film_rack()` from the tools path. Lane 1 supplies a 560 by 400 by 240 mm, 6 kg box to column 6 level 1. The second box leaves column 2 level 5 for lane 3. The low positive posture changes to high positive at rest. The loaded return and empty return reverse their corresponding paths. The two takes use the same joint rows, trapezoidal timing, grip and release intervals. The camera first shows the entire station and then follows the flange at the shelf opening. The near rack is removed in both views for visibility. This display choice leaves all clearance checks intact. The band marks the load, and the capsule drawing suppresses duplicate end surfaces at shared joints.
+
+Each 30 fps take advances the model by 2/30 s per frame. The 59.624091 s sequence occupies 895 frames per take. The standard-library reference computes 150 samples of angles, flange position, axis, load and target from the independent routes. This is a kinematic illustration. No dynamics, seals or camera tracking errors are modeled.

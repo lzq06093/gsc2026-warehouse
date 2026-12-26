@@ -1,4 +1,4 @@
-function [folder,summary] = compare_islands(file,indices)
+function [folder,summary] = compare_islands(file,indices,sceneFile,offset)
 %COMPARE_ISLANDS Compare an external synthetic corpus or one disjoint part.
 root = fileparts(fileparts(mfilename('fullpath')));
 old = path;
@@ -24,6 +24,14 @@ closeFile = onCleanup(@() fclose(fid));
 map = rap.warehouseMap("islands");
 summary = struct('startedJST',started,'tested',0,'matched',0,'errors',0,'mismatches',0, ...
     'events',0,'jobs',0,'recoveriesLast',0,'trafficIssues',0,'auditIssues',0);
+projection = nargin>=3;
+if projection
+    assert(nargin==4 && isscalar(offset) && offset>=0 && offset==fix(offset));
+    lines = readlines(sceneFile,Encoding="UTF-8",EmptyLineRule="skip");
+    assert(numel(lines)==200*21);
+    summary.sceneCases = 0;
+    summary.sceneSamples = 0;
+end
 for k = indices
     if iscell(cases)
         a = cases{k};
@@ -46,6 +54,13 @@ for k = indices
         detail = strings(1,0);
         try
             twoArmTest.checkCase(map,a,W,in,opts);
+            if projection && k+offset<=996 && mod(k+offset-1,5)==0
+                first = 1+21*((k+offset-1)/5);
+                n = rap.checkSceneSamples(W,string(a.name),lines(first:first+20));
+                assert(n==20);
+                summary.sceneSamples = summary.sceneSamples+n;
+                summary.sceneCases = summary.sceneCases+1;
+            end
         catch ex
             if ~startsWith(ex.identifier,'test:') && ~strcmp(ex.identifier,'MATLAB:assertion:failed')
                 rethrow(ex);

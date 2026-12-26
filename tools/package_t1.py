@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v33"
+RELEASE = "v34"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = f"p1_code_{RELEASE}.zip"
@@ -36,8 +36,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v29": (2027, 1, 14, 12, 0, 0),
             "v30": (2027, 1, 15, 12, 0, 0),
             "v31": (2027, 1, 16, 12, 0, 0),
-            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0)}
-MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m")
+            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0)}
+MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m")
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -266,7 +266,7 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v33.md",
+    "docs/review_v34.md",
     "docs/warehouse_recall.md",
     "docs/two_arms.md",
     "docs/warehouse_view.md",
@@ -330,6 +330,22 @@ FILES = (
     "tools/recall_report.py",
     "tools/verify_dependencies.py",
     "tools/verify_arm.py",
+    "docs/decisions.md",
+    "src/+rap/drawIslands.m",
+    "src/+rap/sceneLine.m",
+    "src/+rap/rackClip.m",
+    "src/+rap/rackFrame.m",
+    "src/+rap/drawRack.m",
+    "tests/islandSceneTest.m",
+    "tests/fixtures/island_scenes_1.json",
+    "tests/fixtures/island_film.json",
+    "tools/make_film_case.py",
+    "tools/verify_island_scene.py",
+    "tools/reference_rack_film.py",
+    "src/+rap/checkSceneSamples.m",
+    "src/+rap/auditIslandScene.m",
+    "tests/fixtures/island_scenes_2.json",
+    "tests/fixtures/rack_clip.json",
     *MODEL_TOOLS,
     "tools/windows_job.py",
     "tools/check_windows_job.py",
