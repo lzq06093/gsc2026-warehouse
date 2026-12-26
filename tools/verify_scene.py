@@ -92,14 +92,14 @@ class SceneChecks(unittest.TestCase):
         self.assertTrue(files <= set(m["stages"]["S1"]["files"]))
         self.assertTrue(tools <= set(pkg.MODEL_TOOLS))
         self.assertTrue((files | tools | {"tools/verify_scene.py", "tools/reference_scene.py",
-                                         "docs/warehouse_view.md", "docs/review_v36.md"}) <= set(pkg.FILES))
+                                         "docs/warehouse_view.md", "docs/review_v37.md"}) <= set(pkg.FILES))
         for key, stage in m["stages"].items():
             self.assertTrue(tools.isdisjoint(stage["files"]))
             if key not in ("S1", "S9"):
                 self.assertTrue(files.isdisjoint(stage["files"]))
         source = pkg.read_member("src/+rap/warehouseScene.m").decode()
         self.assertEqual(set(re.findall(r"\bW\.(\w+)", source)),
-                         {"twoArms", "timeS", "map", "ids", "log", "deckLog", "armCalls", "requests", "big"})
+                         {"twoArms", "timeS", "map", "ids", "log", "deckLog", "armCalls", "requests", "big", "oversize"})
         self.assertEqual(source.count("W.big"), 1)
         self.assertIn("S(k).heavy = W.ids(W.big);", source)
         self.assertIn("rap.robotTracks(W)", source)

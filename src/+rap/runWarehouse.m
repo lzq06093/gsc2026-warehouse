@@ -20,4 +20,7 @@ end
 if isfield(W,'traffic')
     W.paths = rap.robotTracks(W);
 end
+if isfield(options,'oversize')
+    W.oversize = rap.oversizeCollect(W,inbound,options.oversize);
+end
 end

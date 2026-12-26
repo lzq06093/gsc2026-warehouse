@@ -89,4 +89,28 @@ if isfield(W,'requests')
         end
     end
 end
+if isfield(W,'oversize')
+    side = W.oversize;
+    r.sentAsItem = side.sentAsItem;
+    transferred = ismember(W.ids,r.sentAsItem);
+    for k = find(transferred)
+        reason = W.boxes(k).handoff;
+        r.handoffs.(reason) = r.handoffs.(reason)-1;
+        m = W.owner(k);
+        r.orders(m).held = r.orders(m).held-1;
+    end
+    for m = 1:numel(r.orders)
+        r.orders(m).sentAsItem = nnz(transferred & W.owner==m);
+    end
+    if isfield(r,'recalls')
+        requests = W.requests(~ismember(string({W.requests.boxId}),r.sentAsItem));
+        r.recalls.accepted = numel(requests);
+        r.recalls.completed = nnz(string({requests.state})=="Completed");
+        r.recalls.handedToHuman = nnz(string({requests.state})=="HandedToHuman");
+    end
+    r.oversize = struct('items',numel(side.items),'transferred',nnz(transferred), ...
+        'sent',nnz(side.summary(:,1)==side.map.sent),'returned',nnz(side.summary(:,1)==side.map.ret), ...
+        'rejected',nnz(side.summary(:,1)==side.map.human),'manual',nnz(side.summary(:,6)), ...
+        'busyS',side.busyS,'endS',side.endS);
+end
 end

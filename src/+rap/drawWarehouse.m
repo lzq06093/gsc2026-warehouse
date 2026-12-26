@@ -5,6 +5,9 @@ if map.layout=="islands"
         h = [];
     end
     h = rap.drawIslands(map,orderIds,scene,h);
+    if isfield(scene,'oversize')
+        h = rap.drawOversize(h,scene.oversize);
+    end
     return
 end
 if nargin<4 || isempty(h)
@@ -130,6 +133,9 @@ for k = 1:numel(scene.counts)
     h.bar(k).XData = 1518+[0 w w 0];
 end
 h.pending.String = string(numel(scene.pending));
+if isfield(scene,'oversize')
+    h = rap.drawOversize(h,scene.oversize);
+end
 end
 
 function h = create(map,orders,robots)

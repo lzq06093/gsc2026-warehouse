@@ -507,3 +507,9 @@ Station evidence uses local pallet indices, three-coordinate endpoints, route co
 ## Heavy records
 
 A logical heavyZone switch adds armModels to the configured island map. Box-level big flags distinguish large-arm loads from heavy flags that reserve island 8. Order-level heavyOrders persist through plan changes. The independent admission record has time, lane, pallet index and the number of recorded deck revisions. Top-down moves store kind, opening deck index, pallet number, lower corner, rotation and elapsed time. Reports omit the opening geometry and individual input weights. The ordinaryS counter includes all third-station service for ordinary orders.
+
+## Dedicated aisle
+
+An oversize manifest is a struct row with itemId, orderId, lengthMm, widthMm, heightMm, weightKg, arrivalS, dueS, knownS and recallS. Presence enables diversion. Omission keeps the original W schema. The [aisle](oversize_zone.md) log stores time, event code from oversizeMap.events, 1-based item number and two location codes. Zero marks an absent endpoint or empty vehicle. Codes 1 through 9 cover the entrance, six stands, return and exit. Codes 10 through 13 denote truck, shipment, manual intake and cart.
+
+Each item summary records its final location, entrance second, outside wait, loading second, exit second and manual exception flag. Unavailable times use -1. Motion legs store start, end, two start coordinates (service mark and physical center), the two intended end coordinates, cargo, profile type, ramp length and planned duration. Position rows store time, x, service mark and physical y. The item IDs transferred from ordinary intake appear exactly once in sentAsItem. combinedEndS is the later clock. Ordinary order departure times remain independent.

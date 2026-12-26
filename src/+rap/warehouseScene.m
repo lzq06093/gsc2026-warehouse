@@ -1,5 +1,8 @@
 function S = warehouseScene(W,times)
 %WAREHOUSESCENE Sample completed two-arm histories after all same-second decisions.
+if nargin==2 && isstruct(W) && isscalar(W) && isfield(W,'oversize')
+    W.timeS = W.oversize.combinedEndS;
+end
 if nargin~=2 || ~isstruct(W) || ~isscalar(W) || ~isfield(W,'twoArms') || ...
         ~isequal(W.twoArms,true) || ~any(W.map.layout==["rows" "islands"]) || ...
         ~isnumeric(times) || ~isreal(times) || ...
@@ -9,6 +12,11 @@ if nargin~=2 || ~isstruct(W) || ~isscalar(W) || ~isfield(W,'twoArms') || ...
 end
 times = double(times);
 events = W.log;
+extra = isfield(W,'oversize');
+if extra
+    side = rap.oversizeScene(W.oversize,times);
+    transferred = ismember(W.ids,W.oversize.sentAsItem);
+end
 revisions = W.deckLog;
 tracks = rap.robotTracks(W);
 ids = W.ids;
@@ -176,6 +184,12 @@ for k = 1:numel(times)
         nnz(startsWith(loose,"S")) nnz(ismember(loose,names)) nnz(startsWith(loose,"F")) ...
         nnz(onDeck) nnz(startsWith(loose,"Q")) nnz(loose=="RET") nnz(loose=="HOLD") nnz(shipped)];
     S(k).boxes = [reshape(ids(live),[],1) reshape(where(live),[],1)];
+    if extra
+        S(k).oversize = side(k);
+        S(k).counts(end-1) = S(k).counts(end-1)-nnz(transferred & where=="HOLD");
+        S(k).boxes(ismember(S(k).boxes(:,1),W.oversize.sentAsItem),:) = [];
+        S(k).pending = S(k).pending(~ismember(S(k).pending,W.oversize.sentAsItem));
+    end
     if island
         if isfield(W,'big')
             S(k).heavy = W.ids(W.big);

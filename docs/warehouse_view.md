@@ -29,7 +29,7 @@ Use only the map, identities, event and deck logs, request intervals, original a
 
 Scan, exchange and fetch durations come from the map. Sort and placement start when scanning finishes. A take starts at the recorded call and ends at Recall, including any problem pallet exchanges. All intervals exclude their end second. New extra decks take ownership of their recorded members. The first placement makes a pallet visible. Depart removes the loaded decks and moves their boxes to the shipped total.
 
-The ten counts follow the flow from expected, intake, rack, robot, feed, order pallet and problem pallet to robot returns, human holds and shipment. Each box contributes once. See [record types](data_model.md) and [review checks](review_v36.md).
+The ten counts follow the flow from expected, intake, rack, robot, feed, order pallet and problem pallet to robot returns, human holds and shipment. Each box contributes once. See [record types](data_model.md) and [review checks](review_v37.md).
 
 ## Render the synthetic example
 

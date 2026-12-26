@@ -107,7 +107,7 @@ class WarehouseChecks(unittest.TestCase):
         for key, version in stable.items():
             self.assertEqual(m["stages"][key]["computeVersion"], version)
             self.assertTrue(bound.isdisjoint(m["stages"][key]["files"]))
-        self.assertTrue(bound | {"docs/warehouse_flow.md", "docs/review_v36.md", "tools/verify_warehouse.py",
+        self.assertTrue(bound | {"docs/warehouse_flow.md", "docs/review_v37.md", "tools/verify_warehouse.py",
                                  "tools/reference_warehouse.py"} <= set(pkg.FILES))
         for name in matlab | {"tools/reference_warehouse.py"}:
             code = pkg.read_member(name).decode()

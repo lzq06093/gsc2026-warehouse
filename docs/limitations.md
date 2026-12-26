@@ -85,3 +85,7 @@ The 20 island scenarios are fixed inputs with overlapping sets of five orders. T
 ## Heavy handling
 
 The [optional heavy area](heavy_zone.md) assumes an isolated, fenced industrial installation and adequate buffer space. Guards and access control are omitted from the drawing. Link dimensions and the load diagram for the larger arm were unavailable. Reach, collisions, dynamics and grip reliability remain unverified for this model. It uses static payload and torque bounds only. Heavy stock is rare in the supplied population, so the pilot is descriptive.
+
+## Independent large-item aisle
+
+[Only synthetic items](oversize_zone.md) were used for new tests. Travel assumes a one-dimensional, independent route. There is no physical mechanism for lifting, restraint, unloading at the dock, turning or tipping. The exit requires a 500 mm transfer reach to keep a full-length load in bounds. The battery rating is descriptive. The liveness argument assumes recurring trucks, eventual notice, finite arrivals and no equipment failures.

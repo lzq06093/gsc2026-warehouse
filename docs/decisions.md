@@ -21,3 +21,10 @@
 - v36. Pilot neighbors come from the same partition with rank distance then lower rank as tie breaker. Sort the group by rank and use the through schedule for case 2 to avoid granting the target priority.
 - v36. Measure wait to the first completed placement from the later of notice and last arrival. Attribute exchanges and recalls to the initiating order.
 - v36. REVIEW. Keep the two old 200-order comparisons pending because this release also excludes ranks 121 through 200. Retain every earlier checksum.
+
+- v37. REVIEW. O-OUT at 16500 mm is a service mark. Stop the vehicle center at 16000 mm so a 2000 mm load stays within 17000 mm. Assume a 500 mm dock reach. Preserve conservative marker travel times.
+- v37. REVIEW. Treat the x = 27500 storage stands and outside queues as off-aisle endpoints. Apply the continuous corridor bound to the cart and its carried cargo.
+- v37. Use completion, request, arrival and dispatch order for the separate aisle. Use stable input order for equal request and arrival times. Cancel reserved loads on an earlier recall.
+- v37. Count a return to the entrance as a bounded empty trip. Keep it in cart busy time. Exclude ordinary intake holds transferred to the dedicated aisle from ordinary totals.
+- v37. The optional view adds a 300 pixel panel to the right without changing existing dimensions or coordinates.
+- v37. The two legacy comparisons deferred in v35 and v36 ran on isolated clean snapshots after the v37 phase began. All four invocations returned zero. The historical review files retain their original time-specific status.
