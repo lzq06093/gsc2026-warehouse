@@ -323,14 +323,15 @@ class Fleet:
         return output
 
 
-def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=None):
+def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=None, priority_factory=None):
     case = {k: data[k] for k in INPUTS}
     robots, capacity = case["robots"], case["slotCount"]
     if not 1 <= robots <= len(HOMES) or not 0 <= capacity <= len(SLOTS):
         raise ValueError("rap:WarehouseInput")
     fleet = Fleet(robots, case["stops"])
     spec = {o["orderId"]: o for o in case["orders"]}
-    priority = sorted(spec, key=lambda key: (spec[key]["dueS"], key))
+    ranking = priority_factory(spec) if priority_factory else None
+    priority = sorted(spec, key=ranking.order if ranking else lambda key: (spec[key]["dueS"],key))
     ids = {k: [f"{k}-{j+1:03}" for j in range(len(o["boxes"]))] for k, o in spec.items()}
     who = {b: k for k in ids for b in ids[k]}
     rows = {b: row for k in ids for b, row in zip(ids[k], spec[k]["boxes"], strict=True)}
@@ -530,7 +531,35 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     def outbound_box(b):
         return locations[b] in RACK_OUT.values() or ("Retrieve", b) in worker.values()
 
+    def release(k):
+        released[k] = now
+        good = {b for b in ids[k] if b in locations and not reason[b] and b not in returning}
+        items = sorted((p for p in case["pallets"] if owner(p["palletId"]) == k), key=lambda p: p["palletId"])
+        if planner is not None:
+            items = planner(k, tuple(i for i, b in enumerate(ids[k], 1) if b in good))
+        available = [b for item in items for b in members(item["palletId"], item["boxes"])]
+        if sorted(good) != sorted(available):
+            raise ValueError(f"Supplied pallets do not cover released boxes of {k}")
+        for item in items:
+            p = item["palletId"]
+            plans[p] = item["boxes"]
+            stacked[p] = 0
+            if planner is not None:
+                history.append([now, p, "plan", 0, plans[p]])
+            waiting.append(p)
+
     def fill():
+        if ranking:
+            for j in sorted(set(STATIONS)-set(lanes.values())):
+                target = next((p for p in waiting if not zone or j==ARM_COUNT or owner(p) not in zone.orders), None)
+                if target is None:
+                    continue
+                waiting.remove(target)
+                lanes[target] = j
+                ranking.arrivals.append(f"{now}|{j}|{target}")
+                if zone:
+                    zone.log.append(ranking.arrivals[-1])
+            return
         for j in sorted(set(STATIONS)-set(lanes.values())):
             while True:
                 target = zone.lane(waiting, j, owner) if zone else (waiting[0] if waiting else None)
@@ -544,21 +573,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                           all(b in requests or b in locations and locations[b] not in wh.PORTS for b in ids[k])), None)
                 if k is None:
                     break
-                released[k] = now
-                good = {b for b in ids[k] if b in locations and not reason[b] and b not in returning}
-                items = sorted((p for p in case["pallets"] if owner(p["palletId"]) == k), key=lambda p: p["palletId"])
-                if planner is not None:
-                    items = planner(k, tuple(i for i, b in enumerate(ids[k], 1) if b in good))
-                available = [b for item in items for b in members(item["palletId"], item["boxes"])]
-                if sorted(good) != sorted(available):
-                    raise ValueError(f"Supplied pallets do not cover released boxes of {k}")
-                for item in items:
-                    p = item["palletId"]
-                    plans[p] = item["boxes"]
-                    stacked[p] = 0
-                    if planner is not None:
-                        history.append([now, p, "plan", 0, plans[p]])
-                    waiting.append(p)
+                release(k)
 
     def book(j, kind, delay, pid="", box="", swap_for=""):
         if zone:
@@ -692,7 +707,11 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
 
     def reserve_feeds():
         ready = []
-        for p, lane in lanes.items():
+        assigned = list(lanes.items())
+        if ranking:
+            assigned.sort(key=lambda pair: ranking.level[owner(pair[0])] != 1)
+            ranking.check_reservations([owner(deck) for deck, _ in assigned])
+        for p, lane in assigned:
             feeds = FEEDS[lane]
             held = 0
             for b in members(p, plans[p][stacked[p]:stacked[p]+FEED_COUNT]):
@@ -722,6 +741,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 doors[belt]["busyS"] += HANDLE
                 push(now+HANDLE, "Unload", (actor, b, belt))
         priority = [b for b in requests if b in returning and pending(b)]+[b for b, _ in ready]
+        if ranking:
+            priority.sort(key=lambda box: ranking.level[who[box]] != 1)
         for k in ISLANDS:
             actor = f"K{k}"
             if actor in worker:
@@ -758,6 +779,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         incoming = [queues[d][0] for d in DOORS if queues[d]]
         candidates += [("Store", b, None) for b in sorted(incoming, key=age.get)
                        if b not in returning and b not in reserved.values()]
+        if ranking:
+            candidates.sort(key=lambda task: not (task[0] == "Supply" and ranking.level[who[task[1]]] == 1))
         skipped = set()
         while free := sorted(set(idle)-fleet.failed):
             batch = []
@@ -977,6 +1000,13 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             high_in = max(high_in, sum(s in wh.PORTS for s in locations.values()))
             high_stock = max(high_stock, sum(s in SLOTS for s in locations.values()))
         handle()
+        if ranking:
+            for k in priority:
+                if k in known and k not in released and all(
+                        b in requests or b in locations and locations[b] not in wh.PORTS for b in ids[k]):
+                    release(k)
+            ranking.evaluate(now, waiting, owner, plans, lanes, stacked)
+            priority.sort(key=ranking.order)
         decide_arms()
         ready = reserve_feeds()
         handlers(ready)
@@ -1008,6 +1038,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     keys = ("orders", "endS", "events", "jobs", "busyS", "peakStored", "peakInbound", "directSupply",
             "handoffs", "extraS", "reroutes", "moves", "recalls", "problems", "arms", "doorArms", "rackArms")
     out["report"] = {key: report[key] for key in keys}
+    if ranking:
+        out["report"]["priority"] = ranking.report()
     if zone:
         report["handoffs"]["bigArm"] = sum(v == "bigArm" for v in reason.values())
         out["report"]["heavyZone"] = zone.describe(spec)

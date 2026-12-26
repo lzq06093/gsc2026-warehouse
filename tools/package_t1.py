@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v37"
+RELEASE = "v38"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = f"p1_code_{RELEASE}.zip"
@@ -36,8 +36,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v29": (2027, 1, 14, 12, 0, 0),
             "v30": (2027, 1, 15, 12, 0, 0),
             "v31": (2027, 1, 16, 12, 0, 0),
-            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0), "v35": (2027, 1, 20, 12, 0, 0), "v36": (2027, 1, 21, 12, 0, 0), "v37": (2027, 1, 22, 12, 0, 0)}
-MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m")
+            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0), "v35": (2027, 1, 20, 12, 0, 0), "v36": (2027, 1, 21, 12, 0, 0), "v37": (2027, 1, 22, 12, 0, 0), "v38": (2027, 1, 23, 12, 0, 0)}
+MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m")
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -266,7 +266,7 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v37.md",
+    "docs/review_v38.md",
     "docs/warehouse_recall.md",
     "docs/two_arms.md",
     "docs/warehouse_view.md",
@@ -394,6 +394,20 @@ FILES = (
     "tools/reference_oversize.py",
     "tools/verify_oversize.py",
     "docs/oversize_zone.md",
+    "src/+rap/drawPriority.m",
+    "src/+rap/priorityFill.m",
+    "src/+rap/priorityForecast.m",
+    "src/+rap/priorityOrder.m",
+    "src/+rap/priorityScene.m",
+    "src/+rap/prioritySetup.m",
+    "src/+rap/priorityStep.m",
+    "src/+rap/prioritySynthetic.m",
+    "tests/fixtures/priority.json",
+    "tests/priorityTest.m",
+    "tools/priority_report.py",
+    "tools/reference_priority.py",
+    "tools/verify_priority.py",
+    "docs/priority.md",
     *MODEL_TOOLS,
     "tools/windows_job.py",
     "tools/check_windows_job.py",
@@ -460,7 +474,8 @@ def sampling_errors():
                     errors.append(f"{member}: forbidden reference to {name}")
         if member == "src/+rap/tuningOrders.m":
             errors.extend(tuning_source_errors(text))
-        elif member not in ("src/+rap/probeS4.m", "src/+rap/probeS5.m", "tools/rehearse_gate3.m", "tools/check_gate3_heavy.m") and re.search(
+        elif member not in ("src/+rap/probeS4.m", "src/+rap/probeS5.m", "tools/rehearse_gate3.m", "tools/check_gate3_heavy.m",
+                           "tools/check_priority.m") and re.search(
                 r"\btuningOrders\b", text, re.I):
             errors.append(f"{member}: forbidden tuning reader call")
         if member == "src/+rap/gateOrders.m":

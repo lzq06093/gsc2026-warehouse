@@ -18,6 +18,11 @@ if extra
     transferred = ismember(W.ids,W.oversize.sentAsItem);
 end
 revisions = W.deckLog;
+ranked = isfield(W,'priorityTrace');
+if ranked
+    namesByArrival = unique(string({revisions.palletId}),'stable');
+    trail = W.priorityTrace;
+end
 tracks = rap.robotTracks(W);
 ids = W.ids;
 names = "R"+string(1:numel(tracks));
@@ -189,6 +194,9 @@ for k = 1:numel(times)
         S(k).counts(end-1) = S(k).counts(end-1)-nnz(transferred & where=="HOLD");
         S(k).boxes(ismember(S(k).boxes(:,1),W.oversize.sentAsItem),:) = [];
         S(k).pending = S(k).pending(~ismember(S(k).pending,W.oversize.sentAsItem));
+    end
+    if ranked
+        S(k).priority = rap.priorityScene(trail,namesByArrival,t);
     end
     if island
         if isfield(W,'big')

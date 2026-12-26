@@ -75,19 +75,19 @@ S1 includes the visualization functions, four synthetic fixtures, the extended t
 
 ## Rack islands (v32)
 
-Only the S1 computation changes. It adds the island map and handlers, directional routing and checking, an independent replay, the island suite and two control files. The [external comparison](review_v37.md) is packaged as a standalone tool. Its two input files and local outputs are excluded. All previous tests and fixtures remain unchanged. The framework and S2, S4, S5, S6, S7 and S8 retain the v31 manifests.
+Only the S1 computation changes. It adds the island map and handlers, directional routing and checking, an independent replay, the island suite and two control files. The [external comparison](review_v38.md) is packaged as a standalone tool. Its two input files and local outputs are excluded. All previous tests and fixtures remain unchanged. The framework and S2, S4, S5, S6, S7 and S8 retain the v31 manifests.
 
 ## Side-grip station (v33)
 
-S1 now includes the [station model](rack_arm.md), rackTest, the rack controls and updated island handlers, replay, tests and two island fixtures. The [review procedure](review_v37.md) uses two standalone MATLAB tools outside the stage calculations. The framework and S2, S4, S5, S6, S7 and S8 keep their v32 manifests and identifiers. No new stage is registered. The random corpora stay external.
+S1 now includes the [station model](rack_arm.md), rackTest, the rack controls and updated island handlers, replay, tests and two island fixtures. The [review procedure](review_v38.md) uses two standalone MATLAB tools outside the stage calculations. The framework and S2, S4, S5, S6, S7 and S8 keep their v32 manifests and identifiers. No new stage is registered. The random corpora stay external.
 
 ## Island view (v34)
 
-Only S1 changes. The projection, rendering code, rack playback, scene evidence, checks and fixtures enter the computation. Standalone film tools remain outside stage manifests. The v33 warehouse equations and all older fixtures retain their bytes. See the [review procedure](review_v37.md).
+Only S1 changes. The projection, rendering code, rack playback, scene evidence, checks and fixtures enter the computation. Standalone film tools remain outside stage manifests. The v33 warehouse equations and all older fixtures retain their bytes. See the [review procedure](review_v38.md).
 
 ## Warehouse gate (v35)
 
-S1 now has 27 suites, a 1200-second session allowance and a 3600-second accumulated limit. Its reserve is 120 seconds. S2, S4, S5, S6, S7, S8 and the framework retain their earlier manifests. The S9 dependency closure includes both the frozen settings and the complete warehouse with the gate rules. Its 5400-second sessions reserve 300 seconds and the accumulated limit is 21600 seconds. Rehearsal, synthetic batch and film tools are outside stage closures. The [gate review](review_v37.md) records the evaluated version. A later release may change S9 and must check the archived dependency digest and the same event and transport hashes with new options disabled.
+S1 now has 27 suites, a 1200-second session allowance and a 3600-second accumulated limit. Its reserve is 120 seconds. S2, S4, S5, S6, S7, S8 and the framework retain their earlier manifests. The S9 dependency closure includes both the frozen settings and the complete warehouse with the gate rules. Its 5400-second sessions reserve 300 seconds and the accumulated limit is 21600 seconds. Rehearsal, synthetic batch and film tools are outside stage closures. The [gate review](review_v38.md) records the evaluated version. A later release may change S9 and must check the archived dependency digest and the same event and transport hashes with new options disabled.
 
 ## Heavy zone (v36)
 
@@ -96,3 +96,7 @@ S1 includes the heavy suite and fixture. The shared warehouse sources also chang
 ## Oversize aisle (v37)
 
 S1 adds the separate aisle and synthetic tests. Shared warehouse wrappers change the current S9 dependency closure. No new evaluation stage is registered. Disabled-option history checks use the original archived inputs and results. The comparison driver is release-only.
+
+## Service priority (v38)
+
+S1 has 30 suites. The island priority controls and logs enter the warehouse closure. The S9 implementation digest follows that closure while its original evaluation and archive stay fixed. The two standalone priority tools remain outside stage computations. Protected stages through S8 other than S1 and the framework keep their original files.

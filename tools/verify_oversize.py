@@ -70,7 +70,7 @@ class OversizeChecks(unittest.TestCase):
         self.assertTrue(files <= set(m["S1"]["files"]))
         for name in ("S2","S4","S5","S6","S7","S8"):
             self.assertTrue(files.isdisjoint(m[name]["files"]))
-        self.assertTrue({"docs/oversize_zone.md","docs/review_v37.md","tools/reference_oversize.py",
+        self.assertTrue({"docs/oversize_zone.md","docs/review_v38.md","tools/reference_oversize.py",
                          "tools/oversize_report.py","tools/verify_oversize.py","tests/oversizeTest.m",
                          "tests/fixtures/oversize.json"} <= set(pkg.FILES))
         self.assertIn("tools/compare_oversize.m",pkg.MODEL_TOOLS)

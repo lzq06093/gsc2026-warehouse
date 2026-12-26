@@ -89,6 +89,19 @@ if isfield(W,'requests')
         end
     end
 end
+if isfield(W,'levels')
+    records = strings(1,numel(W.promotions));
+    for k = 1:numel(records)
+        e = W.promotions(k);
+        records(k) = join([string(e.timeS) e.orderId string([e.estimatedS e.latestS])],"|");
+    end
+    a = W.priorityTrace.admissions;
+    admissions = strings(1,size(a,1));
+    for k = 1:numel(admissions)
+        admissions(k) = join([string(a(k,1:2)) W.pallets(a(k,3)).palletId],"|");
+    end
+    r.priority = struct('promotions',records,'admissions',admissions,'levels',W.levels);
+end
 if isfield(W,'oversize')
     side = W.oversize;
     r.sentAsItem = side.sentAsItem;

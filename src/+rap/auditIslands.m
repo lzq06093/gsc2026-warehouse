@@ -7,7 +7,13 @@ try
     if isfield(W,'admitLog')
         admissions = W.admitLog;
     end
-    replay(map,inbound,recalls,labels,W.log,W.jobs,W.deckLog,W.armCalls,W.problems,admissions);
+    trail = [];
+    promotions = [];
+    if isfield(W,'priorityTrace')
+        trail = W.priorityTrace;
+        promotions = W.promotions;
+    end
+    replay(map,inbound,recalls,labels,W.log,W.jobs,W.deckLog,W.armCalls,W.problems,admissions,trail,promotions);
 catch ex
     issues(end+1,1) = string(ex.message);
     if ~strcmp(ex.identifier,'rap:FlowAudit') && ~isempty(ex.stack)
@@ -16,7 +22,7 @@ catch ex
 end
 end
 
-function replay(map,inbound,recalls,labels,log,jobs,changes,calls,problems,admissions)
+function replay(map,inbound,recalls,labels,log,jobs,changes,calls,problems,admissions,trail,promotions)
 t = map.time;
 orders = [inbound.order];
 keys = [orders.orderId];
@@ -100,6 +106,21 @@ slotNames = [map.slots.slotId];
 stored = zeros(size(slotNames));
 heavy = false(1,n);
 zone = size(admissions,2)==4;
+ordered = isstruct(trail);
+need(~isfield(map,'priority') || ~map.priority || ordered,'missing priority history');
+tick = 0;
+up = 1;
+levels = [];
+rackJobs = [];
+if ordered
+    need(isfield(inbound,'class') && isequal(trail.classes,[inbound.class]),'input classes');
+    [valid,levels] = ismember([inbound.class],["urgent" "timed" "official" "normal"]);
+    need(all(valid) && any(levels<4),'service classification');
+    [~,priority] = sortrows([levels(:) [inbound.dueS].' rank]);
+    need(~zone || isequal(admissions,trail.admissions),'admission histories differ');
+    admissions = trail.admissions;
+    rackJobs = find(ismember([log.kind],["Retrieve" "Shelve"]));
+end
 need(~isfield(map,'heavyZone') || ~map.heavyZone || zone,'missing admission log');
 overs = false(1,n);
 special = false(size(keys));
@@ -168,6 +189,10 @@ for eventIndex = 1:numel(log)
     need(~exclusive || mode(table)=="fetch" || activeCall>0,'unattended stand');
     refreshLanes();
 end
+if ordered
+    need(up==numel(promotions)+1 && tick==size(trail.history,1) && tick==size(trail.feed,1) && ...
+            tick==numel(trail.active) && tick==numel(trail.transfers),'unused priority evidence');
+end
 need(nextLane==size(admissions,1)+1,'unused admission');
 need(all(cellfun(@isempty,lines)) && all(cellfun(@isempty,doorLine)),'unemptied belt');
 need(~any(stored),'unemptied slots');
@@ -197,6 +222,9 @@ end
         if ~isempty(lineup)
             lineup = lineup(mode(lineup)=="stack");
         end
+        if ordered
+            checkPromotions();
+        end
         % Completions and cancellations free lanes before admission. A full
         % deck noticed by an idle arm still holds its lane for the first pass.
         % All such arms finish that pass before any of their lanes can refill.
@@ -211,7 +239,7 @@ end
                     break
                 end
                 at = 1;
-                if zone
+                if zone || ordered
                     flags = special(belongs(lineup));
                     if lane~=map.armCount && all(flags)
                         continue
@@ -220,14 +248,20 @@ end
                     receipt = admissions(nextLane,:);
                     need(receipt(1)==clock && receipt(2)==lane && receipt(4)<cursor,'lane admission order');
                     at = find(~flags,1);
-                    if lane==map.armCount && any(flags)
+                    if ordered && lane==map.armCount
+                        at = 1;
+                    elseif lane==map.armCount && any(flags)
                         at = find(flags,1);
                     end
                     candidate = lineup(at);
                     need(registered(candidate)<=receipt(4),'premature lane assignment');
                     need(receipt(3)>=1 && receipt(3)<=numel(pids) && receipt(3)==fix(receipt(3)),'admission identity');
                     need(lane==map.armCount || ~special(belongs(receipt(3))),'heavy order on UR20 lane');
-                    need(lane~=map.armCount || ~any(flags) || special(belongs(receipt(3))),'heavy priority');
+                    if ordered
+                        need(candidate==receipt(3),'priority admission');
+                    else
+                        need(lane~=map.armCount || ~any(flags) || special(belongs(receipt(3))),'heavy priority');
+                    end
                     need(candidate==receipt(3),'lane FIFO');
                     nextLane = nextLane+1;
                 end
@@ -235,12 +269,138 @@ end
                 lineup(at) = [];
             end
         end
+        if ordered
+            checkPriorityState();
+        end
         postAdmission(:) = false;
         current = false(1,n);
         for pallet = onLane(onLane>0)
             current(planMembers{pallet}) = true;
         end
         lastPlan(current) = clock;
+    end
+
+    function checkPromotions()
+        % Count unfinished boxes on lanes still resident at this decision.
+        unbuilt = 0;
+        for deck = onLane(onLane>0)
+            if mode(deck)=="stack"
+                unbuilt = unbuilt+numel(planMembers{deck})-built(deck);
+            end
+        end
+        orderQueue();
+        for group = names
+            if levels(group)~=2 || ~any(belongs(lineup)==group)
+                continue
+            end
+            through = find(belongs(lineup)==group,1,'last');
+            pending = unbuilt;
+            for deck = lineup(1:through)
+                pending = pending+numel(layout{deck});
+            end
+            seconds = ceil((t.scanS+t.placeS)*pending/map.armCount);
+            estimate = clock+seconds+ceil(through/map.armCount)*t.swapS+t.conveyS;
+            latest = inbound(group).dueS-mod(inbound(group).dueS,t.truckS)-t.openS;
+            if estimate>latest
+                need(up<=numel(promotions),'missing promotion');
+                change = promotions(up);
+                need(change.orderId==keys(group) && change.timeS==clock && ...
+                    change.estimatedS==estimate && change.latestS==latest,'promotion calculation');
+                up = up+1;
+                levels(group) = 1;
+                orderQueue();
+            end
+        end
+        need(up>numel(promotions) || promotions(up).timeS>clock,'unearned promotion');
+    end
+
+    function orderQueue()
+        [~,priority] = sortrows([levels(:) [inbound.dueS].' rank]);
+        sorted = zeros(1,0);
+        for group = priority.'
+            sorted = [sorted lineup(belongs(lineup)==group)];
+        end
+        lineup = sorted;
+    end
+
+    function checkPriorityState()
+        tick = tick+1;
+        need(tick<=size(trail.history,1) && trail.history(tick,1)==clock,'priority clock');
+        snapshot = trail.history(tick,2:end);
+        count = numel(keys);
+        need(isequal(snapshot(1:count),levels),'level reversal');
+        need(isequal(snapshot(count+(1:map.armCount)),onLane),'interrupted deck');
+        expected = [lineup zeros(1,5)];
+        need(isequal(snapshot(end-4:end),expected(1:5)),'priority queue');
+        % Read the observed admission rows in sequence, including split decks.
+        admitted = admissions(1:nextLane-1,3).';
+        present = admitted(ismember(admitted,onLane));
+        urgent = levels(belongs(present))==1;
+        need(isequal(reshape(trail.active{tick},1,[]),[present(urgent) present(~urgent)]),'active priority');
+        offers = trail.transfers{tick};
+        if ~isempty(offers)
+            supply = offers(:,2)>0;
+            tier = 4*ones(size(supply));
+            tier(supply) = 3;
+            tier(offers(:,2)<0) = 2;
+            tier(supply & reshape(levels(owner(offers(:,1)))==1,[],1)) = 1;
+            need(issorted(tier),'supply priority');
+            % A committed task can later be diverted for recall. Check the
+            % initial ordering by box, independent of its final destination.
+            issued = find([jobs.assignedS]==clock);
+            [seen,ordinal] = ismember(string({jobs(issued).boxId}),ids(offers(:,1)));
+            need(all(seen) && issorted(ordinal),'robot assignment priority');
+        else
+            need(~any([jobs.assignedS]==clock),'missing offers');
+        end
+        % Verify the active ordering and all rack dispatches at their start,
+        % before a later recall or label failure can change the queues.
+        served = rackJobs([log(rackJobs).timeS]==clock+t.rackS);
+        if isempty(served)
+            return
+        end
+        feed = trail.feed(tick,:);
+        for step = served
+            op = log(step);
+            island = str2double(extractAfter(op.robotId,1));
+            if numel(lines{numel(map.belts)+numel(map.rackIn)+island})>=map.beltCount
+                continue
+            end
+            rackLine = lines{numel(map.belts)+island};
+            candidates = stored([map.slots.block]==island & stored>0);
+            if ~isempty(rackLine)
+                candidates(end+1) = rackLine(1);
+            end
+            rush = candidates(levels(owner(candidates))==1);
+            for box = rush
+                possible = asked(box);
+                for lane = find(onLane>0)
+                    deck = onLane(lane);
+                    part = planMembers{deck};
+                    tail = part(built(deck)+1:min(end,built(deck)+map.feedCount));
+                    idx = find(tail==box,1);
+                    if ~isempty(idx)
+                        spots = feed(map.feeds(lane,:));
+                        % Only legally committed earlier or physical loads
+                        % can block a reservation for this head window.
+                        others = spots(spots>0 & ~ismember(spots,tail(1:idx)));
+                        possible = possible || any(spots==box) || numel(others)+idx<=map.feedCount;
+                        for held = others
+                            if ~any(held==tail)
+                                need(any(where(held)==map.feedNames(lane,:)) || any(where(held)==map.rackOut) || ...
+                                    startsWith(where(held),"R") || any(string({jobs.boxId})==ids(held) & ...
+                                    [jobs.assignedS]<=clock & [jobs.droppedS]>clock) || ...
+                                    any(string({log(rackJobs).boxId})==ids(held) & [log(rackJobs).timeS]>clock & ...
+                                    [log(rackJobs).timeS]<=clock+t.rackS),'spurious feed hold');
+                            end
+                        end
+                    end
+                end
+                if possible
+                    need(op.kind=="Retrieve" && levels(owner(ids==op.boxId))==1,'urgent rack precedence');
+                end
+            end
+        end
     end
 
     function enqueue(address,idx)
@@ -472,6 +632,9 @@ end
                     case "TruckReady"
                         openTruck();
                     case "Load"
+                        if ordered
+                            need(~isempty(p) && loadAt(p)==clock,'priority truck order');
+                        end
                         group = find(where==pids(p));
                         need(~isempty(group) && ~any(asked(group)),'recalled box loaded');
                         need(mode(p)=="out" && loadAt(p)==clock && loadCount<floor(t.openS/t.loadS) && ...

@@ -28,3 +28,9 @@
 - v37. Count a return to the entrance as a bounded empty trip. Keep it in cart busy time. Exclude ordinary intake holds transferred to the dedicated aisle from ordinary totals.
 - v37. The optional view adds a 300 pixel panel to the right without changing existing dimensions or coordinates.
 - v37. The two legacy comparisons deferred in v35 and v36 ran on isolated clean snapshots after the v37 phase began. All four invocations returned zero. The historical review files retain their original time-specific status.
+
+- v38. REVIEW. With mixed active classes the last lane takes the highest ranked eligible order even if a lower ranked heavy order waits. Heavy orders still require that lane. Retain heavy-first for all-normal and disabled schedules.
+- v38. Release all eligible mixed-class orders before forecasting at each decision second. Reorder after each promotion. This gives the prefix rule the complete waiting queue.
+- v38. Use the arrival seed 20270800 + 10g + j for group g and order j in all four matched runs. Use the v35 stock and through schedules without stops or calls and keep other options at defaults.
+- v38. Compare last shipment time for accepted goods and list held boxes separately. Count a later departure once per order and show the number of missed trucks as a signed delta.
+- v38. Mark input class by shape and print the current level separately in a 278 pixel panel so timed promotions stay visible.

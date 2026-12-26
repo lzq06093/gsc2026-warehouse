@@ -7,6 +7,9 @@ if isfield(W,'requests')
     if isfield(W,'islands')
         W = rap.islandDispatch(W);
     end
+    if isfield(W,'levels')
+        W = rap.priorityStep(W,@releaseOrder);
+    end
     if isfield(W,'twoArms')
         repeat = true;
         while repeat
@@ -14,6 +17,11 @@ if isfield(W,'requests')
             [W,repeat] = rap.decideArms(W);
         end
         active = W.admissions(ismember(W.admissions,W.lanes));
+        if isfield(W,'levels') && ~isempty(active)
+            [~,owners] = ismember([W.pallets(active).orderId],[W.orders.orderId]);
+            fast = W.levels(owners)==1;
+            active = [active(fast) active(~fast)];
+        end
         if isfield(W,'islands')
             W = rap.islandDispatch(W,active);
         end
@@ -380,6 +388,10 @@ a = struct('kind',kind,'box',i,'destination',dest, ...
 end
 
 function W = fillLanes(W)
+if isfield(W,'levels')
+    W = rap.priorityFill(W);
+    return
+end
 if isfield(W,'big')
     W = rap.heavyFill(W,@releaseOrder);
     return

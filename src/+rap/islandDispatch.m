@@ -70,6 +70,10 @@ for d = find(~W.unloading)
     end
 end
 pick = [returned ready];
+if isfield(W,'levels')
+    urgent = W.levels(W.owner(pick))==1;
+    pick = [pick(urgent) pick(~urgent)];
+end
 stock = zeros(size(W.ids));
 occupied = find(W.shelf>0);
 stock(W.shelf(occupied)) = W.slotIsland(occupied);
@@ -123,6 +127,17 @@ for i = W.arrivalOrder(ismember(W.arrivalOrder,door))
     if ~W.assigned(i) && ~W.returning(i) && ~any(W.feed==i)
         tasks(end+1,:) = [i 0];
     end
+end
+if isfield(W,'levels')
+    first = tasks(:,2)>0 & reshape(W.levels(W.owner(tasks(:,1)))==1,[],1);
+    tasks = [tasks(first,:);tasks(~first,:)];
+    head = zeros(1,5);
+    count = min(numel(W.waiting),numel(head));
+    head(1:count) = W.waiting(1:count);
+    W.priorityTrace.history(end+1,:) = [W.timeS W.levels W.lanes head];
+    W.priorityTrace.feed(end+1,:) = W.feed;
+    W.priorityTrace.active{end+1} = active;
+    W.priorityTrace.transfers{end+1} = tasks;
 end
 W.transfers = tasks;
 end

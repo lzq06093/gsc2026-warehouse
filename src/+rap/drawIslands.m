@@ -165,6 +165,9 @@ h.moving.String = "In transfer  "+string(nnz(deck=="MOVE"));
 if isfield(s,'heavy')
     emphasize(h,s,stock,queues,staged);
 end
+if isfield(s,'priority')
+    h = rap.drawPriority(h,s,stock,queues,staged);
+end
 end
 
 function emphasize(h,s,stock,queues,staged)

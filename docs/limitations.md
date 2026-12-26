@@ -89,3 +89,7 @@ The [optional heavy area](heavy_zone.md) assumes an isolated, fenced industrial 
 ## Independent large-item aisle
 
 [Only synthetic items](oversize_zone.md) were used for new tests. Travel assumes a one-dimensional, independent route. There is no physical mechanism for lifting, restraint, unloading at the dock, turning or tipping. The exit requires a 500 mm transfer reach to keep a full-length load in bounds. The battery rating is descriptive. The liveness argument assumes recurring trucks, eventual notice, finite arrivals and no equipment failures.
+
+## Service levels
+
+The priority estimate includes remaining placements, exchanges and conveying. It omits traffic uncertainty, breakdowns and future requests. Priority cannot interrupt existing commitments or guarantee a truck. The local tuning pilot counts repeated ranks across two arrival modes and measures accepted cargo only. It does not estimate performance on evaluation data. Narrow shelf marks may overlap at low zoom.

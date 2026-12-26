@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c9c2a3a112ac0bbdf",
-      "sha256": "9c2a3a112ac0bbdf37c42cd35aba99e1d2c23af140d4d3d2dafc75c75c11e3d9",
+      "computeVersion": "cc522a9c54b400efe",
+      "sha256": "c522a9c54b400efec929fb22bf1c358f90501a58fb1ab55d68590c173c6f3ee3",
       "files": [
         "START_HERE.m",
         "config/frozen_p1.json",
@@ -76,6 +76,7 @@
         "src/+rap/drawCell.m",
         "src/+rap/drawIslands.m",
         "src/+rap/drawOversize.m",
+        "src/+rap/drawPriority.m",
         "src/+rap/drawRack.m",
         "src/+rap/drawWarehouse.m",
         "src/+rap/erc.m",
@@ -141,6 +142,13 @@
         "src/+rap/planMove.m",
         "src/+rap/planRoute.m",
         "src/+rap/poseGap.m",
+        "src/+rap/priorityFill.m",
+        "src/+rap/priorityForecast.m",
+        "src/+rap/priorityOrder.m",
+        "src/+rap/priorityScene.m",
+        "src/+rap/prioritySetup.m",
+        "src/+rap/priorityStep.m",
+        "src/+rap/prioritySynthetic.m",
         "src/+rap/probeS1.m",
         "src/+rap/probeS2.m",
         "src/+rap/probeS4.m",
@@ -249,6 +257,7 @@
         "tests/fixtures/oversize.json",
         "tests/fixtures/packing_expected.json",
         "tests/fixtures/plans_expected.json",
+        "tests/fixtures/priority.json",
         "tests/fixtures/rack_clip.json",
         "tests/fixtures/rack_expected.json",
         "tests/fixtures/recall_expected.json",
@@ -277,6 +286,7 @@
         "tests/newPalletTest.m",
         "tests/oversizeTest.m",
         "tests/packingTest.m",
+        "tests/priorityTest.m",
         "tests/rackTest.m",
         "tests/recallFlowTest.m",
         "tests/recallGateTest.m",
@@ -663,6 +673,12 @@
         "src/+rap/planMove.m",
         "src/+rap/planRoute.m",
         "src/+rap/poseGap.m",
+        "src/+rap/priorityFill.m",
+        "src/+rap/priorityForecast.m",
+        "src/+rap/priorityOrder.m",
+        "src/+rap/priorityScene.m",
+        "src/+rap/prioritySetup.m",
+        "src/+rap/priorityStep.m",
         "src/+rap/probeS9.m",
         "src/+rap/rackLoad.m",
         "src/+rap/rackStation.m",
@@ -705,8 +721,8 @@
         "src/+rap/warehouseReport.m",
         "src/+rap/warehouseScene.m"
       ],
-      "computeVersion": "c7f994c87aa562d56",
-      "sha256": "7f994c87aa562d563fa932cea4503e5a968bb3d1b8ac9828b4116715500f7527"
+      "computeVersion": "c5e92070f158135e6",
+      "sha256": "5e92070f158135e6cafdf69d1f21711cff3d0b06ca13355687163c087b672d63"
     }
   }
 }

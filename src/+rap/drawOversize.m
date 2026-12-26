@@ -8,7 +8,9 @@ if ~isfield(h,'aisle')
     h.figure.Position = [original(1:2) total original(4)];
     h.figure.PaperSize = [total original(4)]/100;
     h.figure.PaperPosition = [0 0 total original(4)]/100;
-    h.axes.Position = [0 0 original(3)/total 1];
+    for axisHandle = findall(h.figure,'Type','axes').'
+        axisHandle.Position = axisHandle.Position.*[original(3)/total 1 original(3)/total 1];
+    end
     a = axes('Parent',h.figure,'Units','normalized','Position',[original(3)/total 0 width/total 1], ...
         'XLim',[0 width],'YLim',[0 original(4)],'Visible','off','NextPlot','add','SortMethod','childorder');
     navy = [22 48 71]/255;
