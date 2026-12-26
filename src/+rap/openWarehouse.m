@@ -84,7 +84,7 @@ W.robotJobs = zeros(1,robots);
 W.assigned = zeros(1,n);
 W.shelf = zeros(1,numel(map.slots));
 W.feed = zeros(1,size(map.lanes,1));
-W.lanes = zeros(1,2);
+W.lanes = zeros(1,map.armCount);
 W.waiting = zeros(1,0);
 W.sequence = cell(1,0);
 W.outbound = false(1,0);
@@ -130,11 +130,22 @@ end
 if isfield(options,'arm')
     must(traffic && isa(options.arm,'function_handle') && isscalar(options.arm));
 end
+dual = false;
+if isfield(options,'twoArms')
+    must(traffic && islogical(options.twoArms) && isscalar(options.twoArms));
+    dual = options.twoArms;
+end
+if isfield(options,'labels')
+    must(dual);
+end
+if dual && ~isfield(options,'recalls')
+    options.recalls = struct('boxId',{},'timeS',{});
+end
 if isfield(options,'recalls')
     requests = options.recalls;
     must(traffic && (isempty(requests) || (isstruct(requests) && isrow(requests) && ...
         all(isfield(requests,{'boxId','timeS'})))));
-    if isempty(requests)
+    if isempty(requests) && ~dual
         return
     end
     previous = 0;
@@ -165,6 +176,35 @@ if isfield(options,'recalls')
         'extraPallets',0,'cancelledPallets',0,'cancelledLoads',0);
     W.pallets = repmat(struct('palletId',"",'orderId',"",'state',"Open",'boxIds',strings(1,0), ...
         'totalWeightKg',0,'topMm',0,'needsHuman',false),1,0);
+end
+if dual
+    W.twoArms = true;
+    W.labels = strings(1,n);
+    if isfield(options,'labels')
+        entries = options.labels;
+        must(isstruct(entries) && (isrow(entries) || isequal(size(entries),[0 0])) && ...
+            all(isfield(entries,{'boxId','problem'})));
+        for entry = entries
+            must(label(entry.boxId) && label(entry.problem) && ...
+                any(entry.problem==["unreadable" "mismatch"]));
+            i = find(W.ids==entry.boxId,1);
+            must(~isempty(i) && W.labels(i)=="");
+            W.labels(i) = entry.problem;
+        end
+    end
+    W.armCalls = struct('timeS',{},'palletId',{},'wanted',{},'reply',{},'arm',{});
+    W.arms = repmat(struct('mode',"Idle",'p',0,'i',0),1,map.armCount);
+    W.armStats = repmat(struct('placed',0,'scans',0,'setAside',0,'busyS',0),1,map.armCount);
+    W.badScans = zeros(size(W.arms));
+    W.attempts = zeros(1,n);
+    W.qStock = repmat(struct('number',1,'geometry',zeros(0,6),'mass',0),1,map.armCount);
+    W.qPlan = repmat(struct('boxId',"",'reason',"",'timeS',NaN,'palletId',"", ...
+        'xyzMm',zeros(1,3),'rotationDeg',0),1,n);
+    W.problems = W.qPlan(1:0);
+    W.metrics.splitPallets = 0;
+    W.metrics.boarded = 0;
+    W.reworked = false(1,0);
+    W.admissions = zeros(1,0);
 end
 end
 

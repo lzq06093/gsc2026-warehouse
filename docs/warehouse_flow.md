@@ -55,7 +55,7 @@ Here `orders` is a row of synthetic P1 orders. The example shows both resource d
 
 ## Optional pre-load recall
 
-The [recall extension](warehouse_recall.md) changes release, task priorities, pallet handling and loading only when requests are present. Apply the recall replay in that mode. The default rules below remain the baseline for a warehouse without requests.
+With traffic enabled, [single-arm recall](warehouse_recall.md) applies when requests are present. The [two-arm option](two_arms.md) enables scanning even with empty requests. Use `rap.auditRecallFlow` for the former and `rap.auditTwoArms` for the latter, together with the traffic audit. The default rules below describe the baseline with both features off.
 
 ## Traffic option
 
@@ -82,4 +82,4 @@ Schedule notices in input order, then box arrivals by time and input indices, th
 
 W.log has one row per event with ID, time, type, kind, robotId, boxId, palletId, orderId, place and outcome. Unused labels are empty. Arrivals record acceptance or the rejection reason, HOLD repeats the reason and a final placement records closed. Other outcomes are done. `rap.warehouseReport` counts boxes, handoffs, pallets, timestamps and positive lateness per order. Empty orders have no closure, shipment or lateness. The overall report includes final time, event and job counts, busy seconds per robot, peak storage and inbound counts sampled after each event, direct supplies and rejection totals by reason.
 
-`rap.validateWarehouse` reconciles a snapshot including assignments, exclusive occupancy, pose, deck membership, mass and height. `rap.auditWarehouse` reconstructs arrivals, positions, travel bounds, lane order, arm timing, pallet delivery and truck contents from input, plans and log alone. The independent Python simulation also checks exact dispatch decisions against the synthetic fixture. See the [review guide](review_v29.md) and [limits](limitations.md).
+`rap.validateWarehouse` reconciles a snapshot including assignments, exclusive occupancy, pose, deck membership, mass and height. `rap.auditWarehouse` reconstructs arrivals, positions, travel bounds, lane order, arm timing, pallet delivery and truck contents from input, plans and log alone. The independent Python simulation also checks exact dispatch decisions against the synthetic fixture. See the [review guide](review_v30.md) and [limits](limitations.md).

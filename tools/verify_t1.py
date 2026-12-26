@@ -34,6 +34,7 @@ from verify_cell import CellChecks
 from verify_warehouse import WarehouseChecks
 from verify_traffic import TrafficChecks
 from verify_recall_flow import RecallFlowChecks
+from verify_two_arms import TwoArmChecks
 from verify_dependencies import DependencyChecks
 from verify_arm import ArmChecks
 from verify_safety import SafetyChecks
@@ -248,7 +249,7 @@ class LocalReview(unittest.TestCase):
             self.assertIn(token, checks)
         self.assertNotIn("probeArray", checks)
         for name in ("contractsTest", "recoveryTest", "dataTest", "packingTest", "ercTest", "methodsTest",
-                     "smallExactTest", "compareTest", "stageRunTest", "gateRunTest", "recallTest", "safetyTest", "armTest", "moveTest", "runTest", "recallGateTest", "newPalletTest", "cellTest", "warehouseTest", "trafficTest", "recallFlowTest"):
+                     "smallExactTest", "compareTest", "stageRunTest", "gateRunTest", "recallTest", "safetyTest", "armTest", "moveTest", "runTest", "recallGateTest", "newPalletTest", "cellTest", "warehouseTest", "trafficTest", "recallFlowTest", "twoArmTest"):
             self.assertIn(f"'{name}.m'", checks)
             variable = "methodsSuite" if name == "methodsTest" else "runSuite" if name == "runTest" else name.removesuffix("Test")
             if name == "cellTest":
@@ -261,7 +262,7 @@ class LocalReview(unittest.TestCase):
         for filename in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
                          "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
                          "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m",
-                         "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m", "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m", "tests/warehouseTest.m", "tests/trafficTest.m", "tests/recallFlowTest.m"):
+                         "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m", "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m", "tests/warehouseTest.m", "tests/trafficTest.m", "tests/recallFlowTest.m", "tests/twoArmTest.m"):
             code = read(filename)
             names = check_methods(code, filename)
             self.assertTrue(names)
@@ -292,6 +293,7 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(sum(counts[:18]), 328)
         self.assertEqual(sum(counts[:19]), 342)
         self.assertEqual(sum(counts[:20]), 357)
+        self.assertEqual(sum(counts[:21]), 373)
         self.assertEqual(sum(counts), run_local.expected_tests())
 
     def test_empty_or_commented_assertions_rejected(self):
@@ -324,7 +326,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v29.md", FILES)
+        self.assertIn("docs/review_v30.md", FILES)
+        self.assertNotIn("docs/review_v29.md", FILES)
         self.assertNotIn("docs/review_v28.md", FILES)
         self.assertNotIn("docs/review_v27.md", FILES)
         self.assertNotIn("docs/review_v26.md", FILES)
@@ -447,8 +450,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v29")
-            self.assertEqual(ZIP_TIME[RELEASE], (2027, 1, 14, 12, 0, 0))
+            self.assertEqual(RELEASE, "v30")
+            self.assertEqual(ZIP_TIME[RELEASE], (2027, 1, 15, 12, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v29"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v28"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v27"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v26"])
@@ -949,7 +953,7 @@ class PlanChecks(unittest.TestCase):
             "src/+rap/candidates.m": "f204b0fe881a2f3fa6d35209d3a0e47ac846ef4d747601878909857b7d0b0797",
             "src/+rap/supportPolygon.m": "fdc913b4fa404704a4c51244e17cc76ec4aa70092ccf49dcb8a69fac7ff9195a",
             "tests/fixtures/packing_expected.json": "effbcf78305ee479ce041a282a8097dc7b8e84590b35f3b40c021bc8ed11c738",
-            "src/+rap/probeS1.m": "0df8d2e906b57261d398c95f75aafc8eaeaa4f911224c782f6de373695717c1e",
+            "src/+rap/probeS1.m": "77d6a6ac0d8c7296b4210ec6e32124f3e5a852a14358fed71eba7902f4eb9941",
             "src/+rap/tuningOrders.m": "478c49e4c40588756d5bd52de1b3b464af38274f31ccaba5f55a9032a312a360",
             "src/+rap/gateSettings.m": "546069c408c5c09c68a78ff6f63bba0b7e69ae49c88eef9f51a29699066dc64c",
             "src/+rap/pickPlan.m": "75edef238c9d09f87dd3ed1f39f730c5c18f703b9b1795e9fa1e374b0aadf510",

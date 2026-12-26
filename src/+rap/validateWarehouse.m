@@ -87,6 +87,19 @@ for p = 1:numel(W.pallets)
     end
     require(abs(weight-deck.totalWeightKg) <= 1e-9 && abs(top-deck.topMm) <= 1e-6,'pallet totals');
 end
+if isfield(W,'twoArms')
+    require(numel(W.arms)==map.armCount && ...
+        nnz(ismember([W.arms.mode],["Stand" "Fetch" "Recall"]))<=1,'station occupancy');
+    for q = W.problems
+        i = find(ids==q.boxId,1);
+        b = W.boxes(i);
+        member(i) = member(i)+1;
+        require(b.state=="Returned" && b.positionFrame=="Pallet" && ...
+            b.place==q.palletId && b.palletId==q.palletId && isequal(b.positionMm,q.xyzMm) && ...
+            b.rotationDeg==q.rotationDeg && q.timeS<=W.timeS && ...
+            isequal(rmfield(q,'timeS'),rmfield(W.qPlan(i),'timeS')),'problem pallet');
+    end
+end
 for i = 1:n
     b = W.boxes(i);
     require(isequal(b.orderId,W.orders(W.owner(i)).orderId) && islogical(b.arrived) && ...
@@ -137,7 +150,8 @@ for i = 1:n
         if startsWith(b.place,"S")
             require(b.state=="Stored" && b.handoff=="" && b.heightMm <= map.slots(a-2).clearMm,'rack state');
         elseif startsWith(b.place,"F")
-            require(b.state=="Staged" && b.handoff=="" && (~W.assigned(i) || (flow && job.kind=="Return")),'staging state');
+            require(b.state=="Staged" && b.handoff=="" && (~W.assigned(i) || ...
+                (flow && job.kind=="Return") || (isfield(W,'twoArms') && job.kind=="Supply")),'staging state');
         elseif flow && b.place=="RET"
             require(b.state=="Returned" && b.recallState=="Completed" && W.request(i)>0 && ...
                 ~W.assigned(i) && b.handoff=="",'returned box');

@@ -53,3 +53,7 @@ The [traffic model](robot_traffic.md) plans one robot at a time and gives earlie
 ## Pre-load recall
 
 The [warehouse recall policy](warehouse_recall.md) preserves feasible old poses and takes the first stable alternative for each displaced box. This greedy rule has no optimality guarantee. The station plans its physical actions, but the warehouse uses 18 seconds per transfer and 30 seconds per exchange. Fetch and convey durations are assumptions. Empty pallets are assumed always available. A failed final extraction hands the remaining pallet to a person without another strategy. Requests are observed instantly. The controls and sampled schedules provide no general proof of freedom from stalls.
+
+## Two scanning arms
+
+Each [scan](two_arms.md) takes two simulated seconds by assumption. Inputs specify label faults. There is no image recognition or measured scanner latency. Both arms use the same durations and retrieval calculation until a higher-payload arm is modeled separately. The ledger already gives each stacked pose, so extraction adds no scan delay. The model excludes removal of full problem pallets and the source of empty replacements. A failed label check reduces the number shipped by one box and appears in the order report. Freedom from stalls remains unproved. Large-scale validation must follow layout selection.

@@ -4,7 +4,16 @@ t = W.map.time;
 if isfield(W,'requests')
     W = handleRequests(W);
     W = restoreTraffic(W);
-    [W,active] = admit(W);
+    if isfield(W,'twoArms')
+        repeat = true;
+        while repeat
+            W = fillLanes(W);
+            [W,repeat] = rap.decideArms(W);
+        end
+        active = W.admissions(ismember(W.admissions,W.lanes));
+    else
+        [W,active] = admit(W);
+    end
     W = dispatchTraffic(W,active);
     return
 end
@@ -33,11 +42,11 @@ for p = active
     lane = find(W.lanes == p);
     filled = numel(W.pallets(p).boxIds);
     sequence = W.sequence{p};
-    for i = sequence(filled+1:min(filled+6,numel(sequence)))
+    for i = sequence(filled+1:min(filled+W.map.feedCount,numel(sequence)))
         if W.assigned(i) || ~(W.boxes(i).state == "Stored" || startsWith(W.boxes(i).place,"IN-"))
             continue
         end
-        positions = (lane-1)*6+(1:6);
+        positions = W.map.feeds(lane,:);
         spot = positions(find(W.feed(positions)==0,1));
         W.feed(spot) = i;
         W = assign(W,"Supply",i,2+numel(W.shelf)+spot);
@@ -114,6 +123,9 @@ for deck = plan.pallets
         fresh.needsHuman = false;
         W.loading(p) = false;
         W.cancelled(p) = false;
+        if isfield(W,'twoArms')
+            W.reworked(p) = false;
+        end
     end
     W.pallets(p) = fresh;
     if isfield(W,'requests')
@@ -256,7 +268,7 @@ while true
             % A supply task can still occupy its source rack. Release only
             % the destination we just reserved, never that source.
             if a.kind=="Supply"
-                W.feed(W.feed==a.box) = 0;
+                W.feed(W.map.feeds(W.map.feedNames==W.map.names(a.destination))) = 0;
             elseif a.kind=="Store"
                 W.shelf(W.shelf==a.box) = 0;
             end
@@ -282,7 +294,7 @@ recall = isfield(W,'requests');
 if recall
     for k = find(isnan([W.requests.endedS]))
         i = find(W.request==k,1);
-        if available(i) && W.returning(i)
+        if available(i) && W.returning(i) && (~isfield(W,'twoArms') || W.boxes(i).state~="Staged")
             tasks(end+1) = request(W,"Return",i,find(W.map.names=="RET",1));
             if numel(tasks)==limit
                 return
@@ -295,13 +307,13 @@ for p = active
     lane = find(W.lanes==p);
     filled = numel(W.pallets(p).boxIds);
     sequence = W.sequence{p};
-    positions = (lane-1)*6+(1:6);
+    positions = W.map.feeds(lane,:);
     free = nnz(W.feed(positions)==0);
     if recall && ~isempty(W.take) && W.take.p==p && W.take.early
         sequence = W.take.rest(:,1).';
         filled = 0;
     end
-    for i = sequence(filled+1:min(filled+6,numel(sequence)))
+    for i = sequence(filled+1:min(filled+W.map.feedCount,numel(sequence)))
         if recall
             if any(W.feed(positions)==i)
                 continue
@@ -312,10 +324,11 @@ for p = active
             % A missing predecessor keeps a place even if its route failed.
             free = free-1;
         end
-        if available(i) && (W.boxes(i).state=="Stored" || startsWith(W.boxes(i).place,"IN-"))
+        if available(i) && (W.boxes(i).state=="Stored" || startsWith(W.boxes(i).place,"IN-") || ...
+                (isfield(W,'twoArms') && W.boxes(i).state=="Staged"))
             pos = positions(find(W.feed(positions)==0,1));
             W.feed(pos) = i;
-            tasks(end+1) = request(W,"Supply",i,2+numel(W.shelf)+pos);
+            tasks(end+1) = request(W,"Supply",i,size(W.map.inbound,1)+numel(W.shelf)+pos);
             if numel(tasks)==limit
                 return
             end
@@ -379,21 +392,35 @@ while any(W.lanes == 0)
         end
     end
     W.lanes(find(W.lanes == 0,1)) = W.waiting(1);
+    if isfield(W,'twoArms')
+        W.admissions(end+1) = W.waiting(1);
+    end
     W.waiting(1) = [];
 end
 end
 
 function W = handleRequests(W)
-for k = 1:numel(W.requests)
-    i = find(W.request==k,1);
+dual = isfield(W,'twoArms');
+queue = zeros(1,0);
+placing = W.placing;
+if dual
+    queue = W.badScans(W.badScans>0);
+    W.badScans(:) = 0;
+    placing = [W.arms([W.arms.mode]=="Place").i];
+end
+for k = find(isnan([W.requests.endedS]))
+    queue(end+1) = find(W.request==k,1);
+end
+for i = queue
+    k = W.request(i);
     b = W.boxes(i);
-    if W.processed(i) || ~isnan(W.requests(k).endedS) || ~b.arrived
+    if W.processed(i) || ~b.arrived
         continue
     end
     p = find(cellfun(@(s) any(s==i),W.sequence),1);
     if isempty(p)
         W.returning(i) = true;
-    elseif b.state=="OnPallet" || W.placing==i
+    elseif b.state=="OnPallet" || any(placing==i)
         if W.loading(p)
             pid = W.pallets(p).palletId;
             j = find(arrayfun(@(e) e.type=="TaskCompletion" && e.payload.kind=="Load" && ...
@@ -403,6 +430,8 @@ for k = 1:numel(W.requests)
             W.loading(p) = false;
             W.metrics.cancelledLoads = W.metrics.cancelledLoads+1;
         end
+    elseif dual
+        W = rap.removePlanned(W,p,i);
     elseif ~isempty(W.take) && W.take.p==p
         continue
     else
@@ -433,7 +462,7 @@ for r = find(W.robotJobs>0)
         continue
     end
     if job.kind=="Supply"
-        W.feed(W.feed==i) = 0;
+        W.feed(W.map.feeds(W.map.feedNames==job.toPlace)) = 0;
     else
         W.shelf(W.shelf==i) = 0;
     end
@@ -467,7 +496,7 @@ while true
     if W.stand
         p = W.stand;
         W.stand = 0;
-        W = beginTake(W,p,rap.flowPending(W,p),false);
+        W = rap.beginTake(W,p,rap.flowPending(W,p),false);
         return
     end
     if ~isempty(active) && ~isempty(W.pallets(active(1)).boxIds)
@@ -475,7 +504,7 @@ while true
         ids = rap.flowPending(W,p);
         ids = ids(~[W.requests(ids).deferred]);
         if ~isempty(ids)
-            W = beginTake(W,p,ids,true);
+            W = rap.beginTake(W,p,ids,true);
             if W.armBusy
                 return
             end
@@ -514,53 +543,4 @@ while true
     end
     return
 end
-end
-
-function W = beginTake(W,p,ids,early)
-pid = W.pallets(p).palletId;
-wanted = [W.requests(ids).boxId];
-[~,idx] = ismember(W.pallets(p).boxIds,W.ids);
-reply = W.arm(W.boxes(idx),wanted);
-W.armCalls(end+1) = struct('timeS',W.timeS,'palletId',pid,'wanted',wanted,'reply',reply);
-rows = cell(size(reply.decks));
-for k = 1:numel(rows)
-    deck = reply.decks{k};
-    rows{k} = zeros(numel(deck),5);
-    for j = 1:numel(deck)
-        i = find(W.ids==deck(j).boxId,1);
-        rows{k}(j,:) = [i deck(j).xyzMm deck(j).rotationDeg];
-    end
-end
-rest = zeros(0,5);
-if early
-    ok = reply.ok && numel(rows)==1;
-    if ok
-        original = rap.flowDeck(W,p);
-        [rest,ok] = rap.refitPallet(W.boxes,rows{1},original(numel(idx)+1:end,:));
-        if ok && ~isempty(rest)
-            lane = find(W.lanes==p,1);
-            spaces = W.feed((lane-1)*6+(1:6));
-            ok = any(spaces==0 | spaces==rest(1,1));
-        end
-    end
-    if ~ok
-        for k = ids
-            W.requests(k).deferred = true;
-        end
-        return
-    end
-    W.metrics.earlyRuns = W.metrics.earlyRuns+1;
-else
-    W.metrics.finalRuns = W.metrics.finalRuns+1;
-end
-for k = ids
-    W = rap.flowState(W,find(W.request==k,1),"InProgress");
-end
-W.take = struct('p',p,'early',early,'reply',reply,'rows',{rows},'rest',rest);
-W.armBusy = true;
-W.metrics.armS = W.metrics.armS+reply.takesS;
-for item = reply.back
-    W = rap.warehouseEvent(W,W.timeS+item.afterS,"Return",item.boxId,pid);
-end
-W = rap.warehouseEvent(W,W.timeS+reply.takesS,"Recall","",pid);
 end

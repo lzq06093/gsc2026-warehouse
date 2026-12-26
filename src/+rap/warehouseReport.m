@@ -54,5 +54,19 @@ if isfield(W,'requests')
     counts.completed = nnz(arrayfun(@(q) q.state=="Completed",W.requests));
     counts.handedToHuman = nnz(arrayfun(@(q) q.state=="HandedToHuman",W.requests));
     r.recalls = counts;
+    if isfield(W,'twoArms')
+        reasons = string({W.problems.reason});
+        for key = ["recall" "unreadable" "mismatch"]
+            r.problems.(key) = nnz(reasons==key);
+        end
+        r.problems.pallets = numel(unique(string({W.problems.palletId})));
+        r.arms = W.armStats;
+        labels = string({W.problems(reasons~="recall").boxId});
+        for m = 1:numel(W.orders)
+            count = nnz(ismember(W.ids(W.members{m}),labels));
+            r.orders(m).problems = count;
+            r.orders(m).returned = r.orders(m).returned-count;
+        end
+    end
 end
 end

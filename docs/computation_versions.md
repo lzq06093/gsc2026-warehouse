@@ -63,4 +63,8 @@ The [v28 review](review_v28.md) adds the routing functions, trafficTest and synt
 
 ## Warehouse recall and singleton regression (v29)
 
-S1 adds the [recall tests](review_v29.md) and synthetic controls. Only validateLedger.m changed inside the existing S7 and S8 closures. Their computation versions are now `c1709230b687edfeb` and `c2308e3ed440ffaa8`. The framework, S2, S4, S5 and S6 retain their exact manifests. Keep the original v25 and v26 evidence. The regression compares the complete result details before refreshing the current reports. The old archives cannot be relabelled with a new computation version.
+S1 adds the [recall tests](warehouse_recall.md) and synthetic controls. Only validateLedger.m changed inside the existing S7 and S8 closures. Their computation versions are now `c1709230b687edfeb` and `c2308e3ed440ffaa8`. The framework, S2, S4, S5 and S6 retain their exact manifests. Keep the original v25 and v26 evidence. The regression compares the complete result details before refreshing the current reports. The old archives cannot be relabelled with a new computation version.
+
+## Scanning and two arms (v30)
+
+Only S1 changes. The [review guide](review_v30.md) covers the added suite, warehouse functions and three synthetic fixtures. The framework and every other computation retain their previous file lists and digests. The v17 S6 and v29 S7 and S8 comparisons read existing evidence. This release adds no stage.

@@ -473,3 +473,11 @@ The **v18 task brief** fixes both of the following conventions. They preserve th
 ## Warehouse recall records (v29)
 
 The optional [pre-load flow](warehouse_recall.md) uses existing event types and box and pallet states. Each distinct request has boxId, timeS, stage, state, endedS and deferred. The first stage is immutable. Duplicate events remain visible in the event log. An arm call records timeS, palletId, wanted and reply. A plan change records timeS, palletId, why, stacked and boxes. Each box pose is a struct with boxId, xyzMm and rotationDeg in placement order. The stored stacked count excludes a placement in progress. RET is the return bay in Warehouse coordinates. On a manually held deck, HOLD is the physical destination while the retained pose stays pallet-relative. Cancelled deck numbers stay reserved.
+
+## Scan and problem records (v30)
+
+The [two-arm policy](two_arms.md) uses the same box state table. A label input has boxId and problem. The problems row records boxId, reason, timeS, palletId, xyzMm and rotationDeg at completion. A problem box is Returned with a Pallet frame. The pallet identifier appears in both place and palletId. RET remains a warehouse location for robot returns. Problem pallets have their own numbering per arm and stay outside the order deck list.
+
+Scan, Sort, Place, Return, Recall, Fetch and NewPallet use robotId A followed by the station number. Scan retains its original target or the empty string for a loose box. Each arm call adds arm to the original unshifted reply record. A request received during or after a label diversion has stage problem. Requests never defer. A split creates a deck log row with zero stacked boxes. Only a closure caused by removing the remaining suffix gets a separate closed row.
+
+Order counts partition boxes into held, returned, problems, withHuman and shipped. A later recall of a label failure leaves that box in problems. The report counts recall, unreadable and mismatch separately and counts distinct problem pallets. Each arm reports placed, scans, setAside and busyS. The recall summary adds splitPallets and boarded. earlyRuns is zero. armS sums unmodified extraction reply durations.

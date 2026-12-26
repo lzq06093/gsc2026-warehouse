@@ -1,5 +1,7 @@
 # Warehouse recall before loading
 
+This page describes v29 behavior with `twoArms=false` or the option omitted. With traffic enabled, [two scanning arms](two_arms.md) replace the single-arm rules even when no recalls are supplied.
+
 Use the [warehouse ledger](warehouse_flow.md) with [traffic](robot_traffic.md) enabled. For a synthetic schedule named inbound, a request can be entered before the box arrives as long as the order is known.
 
 ```matlab
@@ -60,4 +62,4 @@ An order may release when known and each box has arrived or been requested. Only
 
 The report counts unretired pallets, including manual decks. closedS records the latest closure. extraS uses each transport job's final destination. The recall counts include each distinct request, including immediate handoffs. W.deckLog records the initial plans and subsequent removed, cancelled, early, after, extra and decision-only closed changes. Stacked counts exclude a box still being placed.
 
-The independent recall audit uses only the schedule, request input, events, jobs, deck history and arm replies. It reconstructs occupancy and ownership, rechecks support and vertical insertion on revisions and at loading, accounts for arm intervals and replays truck slots. The independent trajectory audit checks physical travel and dwell. The snapshot validator checks live stock against the current plans. For traffic without recalls, use the existing warehouse replay. See [limits](limitations.md) and the [review procedure](review_v29.md).
+The independent recall audit uses only the schedule, request input, events, jobs, deck history and arm replies. It reconstructs occupancy and ownership, rechecks support and vertical insertion on revisions and at loading, accounts for arm intervals and replays truck slots. The independent trajectory audit checks physical travel and dwell. The snapshot validator checks live stock against the current plans. For traffic without recalls, use the existing warehouse replay. See [limits](limitations.md) and the [review procedure](review_v30.md).

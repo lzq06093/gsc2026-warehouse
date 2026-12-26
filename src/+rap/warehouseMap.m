@@ -5,11 +5,15 @@ map.height = 20;
 map.cellMm = 1000;
 map.inbound = [6 1;14 1];
 map.robots = [(18:22).' ones(5,1)];
-map.lanes = [[5:10 13:18].' 14*ones(12,1)];
+map.armCount = 2;
+map.feedCount = 6;
+map.lanes = [[5:10 13:18].' 14*ones(map.armCount*map.feedCount,1)];
+map.feeds = reshape(1:size(map.lanes,1),map.feedCount,map.armCount).';
+map.feedNames = "F"+string((1:map.armCount).')+"-"+string(1:map.feedCount);
 map.returns = [2 14];
 map.hold = [21 14];
 map.exit = [11 14];
-map.time = struct('cellS',1,'pickS',8,'dropS',8,'placeS',18,'swapS',30, ...
+map.time = struct('cellS',1,'pickS',8,'dropS',8,'placeS',18,'swapS',30,'scanS',2,'scanTries',3, ...
     'conveyS',60,'loadS',60,'truckS',1800,'openS',600,'limitS',86400, ...
     'firstDueS',5400,'arrivalGapS',10);
 columns = [3 4 7 8 11 12 15 16 19 20];
@@ -60,7 +64,7 @@ map.slotOrder = order.';
 [~,order] = sortrows([nearest (1:5).']);
 map.blockOrder = order.';
 % One address per port, rack position and staging position. HOLD accepts many boxes.
-map.names = ["IN-1" "IN-2" [slots.slotId] "F1-"+string(1:6) "F2-"+string(1:6) "RET" "HOLD"];
+map.names = ["IN-1" "IN-2" [slots.slotId] reshape(map.feedNames.',1,[]) "RET" "HOLD"];
 map.stops = [map.inbound;vertcat(slots.access);map.lanes;map.returns;map.hold];
 map.positions = [(map.stops-0.5)*map.cellMm zeros(numel(map.names),1)];
 map.positions(1:2,2) = 0;
