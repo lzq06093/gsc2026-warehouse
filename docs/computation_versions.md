@@ -71,4 +71,8 @@ Only S1 changes. The [two-arm description](two_arms.md) covers the added suite, 
 
 ## Warehouse overview (v31)
 
-S1 includes the visualization functions, four synthetic fixtures, the extended two-arm tests, the scene tests and the empty-queue correction. The [external comparison and film tools](review_v31.md) ship in the source archive and run separately from S1. The external corpus, video, stills and local evidence are excluded from that archive. The framework and all other stage manifests retain their previous versions.
+S1 includes the visualization functions, four synthetic fixtures, the extended two-arm tests, the scene tests and the empty-queue correction. The [external comparison and film tools](warehouse_view.md) ship in the source archive and run separately from S1. The external corpus, video, stills and local evidence are excluded from that archive. The framework and all other stage manifests retain their previous versions.
+
+## Rack islands (v32)
+
+Only the S1 computation changes. It adds the island map and handlers, directional routing and checking, an independent replay, the island suite and two control files. The [external comparison](review_v32.md) is packaged as a standalone tool. Its two input files and local outputs are excluded. All previous tests and fixtures remain unchanged. The framework and S2, S4, S5, S6, S7 and S8 retain the v31 manifests.

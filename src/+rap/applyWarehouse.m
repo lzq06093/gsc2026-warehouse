@@ -6,6 +6,7 @@ end
 W.timeS = e.timeS;
 t = W.map.time;
 dual = isfield(W,'twoArms');
+islands = isfield(W,'islands');
 a = e.payload;
 entry = struct('eventId',e.eventId,'timeS',e.timeS,'type',e.type,'kind',"",'robotId',"", ...
     'boxId',"",'palletId',"",'orderId',"",'place',"",'outcome',"done");
@@ -32,6 +33,9 @@ switch e.type
         reason = rap.inspectBox(W.map,W.boxes(i));
         W.boxes(i).arrived = true;
         W.boxes(i).handoff = reason;
+        if islands && reason~=""
+            port = find(W.map.names=="HOLD",1);
+        end
         W.boxes(i) = deposit(W.map,W.boxes(i),port);
         entry.place = W.boxes(i).place;
         entry.outcome = "accepted";
@@ -56,17 +60,28 @@ switch e.type
             station = str2double(extractAfter(a.robotId,1));
         end
         switch a.kind
+            case {"Unload","Shelve","Retrieve"}
+                [W,entry] = rap.islandHandling(W,entry,i);
             case "Pick"
                 j = W.assigned(i);
                 job = W.jobs(j);
                 W.jobs(j).pickedS = W.timeS;
+                if islands
+                    q = find(W.map.queueNames==job.fromPlace,1);
+                    if ~isempty(q)
+                        assert(W.belt{q}(1)==i,'rap:WarehouseInput','Robot belt order.');
+                        W.belt{q}(1) = [];
+                    end
+                end
                 if job.kind == "Supply" || job.kind=="Return"
                     if job.kind=="Return"
                         W.feed(W.feed==i) = 0;
                     elseif dual && W.boxes(i).state=="Staged"
                         W.feed(W.map.feeds(W.map.feedNames==job.fromPlace)) = 0;
                     end
-                    W.boxes(i) = advance(W.boxes(i),"InTransit","box");
+                    if ~islands || W.boxes(i).state~="InTransit"
+                        W.boxes(i) = advance(W.boxes(i),"InTransit","box");
+                    end
                     W.shelf(W.shelf == i) = 0;
                 end
                 W.boxes(i).place = a.robotId;
@@ -102,7 +117,13 @@ switch e.type
                     W.boxes(i) = advance(W.boxes(i),"Returned","box");
                     W = rap.flowState(W,i,"Completed");
                 elseif job.kind == "Store"
-                    W.boxes(i) = advance(W.boxes(i),"Stored","box");
+                    if islands
+                        q = find(W.map.queueNames==job.toPlace,1);
+                        assert(numel(W.belt{q})<W.map.beltCount,'rap:WarehouseInput','Full intake belt.');
+                        W.belt{q}(end+1) = i;
+                    else
+                        W.boxes(i) = advance(W.boxes(i),"Stored","box");
+                    end
                 else
                     entry.outcome = W.boxes(i).handoff;
                 end
@@ -321,8 +342,12 @@ elseif ~ismissing(b.robotId)
     if W.jobs(W.assigned(i)).kind=="Supply"
         stage = "supplying";
     end
-elseif startsWith(b.place,"IN-")
+elseif startsWith(b.place,"IN-") || (isfield(W,'islands') && any(b.place==W.map.belts))
     stage = "inbound";
+elseif isfield(W,'islands') && any(b.place==W.map.rackIn)
+    stage = "storing";
+elseif isfield(W,'islands') && any(b.place==W.map.rackOut)
+    stage = "supplying";
 else
     stage = lower(b.state);
 end

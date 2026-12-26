@@ -147,7 +147,11 @@ for i = 1:n
         require(~isempty(a) && b.positionFrame=="Warehouse" && ...
             isequal(b.positionMm,map.positions(a,:)),'warehouse pose');
         [shelf,feed] = reserve(map,b.place,i,shelf,feed);
-        if startsWith(b.place,"S")
+        if isfield(W,'islands') && any(map.rackOut==b.place)
+            require(b.state=="InTransit" && b.handoff=="",'outgoing belt');
+        elseif isfield(W,'islands') && any([map.slots.slotId]==b.place)
+            require(b.state=="Stored" && b.handoff=="" && ~W.assigned(i),'island slot');
+        elseif startsWith(b.place,"S")
             require(b.state=="Stored" && b.handoff=="" && b.heightMm <= map.slots(a-2).clearMm,'rack state');
         elseif startsWith(b.place,"F")
             require(b.state=="Staged" && b.handoff=="" && (~W.assigned(i) || ...
@@ -161,16 +165,24 @@ for i = 1:n
         end
     end
 end
-require(isequal(shelf,W.shelf) && isequal(feed,W.feed),'stock and reservations');
+if isfield(W,'islands')
+    rap.islandCheck(W,shelf,feed);
+else
+    require(isequal(shelf,W.shelf) && isequal(feed,W.feed),'stock and reservations');
+end
 end
 
 function [shelf,feed] = reserve(map,place,i,shelf,feed)
-if startsWith(place,"S")
+if map.layout=="islands" && startsWith(place,"K") && ~any(place==map.queueNames)
+    slot = find([map.slots.slotId]==place,1);
+    require(~isempty(slot) && shelf(slot)==0,'island slot collision');
+    shelf(slot) = i;
+elseif startsWith(place,"S")
     slot = find(map.names==place,1)-2;
     require(shelf(slot)==0,'rack collision');
     shelf(slot) = i;
 elseif startsWith(place,"F")
-    pos = find(map.names==place,1)-2-numel(shelf);
+    pos = map.feeds(map.feedNames==place);
     require(feed(pos)==0,'staging collision');
     feed(pos) = i;
 else

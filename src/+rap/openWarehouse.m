@@ -135,6 +135,9 @@ if isfield(options,'twoArms')
     must(traffic && islogical(options.twoArms) && isscalar(options.twoArms));
     dual = options.twoArms;
 end
+if map.layout=="islands"
+    must(dual && traffic);
+end
 if isfield(options,'labels')
     must(dual);
 end
@@ -205,6 +208,9 @@ if dual
     W.metrics.boarded = 0;
     W.reworked = false(1,0);
     W.admissions = zeros(1,0);
+    if map.layout=="islands"
+        W = rap.openIslands(W);
+    end
 end
 end
 

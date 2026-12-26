@@ -1,0 +1,128 @@
+function W = islandDispatch(W,active)
+%ISLANDDISPATCH Cancel speculative reservations before admitting decks.
+map = W.map;
+if nargin==1
+    for pos = find(W.feed>0)
+        i = W.feed(pos);
+        place = W.boxes(i).place;
+        job = W.assigned(i);
+        fixed = place==map.feedList(pos) || (job && W.jobs(job).toPlace==map.feedList(pos));
+        moving = W.retrieving(i) || any(map.rackOut==place);
+        if ~fixed && ~(moving && ~W.returning(i))
+            W.feed(pos) = 0;
+        end
+    end
+    return
+end
+% Only a commitment for the current lane grants retrieval priority.
+ready = zeros(1,0);
+dest = zeros(size(W.ids));
+for p = active
+    lane = find(W.lanes==p,1);
+    positions = map.feeds(lane,:);
+    n = numel(W.pallets(p).boxIds);
+    plan = W.sequence{p};
+    held = 0;
+    for i = plan(n+1:min(n+map.feedCount,numel(plan)))
+        pos = positions(W.feed(positions)==i);
+        if isempty(pos)
+            vacant = positions(W.feed(positions)==0);
+            if numel(vacant)<=held
+                continue
+            end
+            if W.assigned(i) && W.jobs(W.assigned(i)).kind=="Supply"
+                held = held+1;
+                continue
+            end
+            if W.retrieving(i) || any(map.rackOut==W.boxes(i).place)
+                W.feed(W.feed==i) = 0;
+            end
+            pos = vacant(1);
+            W.feed(pos) = i;
+        end
+        ready(end+1) = i;
+        dest(i) = pos;
+    end
+end
+returned = find(W.returning & W.request>0);
+[~,order] = sort(W.request(returned));
+returned = returned(order);
+head = zeros(size(W.belt));
+for q = 1:numel(W.belt)
+    if ~isempty(W.belt{q})
+        head(q) = W.belt{q}(1);
+    end
+end
+nd = numel(map.belts);
+nk = numel(map.rackIn);
+door = head(1:nd);
+incoming = head(nd+(1:nk));
+outgoing = head(nd+nk+(1:nk));
+for d = find(~W.unloading)
+    if numel(W.belt{d})<map.beltCount
+        at = W.arrivalOrder([W.boxes(W.arrivalOrder).place]==map.names(d));
+        if ~isempty(at)
+            i = at(1);
+            W.unloading(d) = i;
+            W.doorStats(d).busyS = W.doorStats(d).busyS+map.time.handleS;
+            W = rap.warehouseEvent(W,W.timeS+map.time.handleS,"Unload",W.ids(i),"","U"+string(d));
+        end
+    end
+end
+pick = [returned ready];
+stock = zeros(size(W.ids));
+occupied = find(W.shelf>0);
+stock(W.shelf(occupied)) = W.slotIsland(occupied);
+pick = pick(stock(pick)>0);
+for k = find(~W.racking)
+    i = 0;
+    if numel(W.belt{nd+nk+k})<map.beltCount
+        for b = pick
+            if incoming(k)==b || (stock(b)==k && W.boxes(b).state=="Stored")
+                i = b;
+                break
+            end
+        end
+    end
+    if i
+        kind = "Retrieve";
+        W.retrieving(i) = true;
+    elseif incoming(k)
+        i = incoming(k);
+        kind = "Shelve";
+    else
+        continue
+    end
+    W.racking(k) = i;
+    W.rackStats(k).busyS = W.rackStats(k).busyS+map.time.handleS;
+    W = rap.warehouseEvent(W,W.timeS+map.time.handleS,kind,W.ids(i),"","K"+string(k));
+end
+% Rows of the candidate table are [box, feed]. Negative means RET, zero
+% means a storage slot must be reserved at the time of batch selection.
+front = [door outgoing];
+tasks = zeros(0,2);
+for i = returned
+    if ~W.assigned(i) && any(front==i)
+        tasks(end+1,:) = [i -1];
+    end
+end
+for i = ready
+    if ~W.assigned(i) && (any(front==i) || ...
+            (W.boxes(i).state=="Staged" && W.boxes(i).place~=map.feedList(dest(i))))
+        tasks(end+1,:) = [i dest(i)];
+    end
+end
+for i = outgoing(outgoing>0)
+    if ~W.assigned(i) && ~any(tasks(:,1)==i)
+        pos = find(W.feed==i,1);
+        assert(~isempty(pos),'rap:WarehouseInput','Outgoing box lacks a feed reservation.');
+        tasks(end+1,:) = [i pos];
+    end
+end
+for i = W.arrivalOrder(ismember(W.arrivalOrder,door))
+    if ~W.assigned(i) && ~W.returning(i) && ~any(W.feed==i)
+        tasks(end+1,:) = [i 0];
+    end
+end
+W.transfers = tasks;
+end

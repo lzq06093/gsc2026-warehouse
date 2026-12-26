@@ -4,6 +4,9 @@ t = W.map.time;
 if isfield(W,'requests')
     W = handleRequests(W);
     W = restoreTraffic(W);
+    if isfield(W,'islands')
+        W = rap.islandDispatch(W);
+    end
     if isfield(W,'twoArms')
         repeat = true;
         while repeat
@@ -11,6 +14,9 @@ if isfield(W,'requests')
             [W,repeat] = rap.decideArms(W);
         end
         active = W.admissions(ismember(W.admissions,W.lanes));
+        if isfield(W,'islands')
+            W = rap.islandDispatch(W,active);
+        end
     else
         [W,active] = admit(W);
     end
@@ -267,7 +273,7 @@ while true
         if isempty(path)
             % A supply task can still occupy its source rack. Release only
             % the destination we just reserved, never that source.
-            if a.kind=="Supply"
+            if a.kind=="Supply" && ~isfield(W,'islands')
                 W.feed(W.map.feeds(W.map.feedNames==W.map.names(a.destination))) = 0;
             elseif a.kind=="Store"
                 W.shelf(W.shelf==a.box) = 0;
@@ -288,6 +294,10 @@ end
 end
 
 function [W,tasks] = reserveBatch(W,active,skip,limit)
+if isfield(W,'islands')
+    [W,tasks] = rap.islandBatch(W,skip,limit);
+    return
+end
 tasks = struct('kind',{},'box',{},'destination',{},'fromCell',{},'toCell',{});
 available = W.assigned==0 & ~skip;
 recall = isfield(W,'requests');
@@ -375,6 +385,9 @@ while any(W.lanes == 0)
         ready = 0;
         for m = W.priority
             present = [W.boxes(W.members{m}).arrived];
+            if isfield(W,'islands')
+                present = present & ~startsWith([W.boxes(W.members{m}).place],"IN-");
+            end
             if isfield(W,'requests')
                 present = present | W.request(W.members{m})>0;
             end

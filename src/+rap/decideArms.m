@@ -27,7 +27,7 @@ for j = 1:W.map.armCount
     names = W.map.feedNames(j,:);
     for pos = W.map.feeds(j,:)
         i = W.feed(pos);
-        if i && W.returning(i) && ~W.assigned(i) && any(names==W.boxes(i).place)
+        if i && W.returning(i) && ~W.assigned(i) && W.map.feedNames(W.map.feeds==pos)==W.boxes(i).place
             W = rap.bookArm(W,j,"Scan",W.map.time.scanS,0,i);
             break
         end

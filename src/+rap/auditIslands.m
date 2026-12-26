@@ -1,0 +1,800 @@
+function issues = auditIslands(map,inbound,recalls,labels,W)
+%AUDITISLANDS Replay physical ownership, independent of the island scheduler.
+% Use the configured input map with the run's enabled slot count.
+issues = strings(0,1);
+try
+    replay(map,inbound,recalls,labels,W.log,W.jobs,W.deckLog,W.armCalls,W.problems);
+catch ex
+    issues(end+1,1) = string(ex.message);
+    if ~strcmp(ex.identifier,'rap:FlowAudit') && ~isempty(ex.stack)
+        issues(end+1,1) = string(ex.identifier)+" at "+string(ex.stack(1).name)+" line "+ex.stack(1).line;
+    end
+end
+end
+
+function replay(map,inbound,recalls,labels,log,jobs,changes,calls,problems)
+t = map.time;
+orders = [inbound.order];
+keys = [orders.orderId];
+groups = arrayfun(@(o) reshape(o.boxes,1,[]),orders,'UniformOutput',false);
+boxes = [groups{:}];
+ids = [boxes.boxId];
+n = numel(ids);
+arrivals = [inbound.arrivalS];
+[~,owner] = ismember([boxes.orderId],keys);
+[~,names] = sort(keys);
+rank = zeros(numel(keys),1);
+rank(names) = 1:numel(keys);
+[~,priority] = sortrows([[inbound.dueS].' rank]);
+types = ["TaskCompletion" "RobotFailure" "RobotRecovery" "BoxArrival" "RecallRequest" "OrderArrival"];
+[found,prio] = ismember([log.type],types);
+serial = str2double(extractAfter([log.eventId],"ev-"));
+need(~isempty(log) && all(found) && numel(unique(serial))==numel(log) && ...
+    all(serial>0 & serial<=999999) && isequal(compose("ev-%06d",serial),[log.eventId]) && ...
+    issortedrows([[log.timeS].' prio.' serial.']),'event order');
+need(all(diff([changes.timeS])>=0) && all(diff([calls.timeS])>=0),'history order');
+known = false(size(keys));
+where = strings(1,n);
+bad = strings(1,n);
+asked = false(1,n);
+requestAt = Inf(1,n);
+recalled = false(1,n);
+handed = false(1,n);
+carrying = zeros(1,size(map.robots,1));
+available = zeros(size(carrying));
+picked = false(size(jobs));
+dropped = false(size(jobs));
+pids = strings(1,0);
+belongs = zeros(1,0);
+mode = strings(1,0);
+layout = {};
+built = zeros(1,0);
+convey = zeros(1,0);
+loadAt = zeros(1,0);
+window = t.truckS-t.openS;
+depart = NaN;
+loadCount = 0;
+swap = NaN(1,map.armCount);
+intervals = cell(1,map.armCount);
+attempt = zeros(1,n);
+label = strings(1,n);
+for item = labels
+    label(ids==item.boxId) = item.problem;
+end
+lastScan = zeros(1,n);
+reason = strings(1,n);
+problem = false(1,n);
+problemCursor = 1;
+stock = repmat({zeros(0,6)},1,map.armCount);
+mass = zeros(1,map.armCount);
+number = ones(1,map.armCount);
+extraTime = zeros(1,n);
+aligned = zeros(1,0);
+rework = false(1,0);
+aboard = false(size(keys));
+exclusive = 0;
+activeCall = 0;
+station = 0;
+table = 0;
+rankAsked = zeros(1,n);
+fetch = find([log.kind]=="Fetch");
+scans = find([log.kind]=="Scan");
+started = false(size(log));
+used = false(size(calls));
+back = zeros(1,n);
+returnedBy = zeros(1,n);
+requestNo = 0;
+cursor = 1;
+clock = 0;
+queues = map.queueNames;
+lines = repmat({zeros(1,0)},size(queues));
+doorLine = repmat({zeros(1,0)},size(map.belts));
+handlers = ["U"+string(1:numel(map.belts)) "K"+string(1:numel(map.rackIn))];
+lastService = zeros(size(handlers));
+arrivedAt = Inf(1,n);
+slotNames = [map.slots.slotId];
+stored = zeros(size(slotNames));
+heavy = false(1,n);
+lineup = zeros(1,0);
+onLane = zeros(1,map.armCount);
+planMembers = {};
+lastPlan = -Inf(1,n);
+current = false(1,n);
+for eventIndex = 1:numel(log)
+    event = log(eventIndex);
+    clock = event.timeS;
+    lastPlan(current) = clock;
+    need(clock>=0 && clock==fix(clock) && clock<=t.limitS,'clock');
+    observe(event);
+    if eventIndex<numel(log) && log(eventIndex+1).timeS==clock
+        continue
+    end
+    % Decision-only changes follow completions at this timestamp.
+    while cursor<=numel(changes) && changes(cursor).timeS==clock
+        change = changes(cursor);
+        cursor = cursor+1;
+        interpret(change);
+    end
+    % A fetch starts at dispatch, not when the pallet reaches the stand.
+    for ix = fetch([log(fetch).timeS]==clock+t.conveyS)
+        e = log(ix);
+        d = find(pids==e.palletId,1);
+        need(exclusive==0 && mode(d)=="out" && isnan(loadAt(d)) && ...
+            any(where==e.palletId & asked),'fetch eligibility');
+        exclusive = armNumber(e);
+        table = d;
+        mode(d) = "fetch";
+        rework(d) = true;
+        started(ix) = true;
+    end
+    for ix = scans([log(scans).timeS]==clock+t.scanS)
+        e = log(ix);
+        b = find(ids==e.boxId,1);
+        arm = armNumber(e);
+        need(any(where(b)==map.feedNames(arm,:)) && ...
+            ~any(string({jobs.boxId})==ids(b) & [jobs.assignedS]<=clock & [jobs.pickedS]>clock),'scan source');
+        if e.palletId==""
+            need(asked(b),'unplanned scan');
+        elseif ~lastScan(b)
+            d = find(pids==e.palletId,1);
+            need(mode(d)=="stack" && layout{d}(built(d)+1).boxId==ids(b) && ~asked(b),'scan plan');
+        end
+        started(ix) = true;
+    end
+    for callIndex = find([calls.timeS]==clock)
+        validateCall(callIndex);
+    end
+    need(~exclusive || mode(table)=="fetch" || activeCall>0,'unattended stand');
+    refreshLanes();
+end
+need(all(cellfun(@isempty,lines)) && all(cellfun(@isempty,doorLine)),'unemptied belt');
+need(~any(stored),'unemptied slots');
+need(requestNo==numel(recalls) && all(known) && all(where~=""),'unseen input');
+need(cursor==numel(changes)+1 && all(ismember([calls.timeS],[log.timeS])),'unused evidence');
+need(all(picked) && all(dropped) && ~any(carrying),'incomplete jobs');
+need(all(isnan(convey)) && all(isnan(loadAt)) && isnan(depart) && all(isnan(swap)) && isnan(window), ...
+    'outstanding shipment work');
+need(all(ismember(mode,["sent" "manual" "retired"])),'unfinished order');
+need(all(~asked | recalled | handed),'unfinished request');
+need(all(where=="RET" | problem | where=="HOLD" | ismember(where,pids(mode=="sent"))),'lost inventory');
+need(all(returnedBy(back>0)>0),'return without extraction');
+need(isequal((where=="RET" | problem) & asked,recalled) && ...
+    all(where~="RET" | asked),'unrequested return');
+need(all(where(bad~="")=="HOLD"),'missing rejection');
+need(all(used) && ~exclusive && ~any(lastScan) && problemCursor==numel(problems)+1,'unfinished arm');
+for arm = 1:map.armCount
+    spans = sortrows(intervals{arm});
+    if ~isempty(spans)
+        need(all(spans(2:end,1)>=spans(1:end-1,2)),'arm overlap');
+    end
+end
+
+    function refreshLanes()
+        % Reconstruct the queue independently from admissions, splits and
+        % departures. Preserve the last instant each live plan contained a box.
+        for lane = find(onLane>0)
+            if mode(onLane(lane))~="stack"
+                onLane(lane) = 0;
+            end
+        end
+        if ~isempty(lineup)
+            lineup = lineup(mode(lineup)=="stack");
+        end
+        for lane = find(onLane==0)
+            if isempty(lineup)
+                break
+            end
+            onLane(lane) = lineup(1);
+            lineup(1) = [];
+        end
+        current = false(1,n);
+        for pallet = onLane(onLane>0)
+            current(planMembers{pallet}) = true;
+        end
+        lastPlan(current) = clock;
+    end
+
+    function enqueue(address,idx)
+        q = find(queues==address,1);
+        need(~isempty(q) && numel(lines{q})<map.beltCount,'belt capacity');
+        lines{q}(end+1) = idx;
+    end
+
+    function pop(address,idx)
+        q = find(queues==address,1);
+        need(~isempty(q) && ~isempty(lines{q}) && lines{q}(1)==idx,'belt FIFO');
+        lines{q}(1) = [];
+    end
+
+    function [target,outcome] = handle(e,idx)
+        need(~isempty(idx) && e.palletId=="" && e.orderId=="",'handler identity');
+        actor = find(handlers==e.robotId,1);
+        need(~isempty(actor) && (e.kind=="Unload")==startsWith(e.robotId,"U"),'handler identity');
+        startS = clock-t.handleS;
+        need(startS>=lastService(actor) && arrivedAt(idx)<=startS,'handler interval');
+        lastService(actor) = clock;
+        outcome = "done";
+        from = where(idx);
+        if e.kind=="Unload"
+            need(from==map.names(actor),'door ownership');
+            front = doorLine{actor};
+            need(~isempty(front) && front(1)==idx,'door order');
+            doorLine{actor}(1) = [];
+            target = map.belts(actor);
+            enqueue(target,idx);
+        else
+            k = actor-numel(map.belts);
+            need(~heavy(idx) || k==map.strongIsland,'heavy island');
+            if from==map.rackIn(k)
+                pop(from,idx);
+                if e.kind=="Retrieve"
+                    outcome = "passed";
+                end
+            else
+                s = find(slotNames==from,1);
+                need(e.kind=="Retrieve" && ~isempty(s) && map.slots(s).block==k && ...
+                    stored(s)==idx,'rack ownership');
+                stored(s) = 0;
+            end
+            if e.kind=="Retrieve"
+                need(asked(idx) || lastPlan(idx)>=startS,'retrieval authorization');
+                target = map.rackOut(k);
+                enqueue(target,idx);
+            else
+                target = e.place;
+                s = find(slotNames==target,1);
+                need(~isempty(s) && s<=map.slotCount && map.slots(s).block==k && ...
+                    stored(s)==0,'slot identity or occupancy');
+                stored(s) = idx;
+            end
+        end
+        arrivedAt(idx) = clock;
+        where(idx) = target;
+    end
+
+    function j = armNumber(e)
+        j = find(e.robotId=="A"+string(1:map.armCount),1);
+        need(~isempty(j),'station ID');
+    end
+
+    function observe(e)
+        i = find(ids==e.boxId,1);
+        p = find(pids==e.palletId,1);
+        expected = "done";
+        place = "";
+        if e.type~="TaskCompletion"
+            need(e.kind=="" && e.palletId=="",'input fields');
+        end
+        switch e.type
+            case "OrderArrival"
+                m = find(keys==e.orderId,1);
+                need(~isempty(m) && ~known(m) && inbound(m).knownS==clock,'order arrival');
+                known(m) = true;
+            case "BoxArrival"
+                need(~isempty(i) && where(i)=="" && arrivals(i)==clock && e.orderId==keys(owner(i)),'arrival');
+                place = "IN-1";
+                if nnz(where=="IN-1")>nnz(where=="IN-2")
+                    place = "IN-2";
+                end
+                [bad(i),heavy(i)] = screen(boxes(i));
+                arrivedAt(i) = clock;
+                expected = "accepted";
+                if bad(i)~=""
+                    expected = bad(i);
+                    handed(i) = asked(i);
+                    place = "HOLD";
+                else
+                    d = find(map.names==place,1);
+                    doorLine{d}(end+1) = i;
+                end
+                where(i) = place;
+            case "RecallRequest"
+                requestNo = requestNo+1;
+                need(requestNo<=numel(recalls) && recalls(requestNo).boxId==e.boxId && ...
+                    recalls(requestNo).timeS==clock && ~isempty(i),'request input');
+                place = where(i);
+                if asked(i)
+                    expected = "duplicate";
+                else
+                    asked(i) = true;
+                    requestAt(i) = clock;
+                    rankAsked(i) = requestNo;
+                    recalled(i) = problem(i);
+                    j = find(pids==place,1);
+                    if bad(i)~="" || place=="HOLD" || (~isempty(j) && ismember(mode(j),["loaded" "sent"]))
+                        expected = "handedToHuman";
+                        handed(i) = true;
+                    else
+                        expected = "accepted";
+                        if ~isempty(j)
+                            loadAt(j) = NaN;
+                        end
+                    end
+                end
+            case {"RobotFailure","RobotRecovery"}
+                need(any(e.robotId=="R"+string(1:numel(carrying))),'stop ID');
+            case "TaskCompletion"
+                if ~isempty(i)
+                    need(bad(i)=="",'rejected box handled');
+                end
+                if any(e.kind==["Scan" "Sort" "Place" "Return" "Fetch" "Recall" "NewPallet"])
+                    station = armNumber(e);
+                end
+                switch e.kind
+                    case {"Unload","Shelve","Retrieve"}
+                        [place,expected] = handle(e,i);
+                    case {"Pick","Drop"}
+                        [place,expected] = transfer(e,i);
+                    case "Scan"
+                        need(started(eventIndex) && any(where(i)==map.feedNames(station,:)),'scan location');
+                        if lastScan(i)
+                            checkScan(i,"again",t.scanS);
+                            need(log(lastScan(i)).palletId==e.palletId,'retry plan');
+                        end
+                        occupy(clock-t.scanS,clock);
+                        lastScan(i) = eventIndex;
+                        attempt(i) = attempt(i)+1;
+                        place = where(i);
+                        if asked(i)
+                            expected = "recall";
+                        elseif label(i)==""
+                            expected = "stack";
+                        elseif attempt(i)<t.scanTries
+                            expected = "again";
+                        else
+                            expected = label(i);
+                        end
+                        reason(i) = expected;
+                    case "Sort"
+                        need(e.palletId=="" && any(reason(i)==["recall" "unreadable" "mismatch"]), ...
+                            'unexpected sort');
+                        place = deposit(i,reason(i));
+                        duration = t.placeS+extraTime(i);
+                        checkScan(i,reason(i),duration);
+                        lastScan(i) = 0;
+                        occupy(clock-duration,clock);
+                    case "Place"
+                        checkScan(i,"stack",t.placeS);
+                        need(label(i)=="" && requestAt(i)>=clock-t.placeS && ...
+                            log(lastScan(i)).palletId==pids(p),'unsafe placement');
+                        lastScan(i) = 0;
+                        need(~aligned(p) || aligned(p)==station,'two stations on one deck');
+                        aligned(p) = station;
+                        need(onLane(station)==p && mode(p)=="stack" && startsWith(where(i),"F"),'place source');
+                        built(p) = built(p)+1;
+                        need(layout{p}(built(p)).boxId==ids(i) && bad(i)=="",'placement sequence');
+                        place = pids(p);
+                        where(i) = place;
+                        occupy(clock-t.placeS,clock);
+                        if built(p)==numel(layout{p})
+                            expected = finishDeck(p);
+                        end
+                    case "Return"
+                        need(where(i)==pids(p) && asked(i) && ~recalled(i) && ~handed(i) && ...
+                            ismember(mode(p),["stack" "table"]),'arm return ownership');
+                        need(exclusive==station && table==p,'return station');
+                        place = deposit(i,"recall");
+                        back(i) = clock;
+                    case "Recall"
+                        expected = rebuild(p);
+                    case "Fetch"
+                        need(started(eventIndex) && mode(p)=="fetch" && exclusive==station && table==p, ...
+                            'fetch ownership');
+                        place = "CELL"+string(station);
+                        occupy(clock-t.conveyS,clock);
+                        mode(p) = "table";
+                    case "NewPallet"
+                        need(clock==swap(station),'swap time');
+                        occupy(clock-t.swapS,clock);
+                        swap(station) = NaN;
+                    case "Convey"
+                        need(mode(p)=="sealed" && convey(p)==clock,'convey time');
+                        convey(p) = NaN;
+                        mode(p) = "out";
+                        place = "OUT";
+                        m = belongs(p);
+                        if rework(p) && clock<depart && ~any(asked & where==pids(p)) && ...
+                                (aboard(m) || nnz(belongs==m & ~ismember(mode,["retired" "manual" "sent"]))==1) && ...
+                                loadCount+nnz(isfinite(loadAt))<floor(t.openS/t.loadS)
+                            due = max([clock loadAt(isfinite(loadAt))])+t.loadS;
+                            if due<depart
+                                loadAt(p) = due;
+                                aboard(m) = true;
+                            end
+                        end
+                    case "TruckReady"
+                        openTruck();
+                    case "Load"
+                        group = find(where==pids(p));
+                        need(~isempty(group) && ~any(asked(group)),'recalled box loaded');
+                        need(mode(p)=="out" && loadAt(p)==clock && loadCount<floor(t.openS/t.loadS) && ...
+                            clock<=depart,'loading window or location');
+                        need(all(label(group)==""),'label problem loaded');
+                        verifyDeck(layout{p},boxes,ids,keys(belongs(p)));
+                        need(isequal(sort(ids(group)),sort([layout{p}.boxId])),'load membership');
+                        loadAt(p) = NaN;
+                        mode(p) = "loaded";
+                        loadCount = loadCount+1;
+                        place = "TRUCK";
+                    case "Depart"
+                        need(depart==clock && all(isnan(loadAt)) && nnz(mode=="loaded")==loadCount, ...
+                            'departure without load');
+                        mode(mode=="loaded") = "sent";
+                        depart = NaN;
+                        aboard(:) = false;
+                        if any(~known) || any(~ismember(mode,["sent" "manual" "retired"])) || ...
+                                any(asked & ~recalled & ~handed) || any(~asked & (where=="" | ...
+                                (bad=="" & ~problem & ~ismember(where,["HOLD" "RET" pids(mode=="sent")]))))
+                            window = clock+t.truckS-t.openS;
+                        end
+                    otherwise
+                        error('rap:FlowAudit','Unknown completion.');
+                end
+        end
+        need(e.outcome==expected && e.place==place,'place or outcome');
+    end
+
+    function checkScan(i,outcome,duration)
+        need(lastScan(i)>0,'missing scan');
+        s = log(lastScan(i));
+        need(armNumber(s)==station && s.timeS+duration==clock && s.outcome==outcome,'scan chain');
+    end
+
+    function pid = deposit(i,why)
+        need(problemCursor<=numel(problems) && ~problem(i),'missing or duplicate problem');
+        q = problems(problemCursor);
+        problemCursor = problemCursor+1;
+        b = boxes(i);
+        dims = [b.lengthMm b.widthMm b.heightMm];
+        list = rap.openSpots(stock{station},dims,b.allowedRotationsDeg,mass(station),b.weightKg);
+        if isempty(list)
+            number(station) = number(station)+1;
+            extraTime(i) = t.swapS;
+            stock{station} = zeros(0,6);
+            mass(station) = 0;
+            list = rap.openSpots(stock{station},dims,b.allowedRotationsDeg,0,b.weightKg);
+        end
+        pid = string(sprintf('Q%d-P%02d',station,number(station)));
+        need(q.boxId==ids(i) && q.reason==why && q.timeS==clock && q.palletId==pid && ...
+            isequal(q.xyzMm,list(1,1:3)) && q.rotationDeg==list(1,7),'problem pose or reason');
+        stock{station}(end+1,:) = list(1,1:6);
+        mass(station) = mass(station)+b.weightKg;
+        problem(i) = true;
+        recalled(i) = asked(i);
+        where(i) = pid;
+    end
+
+    function [dest,outcome] = transfer(e,i)
+        r = find(e.robotId=="R"+string(1:numel(carrying)),1);
+        outcome = "done";
+        if e.kind=="Pick"
+            j = find([jobs.robot]==r & [jobs.pickedS]==clock);
+            need(isscalar(j) && ~picked(j) && carrying(r)==0,'duplicate pickup');
+            job = jobs(j);
+            need(job.boxId==ids(i) && where(i)==job.fromPlace && ...
+                (any([map.belts map.rackOut]==where(i)) || any(map.feedList==where(i))) && ...
+                job.assignedS>=available(r) && job.assignedS+t.pickS<=clock,'pickup source');
+            need(isequal(job.fromCell,map.stops(map.names==where(i),:)),'pickup cell');
+            if startsWith(where(i),"F")
+                need(~lastScan(i) && (~asked(i) || ...
+                    (job.assignedS<requestAt(i) && job.kind=="Return")),'late lane pickup');
+            else
+                pop(where(i),i);
+                need(job.assignedS>=arrivedAt(i),'premature assignment');
+            end
+            dest = e.robotId;
+            picked(j) = true;
+            carrying(r) = j;
+        else
+            j = carrying(r);
+            need(j>0 && ~dropped(j) && where(i)==e.robotId,'drop ownership');
+            job = jobs(j);
+            dest = job.toPlace;
+            need(ids(i)==job.boxId && job.droppedS==clock && job.pickedS+t.dropS<=clock && ...
+                isequal(job.toCell,map.stops(map.names==dest,:)),'drop cell or time');
+            switch job.kind
+                case "Return"
+                    need(asked(i) && ~handed(i) && ~recalled(i) && dest=="RET",'unrequested return');
+                    recalled(i) = true;
+                case "Store"
+                    k = find(map.rackIn==dest,1);
+                    need(~isempty(k) && any(job.fromPlace==map.belts),'rack destination');
+                    need(~heavy(i) || k==map.strongIsland,'heavy island');
+                    enqueue(dest,i);
+                case "Supply"
+                    need(any(dest==map.feedList) && ~any(where==dest),'duplicate feed occupancy');
+                otherwise
+                    error('rap:FlowAudit','Unknown job.');
+            end
+            carrying(r) = 0;
+            dropped(j) = true;
+            available(r) = clock;
+        end
+        arrivedAt(i) = clock;
+        where(i) = dest;
+    end
+    function register(change,initial)
+        pid = change.palletId;
+        m = find(arrayfun(@(key) startsWith(pid,key+"-P"),keys),1);
+        need(~isempty(m) && pid==keys(m)+compose("-P%02d",1+nnz(belongs==m)), ...
+            'pallet order or reused ID');
+        verifyDeck(change.boxes,boxes,ids,keys(m));
+        p = numel(pids)+1;
+        pids(p) = pid;
+        belongs(p) = m;
+        aligned(p) = 0;
+        rework(p) = ~initial;
+        built(p) = change.stacked;
+        layout{p} = change.boxes;
+        convey(p) = NaN;
+        loadAt(p) = NaN;
+        if initial
+            present = where(owner==m);
+            need(known(m) && all((present~="" & ~startsWith(present,"IN-")) | asked(owner==m)) && ...
+                built(p)==0 && ~isempty(change.boxes),'release');
+            [~,idx] = ismember([change.boxes.boxId],ids);
+            planMembers{p} = idx;
+            if change.why=="plan"
+                lineup(end+1) = p;
+            end
+            availableNow = ~asked(idx) | (change.why=="split" & requestAt(idx)==clock);
+            need(all(bad(idx)=="" & availableNow),'unavailable plan member');
+            for q = 1:p-1
+                need(isempty(intersect(string({change.boxes.boxId}),string({layout{q}.boxId}))),'shared plan member');
+            end
+            mode(p) = "stack";
+        else
+            need(built(p)==numel(change.boxes) && built(p)>0,'extra deck');
+            mode(p) = "sealed";
+            convey(p) = clock+t.conveyS;
+        end
+    end
+
+    function interpret(change)
+        if change.why=="plan"
+            register(change,true);
+            return
+        end
+        p = find(pids==change.palletId,1);
+        need(~isempty(p) && mode(p)=="stack" && change.stacked==built(p),'deck status');
+        poses = change.boxes;
+        prior = layout{p};
+        verifyDeck(poses,boxes,ids,keys(belongs(p)));
+        need(isequal(poses(1:built(p)),prior(1:built(p))),'changed stacked prefix');
+        switch change.why
+            case "removed"
+                before = string({prior.boxId});
+                after = string({poses.boxId});
+                layout{p} = poses;
+                [~,planMembers{p}] = ismember(after,ids);
+                firstNew = numel(pids)+1;
+                while cursor<=numel(changes) && changes(cursor).timeS==clock && changes(cursor).why=="split"
+                    part = changes(cursor);
+                    cursor = cursor+1;
+                    need(startsWith(part.palletId,keys(belongs(p))+"-P"),'split ownership');
+                    register(part,true);
+                    after = [after string({part.boxes.boxId})];
+                end
+                lineup = [firstNew:numel(pids) lineup];
+                lost = setdiff(before,after);
+                need(numel(lost)==1 && numel(before)==numel(after)+1 && numel(unique(after))==numel(after) && ...
+                    any(ids(asked | reason=="unreadable" | reason=="mismatch")==lost),'invalid plan removal');
+                if built(p)<numel(prior)
+                    i = find(ids==prior(built(p)+1).boxId,1);
+                    if lastScan(i) && reason(i)=="stack"
+                        need(isequal(prior(built(p)+1),poses(built(p)+1)),'moving placement');
+                    end
+                end
+            case "cancelled"
+                need(isempty(prior) && isempty(poses) && built(p)==0,'cancelled stock');
+                mode(p) = "retired";
+            case "closed"
+                need(isequal(poses,prior) && built(p)==numel(poses) && ~isempty(poses),'closure');
+                station = aligned(p);
+                need(finishDeck(p)=="closed",'premature closure');
+            otherwise
+                error('rap:FlowAudit','Unexpected plan revision.');
+        end
+    end
+
+    function result = finishDeck(p)
+        if any(where==pids(p) & asked) && ~exclusive
+            exclusive = station;
+            table = p;
+            rework(p) = true;
+            mode(p) = "table";
+            result = "done";
+        else
+            mode(p) = "sealed";
+            result = "closed";
+            need(isnan(swap(station)),'overlapping swap');
+            swap(station) = clock+t.swapS;
+            convey(p) = clock+t.conveyS;
+        end
+    end
+
+    function validateCall(j)
+        a = calls(j);
+        p = find(pids==a.palletId,1);
+        need(~isempty(p) && any(a.arm==1:map.armCount),'call station');
+        if mode(p)=="stack"
+            % A removal can complete the deck without a Place event.
+            need(~exclusive && aligned(p)==a.arm && built(p)==numel(layout{p}),'incomplete deck');
+            exclusive = a.arm;
+            table = p;
+            mode(p) = "table";
+            rework(p) = true;
+        end
+        need(mode(p)=="table" && exclusive==a.arm && table==p,'call ownership');
+        idx = find(where==a.palletId & asked);
+        [~,order] = sort(rankAsked(idx));
+        need(~isempty(idx) && isequal(a.wanted,ids(idx(order))),'arm input');
+        need(~activeCall,'simultaneous recalls');
+        activeCall = j;
+        need(a.reply.takesS>=0 && a.reply.takesS==fix(a.reply.takesS),'arm timing');
+    end
+
+    function result = rebuild(p)
+        j = activeCall;
+        activeCall = 0;
+        need(j>0 && mode(p)=="table" && exclusive==station && table==p,'unmatched arm finish');
+        used(j) = true;
+        a = calls(j);
+        need(a.arm==station && a.palletId==pids(p),'wrong arm call');
+        reply = a.reply;
+        out = strings(1,0);
+        delay = 0;
+        for taken = reply.back
+            i = find(ids==taken.boxId,1);
+            delay = delay+extraTime(i);
+            need(~isempty(i) && any(a.wanted==ids(i)) && recalled(i) && returnedBy(i)==0 && ...
+                back(i)==a.timeS+taken.afterS+delay && taken.afterS<=reply.takesS,'extraction');
+            returnedBy(i) = j;
+            out(end+1) = ids(i);
+        end
+        need(a.timeS+reply.takesS+delay==clock,'recall duration');
+        occupy(a.timeS,clock);
+        exclusive = 0;
+        table = 0;
+        prior = layout{p};
+        old = [prior(1:built(p)).boxId];
+        left = setdiff(old,out);
+        if ~reply.ok
+            need(isnan(swap(station)),'handoff during swap');
+            mode(p) = "manual";
+            members = where==pids(p);
+            need(isequal(sort(ids(members)),sort(left)),'lost manual stock');
+            where(members) = "HOLD";
+            handed(members & asked) = true;
+            swap(station) = clock+t.swapS;
+            result = "handedToHuman";
+            return
+        end
+        need(isequal(sort(out),sort(a.wanted)) && ~isempty(reply.decks),'missing extraction');
+        expected = "after";
+        moved = strings(1,0);
+        for d = 1:numel(reply.decks)
+            ch = changes(cursor);
+            cursor = cursor+1;
+            prefix = reply.decks{d};
+            need(ch.timeS==clock && ch.stacked==numel(prefix) && ch.stacked==numel(ch.boxes) && ...
+                isequal(ch.boxes(1:ch.stacked),prefix),'arm result');
+            verifyDeck(ch.boxes,boxes,ids,keys(belongs(p)));
+            if d==1
+                need(ch.palletId==pids(p) && ch.why==expected,'rebuild order');
+                layout{p} = ch.boxes;
+                built(p) = ch.stacked;
+            else
+                need(ch.why=="extra" && startsWith(ch.palletId,keys(belongs(p))+"-P"),'extra source');
+                register(ch,false);
+            end
+            for pose = prefix
+                i = find(ids==pose.boxId,1);
+                need(where(i)==pids(p),'rebuild ownership');
+                where(i) = ch.palletId;
+                moved(end+1) = ids(i);
+            end
+        end
+        need(isequal(sort(moved),sort(reshape(left,1,[]))),'arm conservation');
+        if isempty(layout{p})
+            ch = changes(cursor);
+            cursor = cursor+1;
+            need(ch.timeS==clock && ch.palletId==pids(p) && ch.why=="cancelled" && ...
+                ch.stacked==0 && isempty(ch.boxes),'retirement');
+            mode(p) = "retired";
+            result = "empty";
+        elseif built(p)==numel(layout{p})
+            result = finishDeck(p);
+        else
+            result = "done";
+        end
+    end
+
+    function openTruck()
+        need(window==clock && isnan(depart),'truck interval');
+        window = NaN;
+        depart = clock+t.openS;
+        loadCount = 0;
+        count = 0;
+        limit = floor(t.openS/t.loadS);
+        for m = priority.'
+            group = find(belongs==m & ~ismember(mode,["retired" "manual" "sent"]));
+            pending = arrayfun(@(p) any(asked & where==pids(p)),group);
+            ready = mode(group)=="out" & ~pending;
+            ignored = rework(group) | (mode(group)=="sealed" & pending) | (mode(group)=="out" & pending);
+            if ~any(ready) || ~all(ready | ignored)
+                continue
+            end
+            group = group(ready);
+            if count>0 && count+numel(group)>limit
+                break
+            end
+            group = group(1:min(limit,numel(group)));
+            loadAt(group) = clock+(count+(1:numel(group)))*t.loadS;
+            aboard(m) = true;
+            count = count+numel(group);
+        end
+    end
+
+    function occupy(start,finish)
+        need(start>=0 && finish>=start,'arm duration');
+        if finish>start
+            intervals{station}(end+1,:) = [start finish];
+        end
+    end
+end
+
+function [why,heavy] = screen(b)
+why = "";
+heavy = false;
+if ~isempty(rap.validateBox(b))
+    why = "invalid";
+elseif max(b.lengthMm,b.widthMm)>670 || min(b.lengthMm,b.widthMm)>480 || b.heightMm>430
+    why = "size";
+elseif b.weightKg>250
+    why = "weight";
+elseif rap.loadMargin(rap.recallStation(),b.weightKg,b.heightMm)<-1e-6
+    why = "armLoad";
+else
+    mass = b.weightKg+1.7;
+    lever = (b.weightKg*(200+max(b.lengthMm,b.widthMm)/2)+170)/mass;
+    heavy = 0.95*min(20,24-lever/50)-mass < -1e-6;
+end
+end
+
+function verifyDeck(poses,boxes,ids,key)
+% Rebuild physical contact from the bottom up, independently of pose choice.
+if isempty(poses)
+    return
+end
+[ok,index] = ismember([poses.boxId],ids);
+need(all(ok) && numel(unique(index))==numel(index) && all([boxes(index).orderId]==key),'deck IDs');
+c = rap.config();
+stock = zeros(0,6);
+polys = cell(0,1);
+mass = 0;
+for k = 1:numel(poses)
+    b = boxes(index(k));
+    dims = [b.lengthMm b.widthMm b.heightMm];
+    rot = poses(k).rotationDeg;
+    need(ismember(rot,b.allowedRotationsDeg),'rotation');
+    if rot==90
+        dims = dims([2 1 3]);
+    end
+    pos = poses(k).xyzMm;
+    mass = mass+b.weightKg;
+    need(all(pos>=0) && all(pos+dims<=[c.palletSizeMm c.maxHeightMm]) && mass<=c.maxWeightKg,'bounds');
+    under = all(stock(:,1:2)<pos(1:2)+dims(1:2) & stock(:,1:2)+stock(:,4:5)>pos(1:2),2);
+    need(pos(3)==max([0;stock(under,3)+stock(under,6)]),'nonvertical insertion or overlap');
+    [poly,~,stable] = rap.supportPolygon(stock,polys,[pos dims]);
+    need(stable,'support or balance');
+    stock(k,:) = [pos dims];
+    polys{k,1} = poly;
+end
+end
+
+function need(ok,reason)
+if ~ok
+    error('rap:FlowAudit','Invalid recall evidence: %s.',reason);
+end
+end

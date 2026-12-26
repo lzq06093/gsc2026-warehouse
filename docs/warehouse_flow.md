@@ -2,6 +2,8 @@
 
 The warehouse follows synthetic orders from the first notice to shipment. It runs as a discrete-event simulation in base MATLAB. A single ledger records physical stock, commitments and past events. These are fixed dispatch rules. No comparison of competing warehouse policies has been made.
 
+The following baseline uses `rap.warehouseMap("rows")`, also selected by omitting the argument. [Rack islands](rack_islands.md) instead require both traffic and twoArms. In that layout humans divert rejects at intake, belts connect the handler arms to the fleet, and a valid box normally releases its order only after it leaves the incoming pallet.
+
 ## Layout and coordinates
 
 The floor has 22 columns and 20 rows of 1,000 mm squares. The origin, approved on 2026-12-25 JST, is the left floor corner when facing into the building from inbound. Positive x runs to the right, positive y into the building and positive z up. For column c and row r the centre in millimetres is 1000 times (c - 0.5, r - 0.5). Address pairs use [c r]. The walkable mask uses (r,c).
@@ -82,4 +84,4 @@ Schedule notices in input order, then box arrivals by time and input indices, th
 
 W.log has one row per event with ID, time, type, kind, robotId, boxId, palletId, orderId, place and outcome. Unused labels are empty. Arrivals record acceptance or the rejection reason, HOLD repeats the reason and a final placement records closed. Other outcomes are done. `rap.warehouseReport` counts boxes, handoffs, pallets, timestamps and positive lateness per order. Empty orders have no closure, shipment or lateness. The overall report includes final time, event and job counts, busy seconds per robot, peak storage and inbound counts sampled after each event, direct supplies and rejection totals by reason.
 
-`rap.validateWarehouse` reconciles a snapshot including assignments, exclusive occupancy, pose, deck membership, mass and height. `rap.auditWarehouse` reconstructs arrivals, positions, travel bounds, lane order, arm timing, pallet delivery and truck contents from input, plans and log alone. The independent Python simulation also checks exact dispatch decisions against the synthetic fixture. See the [review guide](review_v31.md) and [limits](limitations.md).
+`rap.validateWarehouse` reconciles a snapshot including assignments, exclusive occupancy, pose, deck membership, mass and height. `rap.auditWarehouse` reconstructs arrivals, positions, travel bounds, lane order, arm timing, pallet delivery and truck contents from input, plans and log alone. The independent Python simulation also checks exact dispatch decisions against the synthetic fixture. See the [review guide](review_v32.md) and [limits](limitations.md).

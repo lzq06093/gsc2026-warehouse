@@ -15,7 +15,11 @@ busy = zeros(size(W.robotJobs));
 direct = 0;
 for j = W.jobs
     busy(j.robot) = busy(j.robot)+j.droppedS-j.assignedS;
-    direct = direct+(j.kind == "Supply" && startsWith(j.fromPlace,"IN-"));
+    if isfield(W,'islands')
+        direct = direct+(j.kind=="Supply" && any(j.fromPlace==W.map.belts));
+    else
+        direct = direct+(j.kind == "Supply" && startsWith(j.fromPlace,"IN-"));
+    end
 end
 for reason = ["invalid" "size" "weight" "armLoad"]
     handoffs.(reason) = nnz([W.boxes.handoff] == reason);
@@ -61,6 +65,10 @@ if isfield(W,'requests')
         end
         r.problems.pallets = numel(unique(string({W.problems.palletId})));
         r.arms = W.armStats;
+        if isfield(W,'islands')
+            r.doorArms = W.doorStats;
+            r.rackArms = W.rackStats;
+        end
         labels = string({W.problems(reasons~="recall").boxId});
         for m = 1:numel(W.orders)
             count = nnz(ismember(W.ids(W.members{m}),labels));

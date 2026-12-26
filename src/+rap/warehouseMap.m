@@ -1,5 +1,12 @@
-function map = warehouseMap()
+function map = warehouseMap(layout)
 %WAREHOUSEMAP One-based [column row] pairs, masks indexed by (row,column).
+if nargin==0
+    layout = "rows";
+end
+if ~isstring(layout) || ~isscalar(layout) || ismissing(layout) || ~any(layout==["rows" "islands"])
+    error('rap:WarehouseInput','Unknown warehouse layout.');
+end
+map.layout = layout;
 map.width = 22;
 map.height = 20;
 map.cellMm = 1000;
@@ -16,6 +23,11 @@ map.exit = [11 14];
 map.time = struct('cellS',1,'pickS',8,'dropS',8,'placeS',18,'swapS',30,'scanS',2,'scanTries',3, ...
     'conveyS',60,'loadS',60,'truckS',1800,'openS',600,'limitS',86400, ...
     'firstDueS',5400,'arrivalGapS',10);
+if layout=="islands"
+    map = rap.islandMap(map);
+    return
+end
+map.parking = [repmat((1:17).',4,1) repelem([2;3;12;13],17)];
 columns = [3 4 7 8 11 12 15 16 19 20];
 walk = false(map.height,map.width);
 walk(1:14,:) = true;

@@ -1,5 +1,7 @@
 # Robot traffic in the synthetic warehouse
 
+The baseline below uses rows. Both layouts use parking cells from the map in row-major tie order. With [rack islands](rack_islands.md), the four side aisles have directed edges. Use the distance from the robot to the source and from the source to the destination. The route search propagates arrivals from legal predecessors, propagates return feasibility from legal successors and backtracks only through legal predecessors. The traffic audit checks wrong-way steps independently. At most seven robots compete for a task batch. Reuse ordered permutations with the same fleet and batch sizes.
+
 The [warehouse model](warehouse_flow.md) defaults to independent travel. Enable traffic to reserve a route for each robot, including the return after dropping a box. Existing calls without the switch keep the v27 fields. Without requests the v28 rules are unchanged. With [recall](warehouse_recall.md), return jobs take priority. A diversion frees its destination and triggers the same batch invalidation as a stop. An ongoing drop finishes first. A return carries its box to RET.
 
 ```matlab
@@ -52,4 +54,4 @@ The warehouse replay reads the plans and event log with the traffic flag. It per
 
 With [two arms](two_arms.md), splitting a pallet can require Supply from a different lane. The box remains at the source until Pick while a destination is reserved. A diversion releases only the destination. A request can redirect a robot that was already assigned to the feed, but cannot trigger a new pickup there.
 
-The report adds moves per robot, the number of invalidation batches (reroutes), and extraS. For each job subtract the two unconstrained map distances and 16 handling seconds from its elapsed time. The first distance starts at assignment, including when the robot is returning home. Sum these differences across jobs. This measures extra busy time within the model. See [limitations](limitations.md) for the physical assumptions and the [review guide](review_v31.md) for the synthetic controls.
+The report adds moves per robot, the number of invalidation batches (reroutes), and extraS. For each job subtract the two unconstrained map distances and 16 handling seconds from its elapsed time. The first distance starts at assignment, including when the robot is returning home. Sum these differences across jobs. This measures extra busy time within the model. See [limitations](limitations.md) for the physical assumptions and the [review guide](review_v32.md) for the synthetic controls.

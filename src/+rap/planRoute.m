@@ -30,16 +30,14 @@ end
 if ~free(origin,1)
     return
 end
-adj = neighbors(map);
-park = find(map.cells(:,1)<=17 & ismember(map.cells(:,2),[2 3 12 13]));
-[~,ranks] = sortrows(map.cells(park,:),[2 1]);
-targets = {home(robot),park(ranks)};
+[adj,successors] = neighbors(map);
+targets = {home(robot),nodes(map,map.parking)};
 g = nodes(map,goals);
 for mode = 1:2
     dest = targets{mode};
     times = [];
     if ~isempty(g)
-        viable = returnWindow(adj,free,tail,g(end),dest);
+        viable = returnWindow(successors,free,tail,g(end),dest);
         times = serviceTimes(adj,free,origin,g,service,viable);
         if isempty(times)
             continue
@@ -78,12 +76,23 @@ else
 end
 end
 
-function adj = neighbors(map)
+function [adj,out] = neighbors(map)
 % Invalid directions are masked for traceback. Use self loops for propagation.
 grid = zeros(size(map.index)+2);
 grid(2:end-1,2:end-1) = map.index;
 i = sub2ind(size(grid),map.cells(:,2)+1,map.cells(:,1)+1);
 adj = grid(i+[size(grid,1) -size(grid,1) 1 -1 0]);
+out = adj;
+if map.layout=="islands"
+    % Each destination pulls from its predecessors. Return feasibility
+    % propagates in reverse and must pull from successors instead.
+    [node,dir] = find(adj);
+    target = adj(sub2ind(size(adj),node,dir));
+    out(sub2ind(size(out),node,dir)) = target.*(map.distance( ...
+        sub2ind(size(map.distance),node,target))<=1);
+    adj(sub2ind(size(adj),node,dir)) = target.*(map.distance( ...
+        sub2ind(size(map.distance),target,node))<=1);
+end
 end
 
 function next = wave(adj,available,current)

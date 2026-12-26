@@ -3,6 +3,9 @@ function reason = inspectBox(map,box)
 reason = "";
 if ~isempty(rap.validateBox(box))
     reason = "invalid";
+elseif map.layout=="islands" && (max(box.lengthMm,box.widthMm)>670 || ...
+        min(box.lengthMm,box.widthMm)>480 || box.heightMm>430)
+    reason = "size";
 elseif max(box.lengthMm,box.widthMm) > 800 || min(box.lengthMm,box.widthMm) > 580 || ...
         box.heightMm > map.slots(1).clearMm
     reason = "size";

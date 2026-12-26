@@ -485,3 +485,11 @@ Order counts partition boxes into held, returned, problems, withHuman and shippe
 ## Warehouse snapshots (v31)
 
 A [scene](warehouse_view.md) describes a completed model second. The timeS scalar and ten counts are numeric. The robots cell matrix holds x, y, carried box ID and stop flag. The arms string matrix holds action, box ID and pallet ID. The pallets cell matrix holds ID, location and count in lexical ID order. The problem cell matrix holds the most recently used pallet ID and its quantity at each station. The truck flag is one while the truck is open. Pending IDs follow request order. The boxes string matrix contains ID and place for each arrived, unshipped box in input order. HOLD freezes the handoff quantity for the pallet while its boxes count only in the human queue. Shipped boxes leave the visible list at departure.
+
+## Island transfers (v32)
+
+In the [island layout](rack_islands.md) map.slotCount supplies the enabled prefix to the replay. Storage addresses use K followed by the island, a two-digit column and the level, for example K3-07-2. B1 and B2 are the two door belts. K1-IN and K1-OUT denote the input and output belts of island 1. Each holds up to two boxes.
+
+Unload, Shelve and Retrieve are TaskCompletion records with a box ID and destination place. Unload uses a U actor and rack handlers use K actors. Order and pallet fields are empty. A pass-through Retrieve records passed, otherwise handling records done. A box stays Received through the door, the first transport to storage and the island input belt. Shelve marks it Stored. Retrieve changes it to InTransit, including a direct pass. At a feed it becomes Staged. Rejects go to HOLD immediately and require no robot job.
+
+The report adds doorArms with unloaded and busyS and rackArms with shelved, retrieved, passed and busyS. Outbound arms has three entries. The inbound peak counts incoming pallet occupancy. Direct supply counts transfers from B1 or B2 to feeds. Directional travel enters extraS. The handling and motion checks consume the original time-stamped records.

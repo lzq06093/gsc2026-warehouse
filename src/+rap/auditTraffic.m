@@ -34,6 +34,13 @@ for r = 1:n
     require(~any(ismember(p,foreign,'rows')),'reserved home');
     step = sum(abs(diff(p,1,1)),2);
     require(all(step<=1),'jump');
+    if map.layout=="islands"
+        from = p(1:end-1,:);
+        dy = diff(p(:,2));
+        blocked = (ismember(from(:,1),[5 16]) & from(:,2)>=3 & from(:,2)<=11 & dy==1) | ...
+            (ismember(from(:,1),[7 18]) & from(:,2)>=4 & from(:,2)<=12 & dy==-1);
+        require(~any(blocked),'wrong-way travel');
+    end
     require(~any(step(disabled(:,r))),'motion during failure');
     for other = 1:r-1
         require(~any(cells(:,r)==cells(:,other)) && ...

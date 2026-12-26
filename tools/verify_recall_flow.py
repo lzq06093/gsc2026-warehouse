@@ -110,7 +110,7 @@ class RecallFlowChecks(unittest.TestCase):
             if key in ("S1", "S7", "S8"):
                 self.assertIn("src/+rap/validateLedger.m", stage["files"])
         self.assertTrue(bound | {"tools/reference_recall_flow.py", "tools/verify_recall_flow.py",
-                                 "docs/warehouse_recall.md", "docs/review_v31.md"} <= set(pkg.FILES))
+                                 "docs/warehouse_recall.md", "docs/review_v32.md"} <= set(pkg.FILES))
         for path in source | {"tests/recallFlowTest.m", "tools/reference_recall_flow.py"}:
             self.assertNotRegex(pkg.read_member(path).decode(),
                                 r"(?i)data[/\\]raw|loadBedBpp|Simulink|\b(?:rand\w*|rng|sim)\s*\(")
@@ -124,7 +124,20 @@ class RecallFlowChecks(unittest.TestCase):
                  "e8f7037297b26551117c0d4c67021f83c87ec8a92038959874c4629184563bf6"),
                 ("src/+rap/auditWarehouse.m", "693f5a852ec3f1ace5b05062f475b934c86bc166f625994ff1ad1686ad7003f5"),
                 ("src/+rap/auditTraffic.m", "c454be63cd6a2d3e301830097f6c85227eaed84e1c07e2c65dc8779e77584f22")):
-            self.assertEqual(hashlib.sha256(pkg.read_member(name)).hexdigest(), digest)
+            raw = pkg.read_member(name)
+            if name == "src/+rap/auditTraffic.m":
+                # Only the directed-edge check may differ from the v31 audit.
+                added = b"""    if map.layout=="islands"
+        from = p(1:end-1,:);
+        dy = diff(p(:,2));
+        blocked = (ismember(from(:,1),[5 16]) & from(:,2)>=3 & from(:,2)<=11 & dy==1) | ...
+            (ismember(from(:,1),[7 18]) & from(:,2)>=4 & from(:,2)<=12 & dy==-1);
+        require(~any(blocked),'wrong-way travel');
+    end
+"""
+                self.assertEqual(raw.count(added), 1)
+                raw = raw.replace(added, b"")
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), digest)
 
     def test_recall_regression_route_digest(self):
         a = dict(probes=[dict(details=dict(recallSeconds=1, auditSeconds=2, steps=[1, 2]))])

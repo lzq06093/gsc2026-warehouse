@@ -67,3 +67,9 @@ In v28 through v30, a robot recovery as the final event could stop MATLAB. Proce
 The v31 local comparison matched all 1200 synthetic warehouses, including 29 ending in robot recovery, with zero errors, discrepancies or audit issues. Inventory totals held at all 223426 distinct event-time samples. These controls cover the observed empty-queue failure. They do not establish universal progress, a physical layout, performance on real orders or a Gate 3 decision.
 
 After the supplemental JSON field order was corrected in the Python writer, the entire external comparison ran again in 279.161 seconds. All 1200 histories and the 223426 event-time inventories passed again, with no errors, mismatches or audit issues. The repeated result has the same synthetic scope.
+
+## Rack islands
+
+The [island flow](rack_islands.md) assigns 18 seconds per handling operation and 8 seconds per robot pickup or drop. These are modeling assumptions. The registered poses alone do not establish reach or clearance from the racks. MATLAB reach and collision checks and the new overview are scheduled for v33. Side suction stability has not been evaluated. The higher-capacity arm model for island 8 remains undecided. Human staff remove rejected boxes at intake. The report records these counts. Scanning occurs at outbound stations only.
+
+The number of accepted boxes must fit the enabled storage slots, including sufficient island 8 capacity for all heavy boxes. Rejected boxes require no slot. Only synthetic schedules have been studied. Finite examples cannot prove freedom from stalls. Gate 3 awaits completion of the new layout.

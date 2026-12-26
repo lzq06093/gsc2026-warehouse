@@ -92,7 +92,7 @@ class SceneChecks(unittest.TestCase):
         self.assertTrue(files <= set(m["stages"]["S1"]["files"]))
         self.assertTrue(tools <= set(pkg.MODEL_TOOLS))
         self.assertTrue((files | tools | {"tools/verify_scene.py", "tools/reference_scene.py",
-                                         "docs/warehouse_view.md", "docs/review_v31.md"}) <= set(pkg.FILES))
+                                         "docs/warehouse_view.md", "docs/review_v32.md"}) <= set(pkg.FILES))
         for key, stage in m["stages"].items():
             self.assertTrue(tools.isdisjoint(stage["files"]))
             if key != "S1":
@@ -109,6 +109,17 @@ class SceneChecks(unittest.TestCase):
         after = pkg.read_member("src/+rap/decideWarehouse.m").decode()
         needle = 'for i = find(string({W.events.type})=="TaskCompletion")'
         self.assertEqual(after.count(needle), 1)
+        # Recover v31 exactly, retaining the v30 empty-queue regression fingerprint.
+        edits = (
+            ("    W = restoreTraffic(W);\n    if isfield(W,'islands')\n        W = rap.islandDispatch(W);\n    end\n    if isfield(W,'twoArms')", "    W = restoreTraffic(W);\n    if isfield(W,'twoArms')"),
+            ("\n        if isfield(W,'islands')\n            W = rap.islandDispatch(W,active);\n        end", ""),
+            (" && ~isfield(W,'islands')", ""),
+            ("\nif isfield(W,'islands')\n    [W,tasks] = rap.islandBatch(W,skip,limit);\n    return\nend", ""),
+            ("\n            if isfield(W,'islands')\n                present = present & ~startsWith([W.boxes(W.members{m}).place],\"IN-\");\n            end", ""),
+        )
+        for added, original in edits:
+            self.assertEqual(after.count(added), 1)
+            after = after.replace(added, original)
         prior = after.replace(needle, 'for i = find([W.events.type]=="TaskCompletion")')
         self.assertEqual(hashlib.sha256(prior.encode()).hexdigest(),
                          "ed12184cba97e725cf663ff324824a49e759e4ef11f48802aac0e1a052aed169")
