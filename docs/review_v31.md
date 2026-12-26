@@ -39,3 +39,9 @@ python -B tools/reference_scene.py
 ```
 
 Run `python -B tools/reference_scene.py --input A.json --output B.json` to reconstruct additional cases with a times row per full recorded history. Each output case has name and scenes. With no arguments the tool compares the two stored projections. Only --write regenerates them.
+
+## Local evidence on 2026-12-26 (JST)
+
+Two disjoint MATLAB R2025a runs covered indices 1 through 600 and 601 through 1200 from 14:36:03.849 to 14:40:34.215. All 1200 case names were distinct and matched the supplied records. The comparison covered 245931 events and 56745 transport jobs, including 29 runs ending in robot recovery. All 223426 distinct event-time snapshots conserved inventory. There were zero errors, mismatches or replay issues. The two segments took 269.094 and 270.350 seconds. Their elapsed span was 270.366 seconds.
+
+S1 took 310.694 seconds with 394 passing tests, including all 386 previous tests. Local development checks passed. The unavailable statistics toolbox left the stage at ERROR. The film contained 1801 decoded frames at 1920 by 1080 and 30 fps. Inspection of the still and decoded seconds 0, 600, 1200, 1338 and 1800 found no missing content, clipped text or text overlap. See the [work log](genai/log.md) for archive checksums.
