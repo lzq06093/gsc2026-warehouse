@@ -154,15 +154,16 @@ heavy = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','heavyTest.m'))
 oversize = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','oversizeTest.m'));
 priority = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','priorityTest.m'));
 expressCart = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','expressCartTest.m'));
+orderChange = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','orderChangeTest.m'));
 if isempty(contracts) || isempty(recovery) || isempty(data) || isempty(packing) || ...
         isempty(erc) || isempty(methodsSuite) || isempty(smallExact) || isempty(compare) || isempty(stageRun) || ...
-        isempty(gateRun) || isempty(recall) || isempty(safety) || isempty(arm) || isempty(move) || isempty(runSuite) || isempty(recallGate) || isempty(newPallet) || isempty(cellSuite) || isempty(warehouse) || isempty(traffic) || isempty(recallFlow) || isempty(twoArm) || isempty(scene) || isempty(island) || isempty(rack) || isempty(islandScene) || isempty(flowGate) || isempty(heavy) || isempty(oversize) || isempty(priority) || isempty(expressCart)
-    error('rap:MissingTests','All thirty-one project suites must contain tests.');
+        isempty(gateRun) || isempty(recall) || isempty(safety) || isempty(arm) || isempty(move) || isempty(runSuite) || isempty(recallGate) || isempty(newPallet) || isempty(cellSuite) || isempty(warehouse) || isempty(traffic) || isempty(recallFlow) || isempty(twoArm) || isempty(scene) || isempty(island) || isempty(rack) || isempty(islandScene) || isempty(flowGate) || isempty(heavy) || isempty(oversize) || isempty(priority) || isempty(expressCart) || isempty(orderChange)
+    error('rap:MissingTests','All thirty-two project suites must contain tests.');
 end
 suite = [reshape(contracts,1,[]) reshape(recovery,1,[]) reshape(data,1,[]) ...
     reshape(packing,1,[]) reshape(erc,1,[]) reshape(methodsSuite,1,[]) reshape(smallExact,1,[]) ...
     reshape(compare,1,[]) reshape(stageRun,1,[]) reshape(gateRun,1,[]) reshape(recall,1,[]) ...
-    reshape(safety,1,[]) reshape(arm,1,[]) reshape(move,1,[]) reshape(runSuite,1,[]) reshape(recallGate,1,[]) reshape(newPallet,1,[]) reshape(cellSuite,1,[]) reshape(warehouse,1,[]) reshape(traffic,1,[]) reshape(recallFlow,1,[]) reshape(twoArm,1,[]) reshape(scene,1,[]) reshape(island,1,[]) reshape(rack,1,[]) reshape(islandScene,1,[]) reshape(flowGate,1,[]) reshape(heavy,1,[]) reshape(oversize,1,[]) reshape(priority,1,[]) reshape(expressCart,1,[])];
+    reshape(safety,1,[]) reshape(arm,1,[]) reshape(move,1,[]) reshape(runSuite,1,[]) reshape(recallGate,1,[]) reshape(newPallet,1,[]) reshape(cellSuite,1,[]) reshape(warehouse,1,[]) reshape(traffic,1,[]) reshape(recallFlow,1,[]) reshape(twoArm,1,[]) reshape(scene,1,[]) reshape(island,1,[]) reshape(rack,1,[]) reshape(islandScene,1,[]) reshape(flowGate,1,[]) reshape(heavy,1,[]) reshape(oversize,1,[]) reshape(priority,1,[]) reshape(expressCart,1,[]) reshape(orderChange,1,[])];
 [transcript, results] = evalc('run(suite)');
 info = rap.stageTestReport(results,numel(suite),transcript);
 end

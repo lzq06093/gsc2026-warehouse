@@ -75,19 +75,19 @@ S1 includes the visualization functions, four synthetic fixtures, the extended t
 
 ## Rack islands (v32)
 
-Only the S1 computation changes. It adds the island map and handlers, directional routing and checking, an independent replay, the island suite and two control files. The [external comparison](review_v39.md) is packaged as a standalone tool. Its two input files and local outputs are excluded. All previous tests and fixtures remain unchanged. The framework and S2, S4, S5, S6, S7 and S8 retain the v31 manifests.
+Only the S1 computation changes. It adds the island map and handlers, directional routing and checking, an independent replay, the island suite and two control files. The [external comparison](review_v40.md) is packaged as a standalone tool. Its two input files and local outputs are excluded. All previous tests and fixtures remain unchanged. The framework and S2, S4, S5, S6, S7 and S8 retain the v31 manifests.
 
 ## Side-grip station (v33)
 
-S1 now includes the [station model](rack_arm.md), rackTest, the rack controls and updated island handlers, replay, tests and two island fixtures. The [review procedure](review_v39.md) uses two standalone MATLAB tools outside the stage calculations. The framework and S2, S4, S5, S6, S7 and S8 keep their v32 manifests and identifiers. No new stage is registered. The random corpora stay external.
+S1 now includes the [station model](rack_arm.md), rackTest, the rack controls and updated island handlers, replay, tests and two island fixtures. The [review procedure](review_v40.md) uses two standalone MATLAB tools outside the stage calculations. The framework and S2, S4, S5, S6, S7 and S8 keep their v32 manifests and identifiers. No new stage is registered. The random corpora stay external.
 
 ## Island view (v34)
 
-Only S1 changes. The projection, rendering code, rack playback, scene evidence, checks and fixtures enter the computation. Standalone film tools remain outside stage manifests. The v33 warehouse equations and all older fixtures retain their bytes. See the [review procedure](review_v39.md).
+Only S1 changes. The projection, rendering code, rack playback, scene evidence, checks and fixtures enter the computation. Standalone film tools remain outside stage manifests. The v33 warehouse equations and all older fixtures retain their bytes. See the [review procedure](review_v40.md).
 
 ## Warehouse gate (v35)
 
-S1 now has 27 suites, a 1200-second session allowance and a 3600-second accumulated limit. Its reserve is 120 seconds. S2, S4, S5, S6, S7, S8 and the framework retain their earlier manifests. The S9 dependency closure includes both the frozen settings and the complete warehouse with the gate rules. Its 5400-second sessions reserve 300 seconds and the accumulated limit is 21600 seconds. Rehearsal, synthetic batch and film tools are outside stage closures. The [gate review](review_v39.md) records the evaluated version. A later release may change S9 and must check the archived dependency digest and the same event and transport hashes with new options disabled.
+S1 now has 27 suites, a 1200-second session allowance and a 3600-second accumulated limit. Its reserve is 120 seconds. S2, S4, S5, S6, S7, S8 and the framework retain their earlier manifests. The S9 dependency closure includes both the frozen settings and the complete warehouse with the gate rules. Its 5400-second sessions reserve 300 seconds and the accumulated limit is 21600 seconds. Rehearsal, synthetic batch and film tools are outside stage closures. The [gate review](review_v40.md) records the evaluated version. A later release may change S9 and must check the archived dependency digest and the same event and transport hashes with new options disabled.
 
 ## Heavy zone (v36)
 
@@ -104,3 +104,7 @@ S1 has 30 suites. The island priority controls and logs enter the warehouse clos
 ## Express cart (v39)
 
 S1 now includes 31 suites. The carrier, independent replay and optional dispatch branches also affect the S9 dependency closure. The archived S9 result and legacy stage manifests through S8 other than S1 stay fixed. The pilot and batch entry points stay outside computation manifests.
+
+## Order changes (v40)
+
+S1 now includes 32 suites and new scripted controls. The warehouse closure updates the current S9 computation version. Historical gate evidence stays fixed. The change batch tool runs separately from the stage manifests. The framework and protected stages through S8 retain their prior calculation files.

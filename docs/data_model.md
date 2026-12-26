@@ -521,3 +521,7 @@ The optional logical scalar `priority` defaults to false. Each input order has a
 ## Express pallet carrier
 
 The optional island flag `expressCart` requires service priority and heavy hardware. `W.cartTrace.claims` records assignment second and order index. The cycle rows are dispatch time, permanent deck ordinal and a full-before-completion flag. Move rows contain start time, destination anchor and six swept grid node numbers. The log also retains retry counts and priority intervention times. The independent audits consume these observations with the original arrivals, parcel geometry, events, deck edits and robot paths. The report carries sparse move records and incremental intake scan seconds. The [vehicle description](express_cart.md) defines the completion events and eligibility.
+
+## Order changes
+
+The optional changes input is a row of orderId, timeS, kind and value entries. See [order changes](order_change.md). The configured map retains the input. W.changeLog stores one receipt per metadata change or affected parcel. The event outcome preserves receipt order with commas. The final changeTrace stores order states, due times and classes. The priority history carries effective classes at decision seconds. The report includes the ordered change records, kept and dropped IDs and counts, current classes and cancelled order IDs. Returned withdrawals use the separate dropped reason. Only actual requests appear in the recall ledger. Stored, Shipped, Returned, rejected and problem-pallet boxes occupy separate final locations.

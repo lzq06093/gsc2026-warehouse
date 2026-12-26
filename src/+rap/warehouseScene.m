@@ -234,11 +234,11 @@ duration = map.time.handleS;
 if isfield(map,'express')
     duration = duration+map.time.scanS;
 end
-for j = find(ismember([log.kind],["Unload" "Shelve" "Retrieve" "Collect"]))
+for j = find(ismember([log.kind],["Unload" "Shelve" "Retrieve" "Collect" "CartStay"]))
     e = log(j);
     k = str2double(extractAfter(e.robotId,1));
-    if any(e.kind==["Unload" "Collect"])
-        if e.kind=="Collect"
+    if any(e.kind==["Unload" "Collect" "CartStay"])
+        if any(e.kind==["Collect" "CartStay"])
             k = map.bigDoor;
         end
         at = times>=e.timeS-duration & times<e.timeS;

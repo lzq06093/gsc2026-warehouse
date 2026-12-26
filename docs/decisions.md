@@ -42,3 +42,11 @@
 - v39. Minimize safe arrival time, then step count. Resolve ties backwards by waiting first, then predecessor column and row. Retain the terminal footprint.
 - v39. REVIEW. Preserve the two-by-two footprint and the parking exclusions whenever E1 is enabled. Keep the zero-scan identity check on an ordinary route clear of the dock. Other routes can change at the occupied cells.
 - v39. REVIEW. Preserve the v38 ranks, levels and permutations with common heavy hardware. Use the largest uniform integer gap up to the normal cadence that fits orders 1, 2, 4 and 5 before second 900. Order 3 starts at 900 exactly. Choose this schedule before running the pilot.
+
+- v40. A nonempty script activates the complete waiting list on the current island model. Priority off treats all classes as normal. Empty scripts retain the legacy behavior.
+- v40. Use one OrderChange event per input row with ordered per-box receipts. Preserve the script in the configured map for independent replay. Keep a separate internal work list for shared extraction mechanics.
+- v40. A supply reservation at the incoming belt still leaves the parcel on the belt. Retire that unpicked job and replan the robots without changing any travelled step.
+- v40. Convert an active rack input bypass to storage at its original completion time and mark the completion redirected. Preserve the earlier retrieval selection in replay.
+- v40. REVIEW. During an E1 intake lift a dropped parcel still belongs to IN-2. Finish the occupied interval as CartStay and unload it for storage. Committed E1 pallets keep their route after a class change.
+- v40. REVIEW. A newly urgent order with an accepted parcel already at IN-1 uses ordinary service to avoid moving freight between doors without a transfer. Keep the cart for eligible orders at IN-2.
+- v40. Stop counting a cancelled order toward later trucks. Drain accepted arrivals and all physical requests even when no further order can ship.

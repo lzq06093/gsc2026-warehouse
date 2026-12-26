@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v39"
+RELEASE = "v40"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = f"p1_code_{RELEASE}.zip"
@@ -36,8 +36,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v29": (2027, 1, 14, 12, 0, 0),
             "v30": (2027, 1, 15, 12, 0, 0),
             "v31": (2027, 1, 16, 12, 0, 0),
-            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0), "v35": (2027, 1, 20, 12, 0, 0), "v36": (2027, 1, 21, 12, 0, 0), "v37": (2027, 1, 22, 12, 0, 0), "v38": (2027, 1, 23, 12, 0, 0), "v39": (2027, 1, 24, 12, 0, 0)}
-MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m", "tools/check_cart.m", "tools/compare_cart.m")
+            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0), "v35": (2027, 1, 20, 12, 0, 0), "v36": (2027, 1, 21, 12, 0, 0), "v37": (2027, 1, 22, 12, 0, 0), "v38": (2027, 1, 23, 12, 0, 0), "v39": (2027, 1, 24, 12, 0, 0), "v40": (2027, 1, 25, 12, 0, 0)}
+MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m", "tools/check_cart.m", "tools/compare_cart.m", "tools/compare_changes.m")
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -266,7 +266,7 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v39.md",
+    "docs/review_v40.md",
     "docs/warehouse_recall.md",
     "docs/two_arms.md",
     "docs/warehouse_view.md",
@@ -429,6 +429,18 @@ FILES = (
     "tools/reference_cart.py",
     "tools/verify_cart.py",
     "docs/express_cart.md",
+    "docs/order_change.md",
+    "src/+rap/applyChange.m",
+    "src/+rap/auditChange.m",
+    "src/+rap/changeReport.m",
+    "src/+rap/changeSynthetic.m",
+    "src/+rap/openChanges.m",
+    "src/+rap/returnContext.m",
+    "src/+rap/syntheticInputs.m",
+    "tests/fixtures/order_change.json",
+    "tests/orderChangeTest.m",
+    "tools/reference_changes.py",
+    "tools/verify_changes.py",
     *MODEL_TOOLS,
     "tools/windows_job.py",
     "tools/check_windows_job.py",

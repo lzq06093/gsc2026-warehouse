@@ -63,7 +63,11 @@ for d = find(~W.unloading)
         at = W.arrivalOrder([W.boxes(W.arrivalOrder).place]==map.names(d));
         duration = map.time.handleS;
         if isfield(W,'cart')
-            at = at(W.owner(at)~=W.cart.m | W.request(at)>0);
+            canUnload = W.owner(at)~=W.cart.m | W.request(at)>0;
+            if isfield(W,'edit')
+                canUnload = canUnload | W.edit.kept(at);
+            end
+            at = at(canUnload);
             duration = duration+map.time.scanS;
         end
         if ~isempty(at)
@@ -144,6 +148,9 @@ if isfield(W,'levels')
     head(1:count) = W.waiting(1:count);
     W.priorityTrace.history(end+1,:) = [W.timeS W.levels W.lanes head];
     W.priorityTrace.feed(end+1,:) = W.feed;
+    if isfield(W,'edit')
+        W.priorityTrace.classHistory(end+1,:) = W.edit.classes;
+    end
     W.priorityTrace.active{end+1} = active;
     W.priorityTrace.transfers{end+1} = tasks;
 end

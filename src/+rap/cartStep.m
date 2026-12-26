@@ -25,10 +25,15 @@ while true
     m = W.cart.m;
     g = W.members{m};
     pending = g(~W.cart.collected(g) & ~W.request(g) & [W.boxes(g).handoff]=="");
+    if isfield(W,'edit')
+        pending = pending(~W.edit.kept(pending));
+    end
     p = W.cart.p;
     if isempty(pending)
         W.cart.complete(m) = true;
-        W.orders(m).releaseS = W.timeS;
+        if isnan(W.orders(m).releaseS)
+            W.orders(m).releaseS = W.timeS;
+        end
         W.orders(m).state = "Released";
         if ~p
             if isempty(rap.flowRemaining(W,m))

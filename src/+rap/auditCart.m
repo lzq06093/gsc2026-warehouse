@@ -27,7 +27,7 @@ rejected = false(size(ids));
 known = false(size(keys));
 intake = zeros(1,0);
 door = map.bigDoor;
-activity = find([log.kind]=="Collect" | ([log.kind]=="Unload" & [log.robotId]=="U"+string(door)));
+activity = find(ismember([log.kind],["Collect" "CartStay"]) | ([log.kind]=="Unload" & [log.robotId]=="U"+string(door)));
 starts = [log(activity).timeS]-duration;
 need(all(starts>=0) && all(diff(starts)>=duration) && all(ismember(starts,[log.timeS])),'intake scan time');
 done = 0;
@@ -52,17 +52,29 @@ forced = zeros(1,0);
 retry = 0;
 lastPause = -Inf;
 retries = 0;
+held = false(size(ids));
+atFirst = false(size(ids));
+divert = false(size(ids));
+script = [];
+index = 0;
+if isfield(map,'changes')
+    [~,seq] = sort([map.changes.timeS]);
+    script = map.changes(seq);
+end
+due = [in.dueS];
 for i = 1:numel(log)
     e = log(i);
     now = e.timeS;
     b = find(ids==e.boxId,1);
     if e.robotId==a.id
-        need(ismember(e.kind,["Collect" "CartGo" "CartSwap" "CartBack" "CartRetry" "Convey"]),'vehicle action');
+        need(ismember(e.kind,["Collect" "CartStay" "CartGo" "CartSwap" "CartBack" "CartRetry" "Convey"]),'vehicle action');
     end
     switch e.type
         case "OrderArrival"
             known(keys==e.orderId) = true;
         case "BoxArrival"
+            divert(b) = chosen(owner(b)) || (urgent(owner(b)) && isinf(started(owner(b))));
+            atFirst(b) = e.place==map.names(1);
             if e.place=="HOLD"
                 rejected(b) = true;
             elseif e.place==map.names(door)
@@ -70,9 +82,33 @@ for i = 1:numel(log)
             end
         case "RecallRequest"
             asked(b) = true;
+        case "OrderChange"
+            index = index+1;
+            x = script(index);
+            m = find(keys==x.orderId,1);
+            g = find(owner==m);
+            if x.kind=="drop" || x.kind=="cancel"
+                if x.kind=="drop"
+                    [~,g] = ismember(x.value,ids);
+                end
+                why = split(e.outcome,",");
+                held(g(why=="kept")) = true;
+                asked(g(why=="returned")) = true;
+            elseif e.outcome=="applied"
+                if x.kind=="class"
+                    urgent(m) = x.value=="urgent" && ~any(atFirst(g));
+                else
+                    due(m) = double(x.value);
+                    [~,queue] = sortrows([due.' rank.']);
+                end
+            end
     end
     switch e.kind
+        case "CartStay"
+            need(hand==b && actor==i && held(b) && trip=="dock" && e.robotId==a.id,'cart retained lift');
+            hand = 0;
         case "Collect"
+            need(~held(b),'collection after removal');
             need(e.robotId==a.id && trip=="dock" && group>0 && owner(b)==group && ...
                 startsWith(e.palletId,keys(group)+"-P"),'mixed cart orders');
             need(hand==b && actor==i && ~accounted(b),'cart collection identity');
@@ -104,7 +140,7 @@ for i = 1:numel(log)
                 accepted(b) = false;
             end
         case {"Retrieve","Shelve"}
-            need(~chosen(owner(b)),'cart cargo on shelf');
+            need(~chosen(owner(b)) || held(b),'cart cargo on shelf');
         case "CartGo"
             need(trip=="go" && e.robotId==a.id && e.palletId==plate,'cart outbound');
             checkLeg(go,now,a.out);
@@ -146,7 +182,11 @@ for i = 1:numel(log)
     if trip=="dock" && ~hand
         while true
             if group==0
-                k = find(urgent(queue) & known(queue) & ~chosen(queue) & isinf(started(queue)),1);
+                disabled = false(size(keys));
+                for j = find(urgent)
+                    disabled(j) = any(held(owner==j)) && all(held(owner==j) | asked(owner==j) | rejected(owner==j));
+                end
+                k = find(urgent(queue) & known(queue) & ~disabled(queue) & ~chosen(queue) & isinf(started(queue)),1);
                 if isempty(k)
                     break
                 end
@@ -155,7 +195,7 @@ for i = 1:numel(log)
                 need(claims<=size(tr.claims,1) && isequal(tr.claims(claims,:),[now group]),'cart assignment');
                 chosen(group) = true;
             end
-            outstanding = owner==group & ~(asked | rejected | accounted);
+            outstanding = owner==group & ~(asked | rejected | accounted | held);
             full = any(outstanding);
             if full
                 if now<done
@@ -196,7 +236,7 @@ for i = 1:numel(log)
         end
     end
     if now>=done
-        available = intake(owner(intake)~=group | asked(intake));
+        available = intake(owner(intake)~=group | asked(intake) | held(intake));
         needCollect = hand>0;
         needUnload = ~needCollect && ~isempty(available) && belt<map.beltCount;
         scheduled = issued<=numel(starts) && starts(issued)==now;
@@ -205,7 +245,7 @@ for i = 1:numel(log)
             actor = activity(issued);
             job = log(actor);
             if needCollect
-                need(job.kind=="Collect" && job.boxId==ids(hand),'cart collection priority');
+                need(any(job.kind==["Collect" "CartStay"]) && job.boxId==ids(hand),'cart collection priority');
             else
                 need(job.kind=="Unload" && job.boxId==ids(available(1)),'cart unloading priority');
                 g = owner(available(1));
@@ -220,8 +260,8 @@ need(issued==numel(activity)+1 && pickup==numel(memo) && trip=="dock" && group==
     isempty(intake) && cursor==size(tr.moves,1)+1 && cycles==size(tr.cycles,1) && ...
     claims==size(tr.claims,1) && all(isfinite(release(chosen))),'unfinished cart work');
 need(retries==tr.retries && isequal(forced,tr.forced),'cart escalation');
-need(all(~chosen(owner) | accounted | asked | rejected),'uncollected express cargo');
-proof = struct('divert',urgent,'began',started,'chosen',chosen,'release',release);
+need(all(~chosen(owner) | accounted | asked | rejected | held),'uncollected express cargo');
+proof = struct('divert',divert,'began',started,'chosen',chosen,'release',release);
 
     function checkLeg(start,finish,target)
         ix = find(tr.moves(:,1)<finish,1,'last');

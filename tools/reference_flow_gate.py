@@ -239,7 +239,7 @@ def pipe(row):
     return "|".join(map(str, row))
 
 
-def build(source, s, series, *, prepared=None, zone=None, fixed=None, shuffle=None, service=None, priority=None, cart=None):
+def build(source, s, series, *, prepared=None, zone=None, fixed=None, shuffle=None, service=None, priority=None, cart=None, edits=None):
     data, plan = inputs(source, s, series) if prepared is None else prepared
     box_ids, owners, stock = [], [], {}
     for key, slot in zip(data["orders"], plan["ranks"]):
@@ -272,7 +272,7 @@ def build(source, s, series, *, prepared=None, zone=None, fixed=None, shuffle=No
     for q in range(len(choices), len(plan["desired"])+1):
         proofs = []
         run = sim.simulate(data, planner=palletize, extractor=extract, zone_factory=zone, service=service,
-                           priority_factory=priority, cart_factory=cart)
+                           priority_factory=priority, cart_factory=cart, edits_factory=edits)
         if q == len(plan["desired"]):
             break
         span = choose(windows(run, plan["knownS"]), owners, plan["desired"][q], choices, plan["seed"]+601+q)
@@ -470,6 +470,8 @@ def replay(d, *, fixed=False):
             require(outbound.get(b) == p, f"unsubstantiated shipment {b}")
         if state == "Returned":
             require(b in returned and returned[b][0] == p, f"unsubstantiated return {b}")
+        if state=="Stored":
+            require(b in r["changes"]["kept"] and p in sim.SLOTS,f"unsubstantiated inventory {b}")
     counts = dict(poses=0, collisions=0, unstable=0, mismatches=0)
     for proof in d["calls"]:
         a = proof["audit"]
@@ -507,10 +509,15 @@ def conditions(d, matched):
             held.add(b)
         if state == "Returned" and (place == "RET" or (place.startswith("Q") and b in d["problemIds"])):
             delivered.add(b)
-    complete = c["queueEmpty"] and all(o["state"] == "Shipped" or o["state"] == "Empty"
+    changes = r.get("changes",{})
+    kept = {b for b,state in zip(ids,d["states"]) if state=="Stored" and b in changes.get("kept",[])}
+    complete = c["queueEmpty"] and all(o["state"] == "Shipped" or
+        (o["state"]=="Cancelled" and not o["shipped"] and o["orderId"] in changes.get("cancelled",[]))
+        or o["state"] == "Empty"
         and sum(b.startswith(o["orderId"]+"-") for b in requested) == o["boxes"] for o in r["orders"])
     unique = (c["lost"] == c["duplicate"] == 0 and len(ids) == sum(o["boxes"] for o in r["orders"])
-              == len(set(ids)) == len(shipped | held | delivered) == len(shipped)+len(held)+len(delivered)
+              == len(set(ids)) == len(shipped | held | delivered | kept) == len(shipped)+len(held)+len(delivered)+len(kept)
+              and len(kept)==changes.get("keptCount",0) and shipped.isdisjoint(changes.get("dropped",[]))
               and len(d["problemIds"]) == len(set(d["problemIds"])) and set(d["problemIds"]) <= delivered)
     safe = (not any(c[k] for k in ("traffic", "island", "issues", "collisions", "unstable", "mismatches"))
             and c["replayed"] == len(d["calls"]) and all(not x["issues"] and x["same"] for x in d["calls"]))

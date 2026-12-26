@@ -13,12 +13,17 @@ try
         trail = W.priorityTrace;
         promotions = W.promotions;
     end
+    history = [];
+    if isfield(map,'changes')
+        history = W.changeTrace;
+        history.actions = W.changeLog;
+    end
     cart = [];
     if isfield(map,'express')
         need(isfield(W,'cartTrace'),'missing cart trace');
         cart = rap.auditCart(map,inbound,W.log,W.deckLog,W.cartTrace);
     end
-    replay(map,inbound,recalls,labels,W.log,W.jobs,W.deckLog,W.armCalls,W.problems,admissions,trail,promotions,cart);
+    replay(map,inbound,recalls,labels,W.log,W.jobs,W.deckLog,W.armCalls,W.problems,admissions,trail,promotions,cart,history);
 catch ex
     issues(end+1,1) = string(ex.message);
     if ~strcmp(ex.identifier,'rap:FlowAudit') && ~isempty(ex.stack)
@@ -27,7 +32,7 @@ catch ex
 end
 end
 
-function replay(map,inbound,recalls,labels,log,jobs,changes,calls,problems,admissions,trail,promotions,cart)
+function replay(map,inbound,recalls,labels,log,jobs,changes,calls,problems,admissions,trail,promotions,cart,history)
 carrier = isstruct(cart);
 onCart = strings(1,0);
 t = map.time;
@@ -43,7 +48,25 @@ arrivals = [inbound.arrivalS];
 rank = zeros(numel(keys),1);
 rank(names) = 1:numel(keys);
 [~,priority] = sortrows([[inbound.dueS].' rank]);
-types = ["TaskCompletion" "RobotFailure" "RobotRecovery" "BoxArrival" "RecallRequest" "OrderArrival"];
+types = ["TaskCompletion" "RobotFailure" "RobotRecovery" "BoxArrival" "RecallRequest" "OrderChange" "OrderArrival"];
+changing = isstruct(history);
+script = [];
+changeNo = 0;
+receipts = 0;
+keep = false(1,n);
+keepAt = Inf(1,n);
+removed = false(1,n);
+cancelled = false(size(keys));
+external = false(1,n);
+classes = strings(size(keys));
+if changing
+    [~,sequence] = sort([map.changes.timeS]);
+    script = map.changes(sequence);
+    if ~isfield(inbound,'class') || ~map.serviceChanges
+        [inbound.class] = deal("normal");
+    end
+    classes = [inbound.class];
+end
 [found,prio] = ismember([log.type],types);
 serial = str2double(extractAfter([log.eventId],"ev-"));
 need(~isempty(log) && all(found) && numel(unique(serial))==numel(log) && ...
@@ -122,7 +145,7 @@ rackJobs = [];
 if ordered
     need(isfield(inbound,'class') && isequal(trail.classes,[inbound.class]),'input classes');
     [valid,levels] = ismember([inbound.class],["urgent" "timed" "official" "normal"]);
-    need(all(valid) && any(levels<4),'service classification');
+    need(all(valid) && (changing || any(levels<4)),'service classification');
     [~,priority] = sortrows([levels(:) [inbound.dueS].' rank]);
     need(~zone || isequal(admissions,trail.admissions),'admission histories differ');
     admissions = trail.admissions;
@@ -195,6 +218,17 @@ for eventIndex = 1:numel(log)
     end
     need(~exclusive || mode(table)=="fetch" || activeCall>0,'unattended stand');
     refreshLanes();
+    if changing
+        % Once the last requested or rejected deck is retired, the order
+        % is terminal even when the last removal was an external recall.
+        unnecessary = keep | asked | where=="HOLD" | problem | ismember(reason,["unreadable" "mismatch"]);
+        live = ~ismember(mode,["retired" "manual"]);
+        for groupIndex = find(known & ~cancelled)
+            if ~any(live & belongs==groupIndex) && all(unnecessary(owner==groupIndex))
+                cancelled(groupIndex) = true;
+            end
+        end
+    end
 end
 if ordered
     need(up==numel(promotions)+1 && tick==size(trail.history,1) && tick==size(trail.feed,1) && ...
@@ -202,7 +236,20 @@ if ordered
 end
 need(nextLane==size(admissions,1)+1,'unused admission');
 need(all(cellfun(@isempty,lines)) && all(cellfun(@isempty,doorLine)),'unemptied belt');
-need(~any(stored),'unemptied slots');
+retained = keep & ~asked & bad=="";
+if changing
+    need(changeNo==numel(script) && receipts==numel(history.actions),'incomplete change history');
+    need(isequal(sort(stored(stored>0)),reshape(find(retained),1,[])) || ...
+        (~any(stored) && ~any(retained)),'retained stock count');
+    shipped = false(size(keys));
+    shipped(belongs(mode=="sent")) = true;
+    need(isequal(history.states=="Shipped",shipped) && isequal(history.states=="Cancelled",~shipped), ...
+        'order still waiting or false departure');
+    need(isequal(history.dueS,[inbound.dueS]) && isequal(history.classes,classes),'final order metadata');
+    need(all(~cancelled | ~shipped),'cancelled order shipped');
+else
+    need(~any(stored),'unemptied slots');
+end
 need(requestNo==numel(recalls) && all(known) && all(where~=""),'unseen input');
 need(cursor==numel(changes)+1 && all(ismember([calls.timeS],[log.timeS])),'unused evidence');
 need(all(picked) && all(dropped) && ~any(carrying),'incomplete jobs');
@@ -210,7 +257,7 @@ need(all(isnan(convey)) && all(isnan(loadAt)) && isnan(depart) && all(isnan(swap
     'outstanding shipment work');
 need(all(ismember(mode,["sent" "manual" "retired"])),'unfinished order');
 need(all(~asked | recalled | handed),'unfinished request');
-need(all(where=="RET" | problem | where=="HOLD" | ismember(where,pids(mode=="sent"))),'lost inventory');
+need(all(retained | where=="RET" | problem | where=="HOLD" | ismember(where,pids(mode=="sent"))),'lost inventory');
 need(all(returnedBy(back>0)>0),'return without extraction');
 need(isequal((where=="RET" | problem) & asked,recalled) && ...
     all(where~="RET" | asked),'unrequested return');
@@ -336,6 +383,9 @@ end
         snapshot = trail.history(tick,2:end);
         count = numel(keys);
         need(isequal(snapshot(1:count),levels),'level reversal');
+        if changing
+            need(isequal(trail.classHistory(tick,:),classes),'service class at decision');
+        end
         need(isequal(snapshot(count+(1:map.armCount)),onLane),'interrupted deck');
         expected = [lineup zeros(1,5)];
         need(isequal(snapshot(end-4:end),expected(1:5)),'priority queue');
@@ -404,9 +454,66 @@ end
                     end
                 end
                 if possible
-                    need(op.kind=="Retrieve" && levels(owner(ids==op.boxId))==1,'urgent rack precedence');
+                    selected = op.kind=="Retrieve" || (changing && op.kind=="Shelve" && ...
+                        op.outcome=="redirected" && where(ids==op.boxId)==map.rackIn(island));
+                    need(selected && levels(owner(ids==op.boxId))==1,'urgent rack precedence');
                 end
             end
+        end
+    end
+
+    function expected = revise(e)
+        changeNo = changeNo+1;
+        need(changing && changeNo<=numel(script),'unexpected order change');
+        row = script(changeNo);
+        m = find(keys==e.orderId,1);
+        need(row.orderId==e.orderId && row.timeS==clock && ~isempty(m),'change sequence');
+        linesNeeded = 1;
+        if row.kind=="drop"
+            linesNeeded = numel(row.value);
+        elseif row.kind=="cancel"
+            linesNeeded = nnz(owner==m);
+        end
+        chosenRows = history.actions(receipts+(1:linesNeeded));
+        receipts = receipts+linesNeeded;
+        env = struct('clock',clock,'keys',keys,'cancelled',cancelled,'boarding',aboard, ...
+            'ids',ids,'owner',owner,'where',where,'mode',mode,'belongs',belongs,'asked',asked, ...
+            'keep',keep,'reason',reason,'pids',pids,'map',map,'slotNames',slotNames,'log',log, ...
+            'jobs',jobs,'carrying',carrying);
+        [receiptsAt,expected] = rap.auditChange(row,chosenRows,env);
+        if expected=="applied"
+            if row.kind=="due"
+                inbound(m).dueS = double(row.value);
+                if classes(m)=="timed"
+                    levels(m) = 2;
+                end
+            else
+                if row.value~="timed" || classes(m)~="timed"
+                    levels(m) = find(["urgent" "timed" "official" "normal"]==row.value);
+                end
+                classes(m) = row.value;
+            end
+            orderQueue();
+        end
+        for action = receiptsAt
+            if action.outcome=="kept"
+                keep(ids==action.value) = true;
+                keepAt(ids==action.value) = clock;
+            elseif action.outcome=="returned"
+                b = find(ids==action.value,1);
+                removed(b) = true;
+                asked(b) = true;
+                requestAt(b) = clock;
+                rankAsked(b) = nnz(asked);
+                p = find(pids==where(b),1);
+                if ~isempty(p)
+                    loadAt(p) = NaN;
+                end
+            end
+        end
+        if any(row.kind==["drop" "cancel"])
+            unused = keep | asked | where=="HOLD" | ismember(reason,["unreadable" "mismatch"]);
+            cancelled(m) = all(unused(owner==m)) && ~any(belongs==m & ismember(mode,["loaded" "sent"]));
         end
     end
 
@@ -476,6 +583,11 @@ end
                 target = map.rackOut(k);
                 enqueue(target,idx);
             else
+                if e.outcome=="redirected"
+                    need(changing && keepAt(idx)>startS && keepAt(idx)<clock && ...
+                        from==map.rackIn(k) && lastPlan(idx)>=startS,'invalid storage redirection');
+                    outcome = "redirected";
+                end
                 target = e.place;
                 s = find(slotNames==target,1);
                 need(~isempty(s) && s<=map.slotCount && map.slots(s).block==k && ...
@@ -512,7 +624,7 @@ end
                     place = "IN-2";
                 end
                 [bad(i),heavy(i)] = screen(boxes(i),zone);
-                if carrier && cart.divert(owner(i)) && (cart.chosen(owner(i)) || clock<=cart.began(owner(i)))
+                if carrier && cart.divert(i)
                     place = map.names(map.bigDoor);
                 end
                 if overs(i)
@@ -530,17 +642,21 @@ end
                     doorLine{d}(end+1) = i;
                 end
                 where(i) = place;
+            case "OrderChange"
+                expected = revise(e);
             case "RecallRequest"
                 requestNo = requestNo+1;
                 need(requestNo<=numel(recalls) && recalls(requestNo).boxId==e.boxId && ...
                     recalls(requestNo).timeS==clock && ~isempty(i),'request input');
                 place = where(i);
-                if asked(i)
+                if external(i)
                     expected = "duplicate";
+                elseif removed(i)
+                    expected = "accepted";
                 else
                     asked(i) = true;
                     requestAt(i) = clock;
-                    rankAsked(i) = requestNo;
+                    rankAsked(i) = nnz(asked);
                     recalled(i) = problem(i);
                     j = find(pids==place,1);
                     if bad(i)~="" || place=="HOLD" || (~isempty(j) && ismember(mode(j),["loaded" "sent"]))
@@ -553,6 +669,7 @@ end
                         end
                     end
                 end
+                external(i) = true;
             case {"RobotFailure","RobotRecovery"}
                 need(any(e.robotId=="R"+string(1:numel(carrying))),'stop ID');
             case "TaskCompletion"
@@ -566,7 +683,11 @@ end
                     end
                 end
                 switch e.kind
+                    case "CartStay"
+                        need(carrier && keep(i) && where(i)==map.names(map.bigDoor),'retained cart lift');
+                        place = where(i);
                     case "Collect"
+                        need(~keep(i),'collected kept box');
                         need(carrier && where(i)==map.names(map.bigDoor),'cart intake identity');
                         need(cursor<=numel(changes),'missing cart deck');
                         row = changes(cursor);
@@ -602,6 +723,7 @@ end
                     case "CartRetry"
                         need(carrier,'unexpected retry');
                     case {"Unload","Shelve","Retrieve"}
+                        need(e.kind~="Retrieve" || ~keep(i) || external(i),'moved retained stock');
                         [place,expected] = handle(e,i);
                     case {"Pick","Drop"}
                         [place,expected] = transfer(e,i);
@@ -615,7 +737,9 @@ end
                         lastScan(i) = eventIndex;
                         attempt(i) = attempt(i)+1;
                         place = where(i);
-                        if asked(i)
+                        if removed(i)
+                            expected = "dropped";
+                        elseif asked(i)
                             expected = "recall";
                         elseif label(i)==""
                             expected = "stack";
@@ -626,7 +750,7 @@ end
                         end
                         reason(i) = expected;
                     case "Sort"
-                        need(e.palletId=="" && any(reason(i)==["recall" "unreadable" "mismatch"]), ...
+                        need(e.palletId=="" && any(reason(i)==["recall" "unreadable" "mismatch" "dropped"]), ...
                             'unexpected sort');
                         place = deposit(i,reason(i));
                         duration = t.placeS+extraTime(i);
@@ -653,7 +777,11 @@ end
                         need(where(i)==pids(p) && asked(i) && ~recalled(i) && ~handed(i) && ...
                             ismember(mode(p),["stack" "table"]),'arm return ownership');
                         need(exclusive==station && table==p,'return station');
-                        place = deposit(i,"recall");
+                        why = "recall";
+                        if removed(i)
+                            why = "dropped";
+                        end
+                        place = deposit(i,why);
                         back(i) = clock;
                     case "Recall"
                         expected = rebuild(p);
@@ -704,6 +832,7 @@ end
                             need(~isempty(p) && loadAt(p)==clock,'priority truck order');
                         end
                         group = find(where==pids(p));
+                        need(~any(removed(group) | keep(group)),'dropped box loaded');
                         need(~isempty(group) && ~any(asked(group)),'recalled box loaded');
                         need(mode(p)=="out" && loadAt(p)==clock && loadCount<floor(t.openS/t.loadS) && ...
                             clock<=depart,'loading window or location');
@@ -720,14 +849,17 @@ end
                         mode(mode=="loaded") = "sent";
                         depart = NaN;
                         aboard(:) = false;
-                        if any(~known) || any(~ismember(mode,["sent" "manual" "retired"])) || ...
-                                any(asked & ~recalled & ~handed) || any(~asked & (where=="" | ...
+                        if any(~known & ~cancelled) || any(~ismember(mode,["sent" "manual" "retired"])) || ...
+                                any(asked & ~recalled & ~handed) || any(~asked & ~keep & (where=="" | ...
                                 (bad=="" & ~problem & ~ismember(where,["HOLD" "RET" pids(mode=="sent")]))))
                             window = clock+t.truckS-t.openS;
                         end
                     otherwise
                         error('rap:FlowAudit','Unknown completion.');
                 end
+        end
+        if ~isempty(i) && removed(i) && (any(e.kind==["Return" "Sort"]) || (e.kind=="Drop" && place=="RET"))
+            expected = "dropped";
         end
         need(e.outcome==expected && e.place==place,'place or outcome');
     end
@@ -830,7 +962,7 @@ end
         loadAt(p) = NaN;
         if initial
             present = where(owner==m);
-            need(known(m) && all((present~="" & ~startsWith(present,"IN-")) | asked(owner==m)) && ...
+            need(known(m) && all((present~="" & ~startsWith(present,"IN-")) | asked(owner==m) | keep(owner==m)) && ...
                 built(p)==0 && ~isempty(change.boxes),'release');
             [~,idx] = ismember([change.boxes.boxId],ids);
             planMembers{p} = idx;
@@ -838,7 +970,7 @@ end
                 lineup(end+1) = p;
             end
             availableNow = ~asked(idx) | (change.why=="split" & requestAt(idx)==clock);
-            need(all(bad(idx)=="" & availableNow),'unavailable plan member');
+            need(all(bad(idx)=="" & availableNow & (~keep(idx) | change.why=="split")),'unavailable plan member');
             for q = 1:p-1
                 need(isempty(intersect(string({change.boxes.boxId}),string({layout{q}.boxId}))),'shared plan member');
             end
@@ -878,7 +1010,7 @@ end
                 lineup = [firstNew:numel(pids) lineup];
                 lost = setdiff(before,after);
                 need(numel(lost)==1 && numel(before)==numel(after)+1 && numel(unique(after))==numel(after) && ...
-                    any(ids(asked | reason=="unreadable" | reason=="mismatch")==lost),'invalid plan removal');
+                    any(ids(asked | keep | reason=="unreadable" | reason=="mismatch")==lost),'invalid plan removal');
                 if built(p)<numel(prior)
                     i = find(ids==prior(built(p)+1).boxId,1);
                     if lastScan(i) && reason(i)=="stack"

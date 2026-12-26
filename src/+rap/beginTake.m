@@ -63,7 +63,11 @@ if dual
     W.take.arm = station;
     for item = reply.back
         i = find(W.ids==item.boxId,1);
-        [W,swap] = rap.reserveProblem(W,station,i,"recall");
+        why = "recall";
+        if isfield(W,'edit') && W.edit.removed(i)
+            why = "dropped";
+        end
+        [W,swap] = rap.reserveProblem(W,station,i,why);
         delay = delay+swap;
         W = rap.warehouseEvent(W,W.timeS+item.afterS+delay,"Return",item.boxId,pid,"A"+string(station));
     end

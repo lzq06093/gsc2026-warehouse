@@ -89,6 +89,15 @@ if isfield(W,'requests')
         end
     end
 end
+if isfield(W,'edit')
+    r.changes = rap.changeReport(W);
+    r.problems.dropped = nnz(reasons=="dropped");
+    for k = 1:numel(W.orders)
+        g = W.members{k};
+        r.orders(k).problems = nnz(ismember(W.ids(g),string({W.problems(ismember(reasons,["unreadable" "mismatch"])).boxId})));
+        r.orders(k).returned = nnz([W.boxes(g).state]=="Returned" & ~W.edit.removed(g))-r.orders(k).problems;
+    end
+end
 if isfield(W,'levels')
     records = strings(1,numel(W.promotions));
     for k = 1:numel(records)

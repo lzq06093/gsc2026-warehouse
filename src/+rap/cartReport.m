@@ -15,6 +15,10 @@ for i = 1:numel(moves)
     moves(i) = join(string(tr.moves(i,1:3)),"|");
 end
 n = nnz(W.cart.collected);
+attempts = n;
+if isfield(W,'edit')
+    attempts = attempts+W.edit.aborted;
+end
 info = struct('claims',claims,'cycles',cycles,'moves',moves,'retries',tr.retries, ...
-    'forced',numel(tr.forced),'collected',n,'scanS',W.map.time.scanS*(n+sum([W.doorStats.unloaded])));
+    'forced',numel(tr.forced),'collected',n,'scanS',W.map.time.scanS*(attempts+sum([W.doorStats.unloaded])));
 end

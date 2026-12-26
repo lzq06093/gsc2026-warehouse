@@ -155,8 +155,9 @@ if isfield(options,'recalls')
     must(traffic && (isempty(requests) || (isstruct(requests) && isrow(requests) && ...
         all(isfield(requests,{'boxId','timeS'})))));
     if isempty(requests) && ~dual
+        W = rap.openChanges(W,inbound,options);
         W = rap.prioritySetup(W,inbound,options);
-W = rap.openCart(W,inbound,options);
+        W = rap.openCart(W,inbound,options);
         return
     end
     previous = 0;
@@ -220,6 +221,7 @@ if dual
         W = rap.openIslands(W);
     end
 end
+W = rap.openChanges(W,inbound,options);
 W = rap.prioritySetup(W,inbound,options);
 W = rap.openCart(W,inbound,options);
 end

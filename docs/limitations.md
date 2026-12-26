@@ -97,3 +97,7 @@ The priority estimate includes remaining placements, exchanges and conveying. It
 ## Express cart
 
 The corner radius is a horizontal screen only. Whether the second intake arm can reach every placement on the E1 pallet has not been checked. No transfer mechanism or gripper sweep was modeled. The service priority override keeps stopped vehicles as obstacles. A docked carrier can require ordinary robots to detour even without collected freight. The compressed pilot schedule and shared heavy hardware are assumptions. A faulty label on an express deck causes a manual hold at the outbound handoff. That case is an exception and fails the automatic delivery checks.
+
+## Order changes
+
+The current island workflow keeps withdrawn inventory in assigned slots. It does not reuse that inventory for other orders. The model does not add boxes, change a destination or transfer freight between input doors. A cancellation can leave physical receipts and return work in progress. A cart lift that has already started occupies the arm until its original finish. These rules were checked on synthetic schedules.

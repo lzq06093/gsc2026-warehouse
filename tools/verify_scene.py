@@ -92,7 +92,7 @@ class SceneChecks(unittest.TestCase):
         self.assertTrue(files <= set(m["stages"]["S1"]["files"]))
         self.assertTrue(tools <= set(pkg.MODEL_TOOLS))
         self.assertTrue((files | tools | {"tools/verify_scene.py", "tools/reference_scene.py",
-                                         "docs/warehouse_view.md", "docs/review_v39.md"}) <= set(pkg.FILES))
+                                         "docs/warehouse_view.md", "docs/review_v40.md"}) <= set(pkg.FILES))
         for key, stage in m["stages"].items():
             self.assertTrue(tools.isdisjoint(stage["files"]))
             if key not in ("S1", "S9"):
@@ -113,6 +113,11 @@ class SceneChecks(unittest.TestCase):
         self.assertEqual(after.count(needle), 1)
         # Recover v31 exactly, retaining the v30 empty-queue regression fingerprint.
         edits = (
+            ("        W.changeTrace = struct('states',[W.orders.state],'dueS',[W.orders.dueS],'classes',W.edit.classes);\n", ""),
+            ("if isfield(W,'requests')\n    if isfield(W,'edit')\n        W = rap.returnContext(W,true);\n    end\n    W = handleRequests(W);", "if isfield(W,'requests')\n    W = handleRequests(W);"),
+            ("    W = dispatchTraffic(W,active);\n    if isfield(W,'edit')\n        W.edit.cancelled = W.edit.cancelled | [W.orders.state]==\"Empty\";\n        for m = find(W.edit.cancelled)\n            W.orders(m).state = \"Cancelled\";\n        end\n        W = rap.returnContext(W,false);\n    end\n    return\nend\nif isfield(W,'traffic')\n    W = restoreTraffic(W);", "    W = dispatchTraffic(W,active);\n    return\nend\nif isfield(W,'traffic')\n    W = restoreTraffic(W);"),
+            ("    idx = idx([W.boxes(idx).arrived] & ~W.returning(idx));\n    if isfield(W,'edit')\n        idx = idx(~W.edit.kept(idx));\n    end", "    idx = idx([W.boxes(idx).arrived] & ~W.returning(idx));"),
+            ("if isfield(W,'edit')\n    for i = W.edit.prune\n        p = find(cellfun(@(s) any(s==i),W.sequence),1);\n        if ~isempty(p)\n            W = rap.removePlanned(W,p,i);\n            W.returning(i) = false;\n        end\n    end\n    W.edit.prune = zeros(1,0);\nend\nfor r = find(W.robotJobs>0)\n    j = W.robotJobs(r);\n    job = W.jobs(j);\n    i = find(W.assigned==j,1);", "for r = find(W.robotJobs>0)\n    j = W.robotJobs(r);\n    job = W.jobs(j);\n    i = find(W.assigned==j,1);"),
             ("    W = handleRequests(W);\n    W = restoreTraffic(W);\n    if isfield(W,'cart')\n        W = rap.cartStep(W);\n    end", "    W = handleRequests(W);\n    W = restoreTraffic(W);"),
             ("forced = isfield(W,'cart') && W.cart.mode==\"route\" && ~W.cart.escalated && ...\n    t-W.cart.since>=W.map.express.escalateS;\nif W.resetRoutes || forced\n    W = invalidate(W);\n    if isfield(W,'cart')\n        W = rap.cartReset(W,forced);\n    end\nend", "if W.resetRoutes\n    W = invalidate(W);\nend"),
             ("    if W.processed(i) || ~b.arrived || (isfield(W,'cart') && W.cart.lift==i)", "    if W.processed(i) || ~b.arrived"),

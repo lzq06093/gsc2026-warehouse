@@ -17,12 +17,13 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "ca4e23f21a634c13b",
-      "sha256": "a4e23f21a634c13b2236415458f716ad72e837d7f9997bb1fe546ad0ba116aa8",
+      "computeVersion": "c12e6e7490d559b38",
+      "sha256": "12e6e7490d559b3811ee03d3aaab7048468936329c4b78e465314018d124c204",
       "files": [
         "START_HERE.m",
         "config/frozen_p1.json",
         "src/+rap/StageStore.m",
+        "src/+rap/applyChange.m",
         "src/+rap/applyEvent.m",
         "src/+rap/applyWarehouse.m",
         "src/+rap/armClearance.m",
@@ -36,6 +37,7 @@
         "src/+rap/assignRobots.m",
         "src/+rap/auditCart.m",
         "src/+rap/auditCartTraffic.m",
+        "src/+rap/auditChange.m",
         "src/+rap/auditIslandScene.m",
         "src/+rap/auditIslands.m",
         "src/+rap/auditOversize.m",
@@ -72,6 +74,8 @@
         "src/+rap/cellTable.m",
         "src/+rap/cellTiming.m",
         "src/+rap/cellVacuum.m",
+        "src/+rap/changeReport.m",
+        "src/+rap/changeSynthetic.m",
         "src/+rap/checkPlan.m",
         "src/+rap/checkSceneSamples.m",
         "src/+rap/checkpointRows.m",
@@ -137,6 +141,7 @@
         "src/+rap/nextStates.m",
         "src/+rap/openCart.m",
         "src/+rap/openCell.m",
+        "src/+rap/openChanges.m",
         "src/+rap/openIslands.m",
         "src/+rap/openSpots.m",
         "src/+rap/openWarehouse.m",
@@ -193,6 +198,7 @@
         "src/+rap/refitPallet.m",
         "src/+rap/removePlanned.m",
         "src/+rap/reserveProblem.m",
+        "src/+rap/returnContext.m",
         "src/+rap/robotTracks.m",
         "src/+rap/routeLeg.m",
         "src/+rap/runConfig.m",
@@ -229,6 +235,7 @@
         "src/+rap/stageTestReport.m",
         "src/+rap/stepRecall.m",
         "src/+rap/supportPolygon.m",
+        "src/+rap/syntheticInputs.m",
         "src/+rap/tInterval.m",
         "src/+rap/topDownArm.m",
         "src/+rap/tuneSettings.m",
@@ -268,6 +275,7 @@
         "tests/fixtures/methods_expected.json",
         "tests/fixtures/move_expected.json",
         "tests/fixtures/new_pallet_expected.json",
+        "tests/fixtures/order_change.json",
         "tests/fixtures/orders_expected.json",
         "tests/fixtures/orders_small.json",
         "tests/fixtures/oversize.json",
@@ -300,6 +308,7 @@
         "tests/methodsTest.m",
         "tests/moveTest.m",
         "tests/newPalletTest.m",
+        "tests/orderChangeTest.m",
         "tests/oversizeTest.m",
         "tests/packingTest.m",
         "tests/priorityTest.m",
@@ -601,6 +610,7 @@
       "revision": 1,
       "files": [
         "config/frozen_p1.json",
+        "src/+rap/applyChange.m",
         "src/+rap/applyEvent.m",
         "src/+rap/applyWarehouse.m",
         "src/+rap/armClearance.m",
@@ -613,6 +623,7 @@
         "src/+rap/assignRobots.m",
         "src/+rap/auditCart.m",
         "src/+rap/auditCartTraffic.m",
+        "src/+rap/auditChange.m",
         "src/+rap/auditIslands.m",
         "src/+rap/auditOversize.m",
         "src/+rap/auditRecall.m",
@@ -634,6 +645,7 @@
         "src/+rap/cartScene.m",
         "src/+rap/cartStep.m",
         "src/+rap/cellBoxes.m",
+        "src/+rap/changeReport.m",
         "src/+rap/checkPlan.m",
         "src/+rap/checkpointRows.m",
         "src/+rap/chooseSlot.m",
@@ -684,6 +696,7 @@
         "src/+rap/nextStates.m",
         "src/+rap/openCart.m",
         "src/+rap/openCell.m",
+        "src/+rap/openChanges.m",
         "src/+rap/openIslands.m",
         "src/+rap/openSpots.m",
         "src/+rap/openWarehouse.m",
@@ -718,6 +731,7 @@
         "src/+rap/refitPallet.m",
         "src/+rap/removePlanned.m",
         "src/+rap/reserveProblem.m",
+        "src/+rap/returnContext.m",
         "src/+rap/robotTracks.m",
         "src/+rap/routeLeg.m",
         "src/+rap/runConfig.m",
@@ -749,8 +763,8 @@
         "src/+rap/warehouseReport.m",
         "src/+rap/warehouseScene.m"
       ],
-      "computeVersion": "c6526fa2a18cb70b9",
-      "sha256": "6526fa2a18cb70b9b288067ed67b996baf67835840394d205861234fceee5384"
+      "computeVersion": "c22d05019e885f5c4",
+      "sha256": "22d05019e885f5c49922a2ef77d1291a3a75fdd883df1eb929585aa7daab7f8e"
     }
   }
 }

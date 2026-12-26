@@ -15,6 +15,19 @@ ids = [W.boxes.boxId];
 n = numel(W.owner);
 require(numel(ids) == n && numel(unique(ids)) == n && isequal(ids,W.ids),'box inventory');
 require(numel(unique([W.orders.orderId])) == numel(W.orders),'order identity');
+if isfield(W,'edit')
+    disabled = W.edit.removed | W.edit.kept;
+    require(~any(disabled & ismember([W.boxes.state],["Loaded" "Shipped"])),'removed shipment');
+    require(isequal([W.orders.state]=="Cancelled",W.edit.cancelled),'cancelled state');
+    require(~any(W.edit.kept & [W.boxes.state]=="Stored" & W.retrieving & W.request==0), ...
+        'moving retained inventory');
+    if isempty(W.events)
+        require(all(ismember([W.orders.state],["Cancelled" "Shipped"])) && ...
+            all(isfinite([W.edit.work.endedS])),'unfinished change');
+        stocked = W.edit.kept & W.request==0 & [W.boxes.handoff]=="";
+        require(all(string({W.boxes(stocked).state})=="Stored"),'missing kept inventory');
+    end
+end
 require(isequal(sort([W.members{:}]),1:n),'order partitions');
 for m = 1:numel(W.orders)
     require(all(W.owner(W.members{m}) == m),'order assignment');
@@ -157,7 +170,8 @@ for i = 1:n
             require(b.state=="Staged" && b.handoff=="" && (~W.assigned(i) || ...
                 (flow && job.kind=="Return") || (isfield(W,'twoArms') && job.kind=="Supply")),'staging state');
         elseif flow && b.place=="RET"
-            require(b.state=="Returned" && b.recallState=="Completed" && W.request(i)>0 && ...
+            require(b.state=="Returned" && ((b.recallState=="Completed" && W.request(i)>0) || ...
+                (isfield(W,'edit') && W.edit.removed(i))) && ...
                 ~W.assigned(i) && b.handoff=="",'returned box');
         else
             require(b.state=="Received" && (b.place~="HOLD" || ...

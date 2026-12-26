@@ -47,7 +47,7 @@ Each belt holds two boxes in arrival order. The source remains occupied until ha
 
 ## Evidence
 
-The [record format](data_model.md) separates the three handler types. The island replay reads the schedule and configured map plus only the event log, jobs, deck changes, arm replies and problem rows. It reconstructs queues, physical occupancy, source dwell, active lane history, order and recall handling, geometry, swaps and loading. The traffic audit checks directed steps, service times, stops and endpoint conflicts. The snapshot validator reconciles stock and reservations. See [limitations](limitations.md) and the [review procedure](review_v39.md).
+The [record format](data_model.md) separates the three handler types. The island replay reads the schedule and configured map plus only the event log, jobs, deck changes, arm replies and problem rows. It reconstructs queues, physical occupancy, source dwell, active lane history, order and recall handling, geometry, swaps and loading. The traffic audit checks directed steps, service times, stops and endpoint conflicts. The snapshot validator reconciles stock and reservations. See [limitations](limitations.md) and the [review procedure](review_v40.md).
 
 ## Recorded views
 

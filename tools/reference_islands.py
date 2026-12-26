@@ -330,7 +330,7 @@ class Fleet:
         return output
 
 
-def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=None, priority_factory=None, cart_factory=None):
+def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=None, priority_factory=None, cart_factory=None, edits_factory=None):
     case = {k: data[k] for k in INPUTS}
     robots, capacity = case["robots"], case["slotCount"]
     if not 1 <= robots <= len(HOMES) or not 0 <= capacity <= len(SLOTS):
@@ -344,6 +344,11 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     rows = {b: row for k in ids for b, row in zip(ids[k], spec[k]["boxes"], strict=True)}
     zone = zone_factory(rows, who) if zone_factory else None
     cart = fleet.cart = cart_factory(spec,ids,who,rows) if cart_factory else None
+    edits = edits_factory(data["changes"],spec,ids) if edits_factory and data.get("changes") else None
+    retained = edits.retained if edits else set()
+    removed = edits.dropped if edits else set()
+    if cart:
+        cart.retained = retained
     if cart and not zone:
         raise ValueError("Heavy zone required")
     reason = zone.reason if zone else {b: intake(rows[b]) for b in rows}
@@ -391,7 +396,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     def push(t, kind, arg=""):
         nonlocal serial
         serial += 1
-        heappush(calendar, (t, PRIORITY.get(kind, 0), serial, kind, arg))
+        heappush(calendar, (t, 4.5 if kind=="OrderChange" else PRIORITY.get(kind, 0), serial, kind, arg))
 
     def allocate(b):
         possible = []
@@ -410,6 +415,18 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         inventory[slot] = b
         assigned_bin[b] = slot
         return RACK_IN[k]
+
+    diverted = set()
+
+    def restock(b):
+        for j, entry in enumerate(calendar):
+            if entry[3]=="Retrieve" and entry[4][1]==b:
+                actor = entry[4][0]
+                worker[actor] = ("Shelve",b)
+                diverted.add(b)
+                calendar[j] = (*entry[:3],"Shelve",(actor,b,assigned_bin[b]))
+                return
+        raise ValueError("No active bypass")
 
     def release_bin(b):
         del inventory[assigned_bin.pop(b)]
@@ -435,7 +452,15 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     def receive(b):
         loc = locations.get(b, "")
         if b in requests:
+            if edits and requests[b][2]=="dropped":
+                requests[b][1:3] = [now,"returning"]
+                if requests[b][4] is not None:
+                    requests[b][4] = now
+                edits.recalled.append(b)
+                return "accepted"
             return "duplicate"
+        if edits:
+            edits.recalled.append(b)
         if b in chosen:
             stage = "problem"
         elif not loc:
@@ -492,14 +517,19 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         ordered = [bad_scans[r] for r in sorted(bad_scans)]
         ordered.extend(b for b in requests if pending(b))
         bad_scans.clear()
+        if edits:
+            ordered.extend(edits.prune)
+            edits.prune.clear()
         for b in ordered:
+            keep = b in retained and b not in requests
             if b in processed or b not in locations or (cart and cart.lift and b==cart.lift[0]):
                 continue
             p = next((p for p in active(who[b]) if b in members(p, plans[p])), None)
             operation = arms[lanes[p]] if p in lanes else None
             fixed = operation and operation[0] in ("Scan", "Place") and operation[1] == p
             if not p:
-                returning.add(b)
+                if not keep:
+                    returning.add(b)
             elif locations[b] == p or (fixed and operation[0] == "Place" and operation[2] == b):
                 if p in loading:
                     calendar[:] = [x for x in calendar if x[3:] != ("Load", p)]
@@ -516,10 +546,12 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 change(p, "removed", prefix+fitted, stacked[p])
                 waiting.extendleft(reversed([create(p, "split", part) for part in more]))
                 counts["splitPallets"] += len(more)
-                returning.add(b)
+                if not keep:
+                    returning.add(b)
                 if not plans[p]:
                     cancel(p)
-            processed.add(b)
+            if not keep:
+                processed.add(b)
         for b, job in sorted(carried.items(), key=lambda item: item[1][1]):
             if b not in returning or job[0] not in ("Store", "Supply"):
                 continue
@@ -546,7 +578,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
 
     def release(k):
         released[k] = now
-        good = {b for b in ids[k] if b in locations and not reason[b] and b not in returning}
+        good = {b for b in ids[k] if b in locations and not reason[b] and b not in returning and b not in retained}
         items = sorted((p for p in case["pallets"] if owner(p["palletId"]) == k), key=lambda p: p["palletId"])
         if planner is not None:
             items = planner(k, tuple(i for i, b in enumerate(ids[k], 1) if b in good))
@@ -638,7 +670,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         counts["armS"] += a["takesS"]
         delay = 0
         for b, elapsed in a["back"]:
-            delay += reserve(j, b, "recall")
+            delay += reserve(j, b, "dropped" if b in removed else "recall")
             push(now+elapsed+delay, "Return", (j, p, b))
         book(j, "Recall", a["takesS"]+delay, p)
         arms[j] = ("Recall", p, a)
@@ -749,7 +781,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         for d, (port, belt) in enumerate(zip(wh.PORTS, DOORS, strict=True), 1):
             actor = f"U{d}"
             if actor not in worker and queues[port] and len(queues[belt]) < CAPACITY:
-                b = next((x for x in queues[port] if not cart or who[x]!=cart.current or x in requests),None)
+                b = next((x for x in queues[port] if not cart or who[x]!=cart.current or x in requests or x in retained),None)
                 if b is None:
                     continue
                 if cart:
@@ -851,6 +883,9 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             raise ValueError("rap:WarehouseInput")
         push(t, "RecallRequest", b)
         previous = t
+    if edits:
+        for revision in edits.inputs:
+            push(revision["timeS"],"OrderChange",revision)
     while calendar:
         now = calendar[0][0]
         if now > CLOCK.limit:
@@ -873,6 +908,15 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 outcome = reason[b] or "accepted"
                 if reason[b] and pending(b):
                     finish(b, "HandedToHuman")
+            elif kind=="OrderChange":
+                order = arg["orderId"]
+                outcome = edits.edit(arg,ranking,cart,now,aboard,shipped,locations,worker,requests,reason,
+                                     chosen,loaded,sent,carried,jobs,calendar,fleet,idle,released,restock)
+                priority.sort(key=ranking.order)
+            elif kind=="Collect" and arg in retained:
+                kind,b,rid,place = "CartStay",arg,cart.id,locations[arg]
+                cart.undo_lift(arg)
+                del worker[cart.arm]
             elif kind=="Collect":
                 b, rid = arg, cart.id
                 queues[locations[b]].remove(b)
@@ -897,6 +941,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 if kind == "Unload":
                     doors[place]["unloaded"] += 1
                 elif kind == "Shelve":
+                    if b in diverted:
+                        outcome = "redirected"
                     racks[k]["shelved"] += 1
                 else:
                     release_bin(b)
@@ -932,6 +978,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                     if place == "HOLD":
                         outcome = reason[b]
                     elif place == "RET":
+                        if b in removed:
+                            outcome = "dropped"
                         finish(b, "Completed")
             elif kind in ("Scan", "Place", "Sort", "Return", "NewPallet", "Fetch", "Recall"):
                 j, p, b = arg
@@ -941,7 +989,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                     usage[j]["scans"] += 1
                     place = locations[b]
                     if pending(b):
-                        outcome = "recall"
+                        outcome = "dropped" if b in removed else "recall"
                     elif b not in labels:
                         outcome = "stack"
                     elif attempts[b] < TRIES:
@@ -968,6 +1016,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                         del reserved[locations[b]]
                         arms[j] = None
                     why, place, xyz = chosen[b]
+                    if why=="dropped":
+                        outcome = why
                     locations[b] = place
                     problems.append([b, why, now, place, *xyz])
                     usage[j]["setAside"] += 1
@@ -1036,7 +1086,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                     shipped[k] = now
                 sent.update(loaded)
                 loaded.clear()
-                if any(k not in released or active(k) for k in spec) or any(pending(b) for b in requests):
+                if any((not edits or k not in edits.cancelled) and (k not in released or active(k))
+                       for k in spec) or any(pending(b) for b in requests):
                     push(now+CLOCK.truck-CLOCK.window, "TruckReady")
             events.append([number, now, kind, rid, b, p, order, place, outcome])
             high_in = max(high_in, sum(s in wh.PORTS for s in locations.values()))
@@ -1045,7 +1096,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         if ranking:
             for k in priority:
                 if k in known and k not in released and (not cart or k not in cart.selected) and all(
-                        b in requests or b in locations and locations[b] not in wh.PORTS for b in ids[k]):
+                        b in requests or b in retained or b in locations and locations[b] not in wh.PORTS for b in ids[k]):
                     release(k)
             ranking.evaluate(now, waiting, owner, plans, lanes, stacked)
             priority.sort(key=ranking.order)
@@ -1053,12 +1104,15 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         ready = reserve_feeds()
         handlers(ready)
         transport(ready)
+        if edits:
+            edits.cancelled.update(k for k in released if k not in shipped and not active(k))
     reports = []
     for k, group in ids.items():
-        due = spec[k]["dueS"]
-        reports.append(dict(orderId=k, state="Shipped" if k in shipped else "Empty", boxes=len(group),
-                            held=sum(bool(reason[b]) for b in group), returned=sum(locations[b]=="RET" or b in chosen and chosen[b][0]=="recall" for b in group),
-                            problems=sum(b in chosen and chosen[b][0]!="recall" for b in group),
+        due = ranking.due[k] if edits else spec[k]["dueS"]
+        status = "Shipped" if k in shipped else "Cancelled" if edits else "Empty"
+        reports.append(dict(orderId=k, state=status, boxes=len(group),
+                            held=sum(bool(reason[b]) for b in group), returned=sum((locations[b]=="RET" and b not in removed) or b in chosen and chosen[b][0]=="recall" for b in group),
+                            problems=sum(b in chosen and chosen[b][0] not in ("recall","dropped") for b in group),
                             withHuman=sum(locations[b]=="HOLD" and not reason[b] for b in group),
                             shipped=sum(locations[b] in sent for b in group),
                             pallets=sum(owner(p)==k and p not in cancelled for p in plans), departures=departures[k],
@@ -1067,6 +1121,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     report = dict(orders=reports, endS=now, events=len(events), jobs=len(jobs), peakStored=high_stock,
                   peakInbound=high_in, directSupply=sum(j[0]=="Supply" and j[8] in DOORS for j in jobs),
                   handoffs={r: sum(v==r for v in reason.values()) for r in wh.REASONS})
+    if edits:
+        requests = {b:requests[b] for b in edits.recalled}
     out = fleet.finish(case, dict(case, events=legacy.events_text(events), jobs=jobs, decks=history,
                                   requests=list(requests.values()), report=report))
     report["recalls"] = dict(accepted=len(requests), completed=sum(r[3]=="Completed" for r in requests.values()),
@@ -1082,6 +1138,9 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     out["report"] = {key: report[key] for key in keys}
     if ranking:
         out["report"]["priority"] = ranking.report()
+    if edits:
+        out["report"]["changes"] = edits.report(locations,requests)
+        out["report"]["problems"]["dropped"] = sum(why=="dropped" for _,why,*_ in problems)
     if cart:
         out["report"]["expressCart"] = cart.report(doors)
     if zone:

@@ -10,6 +10,9 @@ for m = W.priority
     end
     g = W.members{m};
     arrived = [W.boxes(g).arrived] & ~startsWith([W.boxes(g).place],"IN-");
+    if isfield(W,'edit')
+        arrived = arrived | W.edit.kept(g);
+    end
     if all(arrived | W.request(g)>0)
         W = release(W,m);
     end

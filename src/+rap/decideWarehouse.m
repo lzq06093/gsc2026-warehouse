@@ -2,6 +2,9 @@ function W = decideWarehouse(W)
 %DECIDEWAREHOUSE Assign lanes, the packing arm and finally all free robots.
 t = W.map.time;
 if isfield(W,'requests')
+    if isfield(W,'edit')
+        W = rap.returnContext(W,true);
+    end
     W = handleRequests(W);
     W = restoreTraffic(W);
     if isfield(W,'cart')
@@ -32,6 +35,14 @@ if isfield(W,'requests')
         [W,active] = admit(W);
     end
     W = dispatchTraffic(W,active);
+    if isfield(W,'edit')
+        W.edit.cancelled = W.edit.cancelled | [W.orders.state]=="Empty";
+        for m = find(W.edit.cancelled)
+            W.orders(m).state = "Cancelled";
+        end
+        W.changeTrace = struct('states',[W.orders.state],'dueS',[W.orders.dueS],'classes',W.edit.classes);
+        W = rap.returnContext(W,false);
+    end
     return
 end
 if isfield(W,'traffic')
@@ -109,6 +120,9 @@ idx = W.members{m};
 idx = idx([W.boxes(idx).handoff] == "");
 if isfield(W,'requests')
     idx = idx([W.boxes(idx).arrived] & ~W.returning(idx));
+    if isfield(W,'edit')
+        idx = idx(~W.edit.kept(idx));
+    end
 end
 if isempty(idx)
     W.orders(m).state = "Empty";
@@ -489,6 +503,16 @@ for i = queue
         end
     end
     W.processed(i) = true;
+end
+if isfield(W,'edit')
+    for i = W.edit.prune
+        p = find(cellfun(@(s) any(s==i),W.sequence),1);
+        if ~isempty(p)
+            W = rap.removePlanned(W,p,i);
+            W.returning(i) = false;
+        end
+    end
+    W.edit.prune = zeros(1,0);
 end
 for r = find(W.robotJobs>0)
     j = W.robotJobs(r);

@@ -4,6 +4,10 @@ if ~isempty(rap.validateEvent(e)) || e.timeS < W.timeS || e.timeS ~= fix(e.timeS
     error('rap:WarehouseInput','Invalid event or clock.');
 end
 W.timeS = e.timeS;
+changing = isfield(W,'edit');
+if changing
+    W = rap.returnContext(W,true);
+end
 t = W.map.time;
 dual = isfield(W,'twoArms');
 islands = isfield(W,'islands');
@@ -16,11 +20,27 @@ switch e.type
         r = str2double(extractAfter(a.robotId,1));
         W.failed(r) = e.type == "RobotFailure";
         W.resetRoutes = true;
+    case "OrderChange"
+        [W,entry] = rap.applyChange(W,entry,a.index);
     case "RecallRequest"
         i = find(W.ids==a.boxId,1);
         entry.boxId = a.boxId;
         entry.place = W.boxes(i).place;
-        [W,entry.outcome] = receive(W,i);
+        if changing && W.request(i) && W.requests(W.request(i)).stage=="dropped"
+            k = W.request(i);
+            W.requests(k).stage = "returning";
+            W.requests(k).timeS = W.timeS;
+            if isfinite(W.requests(k).endedS)
+                W.requests(k).endedS = W.timeS;
+            end
+            W.boxes(i).recallState = W.requests(k).state;
+            entry.outcome = "accepted";
+        else
+            [W,entry.outcome] = receive(W,i);
+        end
+        if changing && entry.outcome~="duplicate"
+            W.edit.public(end+1) = W.request(i);
+        end
     case "OrderArrival"
         entry.orderId = a.orderId;
         W.known([W.orders.orderId] == a.orderId) = true;
@@ -67,9 +87,21 @@ switch e.type
         end
         switch a.kind
             case {"Collect","CartGo","CartSwap","CartBack","CartRetry"}
-                [W,entry] = rap.cartComplete(W,entry);
+                if changing && a.kind=="Collect" && W.edit.kept(i)
+                    W.cart.lift = 0;
+                    W.unloading(W.map.bigDoor) = 0;
+                    W.edit.aborted = W.edit.aborted+1;
+                    entry.palletId = "";
+                    entry.kind = "CartStay";
+                    entry.place = W.boxes(i).place;
+                else
+                    [W,entry] = rap.cartComplete(W,entry);
+                end
             case {"Unload","Shelve","Retrieve"}
                 [W,entry] = rap.islandHandling(W,entry,i);
+                if isfield(a,'putAway')
+                    entry.outcome = "redirected";
+                end
             case "Pick"
                 j = W.assigned(i);
                 job = W.jobs(j);
@@ -268,6 +300,13 @@ switch e.type
         end
     otherwise
         error('rap:WarehouseInput','Unrecognized arrival.');
+end
+if changing
+    if entry.boxId~="" && W.edit.removed(i) && (any(entry.kind==["Return" "Sort"]) || ...
+            (entry.kind=="Drop" && entry.place=="RET"))
+        entry.outcome = "dropped";
+    end
+    W = rap.returnContext(W,false);
 end
 W.log(end+1) = entry;
 W.peakStored = max(W.peakStored,nnz([W.boxes.state] == "Stored"));
@@ -488,6 +527,9 @@ W.armStats(j).scans = W.armStats(j).scans+1;
 W.attempts(i) = W.attempts(i)+1;
 if W.request(i) && isnan(W.requests(W.request(i)).endedS)
     why = "recall";
+    if isfield(W,'edit') && W.edit.removed(i)
+        why = "dropped";
+    end
     W = rap.flowState(W,i,"InProgress");
 elseif W.labels(i)==""
     why = "stack";
@@ -569,7 +611,7 @@ for m = find([W.orders.state]=="Loading")
         W.orders(m).state = "Empty";
     end
 end
-if any(~ismember([W.orders.state],["Empty" "Shipped"])) || any(isnan([W.requests.endedS]))
+if any(~ismember([W.orders.state],["Empty" "Shipped" "Cancelled"])) || any(isnan([W.requests.endedS]))
     W = rap.warehouseEvent(W,W.timeS+W.map.time.truckS-W.map.time.openS,"TruckReady");
 end
 end

@@ -118,6 +118,8 @@ class Carrier:
         self.selected = set()
         self.current = self.pid = self.lift = None
         self.collected = set()
+        self.retained = set()
+        self.aborted = 0
         self.deck = grid.Deck()
         self.mode = "dock"
         self.target = None
@@ -198,6 +200,16 @@ class Carrier:
         self.mode = "route"
         return ""
 
+    def undo_lift(self,b):
+        assert self.lift[0]==b
+        self.deck.stock.pop()
+        self.deck.hulls.pop()
+        self.deck.mass -= self.rows[b][3]
+        self.aborted += 1
+        self.lift = None
+        if not self.deck.stock:
+            self.pid = None
+
     def finish_lift(self,b,plans,change):
         pending,row = self.lift
         assert b==pending
@@ -222,11 +234,11 @@ class Carrier:
                 self.selected.add(self.current)
                 self.claims.append(f"{now}|{self.current}")
             k = self.current
-            rest = {b for b in self.ids[k] if b not in self.collected and b not in requests
+            rest = {b for b in self.ids[k] if b not in self.collected and b not in requests and b not in self.retained
                     and not (b in locations and reason[b])}
             if not rest:
                 self.complete.add(k)
-                released[k] = now
+                released.setdefault(k,now)
                 if self.pid is None:
                     self.current = None
                     continue
@@ -258,4 +270,4 @@ class Carrier:
     def report(self,doors):
         return dict(claims=self.claims, cycles=self.cycles, moves=[f"{t}|{x}|{y}" for t,(x,y) in self.track],
                     retries=self.retries, forced=self.resets, collected=len(self.collected),
-                    scanS=grid.SCAN*(len(self.collected)+sum(d["unloaded"] for d in doors.values())))
+                    scanS=grid.SCAN*(self.aborted+len(self.collected)+sum(d["unloaded"] for d in doors.values())))

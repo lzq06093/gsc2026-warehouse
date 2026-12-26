@@ -9,16 +9,22 @@ sent = states=="Shipped";
 ret = states=="Returned" & d.where=="RET";
 issue = states=="Returned" & ismember(d.ids,d.problemIds) & startsWith(d.where,"Q");
 held = rejected & d.where=="HOLD";
+changed = isfield(r,'changes');
+kept = false(size(sent));
+if changed
+    kept = states=="Stored" & ismember(d.ids,r.changes.kept);
+end
 pass = false(1,6);
 ok = true;
 for j = 1:numel(r.orders)
     order = r.orders(j);
     asked = nnz(startsWith(string({d.requests.boxId}),order.orderId+"-"));
-    ok = ok && (order.state=="Shipped" || (order.state=="Empty" && asked==order.boxes));
+    ok = ok && (order.state=="Shipped" || (order.state=="Empty" && asked==order.boxes) || ...
+        (changed && order.state=="Cancelled" && order.shipped==0 && ismember(order.orderId,r.changes.cancelled)));
 end
 pass(1) = c.queueEmpty && ok && c.events==numel(d.events) && c.ticks==numel(unique(eventTimes(d.events)));
 pass(2) = c.lost==0 && c.duplicate==0 && numel(unique(d.ids))==n && ...
-    all(sent+ret+issue+held==1) && nnz(issue)==numel(d.problemIds) && ...
+    all(sent+ret+issue+held+kept==1) && nnz(issue)==numel(d.problemIds) && ...
     numel(unique(d.problemIds))==numel(d.problemIds) && sum([r.orders.boxes])==n;
 pass(3) = isempty(c.traffic) && isempty(c.island) && isempty(c.issues) && c.replayed==numel(d.calls) && ...
     c.collisions==0 && c.unstable==0 && c.mismatches==0 && all(cellfun(@(x) isempty(x.issues) && x.same,d.calls));
@@ -31,6 +37,10 @@ for j = 1:numel(d.requests)
 end
 pass(4) = ok;
 pass(5) = d.plan.index>2 || (all(sent | held) && all([r.orders.withHuman]==0));
+if changed
+    pass(2) = pass(2) && nnz(kept)==r.changes.keptCount && ...
+        ~any(ismember(d.ids(sent),[r.changes.kept r.changes.dropped]));
+end
 pass(6) = isequal(matched,true);
 end
 
