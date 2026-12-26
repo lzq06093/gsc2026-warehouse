@@ -677,6 +677,23 @@ def encode(data):
     return (json.dumps(data, separators=(",", ":"), allow_nan=False)+"\n").encode("ascii")
 
 
+def supplemental_record(data):
+    """Serialize the two added controls in the supplied schema's field order."""
+    fields = ("name", "robots", "slotCount", "stops", "recalls", "labels", "orders", "pallets", "arm",
+              "events", "jobs", "tracks", "decks", "requests", "problems", "report")
+    report = ("orders", "endS", "events", "jobs", "busyS", "peakStored", "peakInbound", "directSupply",
+              "handoffs", "extraS", "reroutes", "moves", "recalls", "problems", "arms")
+    result = process(data)
+    ordered = []
+    for case in result["cases"]:
+        if set(case) != set(fields) or set(case["report"]) != set(report):
+            raise ValueError("Unexpected supplemental case or report fields")
+        row = {key: case[key] for key in fields}
+        row["report"] = {key: case["report"][key] for key in report}
+        ordered.append(row)
+    return dict(schema=result["schema"], cases=ordered)
+
+
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--input", type=Path)
@@ -695,7 +712,7 @@ def main(argv=None):
         source = [{key: c[key] for key in INPUTS} for c in stored["cases"]]
         samples.append((path, dict(schema=stored["schema"], cases=source)))
     for path, data in samples:
-        records = process(data)
+        records = process(data) if path in FIXTURES else supplemental_record(data)
         raw = encode(records)
         if len(raw) > 128*1024:
             raise ValueError("Oversize fixture")

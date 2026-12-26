@@ -37,6 +37,9 @@ class SceneChecks(unittest.TestCase):
             cases = json.loads(path.read_bytes())["cases"]
             self.assertEqual((len(cases), sum(len(c["events"]) for c in cases),
                               sum(len(c["jobs"]) for c in cases)), size)
+            records = [{key: c[key] for key in arms.INPUTS} for c in cases]
+            rebuilt = arms.supplemental_record(dict(schema="two-arms/1", cases=records))
+            self.assertEqual(arms.encode(rebuilt), path.read_bytes())
             for case in cases:
                 source = {key: case[key] for key in arms.INPUTS}
                 self.assertEqual(arms.simulate(source), case)
