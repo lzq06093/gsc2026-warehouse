@@ -39,6 +39,7 @@ from verify_scene import SceneChecks
 from verify_islands import IslandChecks
 from verify_rack import RackChecks
 from verify_island_scene import IslandSceneChecks
+from verify_flow_gate import FlowGateChecks
 from verify_dependencies import DependencyChecks
 from verify_arm import ArmChecks
 from verify_safety import SafetyChecks
@@ -198,7 +199,7 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(constant("horizontalRotationsDeg"), "[0 90]")
         for name, expected in dict(maxHeightMm=1500, maxWeightKg=1000,
                                    minSupportRatio=.8, toleranceMm=1e-6,
-                                   sessionSeconds=600, stageSeconds=1800).items():
+                                   sessionSeconds=1200, stageSeconds=3600).items():
             self.assertEqual(float(constant(name)), expected)
 
     def test_schema_coverage(self):
@@ -237,7 +238,7 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(constant("name"), '"S1"')
         self.assertIn("c.stages(1).computeVersion = versions.S1;", read("src/+rap/stageRegistry.m"))
         self.assertEqual(constant("probe"), "@rap.probeS1")
-        self.assertEqual(list(run_local.JUDGES), ["S1", "S2", "S4", "S5", "S6", "S7", "S8"])
+        self.assertEqual(list(run_local.JUDGES), ["S1", "S2", "S4", "S5", "S6", "S7", "S8", "S9"])
         self.assertTrue(entry.startswith("function START_HERE(stageName)"))
         self.assertIn("rap.dispatchStage(root,stageName,rap.stageRegistry())", entry)
         self.assertIn("rap.runStage(root,stage.probe", read("src/+rap/dispatchStage.m"))
@@ -253,7 +254,7 @@ class LocalReview(unittest.TestCase):
             self.assertIn(token, checks)
         self.assertNotIn("probeArray", checks)
         for name in ("contractsTest", "recoveryTest", "dataTest", "packingTest", "ercTest", "methodsTest",
-                     "smallExactTest", "compareTest", "stageRunTest", "gateRunTest", "recallTest", "safetyTest", "armTest", "moveTest", "runTest", "recallGateTest", "newPalletTest", "cellTest", "warehouseTest", "trafficTest", "recallFlowTest", "twoArmTest", "sceneTest", "islandTest", "rackTest", "islandSceneTest"):
+                     "smallExactTest", "compareTest", "stageRunTest", "gateRunTest", "recallTest", "safetyTest", "armTest", "moveTest", "runTest", "recallGateTest", "newPalletTest", "cellTest", "warehouseTest", "trafficTest", "recallFlowTest", "twoArmTest", "sceneTest", "islandTest", "rackTest", "islandSceneTest", "flowGateTest"):
             self.assertIn(f"'{name}.m'", checks)
             variable = "methodsSuite" if name == "methodsTest" else "runSuite" if name == "runTest" else name.removesuffix("Test")
             if name == "cellTest":
@@ -266,7 +267,7 @@ class LocalReview(unittest.TestCase):
         for filename in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
                          "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
                          "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m",
-                         "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m", "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m", "tests/warehouseTest.m", "tests/trafficTest.m", "tests/recallFlowTest.m", "tests/twoArmTest.m", "tests/sceneTest.m", "tests/islandTest.m", "tests/rackTest.m", "tests/islandSceneTest.m"):
+                         "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m", "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m", "tests/warehouseTest.m", "tests/trafficTest.m", "tests/recallFlowTest.m", "tests/twoArmTest.m", "tests/sceneTest.m", "tests/islandTest.m", "tests/rackTest.m", "tests/islandSceneTest.m", "tests/flowGateTest.m"):
             code = read(filename)
             names = check_methods(code, filename)
             self.assertTrue(names)
@@ -305,6 +306,8 @@ class LocalReview(unittest.TestCase):
         self.assertGreaterEqual(counts[24], 10)
         self.assertEqual(sum(counts[:25]), 417)
         self.assertGreaterEqual(counts[25], 7)
+        self.assertEqual(sum(counts[:26]), 424)
+        self.assertGreaterEqual(counts[26], 7)
         self.assertEqual(sum(counts), run_local.expected_tests())
 
     def test_empty_or_commented_assertions_rejected(self):
@@ -317,7 +320,7 @@ class LocalReview(unittest.TestCase):
 
     def test_version_binding(self):
         versions = package_t1.stage_versions()
-        self.assertEqual(list(versions), ["S1", "S2", "S4", "S5", "S6", "S7", "S8"])
+        self.assertEqual(list(versions), ["S1", "S2", "S4", "S5", "S6", "S7", "S8", "S9"])
         real = package_t1.read_member
         for path in ("src/+rap/solverResult.m", "tests/contractsTest.m"):
             def changed(name):
@@ -337,7 +340,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v34.md", FILES)
+        self.assertIn("docs/review_v35.md", FILES)
+        self.assertNotIn("docs/review_v34.md", FILES)
         self.assertNotIn("docs/review_v33.md", FILES)
         self.assertNotIn("docs/review_v32.md", FILES)
         self.assertNotIn("docs/review_v31.md", FILES)
@@ -465,8 +469,8 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v34")
-            self.assertEqual(ZIP_TIME[RELEASE], (2027, 1, 19, 12, 0, 0))
+            self.assertEqual(RELEASE, "v35")
+            self.assertEqual(ZIP_TIME[RELEASE], (2027, 1, 20, 12, 0, 0))
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v31"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v30"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v29"])
@@ -627,7 +631,7 @@ def check_exact_options(source):
 class ComparisonChecks(unittest.TestCase):
     def test_eighth_suite_and_dependencies(self):
         spec = package_t1.load_manifest()
-        self.assertEqual(list(spec["stages"]), ["S1", "S2", "S4", "S5", "S6", "S7", "S8"])
+        self.assertEqual(list(spec["stages"]), ["S1", "S2", "S4", "S5", "S6", "S7", "S8", "S9"])
         self.assertEqual(spec["framework"]["version"], "fb74aeca1d133477c")
         self.assertEqual(spec["stages"]["S2"]["computeVersion"], "c9c8fe0401de9e053")
         names = ("gateSettings", "pickPlan", "tuneSettings", "comparePlans", "bootstrapMean", "tInterval")
@@ -734,7 +738,7 @@ class SmallChecks(unittest.TestCase):
     def test_fixed_sample_and_release(self):
         path = "tests/fixtures/small_expected.json"
         spec = package_t1.load_manifest()["stages"]
-        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6", "S7", "S8"])
+        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6", "S7", "S8", "S9"])
         for name in ("src/+rap/smallExact.m", "src/+rap/compareSmall.m", "tests/smallExactTest.m", path):
             self.assertIn(name, FILES)
             self.assertIn(name, spec["S1"]["files"])
@@ -803,7 +807,7 @@ class SmallChecks(unittest.TestCase):
 class MethodChecks(unittest.TestCase):
     def test_methods_release_and_frozen_code(self):
         spec = package_t1.load_manifest()["stages"]
-        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6", "S7", "S8"])
+        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6", "S7", "S8", "S9"])
         for path in ("src/+rap/boxOrder.m", "src/+rap/methodConfigs.m", "src/+rap/runConfig.m",
                      "tests/methodsTest.m", "tests/fixtures/methods_expected.json"):
             self.assertIn(path, FILES)
@@ -896,7 +900,7 @@ class MethodChecks(unittest.TestCase):
 class ErcChecks(unittest.TestCase):
     def test_release_and_fifth_suite(self):
         manifest = package_t1.load_manifest()
-        self.assertEqual(list(manifest["stages"]), ["S1", "S2", "S4", "S5", "S6", "S7", "S8"])
+        self.assertEqual(list(manifest["stages"]), ["S1", "S2", "S4", "S5", "S6", "S7", "S8", "S9"])
         self.assertEqual(manifest["framework"]["version"], "fb74aeca1d133477c")
         self.assertEqual(manifest["stages"]["S2"]["computeVersion"], "c9c8fe0401de9e053")
         for member in ("src/+rap/blockers.m", "src/+rap/erc.m", "src/+rap/planErc.m",
@@ -970,7 +974,7 @@ class PlanChecks(unittest.TestCase):
             "src/+rap/candidates.m": "f204b0fe881a2f3fa6d35209d3a0e47ac846ef4d747601878909857b7d0b0797",
             "src/+rap/supportPolygon.m": "fdc913b4fa404704a4c51244e17cc76ec4aa70092ccf49dcb8a69fac7ff9195a",
             "tests/fixtures/packing_expected.json": "effbcf78305ee479ce041a282a8097dc7b8e84590b35f3b40c021bc8ed11c738",
-            "src/+rap/probeS1.m": "60a01d4c1431a770acafe81e3febf7277aacf53ba43aae825d3b5bb4fd19060b",
+            "src/+rap/probeS1.m": "3057f876ac79aa1f7431d261f6c27c9f2e5ba410cb24978258212e0fd8a0d563",
             "src/+rap/tuningOrders.m": "478c49e4c40588756d5bd52de1b3b464af38274f31ccaba5f55a9032a312a360",
             "src/+rap/gateSettings.m": "546069c408c5c09c68a78ff6f63bba0b7e69ae49c88eef9f51a29699066dc64c",
             "src/+rap/pickPlan.m": "75edef238c9d09f87dd3ed1f39f730c5c18f703b9b1795e9fa1e374b0aadf510",
@@ -1064,7 +1068,7 @@ class PackingChecks(unittest.TestCase):
 
     def test_geometry_archive_and_frozen_versions(self):
         spec = package_t1.load_manifest()
-        self.assertEqual(list(spec["stages"]), ["S1", "S2", "S4", "S5", "S6", "S7", "S8"])
+        self.assertEqual(list(spec["stages"]), ["S1", "S2", "S4", "S5", "S6", "S7", "S8", "S9"])
         self.assertEqual(spec["framework"]["version"], "fb74aeca1d133477c")
         self.assertEqual(spec["stages"]["S2"]["computeVersion"], "c9c8fe0401de9e053")
         for member in ("src/+rap/candidates.m", "src/+rap/supportPolygon.m",
@@ -1155,7 +1159,14 @@ class OrderChecks(unittest.TestCase):
             "tests/recoveryTest.m": "c3ae9767b04b8262f9a63d9a4ddabcb787338893d70c0cf18646b99af209156f",
         }
         for name, digest in suites.items():
-            self.assertEqual(hashlib.sha256(read_member(name)).hexdigest(), digest, name)
+            original = read_member(name)
+            if name == "tests/recoveryTest.m":
+                for old, new in ((b"0,479)", b"0,1079)"), (b"0,480)", b"0,1080)"),
+                                 (b"1679,", b"3479,"), (b"1680", b"3480"), (b"1800,0)", b"3600,0)"),
+                                 (b"min(ticks,1)*480", b"min(ticks,1)*1080")):
+                    self.assertIn(new, original)
+                    original = original.replace(new, old)
+            self.assertEqual(hashlib.sha256(original).hexdigest(), digest, name)
         probe = read_member("src/+rap/probeS1.m")
         # Delimit by the next local function, since the collector has an inner if/end.
         outside, matched = re.subn(
@@ -1296,9 +1307,9 @@ class OrderChecks(unittest.TestCase):
         self.assertIn('stage.jobs = ["data" "recall"];', s2)
         self.assertIn('stage.optionalProbes = strings(1,0);', s2)
         self.assertIn('stage.probe = @rap.probeS2;', s2)
-        for line in s1.splitlines():
-            if "Seconds =" in line:
-                self.assertIn(line, s2)
+        for source, times in ((s1, (1200, 120, 3600)), (s2, (600, 120, 1800))):
+            for key, value in zip(("session", "reserve", "stage"), times, strict=True):
+                self.assertIn(f"stage.{key}Seconds = {value};", source)
         probe = read("src/+rap/probeS2.m")
         self.assertIn("rap.loadBedBpp(file,78279099)", probe)
         self.assertIn("rap.splitOrders(orders)", probe)
@@ -1772,7 +1783,7 @@ def tuning_fixture(stage):
 class StageRunChecks(unittest.TestCase):
     def test_registration_and_reader_boundary(self):
         spec = package_t1.load_manifest()["stages"]
-        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6", "S7", "S8"])
+        self.assertEqual(list(spec), ["S1", "S2", "S4", "S5", "S6", "S7", "S8", "S9"])
         for stage in ("S4", "S5"):
             self.assertEqual(package_t1.dependency_errors(stage, spec[stage]), [])
             for name in ("runSettings", "tuningOrders", "runConfig", "stage"+stage, "probe"+stage):
@@ -1783,7 +1794,7 @@ class StageRunChecks(unittest.TestCase):
         self.assertIn("tools/freeze_p1.py", FILES)
         self.assertIn("config/frozen_p1.json", FILES)
         self.assertIn("tools/gate_report.py", FILES)
-        original = read_member("tests/stageRunTest.m").replace(b'"S6" "S7" "S8"]', b'"S6"]')
+        original = read_member("tests/stageRunTest.m").replace(b'"S6" "S7" "S8" "S9"]', b'"S6"]')
         self.assertEqual(hashlib.sha256(original).hexdigest(),
                          "ebc046328159384a111b5e8e4d2179ccd2a61b01b08ddaab196347a443c2cad2")
         f = "tests/stageRunTest.m"

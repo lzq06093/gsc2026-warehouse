@@ -323,7 +323,7 @@ class Fleet:
         return output
 
 
-def simulate(data):
+def simulate(data, *, planner=None, extractor=None):
     case = {k: data[k] for k in INPUTS}
     robots, capacity = case["robots"], case["slotCount"]
     if not 1 <= robots <= len(HOMES) or not 0 <= capacity <= len(SLOTS):
@@ -537,6 +537,8 @@ def simulate(data):
                 released[k] = now
                 good = {b for b in ids[k] if b in locations and not reason[b] and b not in returning}
                 items = sorted((p for p in case["pallets"] if owner(p["palletId"]) == k), key=lambda p: p["palletId"])
+                if planner is not None:
+                    items = planner(k, tuple(i for i, b in enumerate(ids[k], 1) if b in good))
                 available = [b for item in items for b in members(item["palletId"], item["boxes"])]
                 if sorted(good) != sorted(available):
                     raise ValueError(f"Supplied pallets do not cover released boxes of {k}")
@@ -544,6 +546,8 @@ def simulate(data):
                     p = item["palletId"]
                     plans[p] = item["boxes"]
                     stacked[p] = 0
+                    if planner is not None:
+                        history.append([now, p, "plan", 0, plans[p]])
                     waiting.append(p)
                 if not waiting:
                     continue
@@ -586,6 +590,8 @@ def simulate(data):
     def take(j, p):
         want = wanted(p)
         a = next((r for r in data["arm"] if r["timeS"] == now and r["palletId"] == p and r["want"] == want), None)
+        if extractor is not None:
+            a = extractor(now, j, p, want, plans[p])
         if a is None:
             raise ValueError(f"No reply at {now} for {p} {want}")
         calls.append(dict(a, station=j))

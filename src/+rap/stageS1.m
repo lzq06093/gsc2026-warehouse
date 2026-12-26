@@ -3,8 +3,8 @@ function stage = stageS1()
 stage.name = "S1";
 stage.jobs = ["environment" "memory" "integerSolver" "statistics" "image" "tests" "simulink"];
 stage.optionalProbes = ["memory" "simulink"];
-stage.sessionSeconds = 600;
+stage.sessionSeconds = 1200;
 stage.reserveSeconds = 120;
-stage.stageSeconds = 1800;
+stage.stageSeconds = 3600;
 stage.probe = @rap.probeS1;
 end

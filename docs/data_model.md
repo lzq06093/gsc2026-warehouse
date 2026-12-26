@@ -497,3 +497,9 @@ The report adds doorArms with unloaded and busyS and rackArms with shelved, retr
 ## Side handling (v33)
 
 The islands map separates time.handleS (18 seconds per Unload) and time.rackS (42 seconds per Shelve or Retrieve, including passed). The same durations accrue to the corresponding busyS counters. Each pair of short island belts retains one two-entry FIFO address. W.heavy denotes every accepted box restricted to island 8 by the [grip margin or height](rack_arm.md). W.lightLimit equals its enabled slots minus all restricted arrivals. Rejected boxes consume neither capacity nor reservation. The replay derives its own restricted flags from the original dimensions and masses. The rows map and event schema remain unchanged.
+
+## S9 flow evidence
+
+A flow checkpoint stores one ordinal scenario, its input plan and the terminal run. Names use local O01 through O05 aliases. Choice columns are requested category, actual category, 1-based input box index, start, end, midpoint, candidate count and selected position. See [categories](flow_gate.md). Events preserve the numeric event ID, time, kind, actor, box, pallet, order, place and result. Transport rows preserve the kind, robot, box, endpoints, assignment, pickup and drop times and place labels. Digests cover the ordered ASCII rows with a single LF after each row, including the last. Reports use gate ranks and scene box indices and omit physical dimensions and masses.
+
+Station evidence uses local pallet indices, three-coordinate endpoints, route codes and joint angles. Queue exhaustion, per-event identities, per-tick inventory totals, scene reconstruction, terminal states, checks and the independent match flag remain separate. Busy fractions divide the reported seconds for each unit by scenario end time. A zero delay differs from an unavailable shipment time. A failed gate verdict cannot be inferred from the process exit code alone.

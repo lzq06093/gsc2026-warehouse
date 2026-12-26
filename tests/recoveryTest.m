@@ -101,15 +101,15 @@ classdef recoveryTest < matlab.unittest.TestCase
 
         function sessionBoundary(tc)
             tc.verifyTrue(rap.stageBudget(0,0));
-            tc.verifyTrue(rap.stageBudget(0,479));
-            tc.verifyFalse(rap.stageBudget(0,480));
+            tc.verifyTrue(rap.stageBudget(0,1079));
+            tc.verifyFalse(rap.stageBudget(0,1080));
         end
 
         function stageBoundary(tc)
-            tc.verifyTrue(rap.stageBudget(1679,0));
-            tc.verifyFalse(rap.stageBudget(1679,1));
-            tc.verifyFalse(rap.stageBudget(1680,0));
-            tc.verifyFalse(rap.stageBudget(1800,0));
+            tc.verifyTrue(rap.stageBudget(3479,0));
+            tc.verifyFalse(rap.stageBudget(3479,1));
+            tc.verifyFalse(rap.stageBudget(3480,0));
+            tc.verifyFalse(rap.stageBudget(3600,0));
         end
 
         function completedBeforeMarkerRemoval(tc)
@@ -208,7 +208,7 @@ classdef recoveryTest < matlab.unittest.TestCase
 
         function preservesErrorsOnBudgetStop(tc)
             saveSample(tc.Store,"tests","failed");
-            tc.Store.logSession(tc.Start,tc.Start+seconds(1680),1,0,1,"ERROR",1680,tc.Store.Release);
+            tc.Store.logSession(tc.Start,tc.Start+seconds(3480),1,0,1,"ERROR",3480,tc.Store.Release);
             [r,archive] = rap.runStage(tc.Store.Root,@mustNotRun);
             tc.verifyEqual(r.status,"ERROR");
             tc.verifyEqual(r.attempted,0);
@@ -567,7 +567,7 @@ function clock = sequenceClock()
 ticks = 0;
 clock = @readClock;
     function t = readClock()
-        t = min(ticks,1)*480;
+        t = min(ticks,1)*1080;
         ticks = ticks+1;
     end
 end

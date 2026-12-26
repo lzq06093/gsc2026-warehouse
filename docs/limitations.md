@@ -77,3 +77,7 @@ Geometry and static grip estimates assume exact placement. The nominal upper cle
 Human staff remove rejected boxes at intake. The report records these counts. Scanning occurs at outbound stations only.
 
 The number of accepted boxes must fit the enabled storage slots, including sufficient island 8 capacity for all boxes restricted by grip, height or side payload. Rejected boxes require no slot. Only synthetic schedules have been studied. Finite examples cannot prove freedom from stalls. Gate 3 awaits completion of the new layout.
+
+## Gate 3
+
+The 20 island scenarios are fixed inputs with overlapping sets of five orders. They are not independent trials. Qualification measures only those histories, with a simplified clock and station model. It cannot establish that another load, disturbance or request time will be free of stalls. Intake rejection is reported separately. An unavailable route after acceptance, an unhandled request or an order emptied only by scan failures cannot be excused as an intake rejection. Results are local until a separate GitHub Actions evaluation.

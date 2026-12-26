@@ -1,4 +1,4 @@
-function reply = warehouseArm(deck,wanted)
+function [reply,proof] = warehouseArm(deck,wanted)
 %WAREHOUSEARM Execute a single-deck station in isolation and count actions.
 map = rap.warehouseMap();
 id = deck(1).orderId;
@@ -17,6 +17,11 @@ for k = 1:numel(wanted)
     ledger = rap.applyEvent(ledger,event);
 end
 [cellState,steps] = rap.runRecall(rap.recallStation(),ledger);
+if nargout>1
+    [audit,issues] = rap.auditRecall(rap.recallStation(),ledger,steps,cellState.ledger);
+    proof = struct('audit',audit,'issues',issues,'steps',rap.flowRecordArm(ledger,steps), ...
+        'outcome',cellState.status,'finalDeg',cellState.qDeg);
+end
 reply.takesS = 0;
 reply.back = repmat(struct('boxId',"",'afterS',0),1,0);
 for s = steps
