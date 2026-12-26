@@ -83,6 +83,25 @@ classdef islandTest < matlab.unittest.TestCase
             tc.verifyEqual(mutations(tc.Map,tc.Runs{3},tc.Inputs{3},tc.Options{3}),7);
         end
 
+        function admissionBeforeClosure(tc)
+            % The second order becomes ready at the instant a failed label
+            % leaves the first lane. Its first assignment must use lane two.
+            a = order("FIRST",2);
+            opts = settings();
+            base = rap.runWarehouse(tc.Map,a,opts);
+            last = find([base.log.kind]=="Place",1,'last');
+            opts.labels = struct('boxId',base.log(last).boxId,'problem',"mismatch");
+            diverted = rap.runWarehouse(tc.Map,a,opts);
+            at = diverted.log([diverted.log.kind]=="Sort").timeS;
+            b = order("NEXT",1);
+            b.arrivalS = at-tc.Map.time.handleS;
+            W = rap.runWarehouse(tc.Map,[a b],opts);
+            tc.verifyEqual(W.orders(2).releaseS,at);
+            tc.verifyEqual(W.deckLog([W.deckLog.why]=="closed").timeS,at);
+            tc.verifyEqual(W.log([W.log.kind]=="Place" & [W.log.boxId]=="NEXT-001").robotId,"A2");
+            tc.verifyEmpty(audits(tc.Map,[a b],opts,W));
+        end
+
         function extracted(tc)
             a = order("ONE",1);
             opts = settings();

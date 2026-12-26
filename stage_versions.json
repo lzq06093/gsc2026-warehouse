@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c95a618a8c55a6af8",
-      "sha256": "95a618a8c55a6af84e6dd4fda782985dbb34a9b21b937e6f3faed2a097a5862d",
+      "computeVersion": "c6471da27324c811f",
+      "sha256": "6471da27324c811fe6a118a967d98e102b764f28b26998b101da997a1579c45f",
       "files": [
         "START_HERE.m",
         "config/frozen_p1.json",

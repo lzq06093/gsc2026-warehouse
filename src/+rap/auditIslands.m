@@ -100,6 +100,7 @@ onLane = zeros(1,map.armCount);
 planMembers = {};
 lastPlan = -Inf(1,n);
 current = false(1,n);
+postAdmission = false(1,map.armCount);
 for eventIndex = 1:numel(log)
     event = log(eventIndex);
     clock = event.timeS;
@@ -172,21 +173,27 @@ end
     function refreshLanes()
         % Reconstruct the queue independently from admissions, splits and
         % departures. Preserve the last instant each live plan contained a box.
-        for lane = find(onLane>0)
-            if mode(onLane(lane))~="stack"
-                onLane(lane) = 0;
-            end
-        end
         if ~isempty(lineup)
             lineup = lineup(mode(lineup)=="stack");
         end
-        for lane = find(onLane==0)
-            if isempty(lineup)
-                break
+        % Completions and cancellations free lanes before admission. A full
+        % deck noticed by an idle arm still holds its lane for the first pass.
+        % All such arms finish that pass before any of their lanes can refill.
+        for pass = 1:2
+            for lane = find(onLane>0)
+                if mode(onLane(lane))~="stack" && (pass==2 || ~postAdmission(lane))
+                    onLane(lane) = 0;
+                end
             end
-            onLane(lane) = lineup(1);
-            lineup(1) = [];
+            for lane = find(onLane==0)
+                if isempty(lineup)
+                    break
+                end
+                onLane(lane) = lineup(1);
+                lineup(1) = [];
+            end
         end
+        postAdmission(:) = false;
         current = false(1,n);
         for pallet = onLane(onLane>0)
             current(planMembers{pallet}) = true;
@@ -591,6 +598,8 @@ end
             case "closed"
                 need(isequal(poses,prior) && built(p)==numel(poses) && ~isempty(poses),'closure');
                 station = aligned(p);
+                need(station>0 && onLane(station)==p,'closing lane');
+                postAdmission(station) = true;
                 need(finishDeck(p)=="closed",'premature closure');
             otherwise
                 error('rap:FlowAudit','Unexpected plan revision.');
@@ -620,6 +629,8 @@ end
         if mode(p)=="stack"
             % A removal can complete the deck without a Place event.
             need(~exclusive && aligned(p)==a.arm && built(p)==numel(layout{p}),'incomplete deck');
+            need(onLane(a.arm)==p,'retained lane');
+            postAdmission(a.arm) = true;
             exclusive = a.arm;
             table = p;
             mode(p) = "table";
