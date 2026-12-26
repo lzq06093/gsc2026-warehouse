@@ -47,8 +47,12 @@ Each belt holds two boxes in arrival order. The source remains occupied until ha
 
 ## Evidence
 
-The [record format](data_model.md) separates the three handler types. The island replay reads the schedule and configured map plus only the event log, jobs, deck changes, arm replies and problem rows. It reconstructs queues, physical occupancy, source dwell, active lane history, order and recall handling, geometry, swaps and loading. The traffic audit checks directed steps, service times, stops and endpoint conflicts. The snapshot validator reconciles stock and reservations. See [limitations](limitations.md) and the [review procedure](review_v35.md).
+The [record format](data_model.md) separates the three handler types. The island replay reads the schedule and configured map plus only the event log, jobs, deck changes, arm replies and problem rows. It reconstructs queues, physical occupancy, source dwell, active lane history, order and recall handling, geometry, swaps and loading. The traffic audit checks directed steps, service times, stops and endpoint conflicts. The snapshot validator reconciles stock and reservations. See [limitations](limitations.md) and the [review procedure](review_v36.md).
 
 ## Recorded views
 
 The [v34 overview](warehouse_view.md) uses the same event history, including FIFO ownership during service. Its arm strokes and truck and staging positions are illustrative. The [rack cutaway](rack_arm.md) demonstrates two local transfers at double speed. It uses the same geometry and timing without a dynamics simulation. Neither view changes warehouse routing or service times.
+
+## Optional large-arm area
+
+With [heavyZone](heavy_zone.md), load-limited intake stock accepted by both large-arm checks is restricted to door 2, island 8 and lane 3. This reserves island capacity in addition to the original side-load screen. On the last island a fork provides bottom support. The illustration distinguishes large arms by an outlined octagon and shows active heavy stock with a thick edge. All floor coordinates remain unchanged.

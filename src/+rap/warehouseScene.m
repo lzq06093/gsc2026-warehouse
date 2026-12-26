@@ -177,6 +177,9 @@ for k = 1:numel(times)
         nnz(onDeck) nnz(startsWith(loose,"Q")) nnz(loose=="RET") nnz(loose=="HOLD") nnz(shipped)];
     S(k).boxes = [reshape(ids(live),[],1) reshape(where(live),[],1)];
     if island
+        if isfield(W,'big')
+            S(k).heavy = W.ids(W.big);
+        end
         S(k).doors = doors(:,:,k);
         S(k).racks = racks(:,:,k);
         S(k).belts = belts;

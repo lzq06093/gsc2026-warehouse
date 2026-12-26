@@ -380,6 +380,10 @@ a = struct('kind',kind,'box',i,'destination',dest, ...
 end
 
 function W = fillLanes(W)
+if isfield(W,'big')
+    W = rap.heavyFill(W,@releaseOrder);
+    return
+end
 while any(W.lanes == 0)
     if isempty(W.waiting)
         ready = 0;

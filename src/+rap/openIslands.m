@@ -3,13 +3,28 @@ function W = openIslands(W)
 map = W.map;
 W.map.slotCount = W.slotCount;
 W.heavy = false(size(W.ids));
+enabled = isfield(map,'heavyZone') && map.heavyZone;
+if enabled
+    W.big = false(size(W.ids));
+    W.heavyOrders = false(size(W.orders));
+    W.admitLog = zeros(0,4);
+    W.ordinaryS = 0;
+    W.armCalls = struct('timeS',{},'palletId',{},'wanted',{},'reply',{},'arm',{},'moves',{});
+end
 accepted = 0;
 for i = 1:numel(W.boxes)
     b = W.boxes(i);
-    if rap.inspectBox(map,b)~=""
+    [reason,big] = rap.inspectBox(map,b);
+    if reason~=""
         continue
     end
     accepted = accepted+1;
+    if enabled && big
+        W.big(i) = true;
+        W.heavyOrders(W.owner(i)) = true;
+        W.heavy(i) = true;
+        continue
+    end
     loadCheck = rap.rackLoad(b);
     W.heavy(i) = loadCheck.islandEightOnly;
 end

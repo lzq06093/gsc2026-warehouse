@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v35"
+RELEASE = "v36"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = f"p1_code_{RELEASE}.zip"
@@ -36,8 +36,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v29": (2027, 1, 14, 12, 0, 0),
             "v30": (2027, 1, 15, 12, 0, 0),
             "v31": (2027, 1, 16, 12, 0, 0),
-            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0), "v35": (2027, 1, 20, 12, 0, 0)}
-MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m")
+            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0), "v35": (2027, 1, 20, 12, 0, 0), "v36": (2027, 1, 21, 12, 0, 0)}
+MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m")
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -266,7 +266,7 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v35.md",
+    "docs/review_v36.md",
     "docs/warehouse_recall.md",
     "docs/two_arms.md",
     "docs/warehouse_view.md",
@@ -364,6 +364,20 @@ FILES = (
     "docs/flow_gate.md",
     "tools/verify_flow_gate.py",
     "tools/flow_report.py",
+    "src/+rap/auditTopDown.m",
+    "src/+rap/bigArm.m",
+    "src/+rap/bigArmLoad.m",
+    "src/+rap/flowRun.m",
+    "src/+rap/heavyFill.m",
+    "src/+rap/heavyMap.m",
+    "src/+rap/heavySynthetic.m",
+    "src/+rap/topDownArm.m",
+    "tests/fixtures/heavy.json",
+    "tests/heavyTest.m",
+    "tools/heavy_report.py",
+    "tools/reference_heavy.py",
+    "tools/verify_heavy.py",
+    "docs/heavy_zone.md",
     *MODEL_TOOLS,
     "tools/windows_job.py",
     "tools/check_windows_job.py",
@@ -430,13 +444,13 @@ def sampling_errors():
                     errors.append(f"{member}: forbidden reference to {name}")
         if member == "src/+rap/tuningOrders.m":
             errors.extend(tuning_source_errors(text))
-        elif member not in ("src/+rap/probeS4.m", "src/+rap/probeS5.m", "tools/rehearse_gate3.m") and re.search(
+        elif member not in ("src/+rap/probeS4.m", "src/+rap/probeS5.m", "tools/rehearse_gate3.m", "tools/check_gate3_heavy.m") and re.search(
                 r"\btuningOrders\b", text, re.I):
             errors.append(f"{member}: forbidden tuning reader call")
         if member == "src/+rap/gateOrders.m":
             errors.extend(gate_source_errors(text))
         elif member not in ("src/+rap/probeS6.m", "src/+rap/probeS7.m", "src/+rap/probeS8.m",
-                            "src/+rap/probeS9.m") and re.search(r"\bgateOrders\b", text, re.I):
+                            "src/+rap/probeS9.m", "tools/check_gate3_heavy.m") and re.search(r"\bgateOrders\b", text, re.I):
             errors.append(f"{member}: forbidden gate reader call")
         if member == "src/+rap/probeS2.m":
             errors.extend(probe_output_errors(text))

@@ -33,6 +33,9 @@ switch e.type
         reason = rap.inspectBox(W.map,W.boxes(i));
         W.boxes(i).arrived = true;
         W.boxes(i).handoff = reason;
+        if isfield(W,'big') && W.big(i)
+            port = W.map.bigDoor;
+        end
         if islands && reason~=""
             port = find(W.map.names=="HOLD",1);
         end
@@ -409,7 +412,7 @@ if ~reply.ok
         end
     end
     if jArm
-        W = rap.bookArm(W,jArm,"NewPallet",W.map.time.swapS,0,0);
+        W = rap.bookArm(W,jArm,"NewPallet",W.map.time.swapS,0,0,p);
     else
         W.armBusy = true;
         W = rap.warehouseEvent(W,W.timeS+W.map.time.swapS,"NewPallet");

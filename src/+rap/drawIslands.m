@@ -1,6 +1,9 @@
 function h = drawIslands(map,orderIds,s,h)
 %DRAWISLANDS Update the same vector artists for every observed second.
 if nargin<4 || isempty(h)
+    if isfield(s,'heavy') && ~isfield(map,'armModels')
+        map = rap.heavyMap(map);
+    end
     h = create(map,reshape(string(orderIds),1,[]),size(s.robots,1));
 end
 L = h.layout;
@@ -159,6 +162,54 @@ if isempty(s.pending)
     h.pendingIds.String = "No open requests";
 end
 h.moving.String = "In transfer  "+string(nnz(deck=="MOVE"));
+if isfield(s,'heavy')
+    emphasize(h,s,stock,queues,staged);
+end
+end
+
+function emphasize(h,s,stock,queues,staged)
+ids = s.heavy;
+drawBorder(h.heavyStock,h.slotXY,h.slotSize,stock,ids);
+drawBorder(h.heavyBelt,h.beltXY,h.beltSize,queues,ids);
+drawBorder(h.heavyFeed,h.feedXY,h.feedSize,staged,ids);
+locations = s.boxes(ismember(s.boxes(:,1),ids),2);
+for j = 1:numel(h.ports)
+    bold(h.port(j),any(locations==h.ports(j)),h);
+end
+for j = 1:numel(h.cargo)
+    if any(s.robots{j,3}==ids)
+        bold(h.cargo(j),true,h);
+    end
+end
+for j = 1:numel(h.order)
+    both = string(s.pallets(:,2))=="A"+string(j);
+    bold(h.order(j),any(ismember(string(s.pallets(both,1)),locations)),h);
+    bold(h.problem(j),any(locations==s.problem{j,1}),h);
+end
+for j = 1:numel(h.dockNames)
+    list = find(string(s.pallets(:,2))==h.dockNames(j));
+    for k = 1:min(numel(list),h.layout.capacity)
+        bold(h.dock(j,k),any(locations==s.pallets{list(k),1}),h);
+    end
+end
+end
+
+function bold(obj,active,h)
+if active
+    if ~isequal(obj.EdgeColor,h.alert)
+        obj.EdgeColor = h.base;
+    end
+    obj.LineWidth = 3.1;
+end
+end
+
+function drawBorder(obj,xy,sizes,data,ids)
+mask = ismember(data,ids);
+at = xy(mask,:);
+wh = sizes(mask,:)+1;
+x = at(:,1)+wh(:,1).*[-0.5 0.5 0.5 -0.5 -0.5 NaN];
+y = at(:,2)+wh(:,2).*[-0.5 -0.5 0.5 0.5 -0.5 NaN];
+set(obj,'XData',reshape(x.',1,[]),'YData',reshape(y.',1,[]),'UserData',data(mask));
 end
 
 function h = create(m,orders,n)
@@ -191,7 +242,11 @@ ax = axes('Parent',h.figure,'Units','normalized','Position',[0 0 1 1],'Visible',
 h.axes = ax;
 rect(ax,[960 1038],[1920 84],ink);
 label(ax,[40 1038],"ISLAND OPERATIONS",21,white,"left");
-label(ax,[424 1037],"OVERHEAD   /   SYNTHETIC RUN",13,[0.57 0.81 0.86],"left");
+if isfield(m,'armModels')
+    label(ax,[424 1037],"HEAVY ZONE   /   M-710iC/50",13,[0.57 0.81 0.86],"left");
+else
+    label(ax,[424 1037],"OVERHEAD   /   SYNTHETIC RUN",13,[0.57 0.81 0.86],"left");
+end
 rect(ax,[797 1038],[16 16],h.active);
 label(ax,[813 1037],"Rack in",11,white,"left");
 rect(ax,[914 1038],[16 16],[0.47 0.60 0.70]);
@@ -295,6 +350,15 @@ for k = 1:size(base,1)
     h.reach(k) = line(ax,NaN,NaN,'LineWidth',4,'Marker','o','MarkerSize',5);
     pos = h.armXY(k,:);
     h.arm(k) = patch(ax,pos(1)+18*unit(:,1),pos(2)+18*unit(:,2),h.idle,'EdgeColor','none');
+    if isfield(m,'armModels')
+        models = [m.armModels.door m.armModels.rack m.armModels.outbound];
+        if models(k)=="M-710iC/50"
+            shape = [19 12;12 19;-12 19;-19 12;-19 -12;-12 -19;12 -19;19 -12];
+            set(h.arm(k),'XData',pos(1)+shape(:,1),'YData',pos(2)+shape(:,2), ...
+                'EdgeColor',ink,'LineWidth',2.2);
+            set(h.reach(k),'LineWidth',6,'Marker','s','MarkerSize',7);
+        end
+    end
     label(ax,pos,names(k),11,white,"center");
 end
 point = screen(h,[m.exit(1) L.arms(1,2)+0.82]);
@@ -311,6 +375,13 @@ for j = 1:2
         h.dockQty(j,k) = label(ax,pos,"",11,ink,"center");
     end
     h.more(j) = label(ax,center+[41*L.capacity/2+13 0],"",11,ink,"left");
+end
+if isfield(m,'armModels')
+    h.heavyStock = outline(ax,ink);
+    h.heavyBelt = outline(ax,ink);
+    h.heavyFeed = outline(ax,ink);
+    set([h.heavyStock h.heavyBelt h.heavyFeed],'LineWidth',2.5);
+    label(ax,[1868 37],"Bold edge  /  heavy",11,ink,"right");
 end
 h.stockAlert = outline(ax,h.alert);
 h.beltAlert = outline(ax,h.alert);

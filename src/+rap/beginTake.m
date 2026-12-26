@@ -3,11 +3,23 @@ function W = beginTake(W,p,ids,early,station)
 pid = W.pallets(p).palletId;
 wanted = [W.requests(ids).boxId];
 [~,idx] = ismember(W.pallets(p).boxIds,W.ids);
-reply = W.arm(W.boxes(idx),wanted);
+big = isfield(W,'big');
+moves = [];
+if big && station==W.map.bigLane
+    [reply,moves] = rap.topDownArm(W.boxes(idx),wanted,W.map);
+else
+    if big && any(W.big(idx))
+        error('rap:HeavyInput','UR20 cannot fetch a loaded heavy pallet.');
+    end
+    reply = W.arm(W.boxes(idx),wanted);
+end
 call = struct('timeS',W.timeS,'palletId',pid,'wanted',wanted,'reply',reply);
 dual = isfield(W,'twoArms');
 if dual
     call.arm = station;
+end
+if big
+    call.moves = moves;
 end
 W.armCalls(end+1) = call;
 rows = cell(size(reply.decks));

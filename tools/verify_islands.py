@@ -140,13 +140,13 @@ class IslandChecks(unittest.TestCase):
             self.assertNotIn(tool, entry["files"])
             if name not in ("S1", "S9"):
                 self.assertTrue(files.isdisjoint(entry["files"]))
-        self.assertTrue(files | {tool, "docs/rack_islands.md", "docs/review_v35.md",
+        self.assertTrue(files | {tool, "docs/rack_islands.md", "docs/review_v36.md",
                                  "tools/verify_islands.py", "tools/reference_islands.py"} <= set(pkg.FILES))
         for path in files | {tool, "tools/reference_islands.py"}:
             self.assertNotRegex(pkg.read_member(path).decode(),
                                 r"(?i)data[/\\]raw|loadBedBpp|Simulink|\b(?:rand\w*|rng|sim)\s*\(")
         replay = pkg.read_member("src/+rap/auditIslands.m").decode()
-        self.assertEqual(set(re.findall(r"\bW\.(\w+)", replay)), {"log", "jobs", "deckLog", "armCalls", "problems"})
+        self.assertEqual(set(re.findall(r"\bW\.(\w+)", replay)), {"log", "jobs", "deckLog", "armCalls", "problems", "admitLog"})
         self.assertNotRegex(replay, r"applyWarehouse|decideWarehouse|auditTwoArms|islandDispatch|islandHandling|"
                             r"openIslands|islandBatch|islandCheck|inspectBox|splitPallet|decideArms|rackLoad")
 

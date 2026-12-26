@@ -3,7 +3,11 @@ function issues = auditIslands(map,inbound,recalls,labels,W)
 % Use the configured input map with the run's enabled slot count.
 issues = strings(0,1);
 try
-    replay(map,inbound,recalls,labels,W.log,W.jobs,W.deckLog,W.armCalls,W.problems);
+    admissions = [];
+    if isfield(W,'admitLog')
+        admissions = W.admitLog;
+    end
+    replay(map,inbound,recalls,labels,W.log,W.jobs,W.deckLog,W.armCalls,W.problems,admissions);
 catch ex
     issues(end+1,1) = string(ex.message);
     if ~strcmp(ex.identifier,'rap:FlowAudit') && ~isempty(ex.stack)
@@ -12,7 +16,7 @@ catch ex
 end
 end
 
-function replay(map,inbound,recalls,labels,log,jobs,changes,calls,problems)
+function replay(map,inbound,recalls,labels,log,jobs,changes,calls,problems,admissions)
 t = map.time;
 orders = [inbound.order];
 keys = [orders.orderId];
@@ -95,6 +99,21 @@ arrivedAt = Inf(1,n);
 slotNames = [map.slots.slotId];
 stored = zeros(size(slotNames));
 heavy = false(1,n);
+zone = size(admissions,2)==4;
+need(~isfield(map,'heavyZone') || ~map.heavyZone || zone,'missing admission log');
+overs = false(1,n);
+special = false(size(keys));
+nextLane = 1;
+registered = zeros(1,0);
+if zone
+    need(all(diff(admissions(:,1))>=0) && all(diff(admissions(:,4))>=0),'admission clock');
+    for u = 1:n
+        [~,~,overs(u)] = screen(boxes(u),true);
+        if overs(u)
+            special(owner(u)) = true;
+        end
+    end
+end
 lineup = zeros(1,0);
 onLane = zeros(1,map.armCount);
 planMembers = {};
@@ -123,6 +142,7 @@ for eventIndex = 1:numel(log)
         need(exclusive==0 && mode(d)=="out" && isnan(loadAt(d)) && ...
             any(where==e.palletId & asked),'fetch eligibility');
         exclusive = armNumber(e);
+        need(~zone || exclusive==map.armCount || ~any(overs & where==e.palletId),'UR20 fetched heavy deck');
         table = d;
         mode(d) = "fetch";
         rework(d) = true;
@@ -148,6 +168,7 @@ for eventIndex = 1:numel(log)
     need(~exclusive || mode(table)=="fetch" || activeCall>0,'unattended stand');
     refreshLanes();
 end
+need(nextLane==size(admissions,1)+1,'unused admission');
 need(all(cellfun(@isempty,lines)) && all(cellfun(@isempty,doorLine)),'unemptied belt');
 need(~any(stored),'unemptied slots');
 need(requestNo==numel(recalls) && all(known) && all(where~=""),'unseen input');
@@ -189,8 +210,29 @@ end
                 if isempty(lineup)
                     break
                 end
-                onLane(lane) = lineup(1);
-                lineup(1) = [];
+                at = 1;
+                if zone
+                    flags = special(belongs(lineup));
+                    if lane~=map.armCount && all(flags)
+                        continue
+                    end
+                    need(nextLane<=size(admissions,1),'missing lane assignment');
+                    receipt = admissions(nextLane,:);
+                    need(receipt(1)==clock && receipt(2)==lane && receipt(4)<cursor,'lane admission order');
+                    at = find(~flags,1);
+                    if lane==map.armCount && any(flags)
+                        at = find(flags,1);
+                    end
+                    candidate = lineup(at);
+                    need(registered(candidate)<=receipt(4),'premature lane assignment');
+                    need(receipt(3)>=1 && receipt(3)<=numel(pids) && receipt(3)==fix(receipt(3)),'admission identity');
+                    need(lane==map.armCount || ~special(belongs(receipt(3))),'heavy order on UR20 lane');
+                    need(lane~=map.armCount || ~any(flags) || special(belongs(receipt(3))),'heavy priority');
+                    need(candidate==receipt(3),'lane FIFO');
+                    nextLane = nextLane+1;
+                end
+                onLane(lane) = lineup(at);
+                lineup(at) = [];
             end
         end
         postAdmission(:) = false;
@@ -217,6 +259,13 @@ end
         need(~isempty(idx) && e.palletId=="" && e.orderId=="",'handler identity');
         actor = find(handlers==e.robotId,1);
         need(~isempty(actor) && (e.kind=="Unload")==startsWith(e.robotId,"U"),'handler identity');
+        if overs(idx)
+            if e.kind=="Unload"
+                need(actor==numel(map.belts),'UR20 unloaded heavy box');
+            else
+                need(actor-numel(map.belts)==map.strongIsland,'heavy island');
+            end
+        end
         duration = t.rackS;
         if e.kind=="Unload"
             duration = t.handleS;
@@ -287,7 +336,11 @@ end
                 if nnz(where=="IN-1")>nnz(where=="IN-2")
                     place = "IN-2";
                 end
-                [bad(i),heavy(i)] = screen(boxes(i));
+                [bad(i),heavy(i)] = screen(boxes(i),zone);
+                if overs(i)
+                    place = map.names(numel(map.belts));
+                    need(e.place==place,'heavy door');
+                end
                 arrivedAt(i) = clock;
                 expected = "accepted";
                 if bad(i)~=""
@@ -330,6 +383,9 @@ end
                 end
                 if any(e.kind==["Scan" "Sort" "Place" "Return" "Fetch" "Recall" "NewPallet"])
                     station = armNumber(e);
+                    if ~isempty(i)
+                        need(~overs(i) || station==map.armCount,'UR20 handled heavy box');
+                    end
                 end
                 switch e.kind
                     case {"Unload","Shelve","Retrieve"}
@@ -513,6 +569,7 @@ end
                     need(~heavy(i) || k==map.strongIsland,'heavy island');
                     enqueue(dest,i);
                 case "Supply"
+                    need(~overs(i) || any(dest==map.feedNames(map.armCount,:)),'heavy supply lane');
                     need(any(dest==map.feedList) && ~any(where==dest),'duplicate feed occupancy');
                 otherwise
                     error('rap:FlowAudit','Unknown job.');
@@ -533,6 +590,7 @@ end
         p = numel(pids)+1;
         pids(p) = pid;
         belongs(p) = m;
+        registered(p) = cursor-1;
         aligned(p) = 0;
         rework(p) = ~initial;
         built(p) = change.stacked;
@@ -645,6 +703,22 @@ end
         [~,order] = sort(rankAsked(idx));
         need(~isempty(idx) && isequal(a.wanted,ids(idx(order))),'arm input');
         need(~activeCall,'simultaneous recalls');
+        if zone
+            need(a.arm==map.armCount || ~any(overs & where==a.palletId),'UR20 extraction of heavy box');
+            if a.arm==map.armCount
+                poses = layout{p}(1:built(p));
+                [found,index] = ismember([poses.boxId],ids);
+                need(all(found),'opening heavy deck');
+                source = boxes(index);
+                for step = 1:numel(source)
+                    source(step).positionMm = poses(step).xyzMm;
+                    source(step).rotationDeg = poses(step).rotationDeg;
+                end
+                rap.auditTopDown(source,a.wanted,a.reply,a.moves,map);
+            else
+                need(isempty(a.moves),'unexpected top-down action');
+            end
+        end
         activeCall = j;
         need(a.reply.takesS>=0 && a.reply.takesS==fix(a.reply.takesS),'arm timing');
     end
@@ -759,7 +833,8 @@ end
     end
 end
 
-function [why,heavy] = screen(b)
+function [why,heavy,big] = screen(b,zone)
+big = false;
 why = "";
 heavy = false;
 if ~isempty(rap.validateBox(b))
@@ -770,6 +845,17 @@ elseif b.weightKg>250
     why = "weight";
 elseif rap.loadMargin(rap.recallStation(),b.weightKg,b.heightMm)<-1e-6
     why = "armLoad";
+    if zone
+        kg = b.weightKg;
+        moment = 9.81*(kg*(0.4+max(b.lengthMm,b.widthMm)/2000)+2.4);
+        if kg<=39.5+1e-6 && moment<=195.7+1e-6
+            why = "";
+            heavy = true;
+            big = true;
+        else
+            why = "bigArm";
+        end
+    end
 else
     mass = b.weightKg+1.7;
     lever = (b.weightKg*(200+max(b.lengthMm,b.widthMm)/2)+170)/mass;

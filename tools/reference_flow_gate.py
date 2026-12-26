@@ -239,8 +239,8 @@ def pipe(row):
     return "|".join(map(str, row))
 
 
-def build(source, s, series):
-    data, plan = inputs(source, s, series)
+def build(source, s, series, *, prepared=None, zone=None, fixed=None, shuffle=None, service=None):
+    data, plan = inputs(source, s, series) if prepared is None else prepared
     box_ids, owners, stock = [], [], {}
     for key, slot in zip(data["orders"], plan["ranks"]):
         name = key["orderId"]
@@ -250,13 +250,15 @@ def build(source, s, series):
             owners.append(name)
 
     def palletize(name, valid):
-        ordinal = plan["ranks"][int(name[1:])-1]+(0 if series == "rehearsal" else 50)
+        pos = int(name[1:])-1
+        ordinal = shuffle[pos] if shuffle else plan["ranks"][pos]+(0 if series == "rehearsal" else 50)
         decks = choose_decks(stock[name], ordinal, valid)
         return [dict(palletId=f"{name}-P{i:02d}", boxes=deck) for i, deck in enumerate(decks, 1)]
 
     def extract(t, j, pid, wanted, layout):
         name = pid.rsplit("-P", 1)[0]
-        ok, delay, back, decks, actions, final = arm_result(stock[name], layout, [int(b[-3:]) for b in wanted])
+        operator = zone.extractor(j) if zone else arm_result
+        ok, delay, back, decks, actions, final = operator(stock[name], layout, [int(b[-3:]) for b in wanted])
         payload = [[f"{name}-{i:03d}", stamp] for i, stamp in back]
         proofs.append(dict(timeS=t, station=j, palletId=pid, wanted=wanted,
                            members=[f"{name}-{row[0]:03d}" for row in layout],
@@ -264,9 +266,12 @@ def build(source, s, series):
         return dict(timeS=t, palletId=pid, want=wanted, ok=ok, takesS=delay, back=payload, decks=decks)
 
     choices = []
-    for q in range(len(plan["desired"])+1):
+    if fixed is not None:
+        choices = fixed
+        data["recalls"] = [[box_ids[c[2]-1], c[5]] for c in fixed]
+    for q in range(len(choices), len(plan["desired"])+1):
         proofs = []
-        run = sim.simulate(data, planner=palletize, extractor=extract)
+        run = sim.simulate(data, planner=palletize, extractor=extract, zone_factory=zone, service=service)
         if q == len(plan["desired"]):
             break
         span = choose(windows(run, plan["knownS"]), owners, plan["desired"][q], choices, plan["seed"]+601+q)
@@ -410,10 +415,11 @@ def check_requests(d):
         last = t
 
 
-def replay(d):
+def replay(d, *, fixed=False):
     """Check evidence without running a scheduler, a palletizer or a station."""
     c, r, ids = d["checks"], d["report"], d["ids"]
-    check_requests(d)
+    if not fixed:
+        check_requests(d)
     incoming, outbound, returned, times, loads, placed = {}, {}, {}, set(), set(), {}
     bad, queue, deliveries = set(), [], []
     for line in d["events"]:
@@ -468,6 +474,12 @@ def replay(d):
         a = proof["audit"]
         require(type(proof["same"]) is bool and all(type(a[k]) is int and a[k]>=0 for k in counts),
                 "invalid station replay")
+        if proof.get("topDown") is True:
+            require(a["poses"] == 0 and a["replayedSteps"] == len(items(proof["steps"])), "top-down audit")
+            for key in counts:
+                counts[key] += a[key]
+            counts["mismatches"] += int(not proof["same"])
+            continue
         moves = sum(t["kind"] in packing.KINDS[:5] for t in items(proof["steps"]))
         require(a["poses"] >= 12*moves, "missing station poses")
         if moves:

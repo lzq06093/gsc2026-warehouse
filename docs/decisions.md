@@ -15,3 +15,9 @@
 - v35. Hash ordered ASCII records with a trailing LF per record. Store raw busy seconds beside fractions to make rounding reversible.
 - v35. Reserve one launcher attempt per series and keep any unfinished checkpoints. Rehearsal and synthetic outputs are separate.
 - v35. REVIEW. The mandatory legacy S6 and S7 comparisons materialize all 200 gate ranks. Honor the explicit v35 embargo on ranks 121 through 200. Check untouched evidence and report bytes and defer the two full legacy comparisons until the restriction permits them.
+
+- v36. Keep heavy order identity with the original order even after splitting. Decide sealed fetch eligibility from the remaining contents.
+- v36. When no queued deck can use a free lane, release the next eligible order until there is a match or none remain. This avoids blocking ordinary work behind a heavy-only queue.
+- v36. Pilot neighbors come from the same partition with rank distance then lower rank as tie breaker. Sort the group by rank and use the through schedule for case 2 to avoid granting the target priority.
+- v36. Measure wait to the first completed placement from the later of notice and last arrival. Attribute exchanges and recalls to the initiating order.
+- v36. REVIEW. Keep the two old 200-order comparisons pending because this release also excludes ranks 121 through 200. Retain every earlier checksum.

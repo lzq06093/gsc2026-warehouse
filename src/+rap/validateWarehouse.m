@@ -161,7 +161,8 @@ for i = 1:n
                 ~W.assigned(i) && b.handoff=="",'returned box');
         else
             require(b.state=="Received" && (b.place~="HOLD" || ...
-                (ismember(b.handoff,["invalid" "size" "weight" "armLoad"]) && ~W.assigned(i))),'intake state');
+                ((ismember(b.handoff,["invalid" "size" "weight" "armLoad"]) || ...
+                (isfield(W,'big') && b.handoff=="bigArm")) && ~W.assigned(i))),'intake state');
         end
     end
 end

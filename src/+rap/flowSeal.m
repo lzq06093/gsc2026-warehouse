@@ -21,7 +21,7 @@ assert(any(rap.nextStates(deck.state,"pallet")=="Closed"),'rap:WarehouseInput','
 W.pallets(p).state = "Closed";
 W.orders([W.orders.orderId]==deck.orderId).closedS = W.timeS;
 if dual
-    W = rap.bookArm(W,j,"NewPallet",W.map.time.swapS,0,0);
+    W = rap.bookArm(W,j,"NewPallet",W.map.time.swapS,0,0,p);
 else
     W.armBusy = true;
     W = rap.warehouseEvent(W,W.timeS+W.map.time.swapS,"NewPallet");

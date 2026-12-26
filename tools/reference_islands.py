@@ -323,7 +323,7 @@ class Fleet:
         return output
 
 
-def simulate(data, *, planner=None, extractor=None):
+def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=None):
     case = {k: data[k] for k in INPUTS}
     robots, capacity = case["robots"], case["slotCount"]
     if not 1 <= robots <= len(HOMES) or not 0 <= capacity <= len(SLOTS):
@@ -334,7 +334,8 @@ def simulate(data, *, planner=None, extractor=None):
     ids = {k: [f"{k}-{j+1:03}" for j in range(len(o["boxes"]))] for k, o in spec.items()}
     who = {b: k for k in ids for b in ids[k]}
     rows = {b: row for k in ids for b, row in zip(ids[k], spec[k]["boxes"], strict=True)}
-    reason = {b: intake(rows[b]) for b in rows}
+    zone = zone_factory(rows, who) if zone_factory else None
+    reason = zone.reason if zone else {b: intake(rows[b]) for b in rows}
     arrivals = sorted(rows, key=lambda b: rows[b][4])
     known, released, closed, shipped = set(), {}, {}, {}
     departures = Counter()
@@ -363,6 +364,8 @@ def simulate(data, *, planner=None, extractor=None):
     bins = {k: [s for s in slots if SLOTS[s] == k] for k in ISLANDS}
     accepted = {b for b in rows if not reason[b]}
     strong = {b for b in accepted if heavy(rows[b])}
+    if zone:
+        strong |= zone.boxes
     ordinary_limit = len(bins[8])-len(strong)
     if len(accepted) > capacity or ordinary_limit < 0:
         raise ValueError("rap:WarehouseInput")
@@ -528,12 +531,19 @@ def simulate(data, *, planner=None, extractor=None):
         return locations[b] in RACK_OUT.values() or ("Retrieve", b) in worker.values()
 
     def fill():
-        while len(lanes) < ARM_COUNT:
-            if not waiting:
+        for j in sorted(set(STATIONS)-set(lanes.values())):
+            while True:
+                target = zone.lane(waiting, j, owner) if zone else (waiting[0] if waiting else None)
+                if target is not None:
+                    waiting.remove(target)
+                    lanes[target] = j
+                    if zone:
+                        zone.log.append(f"{now}|{j}|{target}")
+                    break
                 k = next((k for k in priority if k in known and k not in released and
                           all(b in requests or b in locations and locations[b] not in wh.PORTS for b in ids[k])), None)
                 if k is None:
-                    return
+                    break
                 released[k] = now
                 good = {b for b in ids[k] if b in locations and not reason[b] and b not in returning}
                 items = sorted((p for p in case["pallets"] if owner(p["palletId"]) == k), key=lambda p: p["palletId"])
@@ -549,11 +559,12 @@ def simulate(data, *, planner=None, extractor=None):
                     if planner is not None:
                         history.append([now, p, "plan", 0, plans[p]])
                     waiting.append(p)
-                if not waiting:
-                    continue
-            lanes[waiting.popleft()] = min(set(STATIONS)-set(lanes.values()))
 
-    def book(j, kind, delay, pid="", box=""):
+    def book(j, kind, delay, pid="", box="", swap_for=""):
+        if zone:
+            zone.charge(j, who[box] if box else owner(pid or swap_for), delay)
+        if service is not None:
+            service(j, who[box] if box else owner(pid or swap_for), delay)
         usage[j]["busyS"] += delay
         arms[j] = (kind, pid, box)
         push(now+delay, kind, (j, pid, box))
@@ -570,7 +581,7 @@ def simulate(data, *, planner=None, extractor=None):
             return "done"
         sealed.add(p)
         closed[owner(p)] = now
-        book(j, "NewPallet", CLOCK.swap)
+        book(j, "NewPallet", CLOCK.swap, swap_for=p)
         push(now+CLOCK.convey, "Convey", p)
         return "closed"
 
@@ -627,7 +638,9 @@ def simulate(data, *, planner=None, extractor=None):
                     continue
                 if (not p or not stacked[p]) and not occupied():
                     target = next((locations[b] for b in requests if pending(b) and
-                                   locations.get(b) in outbound-loading), None)
+                                   locations.get(b) in outbound-loading and
+                                   (not zone or j == ARM_COUNT or
+                                    zone.boxes.isdisjoint(members(locations[b], plans[locations[b]])))), None)
                     if target:
                         outbound.remove(target)
                         handled.add(target)
@@ -651,7 +664,7 @@ def simulate(data, *, planner=None, extractor=None):
                     locations[b] = "HOLD"
                     if pending(b):
                         finish(b, "HandedToHuman")
-            book(j, "NewPallet", CLOCK.swap)
+            book(j, "NewPallet", CLOCK.swap, swap_for=p)
             return "handedToHuman"
         rebuilt = reply["decks"][0]
         change(p, "after", rebuilt, len(rebuilt))
@@ -812,6 +825,8 @@ def simulate(data, *, planner=None, extractor=None):
                 b, order = arg, who[arg]
                 q = Counter(locations.values())
                 locations[b] = place = "HOLD" if reason[b] else min(wh.PORTS, key=q.__getitem__)
+                if zone and b in zone.boxes:
+                    locations[b] = place = wh.PORTS[-1]
                 if not reason[b]:
                     queues[place].append(b)
                 outcome = reason[b] or "accepted"
@@ -993,6 +1008,9 @@ def simulate(data, *, planner=None, extractor=None):
     keys = ("orders", "endS", "events", "jobs", "busyS", "peakStored", "peakInbound", "directSupply",
             "handoffs", "extraS", "reroutes", "moves", "recalls", "problems", "arms", "doorArms", "rackArms")
     out["report"] = {key: report[key] for key in keys}
+    if zone:
+        report["handoffs"]["bigArm"] = sum(v == "bigArm" for v in reason.values())
+        out["report"]["heavyZone"] = zone.describe(spec)
     return {key: out[key] for key in (*INPUTS, "events", "jobs", "tracks", "decks", "requests", "problems", "report")}
 
 

@@ -81,3 +81,7 @@ The number of accepted boxes must fit the enabled storage slots, including suffi
 ## Gate 3
 
 The 20 island scenarios are fixed inputs with overlapping sets of five orders. They are not independent trials. Qualification measures only those histories, with a simplified clock and station model. It cannot establish that another load, disturbance or request time will be free of stalls. Intake rejection is reported separately. An unavailable route after acceptance, an unhandled request or an order emptied only by scan failures cannot be excused as an intake rejection. Results are local until a separate GitHub Actions evaluation.
+
+## Heavy handling
+
+The [optional heavy area](heavy_zone.md) assumes an isolated, fenced industrial installation and adequate buffer space. Guards and access control are omitted from the drawing. Link dimensions and the load diagram for the larger arm were unavailable. Reach, collisions, dynamics and grip reliability remain unverified for this model. It uses static payload and torque bounds only. Heavy stock is rare in the supplied population, so the pilot is descriptive.

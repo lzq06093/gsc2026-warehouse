@@ -42,6 +42,9 @@ for j = 1:W.map.armCount
                 continue
             end
             u = find([W.pallets.palletId]==W.boxes(i).palletId,1);
+            if isfield(W,'big') && j~=W.map.bigLane && any(ismember(W.pallets(u).boxIds,W.ids(W.big)))
+                continue
+            end
             if W.outbound(u) && ~W.loading(u)
                 W.outbound(u) = false;
                 W.reworked(u) = true;

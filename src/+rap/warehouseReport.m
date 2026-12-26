@@ -24,6 +24,9 @@ end
 for reason = ["invalid" "size" "weight" "armLoad"]
     handoffs.(reason) = nnz([W.boxes.handoff] == reason);
 end
+if isfield(W,'big')
+    handoffs.bigArm = nnz([W.boxes.handoff]=="bigArm");
+end
 r = struct('orders',orders,'endS',W.timeS,'events',numel(W.log),'jobs',numel(W.jobs), ...
     'busyS',busy,'peakStored',W.peakStored,'peakInbound',W.peakInbound, ...
     'directSupply',direct,'handoffs',handoffs);
@@ -68,6 +71,15 @@ if isfield(W,'requests')
         if isfield(W,'islands')
             r.doorArms = W.doorStats;
             r.rackArms = W.rackStats;
+            if isfield(W,'big')
+                admissions = strings(1,size(W.admitLog,1));
+                for k = 1:numel(admissions)
+                    row = W.admitLog(k,:);
+                    admissions(k) = join([string(row(1:2)) W.pallets(row(3)).palletId],"|");
+                end
+                r.heavyZone = struct('admissions',admissions,'ordinaryS',W.ordinaryS, ...
+                    'boxes',sort(W.ids(W.big)),'heavyOrders',W.heavyOrders);
+            end
         end
         labels = string({W.problems(reasons~="recall").boxId});
         for m = 1:numel(W.orders)

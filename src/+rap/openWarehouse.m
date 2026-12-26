@@ -19,6 +19,12 @@ if isfield(options,'planner')
 end
 must(integer(robots) && isscalar(robots) && robots >= 1 && robots <= size(map.robots,1));
 must(integer(count) && isscalar(count) && count <= numel(map.slots) && isa(planner,'function_handle'));
+if isfield(options,'heavyZone')
+    must(islogical(options.heavyZone) && isscalar(options.heavyZone));
+    if options.heavyZone
+        map = rap.heavyMap(map);
+    end
+end
 W.map = map;
 W.timeS = 0;
 W.planner = planner;

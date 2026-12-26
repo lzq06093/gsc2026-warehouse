@@ -92,14 +92,16 @@ class SceneChecks(unittest.TestCase):
         self.assertTrue(files <= set(m["stages"]["S1"]["files"]))
         self.assertTrue(tools <= set(pkg.MODEL_TOOLS))
         self.assertTrue((files | tools | {"tools/verify_scene.py", "tools/reference_scene.py",
-                                         "docs/warehouse_view.md", "docs/review_v35.md"}) <= set(pkg.FILES))
+                                         "docs/warehouse_view.md", "docs/review_v36.md"}) <= set(pkg.FILES))
         for key, stage in m["stages"].items():
             self.assertTrue(tools.isdisjoint(stage["files"]))
             if key not in ("S1", "S9"):
                 self.assertTrue(files.isdisjoint(stage["files"]))
         source = pkg.read_member("src/+rap/warehouseScene.m").decode()
         self.assertEqual(set(re.findall(r"\bW\.(\w+)", source)),
-                         {"twoArms", "timeS", "map", "ids", "log", "deckLog", "armCalls", "requests"})
+                         {"twoArms", "timeS", "map", "ids", "log", "deckLog", "armCalls", "requests", "big"})
+        self.assertEqual(source.count("W.big"), 1)
+        self.assertIn("S(k).heavy = W.ids(W.big);", source)
         self.assertIn("rap.robotTracks(W)", source)
         self.assertNotRegex(source, r"applyWarehouse|runWarehouse|decideWarehouse")
         self.assertNotIn("docs/review_v30.md", pkg.FILES)
@@ -111,6 +113,7 @@ class SceneChecks(unittest.TestCase):
         self.assertEqual(after.count(needle), 1)
         # Recover v31 exactly, retaining the v30 empty-queue regression fingerprint.
         edits = (
+            ("function W = fillLanes(W)\nif isfield(W,'big')\n    W = rap.heavyFill(W,@releaseOrder);\n    return\nend\n", "function W = fillLanes(W)\n"),
             ("    W = restoreTraffic(W);\n    if isfield(W,'islands')\n        W = rap.islandDispatch(W);\n    end\n    if isfield(W,'twoArms')", "    W = restoreTraffic(W);\n    if isfield(W,'twoArms')"),
             ("\n        if isfield(W,'islands')\n            W = rap.islandDispatch(W,active);\n        end", ""),
             (" && ~isfield(W,'islands')", ""),
