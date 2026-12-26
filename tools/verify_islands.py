@@ -18,7 +18,7 @@ class IslandChecks(unittest.TestCase):
         cls.cases = [case for d in cls.samples for case in d["cases"]]
 
     def test_full_records(self):
-        for path, data, counts in zip(ref.FIXTURES, self.samples, ((13, 1530, 254), (12, 1535, 263)), strict=True):
+        for path, data, counts in zip(ref.FIXTURES, self.samples, ((10, 1392, 235), (10, 1320, 217)), strict=True):
             source = [{k: case[k] for k in ref.INPUTS} for case in data["cases"]]
             result = ref.process({"cases": source})
             self.assertEqual(result, data)
@@ -27,7 +27,7 @@ class IslandChecks(unittest.TestCase):
             cases = result["cases"]
             self.assertEqual((len(cases), sum(len(c["events"]) for c in cases),
                               sum(len(c["jobs"]) for c in cases)), counts)
-        self.assertEqual({c["robots"] for c in self.cases}, {1, 2, 3, 5, 6, 7})
+        self.assertEqual({c["robots"] for c in self.cases}, {1, 2, 3, 4, 5, 6, 7})
 
     def test_external_mode(self):
         with tempfile.TemporaryDirectory(dir=pkg.ROOT/"out") as d:
@@ -75,7 +75,7 @@ class IslandChecks(unittest.TestCase):
         rows = case["orders"][0]["boxes"]
         self.assertEqual([ref.intake(s) for s in rows[:10]],
                          ["", "size", "", "size", "size", "invalid", "invalid", "size", "weight", "armLoad"])
-        self.assertEqual([ref.heavy(s) for s in rows[10:]], [False, True]*3)
+        self.assertEqual([ref.heavy(s) for s in rows[10:]], [False, True, True]+[False, True]*5)
         for c in self.cases:
             items = {f"{o['orderId']}-{j:03}": s for o in c["orders"] for j, s in enumerate(o["boxes"], 1)}
             for job in c["jobs"]:
@@ -83,22 +83,47 @@ class IslandChecks(unittest.TestCase):
                 self.assertNotEqual(job[0], "Reject")
                 if job[0] == "Store" and ref.heavy(items[job[2]]):
                     self.assertEqual(job[-1], "K8-IN")
+        self.assertTrue(ref.heavy([400, 20, 200, 1]))
+        self.assertTrue(ref.heavy([400, 300, 99, 1]))
         for setting in ({"robots": 8}, {"slotCount": 0}, {"slotCount": 16}):
             with self.assertRaisesRegex(ValueError, "WarehouseInput"):
                 ref.simulate(dict(case, **setting))
 
     def test_handling_totals(self):
+        self.assertEqual((ref.HANDLE, ref.RACK), (18, 42))
         for c in self.cases:
             r = c["report"]
             self.assertEqual((len(r["arms"]), len(r["doorArms"]), len(r["rackArms"])), (3, 2, 8))
             for arm in r["doorArms"]:
                 self.assertEqual(arm["busyS"], arm["unloaded"]*ref.HANDLE)
             for arm in r["rackArms"]:
-                self.assertEqual(arm["busyS"], sum(arm[k] for k in ("shelved", "passed", "retrieved"))*ref.HANDLE)
+                self.assertEqual(arm["busyS"], sum(arm[k] for k in ("shelved", "passed", "retrieved"))*ref.RACK)
                 self.assertEqual(arm["shelved"], arm["retrieved"])
             for order in r["orders"]:
                 self.assertEqual(order["boxes"], sum(order[k] for k in
                                  ("held", "returned", "problems", "withHuman", "shipped")))
+
+    def test_handler_intervals(self):
+        def replay(events):
+            end = {}
+            for event in events:
+                _, t, kind, actor, *_ = event.split("|")
+                if kind in ("Unload", "Shelve", "Retrieve"):
+                    interval = ref.HANDLE if kind == "Unload" else ref.RACK
+                    if int(t)-interval < end.get(actor, 0):
+                        raise ValueError("handler interval")
+                    end[actor] = int(t)
+
+        for case in self.cases:
+            replay(case["events"])
+        sample = next(c for c in self.cases if c["name"].startswith("every-limit"))
+        rows = sample["events"].copy()
+        first, second = [i for i, row in enumerate(rows) if "|Shelve|K8|" in row][:2]
+        fields = rows[second].split("|")
+        fields[1] = str(int(rows[first].split("|")[1])+18)
+        rows[second] = "|".join(fields)
+        with self.assertRaisesRegex(ValueError, "handler interval"):
+            replay(sorted(rows, key=lambda row: int(row.split("|")[1])))
 
     def test_release(self):
         m = pkg.load_manifest()
@@ -115,7 +140,7 @@ class IslandChecks(unittest.TestCase):
             self.assertNotIn(tool, entry["files"])
             if name != "S1":
                 self.assertTrue(files.isdisjoint(entry["files"]))
-        self.assertTrue(files | {tool, "docs/rack_islands.md", "docs/review_v32.md",
+        self.assertTrue(files | {tool, "docs/rack_islands.md", "docs/review_v33.md",
                                  "tools/verify_islands.py", "tools/reference_islands.py"} <= set(pkg.FILES))
         for path in files | {tool, "tools/reference_islands.py"}:
             self.assertNotRegex(pkg.read_member(path).decode(),
@@ -123,7 +148,7 @@ class IslandChecks(unittest.TestCase):
         replay = pkg.read_member("src/+rap/auditIslands.m").decode()
         self.assertEqual(set(re.findall(r"\bW\.(\w+)", replay)), {"log", "jobs", "deckLog", "armCalls", "problems"})
         self.assertNotRegex(replay, r"applyWarehouse|decideWarehouse|auditTwoArms|islandDispatch|islandHandling|"
-                            r"openIslands|islandBatch|islandCheck|inspectBox|splitPallet|decideArms")
+                            r"openIslands|islandBatch|islandCheck|inspectBox|splitPallet|decideArms|rackLoad")
 
     def test_row_map_and_legacy(self):
         source = pkg.read_member("src/+rap/warehouseMap.m").decode()

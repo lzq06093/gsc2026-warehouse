@@ -217,7 +217,11 @@ end
         need(~isempty(idx) && e.palletId=="" && e.orderId=="",'handler identity');
         actor = find(handlers==e.robotId,1);
         need(~isempty(actor) && (e.kind=="Unload")==startsWith(e.robotId,"U"),'handler identity');
-        startS = clock-t.handleS;
+        duration = t.rackS;
+        if e.kind=="Unload"
+            duration = t.handleS;
+        end
+        startS = clock-duration;
         need(startS>=lastService(actor) && arrivedAt(idx)<=startS,'handler interval');
         lastService(actor) = clock;
         outcome = "done";
@@ -769,7 +773,13 @@ elseif rap.loadMargin(rap.recallStation(),b.weightKg,b.heightMm)<-1e-6
 else
     mass = b.weightKg+1.7;
     lever = (b.weightKg*(200+max(b.lengthMm,b.widthMm)/2)+170)/mass;
-    heavy = 0.95*min(20,24-lever/50)-mass < -1e-6;
+    short = min(b.lengthMm,b.widthMm);
+    long = max(b.lengthMm,b.widthMm);
+    pad = min(200,b.heightMm-20);
+    suction = 0.03*pad*min(300,short-20);
+    force = 0.5*suction-2*b.weightKg*(9.81+1.8);
+    torque = (suction*pad/2-b.weightKg*(11.61*long+1.8*b.heightMm))/1000;
+    heavy = b.heightMm<100 || min([force torque 0.95*min(20,24-lever/50)-mass]) < -1e-6;
 end
 end
 

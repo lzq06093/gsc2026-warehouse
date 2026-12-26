@@ -94,8 +94,8 @@ for k = find(~W.racking)
         continue
     end
     W.racking(k) = i;
-    W.rackStats(k).busyS = W.rackStats(k).busyS+map.time.handleS;
-    W = rap.warehouseEvent(W,W.timeS+map.time.handleS,kind,W.ids(i),"","K"+string(k));
+    W.rackStats(k).busyS = W.rackStats(k).busyS+map.time.rackS;
+    W = rap.warehouseEvent(W,W.timeS+map.time.rackS,kind,W.ids(i),"","K"+string(k));
 end
 % Rows of the candidate table are [box, feed]. Negative means RET, zero
 % means a storage slot must be reserved at the time of batch selection.

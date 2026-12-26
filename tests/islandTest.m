@@ -20,7 +20,7 @@ classdef islandTest < matlab.unittest.TestCase
     methods (Test)
         function traceControls(tc)
             counts = compare(tc.Map,tc.Cases,tc.Runs,tc.Inputs,tc.Options);
-            tc.verifyEqual(counts,[25 3065 517]);
+            tc.verifyEqual(counts,[20 2712 452]);
         end
 
         function geography(tc)
@@ -40,6 +40,7 @@ classdef islandTest < matlab.unittest.TestCase
             tc.verifySize(m.robots,[7 2]);
             tc.verifySize(m.feeds,[3 6]);
             tc.verifyEqual(m.time.handleS,18);
+            tc.verifyEqual(m.time.rackS,42);
             tc.verifyEqual(m.beltCount,2);
             tc.verifyEqual(m.rackBaseMm(8,:),[20000 9000 1100]);
             tc.verifySize(m.parking,[24 2]);
@@ -80,7 +81,23 @@ classdef islandTest < matlab.unittest.TestCase
         end
 
         function corruptHistories(tc)
-            tc.verifyEqual(mutations(tc.Map,tc.Runs{3},tc.Inputs{3},tc.Options{3}),7);
+            tc.verifyEqual(mutations(tc.Map,tc.Runs{8},tc.Inputs{8},tc.Options{8}),8);
+        end
+
+        function sideGrip(tc)
+            a = order("PAD",2);
+            a.order.boxes(1).heightMm = 99;
+            a.order.boxes(2).widthMm = 20;
+            opts = settings();
+            opts.slotCount = 15;
+            tc.verifyError(@() rap.openWarehouse(tc.Map,a,opts),'rap:WarehouseInput');
+            opts.slotCount = 16;
+            W = rap.openWarehouse(tc.Map,a,opts);
+            tc.verifyEqual(W.heavy,[true true]);
+            tc.verifyEqual(W.lightLimit,0);
+            jobs = tc.Runs{8}.jobs;
+            tc.verifyEqual([jobs(ismember([jobs.boxId],["EDGE-012" "EDGE-013"]) & ...
+                [jobs.kind]=="Store").toPlace],["K8-IN" "K8-IN"]);
         end
 
         function admissionBeforeClosure(tc)
@@ -188,7 +205,7 @@ for k = 1:numel(cases)
     [inputs{k},options{k}] = twoArmTest.decodeCase(cases{k});
     runs{k} = rap.runWarehouse(map,inputs{k},options{k});
 end
-fprintf('V32_CONTROLS warehouses=%d seconds=%.6f\n',numel(cases),toc(timer));
+fprintf('V33_CONTROLS warehouses=%d seconds=%.6f\n',numel(cases),toc(timer));
 end
 
 function counts = compare(map,cases,runs,inputs,options)
@@ -248,37 +265,41 @@ ok = numel(W.log)==numel(a.events);
 end
 
 function n = mutations(map,W,in,opts)
-% In mix-500672 both front and second boxes are physically present at t=66.
+% At t=76 both EDGE-012 and EDGE-014 are on B2.
 expected = ["belt FIFO" "handler interval" "slot identity or occupancy" ...
-    "heavy island" "retrieval authorization" "rejected box handled" "wrong-way travel"];
+    "heavy island" "retrieval authorization" "rejected box handled" "wrong-way travel" "handler interval"];
 for k = 1:numel(expected)
     copy = W;
     m = map;
     m.slotCount = opts.slotCount;
     switch k
         case 1
-            copy.log(17).boxId = "X01-002";
-            copy.jobs(2).boxId = "X01-002";
+            copy.log(41).boxId = "EDGE-014";
+            copy.jobs(4).boxId = "EDGE-014";
         case 2
-            copy.log(16).timeS = 59;
+            copy.log(9).timeS = 22;
         case 3
             m.slotCount = 8;
-            copy.log(16).place = "K1-01-2";
+            copy.log(43).place = "K1-01-2";
         case 4
-            copy.jobs(2).toCell = map.intake(2,:);
-            copy.jobs(2).toPlace = "K2-IN";
-            copy.log(18).place = "K2-IN";
+            copy.jobs(4).toCell = map.intake(2,:);
+            copy.jobs(4).toPlace = "K2-IN";
+            copy.log(46).place = "K2-IN";
         case 5
-            copy.log(16).kind = "Retrieve";
-            copy.log(16).place = "K1-OUT";
-            copy.log(16).outcome = "passed";
+            copy.log(43).kind = "Retrieve";
+            copy.log(43).place = "K1-OUT";
+            copy.log(43).outcome = "passed";
         case 6
-            copy.log(13).boxId = "X01-003";
+            copy.log(9).boxId = "EDGE-002";
         case 7
             copy.paths = {[8 1;8 2;7 2;6 2;5 2;5 3;5 4]};
             copy.timeS = 6;
             copy.jobs = copy.jobs([]);
             copy.stops = zeros(0,3);
+        case 8
+            % K8 completes at 135, then again at 153 instead of 177.
+            copy.log(69).timeS = copy.log(58).timeS+18;
+            copy.log = copy.log([1:61 69 62:68 70:end]);
     end
     if k==7
         issues = rap.auditTraffic(m,copy);
@@ -287,7 +308,7 @@ for k = 1:numel(expected)
         issues = rap.auditIslands(m,in,opts.recalls,opts.labels,copy);
         prefix = "Invalid recall evidence: ";
     end
-    fprintf('V32_DAMAGE %d %s\n',k,join(issues,", "));
+    fprintf('V33_DAMAGE %d %s\n',k,join(issues,", "));
     assert(isequal(issues,prefix+expected(k)+"."),'test:Mutation','Mutation %d: %s',k,join(issues,", "));
 end
 n = numel(expected);

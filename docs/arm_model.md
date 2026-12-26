@@ -108,3 +108,7 @@ Negative capsule clearance indicates intersection. For held objects, positive ov
 ## Limits
 
 The single-pose model omits torque, payload curves, speed, acceleration, cables, hoses and link deflection. Inverse, workcell and drawing queries exclude non-downward poses. The separate motion planner supplies a synthetic base, geometric bounds and a payload approximation. Neither the example base nor the motion station is a physical installation specification.
+
+## Rack station
+
+The [side-facing rack model](rack_arm.md) uses the same UR20 DH constants, standard forward map, capsule frames and distance primitives. Its branch-specific inverse and grip geometry are separate. The downward planner and previous stage inputs remain unchanged.

@@ -17,7 +17,7 @@ FIXTURES = tuple(wh.FIXTURE.with_name(f"islands_{key}.json") for key in ("expect
 INPUTS = ("name", "robots", "slotCount", "stops", "recalls", "labels", "orders", "pallets", "arm")
 ARM_COUNT, FEED_COUNT, SCAN, TRIES = 3, 6, 2, 3
 STATIONS = range(1, ARM_COUNT+1)
-HANDLE, CAPACITY = 18, 2
+HANDLE, RACK, CAPACITY = 18, 42, 2
 ISLANDS = range(1, 9)
 DOORS = ("B1", "B2")
 RACK_IN = {k: f"K{k}-IN" for k in ISLANDS}
@@ -92,7 +92,12 @@ def heavy(row):
     kg = row[3]
     m = kg+1.7
     z = (kg*(200+max(row[:2])/2)+170)/m
-    return 0.95*min(20, 24-z/50)-m < -1e-6
+    h = row[2]
+    pad = min(200, h-20)
+    f = .03*min(300, min(row[:2])-20)*pad
+    return h < 100 or min(.5*f-2*kg*11.61,
+                          (f*pad/2-kg*(11.61*max(row[:2])+1.8*h))/1000,
+                          .95*min(20, 24-z/50)-m) < -1e-6
 
 
 def reservations(robot, tracks, t):
@@ -717,8 +722,8 @@ def simulate(data):
             else:
                 continue
             worker[actor] = (action, b)
-            racks[k]["busyS"] += HANDLE
-            push(now+HANDLE, action, (actor, b, out))
+            racks[k]["busyS"] += RACK
+            push(now+RACK, action, (actor, b, out))
 
     def transport(ready):
         front = {queues[s][0] for s in (*DOORS, *RACK_OUT.values()) if queues[s]}

@@ -70,6 +70,10 @@ After the supplemental JSON field order was corrected in the Python writer, the 
 
 ## Rack islands
 
-The [island flow](rack_islands.md) assigns 18 seconds per handling operation and 8 seconds per robot pickup or drop. These are modeling assumptions. The registered poses alone do not establish reach or clearance from the racks. MATLAB reach and collision checks and the new overview are scheduled for v33. Side suction stability has not been evaluated. The higher-capacity arm model for island 8 remains undecided. Human staff remove rejected boxes at intake. The report records these counts. Scanning occurs at outbound stations only.
+The [island flow](rack_islands.md) assumes 18 seconds per door operation and 8 seconds per robot pickup or drop. Each rack operation uses 42 seconds, a rounded worst-case duration that overestimates ordinary handling times. The [UR20 station checks](rack_arm.md) cover islands 1 through 7 at discrete heights. The new overview is scheduled for v34. The higher-capacity arm model for island 8 remains undecided. The new layout excludes checks of the door and outbound arms and the robot-to-belt handoff.
 
-The number of accepted boxes must fit the enabled storage slots, including sufficient island 8 capacity for all heavy boxes. Rejected boxes require no slot. Only synthetic schedules have been studied. Finite examples cannot prove freedom from stalls. Gate 3 awaits completion of the new layout.
+Geometry and static grip estimates assume exact placement. The nominal upper clearance is only 10 mm during insertion of a tall box. A real system would require camera-based alignment and error allowances. The pad dimensions, mass, 30 kPa pressure differential and friction coefficient are assumptions without physical trials. The calculation omits joint torques, vibration, seal deformation, leaks and power loss. Acceleration samples do not establish dynamic feasibility.
+
+Human staff remove rejected boxes at intake. The report records these counts. Scanning occurs at outbound stations only.
+
+The number of accepted boxes must fit the enabled storage slots, including sufficient island 8 capacity for all boxes restricted by grip, height or side payload. Rejected boxes require no slot. Only synthetic schedules have been studied. Finite examples cannot prove freedom from stalls. Gate 3 awaits completion of the new layout.

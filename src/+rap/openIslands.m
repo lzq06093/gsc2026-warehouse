@@ -10,9 +10,8 @@ for i = 1:numel(W.boxes)
         continue
     end
     accepted = accepted+1;
-    m = b.weightKg+1.7;
-    z = (b.weightKg*(200+max(b.lengthMm,b.widthMm)/2)+170)/m;
-    W.heavy(i) = 0.95*min(20,24-z/50)-m < -1e-6;
+    loadCheck = rap.rackLoad(b);
+    W.heavy(i) = loadCheck.islandEightOnly;
 end
 W.slotIsland = [map.slots(1:W.slotCount).block];
 W.lightLimit = nnz(W.slotIsland==map.strongIsland)-nnz(W.heavy);

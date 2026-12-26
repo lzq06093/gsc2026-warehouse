@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v32"
+RELEASE = "v33"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = f"p1_code_{RELEASE}.zip"
@@ -36,8 +36,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v29": (2027, 1, 14, 12, 0, 0),
             "v30": (2027, 1, 15, 12, 0, 0),
             "v31": (2027, 1, 16, 12, 0, 0),
-            "v32": (2027, 1, 17, 12, 0, 0)}
-MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m")
+            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0)}
+MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m")
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -184,6 +184,14 @@ FILES = (
     "src/+rap/islandDispatch.m",
     "src/+rap/islandBatch.m",
     "src/+rap/islandCheck.m",
+    "src/+rap/auditRack.m",
+    "src/+rap/rackGap.m",
+    "src/+rap/rackInverse.m",
+    "src/+rap/rackLeg.m",
+    "src/+rap/rackLoad.m",
+    "src/+rap/rackPath.m",
+    "src/+rap/rackScene.m",
+    "src/+rap/rackStation.m",
     "src/+rap/drawWarehouse.m",
     "src/+rap/beginTake.m",
     "src/+rap/bookArm.m",
@@ -232,6 +240,8 @@ FILES = (
     "tests/fixtures/two_arm_more.json",
     "tests/sceneTest.m",
     "tests/islandTest.m",
+    "tests/rackTest.m",
+    "tests/fixtures/rack_expected.json",
     "tests/fixtures/islands_expected.json",
     "tests/fixtures/islands_more.json",
     "tests/fixtures/two_arm_gaps.json",
@@ -256,11 +266,12 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v32.md",
+    "docs/review_v33.md",
     "docs/warehouse_recall.md",
     "docs/two_arms.md",
     "docs/warehouse_view.md",
     "docs/rack_islands.md",
+    "docs/rack_arm.md",
     "docs/robot_traffic.md",
     "docs/warehouse_flow.md",
     "docs/cell_model.md",
@@ -312,6 +323,8 @@ FILES = (
     "tools/verify_scene.py",
     "tools/reference_islands.py",
     "tools/verify_islands.py",
+    "tools/verify_rack.py",
+    "tools/reference_rack.py",
     "tools/verify_new_pallet.py",
     "tools/reference_audit.py",
     "tools/recall_report.py",

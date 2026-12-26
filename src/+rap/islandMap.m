@@ -3,6 +3,7 @@ function map = islandMap(map)
 map.armCount = 3;
 map.beltCount = 2;
 map.time.handleS = 18;
+map.time.rackS = 42;
 map.inbound = [6 1;17 1];
 map.doorBaseMm = [4500 500 0;17500 500 0];
 map.robots = [(8:14).' ones(7,1)];
