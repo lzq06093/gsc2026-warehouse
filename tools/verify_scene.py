@@ -92,7 +92,7 @@ class SceneChecks(unittest.TestCase):
         self.assertTrue(files <= set(m["stages"]["S1"]["files"]))
         self.assertTrue(tools <= set(pkg.MODEL_TOOLS))
         self.assertTrue((files | tools | {"tools/verify_scene.py", "tools/reference_scene.py",
-                                         "docs/warehouse_view.md", "docs/review_v43.md"}) <= set(pkg.FILES))
+                                         "docs/warehouse_view.md", "docs/review_v44.md"}) <= set(pkg.FILES))
         for key, stage in m["stages"].items():
             self.assertTrue(tools.isdisjoint(stage["files"]))
             if key not in ("S1", "S9"):
@@ -109,6 +109,7 @@ class SceneChecks(unittest.TestCase):
 
     def test_queue_fix(self):
         after = pkg.read_member("src/+rap/decideWarehouse.m").decode()
+        after = after.replace("            W = fillLanes(W);\n            if isfield(W,'fault')\n                W = rap.exchangeFullFeeds(W);\n            end\n            if isfield(W,'supply')", "            W = fillLanes(W);\n            if isfield(W,'supply')")
         needle = 'for i = find(string({W.events.type})=="TaskCompletion")'
         self.assertEqual(after.count(needle), 1)
         after = after.replace("    robots = free(rap.assignRobots(distances));\n    if isfield(W,'power')\n        [W,declined] = rap.batteryReserve(W,tasks,robots);\n        if declined\n            continue\n        end\n    end", "    robots = free(rap.assignRobots(distances));")

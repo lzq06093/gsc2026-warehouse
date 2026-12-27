@@ -724,9 +724,39 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         book(j, "Recall", a["takesS"]+delay, p)
         arms[j] = ("Recall", p, a)
 
+    def resolve_full_pair():
+        # Only two completely occupied, mutually dependent windows qualify.
+        pairs = []
+        for deck,lane in lanes.items():
+            if stacked[deck] or arms[lane] or f"A{lane}" in down:
+                continue
+            sites = FEEDS[lane]
+            held = [reserved.get(p) for p in sites]
+            if all(b and locations[b]==s and b not in returning and b not in carried
+                   for b,s in zip(held,sites)):
+                need = members(deck,plans[deck][:FEED_COUNT])
+                pairs.append((lane,deck,set(held),set(need)))
+        for left,p,stock,need in sorted(pairs):
+            for right,q,other,target in sorted(pairs):
+                if left>=right or need!=other or target!=stock:
+                    continue
+                if zone and ((owner(p) in zone.orders and right!=ARM_COUNT) or
+                             (owner(q) in zone.orders and left!=ARM_COUNT)):
+                    continue
+                lanes[p],lanes[q] = right,left
+                for lane,item in ((left,q),(right,p)):
+                    receipt = f"{now}|{lane}|{item}"
+                    if ranking:
+                        ranking.arrivals.append(receipt)
+                    if zone:
+                        zone.log.append(receipt)
+                return
+
     def decide_arms():
         while True:
             fill()
+            if fault and len(lanes)>1:
+                resolve_full_pair()
             if supply:
                 supply.adjust(now,lanes,plans,stacked,arms,members,spec,history,reserved,locations,queues,
                               carried,worker,calendar,fleet,power,rows,change)
@@ -1454,6 +1484,9 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         ready = reserve_feeds()
         handlers(ready)
         transport(ready)
+        if "progress" in data:
+            data["progress"](now,plans,stacked,lanes,queues,members,reserved,assigned_bin,worker,requests,
+                             returning,locations,arms,fleet.paths,events,jobs)
         if edits:
             edits.cancelled.update(k for k in released if k not in shipped and not active(k))
     reports = []

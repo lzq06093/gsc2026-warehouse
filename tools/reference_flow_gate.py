@@ -418,6 +418,24 @@ def check_requests(d):
         last = t
 
 
+def problem_end(events,box,stamp,returned):
+    """A label mismatch can finish sorting before an external request."""
+    require(box in returned and returned[box][0].startswith("Q"),"problem destination")
+    target,done = returned[box]
+    marked = False
+    sorted_box = False
+    for line in events:
+        _,when,kind,_,member,_,_,place,outcome = line.split("|")
+        if member!=box:
+            continue
+        if kind=="Scan" and outcome in ("unreadable","mismatch") and int(when)<=stamp:
+            marked = True
+        if kind=="Sort" and int(when)==done and place==target and marked:
+            sorted_box = True
+    require(sorted_box,"missing label evidence")
+    return max(stamp,done)
+
+
 def replay(d, *, fixed=False):
     """Check evidence without running a scheduler, a palletizer or a station."""
     c, r, ids = d["checks"], d["report"], d["ids"]
@@ -462,7 +480,9 @@ def replay(d, *, fixed=False):
     require(len(ids) == len(d["states"]) == len(d["where"]), "ledger length")
     require(queue == [(req["boxId"], req["timeS"]) for req in d["requests"]], "request ledger")
     for req in d["requests"]:
-        if req["state"] == "Completed":
+        if fixed and req["state"]=="Completed" and req["stage"]=="problem":
+            require(problem_end(d["events"],req["boxId"],req["timeS"],returned)==req["endedS"],"return timing")
+        elif req["state"] == "Completed":
             require(req["boxId"] in returned and returned[req["boxId"]][1] == req["endedS"], "return timing")
     require([o["state"] for o in r["orders"]] == d["orderStates"], "order state")
     require(len(d["choices"]) == len(d["plan"]["desired"]), "missing request")

@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "cfa7bc7058f5fb694",
-      "sha256": "fa7bc7058f5fb694a8e9d1a27321679a414645418f79129b71cb0d6ad514ed66",
+      "computeVersion": "caade1c165cdf0b11",
+      "sha256": "aade1c165cdf0b11c15ebae9fb49a9c8a39ab5f41cf12d3ab036bce05b6c9280",
       "files": [
         "START_HERE.m",
         "config/frozen_p1.json",
@@ -109,6 +109,7 @@
         "src/+rap/drawRack.m",
         "src/+rap/drawWarehouse.m",
         "src/+rap/erc.m",
+        "src/+rap/exchangeFullFeeds.m",
         "src/+rap/expressMap.m",
         "src/+rap/faultActions.m",
         "src/+rap/faultApproach.m",
@@ -171,6 +172,7 @@
         "src/+rap/openSpots.m",
         "src/+rap/openSupply.m",
         "src/+rap/openWarehouse.m",
+        "src/+rap/opposingRoutes.m",
         "src/+rap/oversizeCase.m",
         "src/+rap/oversizeCollect.m",
         "src/+rap/oversizeInput.m",
@@ -203,6 +205,8 @@
         "src/+rap/probeS7.m",
         "src/+rap/probeS8.m",
         "src/+rap/probeS9.m",
+        "src/+rap/progressChecks.m",
+        "src/+rap/progressReport.m",
         "src/+rap/rackClip.m",
         "src/+rap/rackFrame.m",
         "src/+rap/rackGap.m",
@@ -260,6 +264,7 @@
         "src/+rap/stageS9.m",
         "src/+rap/stageSummary.m",
         "src/+rap/stageTestReport.m",
+        "src/+rap/stallCase.m",
         "src/+rap/stepRecall.m",
         "src/+rap/supplyChoice.m",
         "src/+rap/supplyFair.m",
@@ -334,6 +339,8 @@
         "tests/fixtures/scene_more.json",
         "tests/fixtures/small_expected.json",
         "tests/fixtures/split_cases.json",
+        "tests/fixtures/stall.json",
+        "tests/fixtures/stall_reduced.json",
         "tests/fixtures/supply.json",
         "tests/fixtures/supply_small.json",
         "tests/fixtures/traffic_expected.json",
@@ -364,6 +371,7 @@
         "tests/sceneTest.m",
         "tests/smallExactTest.m",
         "tests/stageRunTest.m",
+        "tests/stallTest.m",
         "tests/supplyTest.m",
         "tests/trafficTest.m",
         "tests/twoArmTest.m",
@@ -707,6 +715,7 @@
         "src/+rap/decideArms.m",
         "src/+rap/decideWarehouse.m",
         "src/+rap/erc.m",
+        "src/+rap/exchangeFullFeeds.m",
         "src/+rap/expressMap.m",
         "src/+rap/faultActions.m",
         "src/+rap/faultApproach.m",
@@ -835,8 +844,8 @@
         "src/+rap/warehouseReport.m",
         "src/+rap/warehouseScene.m"
       ],
-      "computeVersion": "cd3f3be4062652432",
-      "sha256": "d3f3be406265243218d5bc0f6ba4ed22287237c9c1ffa1194bee61bfc5b8ba6f"
+      "computeVersion": "cc32ae369163e3995",
+      "sha256": "c32ae369163e399585ef893a463f1853ef7244c8a171844851d86e07040910c0"
     }
   }
 }

@@ -79,7 +79,7 @@ class SupplyChecks(unittest.TestCase):
     def test_scope(self):
         self.assertTrue({"tools/supply_model.py","tools/reference_supply.py","tools/reference_supply_small.py",
                          "tools/supply_report.py","tools/verify_supply.py","docs/supply_order.md",
-                         "docs/review_v43.md","src/+rap/predictArrivals.m","src/+rap/auditSupply.m",
+                         "docs/review_v44.md","src/+rap/predictArrivals.m","src/+rap/auditSupply.m",
                          "tests/supplyTest.m","tests/fixtures/supply.json","tests/fixtures/supply_small.json"}
                         <=set(pkg.FILES))
         self.assertTrue({"tools/check_supply.m","tools/compare_supply.m","tools/compare_supply_small.m"}

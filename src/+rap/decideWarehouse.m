@@ -29,6 +29,9 @@ if isfield(W,'requests')
         repeat = true;
         while repeat
             W = fillLanes(W);
+            if isfield(W,'fault')
+                W = rap.exchangeFullFeeds(W);
+            end
             if isfield(W,'supply')
                 W = rap.supplyRound(W);
             end

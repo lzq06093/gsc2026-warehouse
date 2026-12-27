@@ -35,4 +35,4 @@ Assume a finite input, finite arrival and notice times, finite service durations
 
 The model omits the mechanism that loads the cart, cargo restraint, tipping, transfer mechanics at the truck, turning, battery degradation and access guarding. The independently replayed motion and inventory checks are simulation checks only.
 
-Use reference_oversize.py without arguments to regenerate the 15 controls. With --batch supply a fresh file. Run compare_oversize in MATLAB with that file and a new output path. The Python report tool takes --write once or --compare and the observed file. Each comparison rebuilds all synthetic cases. See [review](review_v43.md).
+Use reference_oversize.py without arguments to regenerate the 15 controls. With --batch supply a fresh file. Run compare_oversize in MATLAB with that file and a new output path. The Python report tool takes --write once or --compare and the observed file. Each comparison rebuilds all synthetic cases. See [review](review_v44.md).
