@@ -1,5 +1,8 @@
 function W = bookArm(W,j,kind,delay,p,i,swapDeck)
 %BOOKARM Reserve a station through completion, including any exchange delay.
+if isfield(W,'fault')
+    W.fault.start(j) = W.timeS;
+end
 W.arms(j) = struct('mode',kind,'p',p,'i',i);
 W.armStats(j).busyS = W.armStats(j).busyS+delay;
 if isfield(W,'big') && j==W.map.bigLane

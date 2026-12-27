@@ -2,11 +2,29 @@ function issues = auditTraffic(map,W)
 %AUDITTRAFFIC Inspect final tracks independently of event dispatch and routing.
 issues = strings(0,1);
 try
-    check(map,W.paths,W.jobs,W.stops,W.timeS);
+    stops = W.stops;
+    retire = Inf(size(W.paths));
+    if isfield(map,'outages')
+        retire = W.faultLog.retiredAt(1:numel(W.paths));
+        for incident = map.outages
+            if startsWith(incident.unit,"R")
+                r = str2double(extractAfter(incident.unit,1));
+                len = min(incident.lengthS,W.timeS-incident.startS);
+                if len>0
+                    stops(end+1,:) = [r incident.startS len];
+                end
+            end
+        end
+    end
+    check(map,W.paths,W.jobs,stops,W.timeS,retire);
     require(~isfield(map,'express') || isfield(W,'cartTrace'),'missing express trace');
     if isfield(W,'cartTrace')
         if ~isfield(map,'express')
             map = rap.expressMap(rap.heavyMap(map));
+        end
+        if isfield(map,'outages')
+            map.endCart = W.faultLog.retiredAt(map.faultUnits=="E1");
+            map.endRobot = retire;
         end
         rap.auditCartTraffic(map,W.cartTrace,W.paths,W.timeS);
     end
@@ -15,7 +33,7 @@ catch ex
 end
 end
 
-function check(map,tracks,jobs,stops,last)
+function check(map,tracks,jobs,stops,last,retire)
 n = numel(tracks);
 require(iscell(tracks) && n>=1 && n<=size(map.robots,1),'fleet size');
 require(isfinite(last) && last==fix(last) && last>=0,'end time');
@@ -49,10 +67,21 @@ for r = 1:n
         require(~any(blocked),'wrong-way travel');
     end
     require(~any(step(disabled(:,r))),'motion during failure');
+    if isfield(map,'outages')
+        for block = map.closures
+            rows = block.startS+1:min([last retire(r) block.startS+block.lengthS]);
+            moving = rows(step(rows)>0);
+            require(~any(ismember(p(moving+1,:),block.cells,'rows')),'entry into closure');
+        end
+        if isfinite(retire(r))
+            require(~any(step(retire(r)+1:end)),'retired robot moved');
+        end
+    end
     for other = 1:r-1
-        require(~any(cells(:,r)==cells(:,other)) && ...
-            ~any(cells(1:end-1,r)==cells(2:end,other)) && ...
-            ~any(cells(2:end,r)==cells(1:end-1,other)),'shared step endpoint');
+        until = min([last retire(r) retire(other)]);
+        require(~any(cells(1:until+1,r)==cells(1:until+1,other)) && ...
+            ~any(cells(1:until,r)==cells(2:until+1,other)) && ...
+            ~any(cells(2:until+1,r)==cells(1:until,other)),'shared step endpoint');
     end
 end
 available = zeros(1,n);
@@ -62,6 +91,7 @@ for a = jobs
     require(all(isfinite(times) & times==fix(times)) && r>=1 && r<=n && ...
         a.assignedS>=available(r) && a.pickedS>=a.assignedS+map.time.pickS && ...
         a.droppedS>=a.pickedS+map.time.dropS && a.droppedS<=last,'job timing');
+    require(a.assignedS<retire(r) && ~disabled(a.assignedS+1,r),'assignment during outage');
     dwell(tracks{r},disabled(:,r),a.fromCell,a.pickedS,map.time.pickS);
     dwell(tracks{r},disabled(:,r),a.toCell,a.droppedS,map.time.dropS);
     available(r) = a.droppedS;

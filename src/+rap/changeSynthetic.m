@@ -11,9 +11,24 @@ for i = 1:numel(row.edits)
     end
     opts.changes(end+1) = struct('timeS',x.timeS,'kind',string(x.kind),'value',value,'orderId',string(x.orderId));
 end
+if isfield(row,'outages')
+    opts = rap.faultInputs(opts,row);
+end
 [d,W] = rap.flowRun(in,opts,plan,choices);
 [match,key] = rap.flowCrosscheck(d,row.reference);
 d.conditions = rap.flowCondition(d,match);
+if isfield(row,'outages')
+    d.faultChecks = rap.faultCondition(d,match);
+    assert(isfield(d.report,'faults')==isfield(row.reference.report,'faults'));
+    if isfield(d.report,'faults')
+        a = d.report.faults;
+        b = row.reference.report.faults;
+        assert(isequal(a.calls,b.calls) && a.manualMoves==b.manualMoves);
+        for name = ["handling" "held" "downtime" "restart" "reassignments" "retired"]
+            assert(isequal(a.(name)(:),reshape(string(b.(name)),[],1)),'test:FaultReport','%d %s',row.index,name);
+        end
+    end
+end
 if ~match && key=="events"
     wanted = reshape(string(row.reference.events),1,[]);
     n = min(numel(d.events),numel(wanted));

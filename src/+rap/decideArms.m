@@ -2,6 +2,9 @@ function [W,repeat] = decideArms(W)
 %DECIDEARMS One ordered pass. Refill vacant lanes before another pass.
 repeat = false;
 for j = 1:W.map.armCount
+    if isfield(W,'fault') && rap.offline(W,"A"+string(j))
+        continue
+    end
     arm = W.arms(j);
     if arm.mode=="Stand"
         W.stand = 0;

@@ -15,7 +15,7 @@ free = true(n,horizon+1);
 free(home(home~=home(robot)),:) = false;
 tail = 0;
 for j = 1:numel(paths)
-    if j == robot
+    if j == robot || (isfield(map,'withdrawn') && map.withdrawn(j))
         continue
     end
     p = paths{j};
@@ -27,17 +27,33 @@ for j = 1:numel(paths)
     free(idx(2:end)+offsets) = false;
     tail = max(tail,last);
 end
-if isfield(map,'express')
+if isfield(map,'express') && ~isfield(map,'cartGone')
     [free,tail] = rap.cartReserve(map.express,free,t,tail);
+end
+closed = zeros(0,1);
+if isfield(map,'blocked')
+    closed = find(map.blocked>0);
+    free(closed(closed~=origin),:) = false;
 end
 if ~free(origin,1)
     return
 end
 [adj,successors] = neighbors(map);
-targets = {home(robot),nodes(map,map.parking)};
+parking = nodes(map,map.parking);
+if ~isempty(closed)
+    parking(ismember(parking,closed)) = [];
+    if any(closed==origin)
+        adj(origin,1:4) = 0;
+        successors(successors==origin & (1:n).'~=origin) = 0;
+    end
+end
+targets = {home(robot),parking};
 g = nodes(map,goals);
 for mode = 1:2
     dest = targets{mode};
+    if isempty(dest)
+        continue
+    end
     times = [];
     if ~isempty(g)
         viable = returnWindow(successors,free,tail,g(end),dest);

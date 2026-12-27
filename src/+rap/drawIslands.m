@@ -174,6 +174,9 @@ end
 if isfield(s,'priority')
     h = rap.drawPriority(h,s,stock,queues,staged);
 end
+if isfield(s,'faults')
+    h = rap.drawFaults(h,s,robotXY);
+end
 end
 
 function emphasize(h,s,stock,queues,staged)

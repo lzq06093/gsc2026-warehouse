@@ -11,7 +11,8 @@ for s = find(stock>0)
     must(~W.heavy(i) || k==map.strongIsland,'side load');
     job = W.assigned(i);
     inbound = job && W.jobs(job).kind=="Store" && W.jobs(job).toPlace==map.rackIn(k);
-    must(physical(s)==i || places(i)==map.rackIn(k) || inbound,'slot claim');
+    must(physical(s)==i || places(i)==map.rackIn(k) || inbound || ...
+        (isfield(W,'fault') && W.fault.reserve(i)),'slot claim');
 end
 for k = map.blockOrder
     content = stock(W.slotIsland==k & stock>0);

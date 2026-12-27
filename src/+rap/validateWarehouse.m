@@ -25,6 +25,10 @@ if isfield(W,'edit')
         require(all(ismember([W.orders.state],["Cancelled" "Shipped"])) && ...
             all(isfinite([W.edit.work.endedS])),'unfinished change');
         stocked = W.edit.kept & W.request==0 & [W.boxes.handoff]=="";
+        if isfield(W,'fault')
+            % A rescued parcel is independently reconciled in manual custody.
+            stocked = stocked & ~W.fault.manual;
+        end
         require(all(string({W.boxes(stocked).state})=="Stored"),'missing kept inventory');
     end
 end
@@ -125,6 +129,11 @@ for i = 1:n
     end
     require(member(i) <= 1 && (member(i)==1) == ~ismissing(b.palletId),'exclusive deck membership');
     riding = ~ismissing(b.robotId);
+    if isfield(W,'fault') && W.fault.manual(i)
+        require(b.place=="HOLD" && ~riding && ~W.assigned(i) && ~any(W.feed==i) && ~any(W.shelf==i), ...
+            'manual custody');
+        continue
+    end
     if member(i)
         require(~riding && ~W.assigned(i) && b.handoff == "",'pallet exclusivity');
         continue

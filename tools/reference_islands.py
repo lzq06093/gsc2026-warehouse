@@ -47,14 +47,15 @@ NORTH = sum(BIT[x, y] for x in (5, 16) for y in range(3, 12))
 SOUTH = sum(BIT[x, y] for x in (7, 18) for y in range(4, 13))
 
 
-def expand(s, mask):
+def expand(s, mask, exit_only=0):
     s &= mask
-    return mask & (s | s << 1 | s >> 1 | (s & ~NORTH) << 24 | (s & ~SOUTH) >> 24)
+    return mask & ~(exit_only & ~s) & (s | s << 1 | s >> 1 | (s & ~NORTH) << 24 | (s & ~SOUTH) >> 24)
 
 
-def reverse(s, mask):
+def reverse(s, mask, exit_only=0):
     s &= mask
-    return mask & (s | s << 1 | s >> 1 | (s >> 24 & ~NORTH) | (s << 24 & ~SOUTH))
+    entered = s & ~exit_only
+    return mask & (s | entered << 1 | entered >> 1 | (entered >> 24 & ~NORTH) | (entered << 24 & ~SOUTH))
 
 
 NEAR = {p: [q for dx, dy in DIRECTIONS if (q := (p[0]+dx, p[1]+dy)) in BIT
@@ -100,10 +101,14 @@ def heavy(row):
                           .95*min(20, 24-z/50)-m) < -1e-6
 
 
-def reservations(robot, tracks, t, cart=None):
+def reservations(robot, tracks, t, cart=None, fault=None):
     """Step masks for [t+k,t+k+1], followed by the terminal vertex."""
     base = FLOOR | BIT[HOMES[robot]]
-    others = [p for j, p in tracks.items() if j != robot]
+    others = [p for j, p in tracks.items() if j != robot and not (fault and j in fault.retired)]
+    if fault:
+        base &= ~fault.mask | BIT[at(tracks[robot],t)]
+        if fault.cart_gone:
+            cart = None
     tail = min(LIMIT, max([0]+[len(p)-1-t for p in others]))
     if cart and cart.track:
         tail = min(LIMIT,max(tail,cart.track[-1][0]+cart.step-t))
@@ -121,24 +126,24 @@ def reservations(robot, tracks, t, cart=None):
     return free+[free[-1]]*(LIMIT-tail), tail
 
 
-def suffix(mask, target, tail):
+def suffix(mask, target, tail, exit_only=0):
     """Feasible states that can reach a final cell and wait through the horizon."""
     wave = target & mask[-1]
     states = [wave]*(LIMIT+1)
     for k in range(LIMIT-1, -1, -1):
-        prev = reverse(wave, mask[k])
+        prev = reverse(wave, mask[k], exit_only)
         if k >= tail and prev == wave:
             # Once the environment is static, identical layers form a fixed point.
             states[tail:k+1] = [wave]*(k-tail+1)
             for i in range(tail-1, -1, -1):
-                wave = reverse(wave, mask[i])
+                wave = reverse(wave, mask[i], exit_only)
                 states[i] = wave
             break
         states[k] = wave = prev
     return states
 
 
-def choose_services(start, goals, free, viable):
+def choose_services(start, goals, free, viable, exit_only=0):
     if not goals:
         return [] if start & viable[0] else None
     first, last = BIT[goals[0]], BIT[goals[-1]]
@@ -151,7 +156,7 @@ def choose_services(start, goals, free, viable):
                 pickup[k+SERVICE] = True
             if pickup[k]:
                 after |= first
-            before = expand(before, free[k])
+            before = expand(before, free[k], exit_only)
         if after & last & viable[k+SERVICE] and all(last & f for f in free[k:k+SERVICE]):
             if len(goals) == 1:
                 return [k]
@@ -161,13 +166,13 @@ def choose_services(start, goals, free, viable):
             for j in range(k, SERVICE-1, -1):
                 if pickup[j] and back & first:
                     chosen = j-SERVICE
-                back = reverse(back, free[j-1])
+                back = reverse(back, free[j-1], exit_only)
             return [chosen, k]
-        after = expand(after, free[k])
+        after = expand(after, free[k], exit_only)
     return None
 
 
-def leg(origin, k, free, dest, end=None):
+def leg(origin, k, free, dest, end=None, exit_only=0):
     """Reconstruct only after the arrival second and final cell are fixed."""
     layers = [BIT[origin]]
     if end is None:
@@ -177,44 +182,47 @@ def leg(origin, k, free, dest, end=None):
             safe[j] = safe[j+1] & free[j]
         end = k
         while not (layers[-1] & safe[end]):
-            layers.append(expand(layers[-1], free[end]))
+            layers.append(expand(layers[-1], free[end], exit_only))
             end += 1
         choices = layers[-1] & safe[end]
         dest = CELL[choices & -choices]
     else:
         for j in range(k, end):
-            layers.append(expand(layers[-1], free[j]))
+            layers.append(expand(layers[-1], free[j], exit_only))
     out = [dest]
     for j in range(end-1, k-1, -1):
         valid = layers[j-k] & free[j]
+        if BIT[out[-1]] & exit_only:
+            valid &= BIT[out[-1]]
         out.append(next(p for p in NEAR[out[-1]] if BIT[p] & valid))
     return out[::-1]
 
 
-def plan(robot, tracks, t, goals, cart=None):
-    free, tail = reservations(robot, tracks, t, cart)
+def plan(robot, tracks, t, goals, cart=None, fault=None):
+    free, tail = reservations(robot, tracks, t, cart,fault)
+    closed = fault.mask if fault else 0
     start = at(tracks[robot], t)
-    for target in (BIT[HOMES[robot]], cart.parking if cart else PARK_BITS):
-        viable = suffix(free, target, tail)
-        times = choose_services(BIT[start], goals, free, viable)
+    for target in (BIT[HOMES[robot]], (cart.parking if cart else PARK_BITS) & ~closed):
+        viable = suffix(free, target, tail,closed)
+        times = choose_services(BIT[start], goals, free, viable,closed)
         if times is None:
             continue
         path = [start]
         for dest, when in zip(goals, times, strict=True):
-            path.extend(leg(path[-1], len(path)-1, free, dest, when)[1:])
+            path.extend(leg(path[-1], len(path)-1, free, dest, when, closed)[1:])
             path.extend([dest]*SERVICE)
-        path.extend(leg(path[-1], len(path)-1, free, target)[1:])
+        path.extend(leg(path[-1], len(path)-1, free, target, exit_only=closed)[1:])
         return path, [t+i+SERVICE for i in times]
     return None
 
 
-def settle(tracks, t, pending, cart=None):
+def settle(tracks, t, pending, cart=None, fault=None):
     order = sorted(pending, key=lambda r: (not pending[r], r))
     done = {}
     while order:
         unresolved = []
         for r in order:
-            result = plan(r, tracks, t, pending[r],cart)
+            result = plan(r, tracks, t, pending[r],cart,fault)
             if result is None:
                 unresolved.append(r)
             else:
@@ -224,7 +232,7 @@ def settle(tracks, t, pending, cart=None):
             for r in unresolved:
                 if len(tracks[r])-1 > t or tracks[r][-1] == HOMES[r]:
                     continue
-                result = plan(r, tracks, t, [],cart)
+                result = plan(r, tracks, t, [],cart,fault)
                 if result and len(result[0]) > 1:
                     adopt(tracks, r, t, result[0])
                     break
@@ -241,6 +249,7 @@ class Fleet:
         self.paths = {r: [HOMES[r]] for r in range(1, robots+1)}
         self.stops = stops
         self.cart = None
+        self.fault = None
         self.failed = set()
         self.changed = False
         self.reroutes = 0
@@ -288,7 +297,7 @@ class Fleet:
                         job[7] = None
                 adopt(self.paths, r, t, [at(path, t)]*(until-t+1))
             calendar[:] = [e for e in calendar if e[3] not in ("Pick", "Drop") or e[4] in keep]
-            if self.cart:
+            if self.cart and not (self.fault and self.fault.cart_off()):
                 self.cart.reset(t,calendar,push,self.paths)
             heapify(calendar)
         pending = {}
@@ -303,7 +312,7 @@ class Fleet:
                     pending[r] = [tuple(job[4])]
             elif len(path)-1 <= t and path[-1] != HOMES[r]:
                 pending[r] = []
-        for r, times in settle(self.paths, t, pending, self.cart).items():
+        for r, times in settle(self.paths, t, pending, self.cart,self.fault).items():
             if times:
                 job = active[r]
                 job[8-len(times):8] = times
@@ -330,7 +339,7 @@ class Fleet:
         return output
 
 
-def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=None, priority_factory=None, cart_factory=None, edits_factory=None):
+def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=None, priority_factory=None, cart_factory=None, edits_factory=None, fault_factory=None):
     case = {k: data[k] for k in INPUTS}
     robots, capacity = case["robots"], case["slotCount"]
     if not 1 <= robots <= len(HOMES) or not 0 <= capacity <= len(SLOTS):
@@ -347,8 +356,12 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     edits = edits_factory(data["changes"],spec,ids) if edits_factory and data.get("changes") else None
     retained = edits.retained if edits else set()
     removed = edits.dropped if edits else set()
+    fault = fleet.fault = fault_factory(data,zone,cart) if fault_factory else None
+    down = fault.stopped if fault else {}
+    manual = fault.manual if fault else set()
     if cart:
         cart.retained = retained
+        cart.fault = fault
     if cart and not zone:
         raise ValueError("Heavy zone required")
     reason = zone.reason if zone else {b: intake(rows[b]) for b in rows}
@@ -396,11 +409,23 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     def push(t, kind, arg=""):
         nonlocal serial
         serial += 1
-        heappush(calendar, (t, 4.5 if kind=="OrderChange" else PRIORITY.get(kind, 0), serial, kind, arg))
+        weight = {"OrderChange":4.5,"AisleClosure":1.5,"AisleReopening":2.5}.get(kind,PRIORITY.get(kind,0))
+        heappush(calendar,(t,weight,serial,kind,arg))
+        if fault and fault.delays:
+            if kind in ("Pick","Drop","Collect","CartGo","CartSwap","CartBack"):
+                fault.restart(now,arg)
+            elif kind in ("Unload","Shelve","Retrieve","ManualRack","ManualStore"):
+                fault.restart(now,arg[1])
+            elif kind in ("Scan","Place","Fetch","Sort","Recall"):
+                fault.restart(now,arg[2] or arg[1])
 
     def allocate(b):
+        if fault and b in fault.reserved:
+            return RACK_IN[SLOTS[assigned_bin[b]]]
         possible = []
         for k in ([8] if b in strong else ISLANDS):
+            if f"K{k}" in down and not (b in strong and f"K{k}" in fault.rescued):
+                continue
             stock = [inventory[s] for s in bins[k] if s in inventory]
             if len(stock) == len(bins[k]) or sum(locations[x] not in SLOTS for x in stock) >= CAPACITY:
                 continue
@@ -514,6 +539,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         return new
 
     def handle():
+        if fault:
+            prune_manual()
         ordered = [bad_scans[r] for r in sorted(bad_scans)]
         ordered.extend(b for b in requests if pending(b))
         bad_scans.clear()
@@ -564,7 +591,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             job[0], job[4], job[9] = "Return", list(STOPS["RET"]), "RET"
             fleet.changed = True
         fleet.update(now, calendar, carried, push)
-        if cart:
+        if cart and not (fault and fault.cart_off()):
             cart.choose(now,priority,known,released,requests,locations,reason,worker,plans,sealed,closed,
                         doors,fleet.paths,push,queues)
         for s, b in list(reserved.items()):
@@ -574,11 +601,12 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 del reserved[s]
 
     def outbound_box(b):
-        return locations[b] in RACK_OUT.values() or ("Retrieve", b) in worker.values()
+        return locations[b] in RACK_OUT.values() or ("Retrieve", b) in worker.values() or ("ManualRack",b) in worker.values()
 
     def release(k):
         released[k] = now
-        good = {b for b in ids[k] if b in locations and not reason[b] and b not in returning and b not in retained}
+        good = {b for b in ids[k] if b in locations and not reason[b] and b not in returning and b not in retained
+                and b not in manual and not (cart and b in cart.collected)}
         items = sorted((p for p in case["pallets"] if owner(p["palletId"]) == k), key=lambda p: p["palletId"])
         if planner is not None:
             items = planner(k, tuple(i for i, b in enumerate(ids[k], 1) if b in good))
@@ -587,6 +615,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             raise ValueError(f"Supplied pallets do not cover released boxes of {k}")
         for item in items:
             p = item["palletId"]
+            if p in plans:
+                p = f"{k}-P{1+sum(owner(x)==k for x in plans):02d}"
             plans[p] = item["boxes"]
             stacked[p] = 0
             if planner is not None:
@@ -594,8 +624,13 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             waiting.append(p)
 
     def fill():
+        candidates = [j for j in STATIONS if f"A{j}" not in down and j not in lanes.values()]
+        if fault and fault.front:
+            waiting_order = [p for p in fault.front if p in waiting]+[p for p in waiting if p not in fault.front]
+            waiting.clear()
+            waiting.extend(waiting_order)
         if ranking:
-            for j in sorted(set(STATIONS)-set(lanes.values())):
+            for j in candidates:
                 target = next((p for p in waiting if not zone or j==ARM_COUNT or owner(p) not in zone.orders), None)
                 if target is None:
                     continue
@@ -605,7 +640,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 if zone:
                     zone.log.append(ranking.arrivals[-1])
             return
-        for j in sorted(set(STATIONS)-set(lanes.values())):
+        for j in candidates:
             while True:
                 target = zone.lane(waiting, j, owner) if zone else (waiting[0] if waiting else None)
                 if target is not None:
@@ -626,6 +661,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         if service is not None:
             service(j, who[box] if box else owner(pid or swap_for), delay)
         usage[j]["busyS"] += delay
+        if fault:
+            fault.start[j] = now
         arms[j] = (kind, pid, box)
         push(now+delay, kind, (j, pid, box))
 
@@ -680,6 +717,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             fill()
             repeat = False
             for j in arms:
+                if f"A{j}" in down:
+                    continue
                 if arms[j]:
                     if arms[j][0] == "Stand":
                         take(j, arms[j][1])
@@ -780,8 +819,11 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     def handlers(ready):
         for d, (port, belt) in enumerate(zip(wh.PORTS, DOORS, strict=True), 1):
             actor = f"U{d}"
+            if actor in down:
+                continue
             if actor not in worker and queues[port] and len(queues[belt]) < CAPACITY:
-                b = next((x for x in queues[port] if not cart or who[x]!=cart.current or x in requests or x in retained),None)
+                b = next((x for x in sorted(queues[port],key=age.get)
+                          if not cart or who[x]!=cart.current or x in requests or x in retained),None)
                 if b is None:
                     continue
                 if cart:
@@ -803,6 +845,21 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             b = None
             if len(queues[out]) < CAPACITY:
                 b = next((x for x in priority if x == first or SLOTS.get(locations.get(x)) == k), None)
+            if actor in down:
+                if actor not in fault.rescued:
+                    continue
+                if b is not None:
+                    action = "ManualRack"
+                elif first and (first in retained or len(incoming)>=CAPACITY):
+                    b = first
+                    action = "ManualStore"
+                    out = assigned_bin[b]
+                else:
+                    continue
+                fault.rack_busy.add(actor)
+                worker[actor] = (action,b)
+                push(now+fault.help,action,(actor,b,out))
+                continue
             if b is not None:
                 action = "Retrieve"
             elif first:
@@ -817,7 +874,9 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
 
     def transport(ready):
         front = {queues[s][0] for s in (*DOORS, *RACK_OUT.values()) if queues[s]}
-        candidates = [("Return", b, "RET") for b in requests if b in returning and b in front]
+        candidates = [("Return", b, "RET") for b in requests if b in returning and
+                      (b in front or fault and locations[b].startswith("F") and
+                       any(f"A{lane}" in fault.rescued and locations[b] in FEEDS[lane] for lane in STATIONS))]
         candidates += [("Supply", b, s) for b, s in ready if b in front or
                        locations[b].startswith("F") and locations[b] != s]
         listed = {b for _, b, _ in candidates}
@@ -854,14 +913,16 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             for r, (kind, b, dest) in zip(assignment, batch, strict=True):
                 origin = locations[b]
                 start, end = STOPS[origin], STOPS[dest]
-                result = plan(r, fleet.paths, now, [start, end],cart)
+                result = plan(r, fleet.paths, now, [start, end],cart,fleet.fault)
                 if result is None:
-                    if kind == "Store":
+                    if kind == "Store" and not (fault and b in fault.reserved):
                         release_bin(b)
                     skipped.add(b)
                     retry = True
                     continue
                 path, times = result
+                if fault:
+                    fault.reserved.discard(b)
                 adopt(fleet.paths, r, now, path)
                 del idle[r]
                 job = [kind, r, b, list(start), list(end), now, *times, origin, dest]
@@ -870,6 +931,220 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 push(times[0], "Pick", b)
             if not retry:
                 return
+
+    def unschedule(test):
+        popped = [e for e in calendar if test(e)]
+        calendar[:] = [e for e in calendar if not test(e)]
+        heapify(calendar)
+        return sorted(popped)
+
+    def remove_job(job,keep):
+        box,r = job[2],job[1]
+        jobs.remove(job)
+        del carried[box]
+        idle[r] = at(fleet.paths[r],now)
+        unschedule(lambda e: e[3] in ("Pick","Drop") and e[4]==box)
+        if keep:
+            fault.reassign.append(f"{now}|R{r}|{box}|{job[0]}|{job[9]}")
+            if job[0]=="Store":
+                fault.reserved.add(box)
+
+    def abort_lift():
+        if cart and cart.lift:
+            unschedule(lambda e:e[3]=="Collect")
+            cart.undo_lift(cart.lift[0])
+            cart.aborted -= 1
+            del worker[cart.arm]
+
+    def malfunction(u):
+        code,j = u[0],int(u[1:])
+        item = ""
+        if u in fault.removed:
+            return
+        if u in fault.stopped:
+            fault.downtime[u] += now-fault.stopped[u]
+            fault.rescued.discard(u)
+            fault.stopped[u] = now
+            unschedule(lambda e:e[3:] == ("Rescue",u))
+            push(now+fault.delay,"Rescue",u)
+            return
+        if code=="R":
+            fleet.status("RobotFailure",j)
+            job = next((work for work in carried.values() if work[1]==j),None)
+            if job:
+                item = job[2]
+                picking = job[6] is not None and job[6]-SERVICE<=now
+                if not picking and j not in fault.acted:
+                    remove_job(job,True)
+                else:
+                    fault.acted.add(j)
+        elif code in "UK":
+            if u in worker and u not in fault.rack_busy:
+                kind,item = worker[u]
+                if kind=="Collect":
+                    abort_lift()
+                else:
+                    unschedule(lambda e:e[3]==kind and e[4][0]==u)
+                    del worker[u]
+        elif code=="A" and arms[j]:
+            op,p,b = arms[j]
+            item = b if isinstance(b,str) and b else p
+            if op!="Stand":
+                remaining = unschedule(lambda e:e[3] in ("Place","Scan","Sort","Fetch","NewPallet","Return","Recall")
+                                       and e[4][0]==j)
+                if op in ("Scan","Place","NewPallet"):
+                    arms[j] = None
+                else:
+                    fault.frozen[u] = [(e[0]-fault.start[j],e[3],e[4]) for e in remaining]
+        elif code=="E":
+            item = cart.pid or (cart.lift[0] if cart.lift else "")
+            abort_lift()
+            unschedule(lambda e:e[3] in ("CartGo","CartSwap","CartBack","CartRetry"))
+            cart.track = [(s,p) for s,p in cart.track if s+cart.step<=now]
+            if cart.mode in ("CartGo","CartBack","pause"):
+                cart.mode = "route"
+            fleet.changed = True
+        fault.fail(now,u,item,push)
+
+    def repair(u):
+        if fault.stopped.get(u)==now or not fault.repair(now,u):
+            return
+        unschedule(lambda e:e[3]=="Rescue" and e[4]==u)
+        j = int(u[1:])
+        if u.startswith("R"):
+            fleet.status("RobotRecovery",j)
+        elif u.startswith("A") and u in fault.frozen:
+            for delay,op,args in fault.frozen.pop(u):
+                push(now+delay,op,args)
+                fault.restart(now,args[2] or args[1])
+            fault.start[j] = now
+        elif u=="E1":
+            fleet.changed = True
+            if cart.mode=="swap":
+                push(now+CLOCK.swap,"CartSwap",cart.pid)
+                fault.restart(now,cart.pid)
+
+    def hold(box,u):
+        origin = locations[box]
+        if origin in queues:
+            queues[origin].remove(box)
+        if box in assigned_bin:
+            release_bin(box)
+        for loc in list(reserved):
+            if reserved[loc]==box:
+                del reserved[loc]
+        if pending(box):
+            finish(box,"HandedToHuman")
+        if box not in fault.manual:
+            chosen.pop(box,None)
+            locations[box] = "HOLD"
+            fault.manual.add(box)
+            fault.work.append(f"{now}|{u}|{box}|HOLD")
+            fault.prune.append(box)
+
+    def abandon(p,u):
+        human.add(p)
+        sealed.discard(p)
+        outbound.discard(p)
+        for box in members(p,plans[p]):
+            if locations[box]==p:
+                hold(box,u)
+
+    def release_carrier(u):
+        k = cart.current
+        if cart.pid:
+            abandon(cart.pid,u)
+        cart.current = cart.pid = None
+        cart.deck = Deck()
+        cart.mode = "dock"
+        if k and k not in cart.complete:
+            cart.selected.discard(k)
+            cart.tentative.discard(k)
+
+    def split_lane(j,u):
+        old = next((p for p,lane in lanes.items() if lane==j),None)
+        if arms[j]:
+            op,p,b = arms[j]
+            fault.frozen.pop(u,None)
+            if op=="Fetch":
+                outbound.add(p)
+            elif op in ("Recall","Stand"):
+                abandon(p,u)
+            elif op=="Sort":
+                hold(b,u)
+            arms[j] = None
+            if op in ("Recall","Sort"):
+                q_decks[j] = Deck()
+                q_numbers[j] += 1
+        if not old:
+            return
+        del lanes[old]
+        n = stacked[old]
+        if not n:
+            waiting.appendleft(old)
+            fault.front.insert(0,old)
+            return
+        prefix = plans[old][:n]
+        rest = plans[old][n:]
+        change(old,"faultSeal",prefix,n)
+        sealed.add(old)
+        closed[owner(old)] = now
+        push(now+CLOCK.convey,"Convey",old)
+        if rest:
+            first,remaining = split(spec[owner(old)]["boxes"],[],rest)
+            additions = [create(old,"split",part) for part in [first,*remaining] if part]
+            waiting.extendleft(reversed(additions))
+            fault.front[:0] = additions
+            counts["splitPallets"] += len(additions)
+
+    def rescue(u):
+        why = fault.rescue(now,u)
+        code,j = u[0],int(u[1:])
+        if code=="R":
+            fleet.changed = True
+            job = next((a for a in carried.values() if a[1]==j),None)
+            if job:
+                remove_job(job,False)
+                hold(job[2],u)
+        elif code=="E":
+            release_carrier(u)
+            fleet.changed = True
+        elif code=="U":
+            if j==len(DOORS) and cart and cart.current and cart.mode=='dock':
+                release_carrier(u)
+            other = wh.PORTS[2-j]
+            for b in list(queues[wh.PORTS[j-1]]):
+                if zone and b in zone.boxes:
+                    continue
+                queues[wh.PORTS[j-1]].remove(b)
+                locations[b] = other
+                queues[other].append(b)
+                fault.work.append(f"{now}|{u}|{b}|{other}")
+        elif code=="A":
+            split_lane(j,u)
+        return why
+
+    def prune_manual():
+        for box in fault.prune:
+            for p in active(who[box]):
+                if box not in members(p,plans[p]):
+                    continue
+                n = stacked[p]
+                hold_prefix = plans[p][:n]
+                rest = [q for q in plans[p][n:] if ids[who[box]][q[0]-1]!=box]
+                fitting,extra = split(spec[who[box]]["boxes"],hold_prefix,rest)
+                change(p,"removed",hold_prefix+fitting,n)
+                waiting.extendleft(reversed([create(p,"split",part) for part in extra]))
+                counts["splitPallets"] += len(extra)
+                if not plans[p]:
+                    cancel(p)
+                break
+            returning.discard(box)
+        fault.prune.clear()
+        for b in list(fault.reserved):
+            if b in returning:
+                fault.reserved.remove(b)
+                release_bin(b)
 
     for k, o in spec.items():
         push(o["knownS"], "OrderArrival", k)
@@ -886,6 +1161,11 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     if edits:
         for revision in edits.inputs:
             push(revision["timeS"],"OrderChange",revision)
+    if fault:
+        fault.schedule(push)
+        if data.get("approach"):
+            robot,path = fault.approach(data["approach"])
+            fleet.paths[robot] = path
     while calendar:
         now = calendar[0][0]
         if now > CLOCK.limit:
@@ -894,7 +1174,22 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             _, _, number, kind, arg = heappop(calendar)
             rid = b = p = order = place = ""
             outcome = "done"
-            if kind == "OrderArrival":
+            if kind in ("AisleClosure","AisleReopening"):
+                place = f"Z{arg}"
+                fault.closure(kind,arg)
+                fleet.changed = True
+            elif kind=="Rescue":
+                if any(e[0]==now and e[3]=="RobotRecovery" and e[4]==arg for e in calendar):
+                    continue
+                rid = arg
+                outcome = rescue(arg)
+            elif kind in ("RobotFailure","RobotRecovery") and isinstance(arg,str):
+                rid = arg
+                if kind=="RobotFailure":
+                    malfunction(arg)
+                else:
+                    repair(arg)
+            elif kind == "OrderArrival":
                 order = arg
                 known.add(order)
             elif kind == "BoxArrival":
@@ -903,6 +1198,17 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 locations[b] = place = "HOLD" if reason[b] else min(wh.PORTS, key=q.__getitem__)
                 if zone and (b in zone.boxes or cart and cart.urgent(order) and not reason[b]):
                     locations[b] = place = wh.PORTS[-1]
+                if fault and not reason[b]:
+                    required = zone and b in zone.boxes or cart and cart.current==order
+                    if not required and "U2" in down and "U1" not in down:
+                        place = wh.PORTS[0]
+                        if cart:
+                            cart.tentative.discard(order)
+                    elif "U1" in down and "U2" not in down:
+                        place = wh.PORTS[1]
+                    if fault.cart_gone and not (zone and b in zone.boxes) and not down.keys() & {"U1","U2"}:
+                        place = min(wh.PORTS,key=q.__getitem__)
+                    locations[b] = place
                 if not reason[b]:
                     queues[place].append(b)
                 outcome = reason[b] or "accepted"
@@ -925,12 +1231,12 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             elif kind in ("CartGo","CartSwap","CartBack","CartRetry"):
                 rid, p = cart.id,arg
                 place = cart.arrival(kind,now,push)
-            elif kind in ("Unload", "Retrieve", "Shelve"):
+            elif kind in ("Unload", "Retrieve", "Shelve", "ManualRack", "ManualStore"):
                 rid, b, place = arg
                 del worker[rid]
                 origin = locations[b]
                 if origin in queues:
-                    if cart and kind=="Unload":
+                    if (cart or fault) and kind=="Unload":
                         queues[origin].remove(b)
                     elif queues[origin].popleft() != b:
                         raise ValueError("Handler took a non-front box")
@@ -938,7 +1244,13 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                     queues[place].append(b)
                 locations[b] = place
                 k = int(rid[1:])
-                if kind == "Unload":
+                if kind in ("ManualRack","ManualStore"):
+                    fault.rack_busy.remove(rid)
+                    fault.assist(now,rid,b,place)
+                    if kind=="ManualRack":
+                        release_bin(b)
+                    rid = "H"+rid
+                elif kind == "Unload":
                     doors[place]["unloaded"] += 1
                 elif kind == "Shelve":
                     if b in diverted:
@@ -975,6 +1287,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                         queues[place].append(b)
                     idle[job[1]] = STOPS[place]
                     del carried[b]
+                    if fault:
+                        fault.acted.discard(job[1])
                     if place == "HOLD":
                         outcome = reason[b]
                     elif place == "RET":
@@ -1012,6 +1326,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                     if stacked[p] == len(plans[p]):
                         outcome = full(j, p)
                 elif kind in ("Sort", "Return"):
+                    if fault and kind=="Return":
+                        fault.start[j] = now
                     if kind == "Sort":
                         del reserved[locations[b]]
                         arms[j] = None
@@ -1143,6 +1459,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         out["report"]["problems"]["dropped"] = sum(why=="dropped" for _,why,*_ in problems)
     if cart:
         out["report"]["expressCart"] = cart.report(doors)
+    if fault:
+        out["report"]["faults"] = fault.summary(now)
     if zone:
         report["handoffs"]["bigArm"] = sum(v == "bigArm" for v in reason.values())
         out["report"]["heavyZone"] = zone.describe(spec)

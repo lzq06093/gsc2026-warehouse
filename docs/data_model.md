@@ -525,3 +525,7 @@ The optional island flag `expressCart` requires service priority and heavy hardw
 ## Order changes
 
 The optional changes input is a row of orderId, timeS, kind and value entries. See [order changes](order_change.md). The configured map retains the input. W.changeLog stores one receipt per metadata change or affected parcel. The event outcome preserves receipt order with commas. The final changeTrace stores order states, due times and classes. The priority history carries effective classes at decision seconds. The report includes the ordered change records, kept and dropped IDs and counts, current classes and cancelled order IDs. Returned withdrawals use the separate dropped reason. Only actual requests appear in the recall ledger. Stored, Shipped, Returned, rejected and problem-pallet boxes occupy separate final locations.
+
+## Outage observations
+
+Optional [equipment and closure inputs](faults.md) enable a separate report.faults structure. Calls are counted by robot, intake, rack, outbound and cart. The report records manualMoves and handling (second|unit|box|destination), held IDs, downtime (unit|seconds), restart (failure|unit|item|delay), reassignments (failure|robot|box|kind|destination) and retired IDs. No restart is encoded as -1. Downtime ends at repair, retirement or observation end. The physical replay takes the initial schedule, completion log, jobs, layout revisions, admissions and the append-only fault receipts with terminal positions. Rescue is a TaskCompletion with its reason in outcome. A disabled run omits these fields.

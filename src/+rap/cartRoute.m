@@ -2,6 +2,16 @@ function path = cartRoute(map,paths,now,goal)
 %CARTROUTE Minimize arrival time, then moves, then trace from the destination.
 a = map.express;
 d = a.moveS;
+if isfield(map,'blocked')
+    paths = paths(~map.withdrawn);
+    [from,to] = find(a.edges);
+    for k = 1:numel(from)
+        entered = setdiff(a.cells(to(k),:),a.cells(from(k),:));
+        if any(map.blocked(entered))
+            a.edges(from(k),to(k)) = false;
+        end
+    end
+end
 point = a.dock;
 if ~isempty(a.moves)
     point = a.moves(end,2:3);

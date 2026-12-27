@@ -54,8 +54,12 @@ The warehouse replay reads the plans and event log with the traffic flag. It per
 
 With [two arms](two_arms.md), splitting a pallet can require Supply from a different lane. The box remains at the source until Pick while a destination is reserved. A diversion releases only the destination. A request can redirect a robot that was already assigned to the feed, but cannot trigger a new pickup there.
 
-The report adds moves per robot, the number of invalidation batches (reroutes), and extraS. For each job subtract the two unconstrained map distances and 16 handling seconds from its elapsed time. The first distance starts at assignment, including when the robot is returning home. Sum these differences across jobs. This measures extra busy time within the model. See [limitations](limitations.md) for the physical assumptions and the [review guide](review_v40.md) for the synthetic controls.
+The report adds moves per robot, the number of invalidation batches (reroutes), and extraS. For each job subtract the two unconstrained map distances and 16 handling seconds from its elapsed time. The first distance starts at assignment, including when the robot is returning home. Sum these differences across jobs. This measures extra busy time within the model. See [limitations](limitations.md) for the physical assumptions and the [review guide](review_v41.md) for the synthetic controls.
 
 ## Express vehicle reservations
 
 With the optional [express carrier](express_cart.md), the ordinary route solver excludes the swept cells of every scheduled step and the footprint of every wait. Only the original seven robot homes remain reserved as homes. Remove parking columns 19 through 22 in rows 2 and 12. The independent traffic audit reconstructs step unions and checks both ends of all ordinary movements. It also checks the stationary prefix and final parked footprint.
+
+## Interruptions
+
+With [outages and closures](faults.md) enabled, a failed pre-pick job can be reassigned with its destination while a committed pickup or delivery waits. A retired vehicle ceases to reserve cells. Its constant track tail is retained only for indexing. Entering a closed cell is illegal, including any newly occupied part of E1. Already occupied cells remain available for waiting and exit. Both closure boundaries trigger replanning. Legacy stops still retain the job.

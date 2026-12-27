@@ -59,6 +59,9 @@ door = head(1:nd);
 incoming = head(nd+(1:nk));
 outgoing = head(nd+nk+(1:nk));
 for d = find(~W.unloading)
+    if isfield(W,'fault') && rap.offline(W,"U"+string(d))
+        continue
+    end
     if numel(W.belt{d})<map.beltCount
         at = W.arrivalOrder([W.boxes(W.arrivalOrder).place]==map.names(d));
         duration = map.time.handleS;
@@ -100,6 +103,25 @@ for k = find(~W.racking)
             end
         end
     end
+    if isfield(W,'fault') && rap.offline(W,"K"+string(k))
+        if ~W.fault.rescued(map.faultUnits=="K"+string(k))
+            continue
+        end
+        if i
+            kind = "ManualRack";
+            W.retrieving(i) = true;
+        elseif incoming(k) && (numel(W.belt{nd+k})>=map.beltCount || ...
+                (isfield(W,'edit') && W.edit.kept(incoming(k))))
+            i = incoming(k);
+            kind = "ManualStore";
+        else
+            continue
+        end
+        W.fault.help(k) = true;
+        W.racking(k) = i;
+        W = rap.warehouseEvent(W,W.timeS+map.time.manualS,kind,W.ids(i),"","HK"+string(k));
+        continue
+    end
     if i
         kind = "Retrieve";
         W.retrieving(i) = true;
@@ -118,7 +140,12 @@ end
 front = [door outgoing];
 tasks = zeros(0,2);
 for i = returned
-    if ~W.assigned(i) && any(front==i)
+    assist = false;
+    if isfield(W,'fault') && W.boxes(i).state=="Staged"
+        lane = find(any(map.feedNames==W.boxes(i).place,2),1);
+        assist = W.fault.rescued(map.faultUnits=="A"+string(lane));
+    end
+    if ~W.assigned(i) && (any(front==i) || assist)
         tasks(end+1,:) = [i -1];
     end
 end

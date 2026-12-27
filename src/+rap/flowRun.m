@@ -11,6 +11,12 @@ end
 
 function [W,c,calls] = finalRun(m,in,opts)
 W = rap.openWarehouse(m,in,opts);
+if isfield(opts,'approach')
+    [unit,prefix] = rap.faultApproach(m,opts.approach);
+    assert(numel(opts.outages)==1 && opts.outages.unit=="R"+string(unit) && ...
+        opts.outages.startS==size(prefix,1)-1 && all([in.arrivalS]>opts.outages.startS));
+    W.paths{unit} = prefix;
+end
 c = struct('events',0,'ticks',0,'lost',0,'duplicate',0,'issues',strings(0,1), ...
     'firstBadS',[],'traffic',strings(0,1),'island',strings(0,1),'collisions',0, ...
     'unstable',0,'mismatches',0,'poses',0,'replayed',0,'queueEmpty',false);
@@ -24,6 +30,9 @@ while ~isempty(W.events)
     end
     batch = rap.sortEvents(W.events(times==at));
     W.events(times==at) = [];
+    if isfield(W,'fault')
+        batch = rap.faultActions(batch);
+    end
     for e = batch
         W = rap.applyWarehouse(W,e);
         occupants = [W.boxes.boxId];

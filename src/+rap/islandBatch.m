@@ -16,7 +16,12 @@ for row = W.transfers.'
         target = map.feedList(row(2));
     else
         kind = "Store";
-        [island,slot] = choose(W,i,from);
+        if isfield(W,'fault') && W.fault.reserve(i)
+            slot = find(W.shelf==i,1);
+            island = W.slotIsland(slot);
+        else
+            [island,slot] = choose(W,i,from);
+        end
         if ~slot
             continue
         end
@@ -37,6 +42,11 @@ slot = 0;
 island = 0;
 best = [Inf Inf Inf Inf];
 for k = map.blockOrder
+    if isfield(W,'fault') && rap.offline(W,"K"+string(k))
+        if ~W.heavy(i) || ~W.fault.rescued(map.faultUnits=="K"+string(k))
+            continue
+        end
+    end
     if W.heavy(i) && k~=map.strongIsland
         continue
     end

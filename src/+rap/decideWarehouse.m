@@ -5,9 +5,12 @@ if isfield(W,'requests')
     if isfield(W,'edit')
         W = rap.returnContext(W,true);
     end
+    if isfield(W,'fault')
+        W = rap.faultPrune(W);
+    end
     W = handleRequests(W);
     W = restoreTraffic(W);
-    if isfield(W,'cart')
+    if isfield(W,'cart') && ~rap.offline(W,"E1") && (W.cart.mode=="route" || ~rap.offline(W,"U2"))
         W = rap.cartStep(W);
     end
     if isfield(W,'islands')
@@ -35,6 +38,9 @@ if isfield(W,'requests')
         [W,active] = admit(W);
     end
     W = dispatchTraffic(W,active);
+    if isfield(W,'fault')
+        W.faultLog.finalPlaces = [W.boxes.place];
+    end
     if isfield(W,'edit')
         W.edit.cancelled = W.edit.cancelled | [W.orders.state]=="Empty";
         for m = find(W.edit.cancelled)
@@ -124,8 +130,17 @@ if isfield(W,'requests')
         idx = idx(~W.edit.kept(idx));
     end
 end
+if isfield(W,'fault')
+    idx = idx(~W.fault.manual(idx));
+    if isfield(W,'cart')
+        idx = idx(~W.cart.collected(idx));
+    end
+end
 if isempty(idx)
     W.orders(m).state = "Empty";
+    if isfield(W,'fault') && ~isempty(rap.flowRemaining(W,m))
+        W.orders(m).state = "Released";
+    end
     return
 end
 order = W.headers(m);
@@ -137,7 +152,12 @@ if ~isfield(W,'requests') && numel(plan.pallets) > floor(W.map.time.openS/W.map.
 end
 W.plans{m} = plan;
 W.orders(m).state = "Released";
-W.orders(m).palletIds = [plan.pallets.palletId];
+if isfield(W,'fault') && ~isempty(W.orders(m).palletIds)
+    for key = 1:numel(plan.pallets)
+        plan.pallets(key).palletId = order.orderId+compose("-P%02d",numel(W.orders(m).palletIds)+key);
+    end
+end
+W.orders(m).palletIds = [W.orders(m).palletIds plan.pallets.palletId];
 for a = plan.placements
     i = find(W.ids == a.boxId,1);
     W.xyz(i,:) = a.xyzMm;
@@ -185,6 +205,11 @@ function W = record(W,kind,i,destination,robot,from,to,at)
 W.jobs(end+1) = struct('kind',kind,'robot',robot,'boxId',W.ids(i), ...
     'fromCell',from,'toCell',to,'assignedS',W.timeS,'pickedS',NaN,'droppedS',NaN, ...
     'fromPlace',W.boxes(i).place,'toPlace',W.map.names(destination));
+if isfield(W,'fault')
+    W.fault.reserve(i) = false;
+    W.faultLog.started(end+1) = struct('timeS',W.timeS,'robot',robot,'boxId',W.ids(i), ...
+        'kind',kind,'target',W.map.names(destination),'pickS',at);
+end
 W.robotJobs(robot) = numel(W.jobs);
 W.assigned(i) = numel(W.jobs);
 if kind=="Return"
@@ -200,11 +225,11 @@ for r = 1:n
     p = W.paths{r};
     W.robotCells(r,:) = p(min(t+1,end),:);
 end
-forced = isfield(W,'cart') && W.cart.mode=="route" && ~W.cart.escalated && ...
+forced = isfield(W,'cart') && ~rap.offline(W,"E1") && W.cart.mode=="route" && ~W.cart.escalated && ...
     t-W.cart.since>=W.map.express.escalateS;
 if W.resetRoutes || forced
     W = invalidate(W);
-    if isfield(W,'cart')
+    if isfield(W,'cart') && ~rap.offline(W,"E1")
         W = rap.cartReset(W,forced);
     end
 end
@@ -305,7 +330,7 @@ while true
             % the destination we just reserved, never that source.
             if a.kind=="Supply" && ~isfield(W,'islands')
                 W.feed(W.map.feeds(W.map.feedNames==W.map.names(a.destination))) = 0;
-            elseif a.kind=="Store"
+            elseif a.kind=="Store" && ~(isfield(W,'fault') && W.fault.reserve(a.box))
                 W.shelf(W.shelf==a.box) = 0;
             end
             skip(a.box) = true;
@@ -418,7 +443,11 @@ if isfield(W,'big')
     W = rap.heavyFill(W,@releaseOrder);
     return
 end
-while any(W.lanes == 0)
+available = true(1,numel(W.lanes));
+if isfield(W,'fault')
+    available = ~rap.offline(W,"A"+string(1:numel(W.lanes)));
+end
+while any(W.lanes == 0 & available)
     if isempty(W.waiting)
         ready = 0;
         for m = W.priority
@@ -442,7 +471,11 @@ while any(W.lanes == 0)
             continue
         end
     end
-    W.lanes(find(W.lanes == 0,1)) = W.waiting(1);
+    slot = find(W.lanes == 0 & available,1);
+    W.lanes(slot) = W.waiting(1);
+    if isfield(W,'fault')
+        W.admitLog(end+1,:) = [W.timeS slot W.waiting(1) numel(W.deckLog)];
+    end
     if isfield(W,'twoArms')
         W.admissions(end+1) = W.waiting(1);
     end
@@ -513,6 +546,11 @@ if isfield(W,'edit')
         end
     end
     W.edit.prune = zeros(1,0);
+end
+if isfield(W,'fault')
+    gone = find(W.fault.reserve & W.returning);
+    W.shelf(ismember(W.shelf,gone)) = 0;
+    W.fault.reserve(gone) = false;
 end
 for r = find(W.robotJobs>0)
     j = W.robotJobs(r);

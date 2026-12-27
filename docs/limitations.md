@@ -101,3 +101,7 @@ The corner radius is a horizontal screen only. Whether the second intake arm can
 ## Order changes
 
 The current island workflow keeps withdrawn inventory in assigned slots. It does not reuse that inventory for other orders. The model does not add boxes, change a destination or transfer freight between input doors. A cancellation can leave physical receipts and return work in progress. A cart lift that has already started occupies the arm until its original finish. These rules were checked on synthetic schedules.
+
+## Fault response
+
+[Incident handling](faults.md) is a warehouse simulation with discrete failure times and deterministic staff service. An alarm is a request for help. The model has no staff walking paths, assignment roster, ergonomic check or general deadlock guarantee. A transfer by staff may overlap a manual service elsewhere. An interrupted automatic action can still contribute its initially booked time to legacy busy counters. Use the interruption report and receipts for actual downtime. The carrier stops at an integral anchor and the arm replay checks the planned extraction, without simulating a physical emergency stop.

@@ -158,6 +158,7 @@ if isfield(options,'recalls')
         W = rap.openChanges(W,inbound,options);
         W = rap.prioritySetup(W,inbound,options);
         W = rap.openCart(W,inbound,options);
+        W = rap.openFaults(W,options);
         return
     end
     previous = 0;
@@ -224,6 +225,7 @@ end
 W = rap.openChanges(W,inbound,options);
 W = rap.prioritySetup(W,inbound,options);
 W = rap.openCart(W,inbound,options);
+W = rap.openFaults(W,options);
 end
 
 function ok = integer(x)

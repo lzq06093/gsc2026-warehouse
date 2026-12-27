@@ -12,6 +12,9 @@ while ~isempty(W.events)
     end
     batch = rap.sortEvents(W.events(times == now));
     W.events(times == now) = [];
+    if isfield(W,'fault')
+        batch = rap.faultActions(batch);
+    end
     for e = batch
         W = rap.applyWarehouse(W,e);
     end

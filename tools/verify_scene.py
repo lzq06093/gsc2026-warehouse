@@ -92,14 +92,14 @@ class SceneChecks(unittest.TestCase):
         self.assertTrue(files <= set(m["stages"]["S1"]["files"]))
         self.assertTrue(tools <= set(pkg.MODEL_TOOLS))
         self.assertTrue((files | tools | {"tools/verify_scene.py", "tools/reference_scene.py",
-                                         "docs/warehouse_view.md", "docs/review_v40.md"}) <= set(pkg.FILES))
+                                         "docs/warehouse_view.md", "docs/review_v41.md"}) <= set(pkg.FILES))
         for key, stage in m["stages"].items():
             self.assertTrue(tools.isdisjoint(stage["files"]))
             if key not in ("S1", "S9"):
                 self.assertTrue(files.isdisjoint(stage["files"]))
         source = pkg.read_member("src/+rap/warehouseScene.m").decode()
         self.assertEqual(set(re.findall(r"\bW\.(\w+)", source)),
-                         {"twoArms", "timeS", "map", "ids", "log", "deckLog", "armCalls", "requests", "big", "oversize", "priorityTrace", "cartTrace"})
+                         {"twoArms", "timeS", "map", "ids", "log", "deckLog", "armCalls", "requests", "big", "oversize", "priorityTrace", "cartTrace", "faultLog"})
         self.assertEqual(source.count("W.big"), 1)
         self.assertIn("S(k).heavy = W.ids(W.big);", source)
         self.assertIn("rap.robotTracks(W)", source)
@@ -113,6 +113,18 @@ class SceneChecks(unittest.TestCase):
         self.assertEqual(after.count(needle), 1)
         # Recover v31 exactly, retaining the v30 empty-queue regression fingerprint.
         edits = (
+            ("    if isfield(W,'fault')\n        W.faultLog.finalPlaces = [W.boxes.place];\n    end\n", ""),
+            ("if isfield(W,'fault')\n    gone = find(W.fault.reserve & W.returning);\n    W.shelf(ismember(W.shelf,gone)) = 0;\n    W.fault.reserve(gone) = false;\nend\nfor r = find(W.robotJobs>0)\n    j = W.robotJobs(r);", "for r = find(W.robotJobs>0)\n    j = W.robotJobs(r);"),
+            ("slot = find(W.lanes == 0 & available,1);\n    W.lanes(slot) = W.waiting(1);\n    if isfield(W,'fault')\n        W.admitLog(end+1,:) = [W.timeS slot W.waiting(1) numel(W.deckLog)];\n    end", "W.lanes(find(W.lanes == 0,1)) = W.waiting(1);"),
+            ("available = true(1,numel(W.lanes));\nif isfield(W,'fault')\n    available = ~rap.offline(W,\"A\"+string(1:numel(W.lanes)));\nend\nwhile any(W.lanes == 0 & available)\n    if isempty(W.waiting)", "while any(W.lanes == 0)\n    if isempty(W.waiting)"),
+            ("            elseif a.kind==\"Store\" && ~(isfield(W,'fault') && W.fault.reserve(a.box))\n                W.shelf(W.shelf==a.box) = 0;", "            elseif a.kind==\"Store\"\n                W.shelf(W.shelf==a.box) = 0;"),
+            ("    if isfield(W,'cart') && ~rap.offline(W,\"E1\")\n        W = rap.cartReset(W,forced);", "    if isfield(W,'cart')\n        W = rap.cartReset(W,forced);"),
+            ("forced = isfield(W,'cart') && ~rap.offline(W,\"E1\") && W.cart.mode", "forced = isfield(W,'cart') && W.cart.mode"),
+            ("if isfield(W,'fault')\n    W.fault.reserve(i) = false;\n    W.faultLog.started(end+1) = struct('timeS',W.timeS,'robot',robot,'boxId',W.ids(i), ...\n        'kind',kind,'target',W.map.names(destination),'pickS',at);\nend\nW.robotJobs(robot) = numel(W.jobs);", "W.robotJobs(robot) = numel(W.jobs);"),
+            ("if isfield(W,'fault') && ~isempty(W.orders(m).palletIds)\n    for key = 1:numel(plan.pallets)\n        plan.pallets(key).palletId = order.orderId+compose(\"-P%02d\",numel(W.orders(m).palletIds)+key);\n    end\nend\nW.orders(m).palletIds = [W.orders(m).palletIds plan.pallets.palletId];", "W.orders(m).palletIds = [plan.pallets.palletId];"),
+            ("if isfield(W,'fault')\n    idx = idx(~W.fault.manual(idx));\n    if isfield(W,'cart')\n        idx = idx(~W.cart.collected(idx));\n    end\nend\nif isempty(idx)\n    W.orders(m).state = \"Empty\";\n    if isfield(W,'fault') && ~isempty(rap.flowRemaining(W,m))\n        W.orders(m).state = \"Released\";\n    end", "if isempty(idx)\n    W.orders(m).state = \"Empty\";"),
+            ("    if isfield(W,'cart') && ~rap.offline(W,\"E1\") && (W.cart.mode==\"route\" || ~rap.offline(W,\"U2\"))\n        W = rap.cartStep(W);", "    if isfield(W,'cart')\n        W = rap.cartStep(W);"),
+            ("    if isfield(W,'fault')\n        W = rap.faultPrune(W);\n    end\n    W = handleRequests(W);", "    W = handleRequests(W);"),
             ("        W.changeTrace = struct('states',[W.orders.state],'dueS',[W.orders.dueS],'classes',W.edit.classes);\n", ""),
             ("if isfield(W,'requests')\n    if isfield(W,'edit')\n        W = rap.returnContext(W,true);\n    end\n    W = handleRequests(W);", "if isfield(W,'requests')\n    W = handleRequests(W);"),
             ("    W = dispatchTraffic(W,active);\n    if isfield(W,'edit')\n        W.edit.cancelled = W.edit.cancelled | [W.orders.state]==\"Empty\";\n        for m = find(W.edit.cancelled)\n            W.orders(m).state = \"Cancelled\";\n        end\n        W = rap.returnContext(W,false);\n    end\n    return\nend\nif isfield(W,'traffic')\n    W = restoreTraffic(W);", "    W = dispatchTraffic(W,active);\n    return\nend\nif isfield(W,'traffic')\n    W = restoreTraffic(W);"),

@@ -89,6 +89,13 @@ if isfield(W,'requests')
         end
     end
 end
+if isfield(W,'fault')
+    r.faults = rap.faultReport(W);
+    for k = 1:numel(W.orders)
+        g = W.members{k};
+        r.orders(k).withHuman = nnz([W.boxes(g).place]=="HOLD" & [W.boxes(g).handoff]=="");
+    end
+end
 if isfield(W,'edit')
     r.changes = rap.changeReport(W);
     r.problems.dropped = nnz(reasons=="dropped");

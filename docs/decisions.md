@@ -50,3 +50,11 @@
 - v40. REVIEW. During an E1 intake lift a dropped parcel still belongs to IN-2. Finish the occupied interval as CartStay and unload it for storage. Committed E1 pallets keep their route after a class change.
 - v40. REVIEW. A newly urgent order with an accepted parcel already at IN-1 uses ordinary service to avoid moving freight between doors without a transfer. Keep the cart for eligible orders at IN-2.
 - v40. Stop counting a cancelled order toward later trucks. Drain accepted arrivals and all physical requests even when no further order can ship.
+
+- v41. Count one call per uninterrupted incident reaching its alarm and log each staff movement separately. Adjacent intervals have separate clocks because their repairs are explicit events.
+- v41. REVIEW. Reject an input withdrawing the entire fleet even when all individual failures have finite repair dates. A vehicle removed at the alarm never returns.
+- v41. REVIEW. Abort a failed carrier step at the last complete anchor. A closure alone permits completion of a committed step. This avoids giving partial grid coordinates to subsequent reservations.
+- v41. REVIEW. Keep an already selected urgent U2 batch together through a short outage. Rescue sends partial cargo to HOLD and moves remaining transferable receipts to the healthy door. This prevents undocumented transfers between doors.
+- v41. REVIEW. A blocked full rack input or retained head can require a logged 60 s manual move to its reserved slot before useful work can resume. No output can exceed two boxes.
+- v41. REVIEW. If a sort is in progress at the alarm, send its box to HOLD and close the provisional issue deck. Cancelled reservations must never count as completed placements.
+- v41. A restart is the next observed service start for the affected box or pallet, including transfer to another machine. A value of -1 means that no restart was observed. A direct staff handover is a terminal outcome.

@@ -14,6 +14,13 @@ islands = isfield(W,'islands');
 a = e.payload;
 entry = struct('eventId',e.eventId,'timeS',e.timeS,'type',e.type,'kind',"",'robotId',"", ...
     'boxId',"",'palletId',"",'orderId',"",'place',"",'outcome',"done");
+if isfield(a,'incident') || (e.type=="TaskCompletion" && a.kind=="Rescue")
+    entry.kind = "";
+    if e.type=="TaskCompletion"
+        entry.kind = "Rescue";
+    end
+    [W,entry] = rap.faultEvent(W,entry,a);
+else
 switch e.type
     case {"RobotFailure","RobotRecovery"}
         entry.robotId = a.robotId;
@@ -59,6 +66,21 @@ switch e.type
         if isfield(W,'cart') && (W.cart.eligible(W.owner(i)) || W.cart.selected(W.owner(i)))
             port = W.map.bigDoor;
         end
+        if isfield(W,'fault') && reason==""
+            special = isfield(W,'big') && W.big(i);
+            required = special || (isfield(W,'cart') && W.cart.m==W.owner(i));
+            offline = rap.offline(W,["U1" "U2"]);
+            if ~required && offline(2) && ~offline(1)
+                port = 1;
+                if isfield(W,'cart')
+                    W.cart.eligible(W.owner(i)) = false;
+                end
+            elseif offline(1) && ~offline(2)
+                port = 2;
+            elseif isfield(W.map,'cartGone') && ~special && ~any(offline)
+                port = 1+(nnz(places=="IN-1")>nnz(places=="IN-2"));
+            end
+        end
         if islands && reason~=""
             port = find(W.map.names=="HOLD",1);
         end
@@ -97,6 +119,21 @@ switch e.type
                 else
                     [W,entry] = rap.cartComplete(W,entry);
                 end
+            case {"ManualRack","ManualStore"}
+                k = str2double(extractAfter(a.robotId,2));
+                W.fault.help(k) = false;
+                entry.robotId = extractAfter(a.robotId,1);
+                entry.kind = "Retrieve";
+                if a.kind=="ManualStore"
+                    entry.kind = "Shelve";
+                end
+                old = W.rackStats(k);
+                [W,entry] = rap.islandHandling(W,entry,i);
+                W.rackStats(k) = old;
+                W.faultLog.handling(end+1) = join([string(W.timeS) entry.robotId a.boxId entry.place],"|");
+                entry.outcome = "done";
+                entry.kind = a.kind;
+                entry.robotId = a.robotId;
             case {"Unload","Shelve","Retrieve"}
                 [W,entry] = rap.islandHandling(W,entry,i);
                 if isfield(a,'putAway')
@@ -143,6 +180,9 @@ switch e.type
                 job = W.jobs(j);
                 W.jobs(j).droppedS = W.timeS;
                 W.robotJobs(job.robot) = 0;
+                if isfield(W,'fault')
+                    W.fault.inService(job.robot) = false;
+                end
                 if isfield(W,'traffic')
                     W.dropDue(job.robot) = NaN;
                 end
@@ -218,6 +258,9 @@ switch e.type
                     W.pallets(p) = deck;
                 end
             case "Return"
+                if isfield(W,'fault')
+                    W.fault.start(station) = W.timeS;
+                end
                 W = extract(W,p,i);
                 entry.place = W.boxes(i).place;
             case "Recall"
@@ -300,6 +343,7 @@ switch e.type
         end
     otherwise
         error('rap:WarehouseInput','Unrecognized arrival.');
+end
 end
 if changing
     if entry.boxId~="" && W.edit.removed(i) && (any(entry.kind==["Return" "Sort"]) || ...

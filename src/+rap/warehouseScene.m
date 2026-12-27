@@ -13,6 +13,12 @@ end
 times = double(times);
 events = W.log;
 extra = isfield(W,'oversize');
+incidents = isfield(W,'faultLog');
+if incidents
+    machines = W.map.faultUnits;
+    down = false(size(machines));
+    calls = 0;
+end
 if extra
     side = rap.oversizeScene(W.oversize,times);
     transferred = ismember(W.ids,W.oversize.sentAsItem);
@@ -86,7 +92,7 @@ for k = 1:numel(times)
             if edit.why=="extra"
                 where(ismember(ids,[edit.boxes.boxId])) = edit.palletId;
             end
-            if edit.why=="extra" || edit.why=="closed"
+            if edit.why=="extra" || edit.why=="closed" || edit.why=="faultSeal"
                 location(change(revision)) = "MOVE";
             end
             revision = revision+1;
@@ -101,11 +107,21 @@ for k = 1:numel(times)
                 case "BoxArrival"
                     where(i) = e.place;
                 case "RobotFailure"
-                    failed(r) = true;
+                    if incidents
+                        down(machines==e.robotId) = true;
+                    end
+                    if r>0
+                        failed(r) = true;
+                    end
                 case "RobotRecovery"
-                    failed(r) = false;
+                    if incidents
+                        down(machines==e.robotId) = false;
+                    end
+                    if r>0
+                        failed(r) = false;
+                    end
                 case "TaskCompletion"
-                    if island && i>0 && any(e.kind==["Pick" "Drop" "Unload" "Shelve" "Retrieve"])
+                    if island && i>0 && any(e.kind==["Pick" "Drop" "Unload" "Shelve" "Retrieve" "ManualRack" "ManualStore"])
                         from = find(W.map.queueNames==where(i),1);
                         if ~isempty(from)
                             assert(numel(belts{from})>=2 && belts{from}(2)==ids(i),'rap:SceneInput','Broken FIFO.');
@@ -118,6 +134,25 @@ for k = 1:numel(times)
                         where(i) = e.place;
                     end
                     switch e.kind
+                        case "Rescue"
+                            calls = calls+1;
+                            for receipt = W.faultLog.handling
+                                parts = split(receipt,"|");
+                                if str2double(parts(1))~=e.timeS || parts(2)~=e.robotId
+                                    continue
+                                end
+                                key = parts(3);
+                                source = where(ids==key);
+                                q = find(W.map.queueNames==source,1);
+                                if ~isempty(q)
+                                    belts{q}(belts{q}==key) = [];
+                                end
+                                cargo(cargo==key) = "";
+                                where(ids==key) = parts(4);
+                                if parts(4)=="HOLD"
+                                    location(pids==source) = "";
+                                end
+                            end
                         case "Pick"
                             where(i) = e.place;
                             cargo(r) = e.boxId;
@@ -176,6 +211,16 @@ for k = 1:numel(times)
     if isfield(W,'cartTrace')
         S(k).cart = rap.cartScene(W.map.express,W.cartTrace,t);
     end
+    if incidents
+        cells = zeros(0,2);
+        for c = W.map.closures
+            if c.startS<=t && c.startS+c.lengthS>t
+                cells = [cells;c.cells];
+            end
+        end
+        S(k).faults = struct('calls',calls,'down',down,'gone',W.faultLog.retiredAt<=t, ...
+            'cells',unique(cells,'rows'));
+    end
     live = where~="";
     poses = zeros(numel(tracks),2);
     for r = 1:numel(tracks)
@@ -229,7 +274,7 @@ end
 function [doors,racks] = service(map,log,times)
 doors = repmat(["idle" ""],numel(map.belts),1,numel(times));
 racks = repmat(["idle" "" ""],numel(map.rackIn),1,numel(times));
-shelves = find([log.kind]=="Shelve");
+shelves = find(ismember([log.kind],["Shelve" "ManualStore"]));
 duration = map.time.handleS;
 if isfield(map,'express')
     duration = duration+map.time.scanS;

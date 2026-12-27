@@ -1,6 +1,9 @@
 function W = heavyFill(W,release)
 %HEAVYFILL Release more work only if a free lane has no eligible waiting deck.
 for lane = find(W.lanes==0)
+    if isfield(W,'fault') && rap.offline(W,"A"+string(lane))
+        continue
+    end
     while true
         [~,m] = ismember(string({W.pallets(W.waiting).orderId}),[W.orders.orderId]);
         special = W.heavyOrders(m);

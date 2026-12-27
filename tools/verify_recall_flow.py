@@ -110,7 +110,7 @@ class RecallFlowChecks(unittest.TestCase):
             if key in ("S1", "S7", "S8", "S9"):
                 self.assertIn("src/+rap/validateLedger.m", stage["files"])
         self.assertTrue(bound | {"tools/reference_recall_flow.py", "tools/verify_recall_flow.py",
-                                 "docs/warehouse_recall.md", "docs/review_v40.md"} <= set(pkg.FILES))
+                                 "docs/warehouse_recall.md", "docs/review_v41.md"} <= set(pkg.FILES))
         for path in source | {"tests/recallFlowTest.m", "tools/reference_recall_flow.py"}:
             self.assertNotRegex(pkg.read_member(path).decode(),
                                 r"(?i)data[/\\]raw|loadBedBpp|Simulink|\b(?:rand\w*|rng|sim)\s*\(")
@@ -126,6 +126,16 @@ class RecallFlowChecks(unittest.TestCase):
                 ("src/+rap/auditTraffic.m", "c454be63cd6a2d3e301830097f6c85227eaed84e1c07e2c65dc8779e77584f22")):
             raw = pkg.read_member(name)
             if name == "src/+rap/auditTraffic.m":
+                # Reconstruct the preceding traffic path before checking older hashes.
+                for overlay, prior in (
+                        (b"    stops = W.stops;\n    retire = Inf(size(W.paths));\n    if isfield(map,'outages')\n        retire = W.faultLog.retiredAt(1:numel(W.paths));\n        for incident = map.outages\n            if startsWith(incident.unit,\"R\")\n                r = str2double(extractAfter(incident.unit,1));\n                len = min(incident.lengthS,W.timeS-incident.startS);\n                if len>0\n                    stops(end+1,:) = [r incident.startS len];\n                end\n            end\n        end\n    end\n    check(map,W.paths,W.jobs,stops,W.timeS,retire);", b"    check(map,W.paths,W.jobs,W.stops,W.timeS);"),
+                        (b"        if isfield(map,'outages')\n            map.endCart = W.faultLog.retiredAt(map.faultUnits==\"E1\");\n            map.endRobot = retire;\n        end\n        rap.auditCartTraffic(map,W.cartTrace,W.paths,W.timeS);", b"        rap.auditCartTraffic(map,W.cartTrace,W.paths,W.timeS);"),
+                        (b"function check(map,tracks,jobs,stops,last,retire)", b"function check(map,tracks,jobs,stops,last)"),
+                        (b"    if isfield(map,'outages')\n        for block = map.closures\n            rows = block.startS+1:min([last retire(r) block.startS+block.lengthS]);\n            moving = rows(step(rows)>0);\n            require(~any(ismember(p(moving+1,:),block.cells,'rows')),'entry into closure');\n        end\n        if isfinite(retire(r))\n            require(~any(step(retire(r)+1:end)),'retired robot moved');\n        end\n    end\n    for other = 1:r-1\n        until = min([last retire(r) retire(other)]);\n        require(~any(cells(1:until+1,r)==cells(1:until+1,other)) && ...\n            ~any(cells(1:until,r)==cells(2:until+1,other)) && ...\n            ~any(cells(2:until+1,r)==cells(1:until,other)),'shared step endpoint');\n    end", b"    for other = 1:r-1\n        require(~any(cells(:,r)==cells(:,other)) && ...\n            ~any(cells(1:end-1,r)==cells(2:end,other)) && ...\n            ~any(cells(2:end,r)==cells(1:end-1,other)),'shared step endpoint');\n    end"),
+                        (b"    require(a.assignedS<retire(r) && ~disabled(a.assignedS+1,r),'assignment during outage');\n    dwell(tracks{r},disabled(:,r),a.fromCell", b"    dwell(tracks{r},disabled(:,r),a.fromCell"),
+                ):
+                    self.assertEqual(raw.count(overlay),1)
+                    raw = raw.replace(overlay,prior)
                 # Strip exactly the express evidence extension, retaining the old hash.
                 overlay = b"""    require(~isfield(map,'express') || isfield(W,'cartTrace'),'missing express trace');
     if isfield(W,'cartTrace')
