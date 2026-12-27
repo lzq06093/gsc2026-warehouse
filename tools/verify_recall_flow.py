@@ -98,19 +98,19 @@ class RecallFlowChecks(unittest.TestCase):
     def test_recall_flow_scope(self):
         manifest = pkg.load_manifest()
         self.assertEqual(manifest["framework"]["version"], "fb74aeca1d133477c")
-        self.assertEqual(list(manifest["stages"]), ["S1", "S2", "S4", "S5", "S6", "S7", "S8", "S9"])
+        self.assertEqual(list(manifest["stages"]), ["S1", "S2", "S4", "S5", "S6", "S7", "S8", "S9", "S10"])
         bound = {"tests/recallFlowTest.m", "tests/fixtures/recall_flow_expected.json"}
         source = {"src/+rap/"+n+".m" for n in ("refitPallet", "warehouseArm", "auditRecallFlow",
                   "flowState", "flowDeck", "flowRecord", "flowCancel", "flowSeal", "flowPending", "flowRemaining")}
         bound.update(source)
         self.assertTrue(bound <= set(manifest["stages"]["S1"]["files"]))
         for key, stage in manifest["stages"].items():
-            if key not in ("S1", "S9"):
+            if key not in ("S1", "S9", "S10"):
                 self.assertTrue(bound.isdisjoint(stage["files"]))
-            if key in ("S1", "S7", "S8", "S9"):
+            if key in ("S1", "S7", "S8", "S9", "S10"):
                 self.assertIn("src/+rap/validateLedger.m", stage["files"])
         self.assertTrue(bound | {"tools/reference_recall_flow.py", "tools/verify_recall_flow.py",
-                                 "docs/warehouse_recall.md", "docs/review_v44.md"} <= set(pkg.FILES))
+                                 "docs/warehouse_recall.md", "docs/review_v45.md"} <= set(pkg.FILES))
         for path in source | {"tests/recallFlowTest.m", "tools/reference_recall_flow.py"}:
             self.assertNotRegex(pkg.read_member(path).decode(),
                                 r"(?i)data[/\\]raw|loadBedBpp|Simulink|\b(?:rand\w*|rng|sim)\s*\(")

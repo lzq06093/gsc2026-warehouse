@@ -1043,7 +1043,9 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                     unschedule(lambda e:e[3]==kind and e[4][0]==u)
                     del worker[u]
         elif code=="A" and arms[j]:
-            op,p,b = arms[j]
+            # A waiting stand holds a pallet only. It has no current box.
+            op,p,*targets = arms[j]
+            b = targets[0] if targets else None
             item = b if isinstance(b,str) and b else p
             if op!="Stand":
                 remaining = unschedule(lambda e:e[3] in ("Place","Scan","Sort","Fetch","NewPallet","Return","Recall")

@@ -44,7 +44,7 @@ def expected_tests():
                    "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
                    "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m",
                    "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m",
-                   "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m", "tests/warehouseTest.m", "tests/trafficTest.m", "tests/recallFlowTest.m", "tests/twoArmTest.m", "tests/sceneTest.m", "tests/islandTest.m", "tests/rackTest.m", "tests/islandSceneTest.m", "tests/flowGateTest.m", "tests/heavyTest.m", "tests/oversizeTest.m", "tests/priorityTest.m", "tests/expressCartTest.m", "tests/orderChangeTest.m", "tests/faultTest.m", "tests/batteryTest.m", "tests/supplyTest.m", "tests/stallTest.m"):
+                   "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m", "tests/warehouseTest.m", "tests/trafficTest.m", "tests/recallFlowTest.m", "tests/twoArmTest.m", "tests/sceneTest.m", "tests/islandTest.m", "tests/rackTest.m", "tests/islandSceneTest.m", "tests/flowGateTest.m", "tests/heavyTest.m", "tests/oversizeTest.m", "tests/priorityTest.m", "tests/expressCartTest.m", "tests/orderChangeTest.m", "tests/faultTest.m", "tests/batteryTest.m", "tests/supplyTest.m", "tests/stallTest.m", "tests/gate4Test.m"):
         source = read_member(member).decode("utf-8")
         blocks = re.findall(r"(?ms)^    methods \(Test\)\n(.*?)^    end$", source)
         count = sum(len(re.findall(r"(?m)^        function \w+\(tc\)", b)) for b in blocks)
@@ -587,8 +587,55 @@ def prepare_flow(source, code, case, digest):
     return folder
 
 
+def judge_s10(summary,version,expected):
+    import exception_report as report
+    import reference_gate4 as control
+    verdict = dict(s10_complete=False,local_dev_check=False,reasons=[],
+                   previousStagesComplete=_object(summary).get("previousStagesComplete"))
+    try:
+        gate = report.validate(summary,version,stage_versions()["S10"],expected)
+        regression = json.loads((expected/"regression.json").read_bytes())
+        if regression!=control.prior_certificate():
+            raise ValueError("Unverified disabled or heavy-enabled history.")
+    except Exception as exc:
+        verdict["reasons"].append("S10: "+(str(exc) if isinstance(exc,ValueError) else type(exc).__name__))
+        return verdict
+    verdict.update(s10_complete=True,local_dev_check=True,gate=gate,regression=regression)
+    return verdict
+
+
+def prepare_exceptions(source,code,case,digest):
+    """Reserve one evaluation only after the fixed regressions and code checks."""
+    import reference_gate4 as control
+    import exception_report as report
+    series = control.SERIES
+    if (RELEASE!=control.RELEASE or series not in ("gate","repeat") or
+            report.COMPUTE!=stage_versions()["S10"] or
+            f'series = "{series}";' not in (code/"src"/"+rap"/"gate4Attempt.m").read_text(encoding="ascii")):
+        raise InputError("Only the frozen S10 release can launch this evaluation.")
+    archive = ROOT/"dist"/f"p1_code_{RELEASE}.zip"
+    if archive.resolve()!=archive or not archive.is_file() or file_digest(archive)!=digest:
+        raise InputError("Save and verify the S10 code archive before launching.")
+    if any((ROOT/"dist").glob(f"T2_{RELEASE}_S10_local_results*.zip")):
+        raise InputError("Keep the completed S10 evidence. A second launch is not allowed.")
+    receipt = ROOT/"out"/"autopilot"/"v45-regression.json"
+    if (receipt.resolve()!=receipt or not receipt.is_file() or
+            json.loads(receipt.read_bytes())!=control.prior_certificate()):
+        raise InputError("Verify the 20 disabled and 20 heavy-enabled histories first.")
+    lock = case.parent/("S10-"+series+".lock")
+    try:
+        with lock.open("x",encoding="ascii") as f:
+            print(case.name,digest,file=f)
+    except FileExistsError as exc:
+        raise InputError("S10 attempt exists. Resume from retained checkpoints in place.") from exc
+    folder = code/"out"/"exception-reference"
+    control.export(control.gen.dataset(source,series),series,folder)
+    shutil.copyfile(receipt,folder/"regression.json")
+    return folder
+
+
 JUDGES = {"S1": judge_s1, "S2": judge_s2, "S4": judge_s4, "S5": judge_s5, "S6": judge_s6, "S7": judge_s7, "S8": judge_s8,
-          "S9": judge_s9}
+          "S9": judge_s9, "S10": judge_s10}
 
 
 def judge(summary, version, expected_tests, stage="S1"):
@@ -678,6 +725,9 @@ def continue_station(stage, cmd, code, env, output, timeout, version, rc, timed_
             names = [f"c{k:02d}" for k in range(1, 6)]+[f"r{k:02d}" for k in range(1, 21)]
         if stage == "S9":
             names = [f"f{k:02d}" for k in range(1, 21)]+["gate"]
+        if stage == "S10":
+            from gate4_cases import NAMES
+            names = [*NAMES,"gate"]
         left = int(timeout-(time.perf_counter()-timer))
         if (len(slots) != len(names) or not used < len(finished) < len(names) or left < 1
                 or summary.get("reused") != used or summary["remaining"] != len(names)-len(finished)
@@ -741,7 +791,9 @@ def main(argv=None):
             compute_version = stage_versions()[args.stage]
             code = ready(case, binary)
             if args.stage != "S1":
-                if args.stage == "S9":
+                if args.stage == "S10":
+                    reference = prepare_exceptions(source, code, case, code_hash)
+                elif args.stage == "S9":
                     reference = prepare_flow(source, code, case, code_hash)
                 else:
                     reference = preflight(source) if args.stage == "S2" else preflight(source, args.stage)
@@ -754,7 +806,7 @@ def main(argv=None):
             env.pop("MATLABPATH", None)
             cmd = [str(exe), "-wait", "-sd", str(code), "-batch", f"START_HERE('{args.stage}')"]
             rc, timed_out = run_batch(cmd, code, env, output, args.timeout_seconds)
-            if args.stage in ("S7", "S8", "S9"):
+            if args.stage in ("S7", "S8", "S9", "S10"):
                 rc, timed_out = continue_station(args.stage, cmd, code, env, output, args.timeout_seconds,
                                            compute_version, rc, timed_out, timer)
         except InputError as exc:
@@ -779,7 +831,7 @@ def main(argv=None):
     verdict = judge(summary, RELEASE, reference if args.stage != "S1" else count, args.stage)
     if timed_out:
         problems.append(f"Batch timed out after {args.timeout_seconds} seconds.")
-    if args.stage in ("S6", "S7", "S8", "S9") and rc != 0:
+    if args.stage in ("S6", "S7", "S8", "S9", "S10") and rc != 0:
         problems.append(f"{args.stage} requires a successful MATLAB exit.")
     if problems:
         verdict.pop("gate", None)

@@ -112,12 +112,12 @@ class RackChecks(unittest.TestCase):
         external = "tools/check_rack.m"
         self.assertIn(external, pkg.MODEL_TOOLS)
         self.assertTrue(files | {external, "tools/verify_rack.py", "tools/reference_rack.py",
-                                 "docs/rack_arm.md", "docs/review_v44.md"} <= set(pkg.FILES))
+                                 "docs/rack_arm.md", "docs/review_v45.md"} <= set(pkg.FILES))
         for key, entry in pkg.load_manifest()["stages"].items():
             self.assertNotIn(external, entry["files"])
             if key == "S1":
                 self.assertTrue(files <= set(entry["files"]))
-            elif key != "S9":
+            elif key not in ("S9","S10"):
                 self.assertTrue(files.isdisjoint(entry["files"]))
         for name in files | {external}:
             self.assertNotRegex(pkg.read_member(name).decode(),

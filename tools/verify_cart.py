@@ -75,7 +75,7 @@ class CartChecks(unittest.TestCase):
 
     def test_evidence_scope(self):
         self.assertTrue({"tools/cart_report.py","tools/reference_cart.py","tools/express_route.py",
-                         "tools/verify_cart.py","docs/express_cart.md","docs/review_v44.md",
+                         "tools/verify_cart.py","docs/express_cart.md","docs/review_v45.md",
                          "tests/expressCartTest.m","tests/fixtures/express_cart.json"}<=set(pkg.FILES))
         self.assertTrue({"tools/check_cart.m","tools/compare_cart.m"}<=set(pkg.MODEL_TOOLS))
         control = pkg.read_member("tools/check_cart.m").decode()

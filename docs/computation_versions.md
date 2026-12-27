@@ -122,3 +122,5 @@ S1 has 34 suites. The energy and reservation changes also update the current S9 
 The new supply suite raises S1 to 35 suites. S9 reflects the updated island scheduler. The framework and all earlier stages through S8 except S1 retain the same computation inputs. The three standalone comparison and pilot tools are outside the stage manifests.
 
 v44 adds the progress and exchange tests to S1. The shared dispatch change also updates the current S9 dependency hash. The recorded v35 evaluation retains its own version. No new stage or gate result is created.
+
+S10 adds 30 repeatable supply jobs, 20 exception jobs and one verdict. S1 adds the synthetic controls and option checks. Evaluations use the original v45 code, version manifest and result archives. Read-only verification uses the archived computation fingerprint after the warehouse changes.

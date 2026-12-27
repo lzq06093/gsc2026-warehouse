@@ -138,9 +138,9 @@ class IslandChecks(unittest.TestCase):
         self.assertTrue(files <= set(m["stages"]["S1"]["files"]))
         for name, entry in m["stages"].items():
             self.assertNotIn(tool, entry["files"])
-            if name not in ("S1", "S9"):
+            if name not in ("S1", "S9", "S10"):
                 self.assertTrue(files.isdisjoint(entry["files"]))
-        self.assertTrue(files | {tool, "docs/rack_islands.md", "docs/review_v44.md",
+        self.assertTrue(files | {tool, "docs/rack_islands.md", "docs/review_v45.md",
                                  "tools/verify_islands.py", "tools/reference_islands.py"} <= set(pkg.FILES))
         for path in files | {tool, "tools/reference_islands.py"}:
             self.assertNotRegex(pkg.read_member(path).decode(),

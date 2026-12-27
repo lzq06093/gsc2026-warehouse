@@ -537,3 +537,5 @@ The [battery](battery.md) option enables the R fleet only. The report stores las
 ## Supply decision receipts
 
 The optional [supply policy](supply_order.md) adds a six-member rolling window. Each W.bargains row records model second, lane, pallet ID, original window IDs, rounds, number asked, original and chosen costs, chosen index sequence, the queried orders and replies and elapsed computation seconds. Replies list round, order code, cost, drive and arrivals in the original window order. The numeric order code concatenates one-based positions. Replay uses the separate reservation and trigger journal and the placement revisions tagged supply. Clocks remain separate from deterministic comparison strings.
+
+The S10 tables use the same local O-order aliases as S9. Rank zero is the additional synthetic order. The script stores incident receipts in scheduled construction order. A pair of equal digests records repeated execution of an A policy. The report distinguishes early requests, held parcels, confirmed scanner reductions and ordinary shipment. See the [exception protocol](exception_gate.md).

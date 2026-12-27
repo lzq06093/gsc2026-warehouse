@@ -157,7 +157,7 @@ def profile(events,paths,jobs,battery,end,unfinished,over=False,manual=(),retain
         for a,b in outages[j-1]:
             fail[a:b] = b"\1"*(b-a)
         last = retire.get("R"+str(j),end)
-        q = battery.get("start",[46800]*len(paths))[j-1]
+        q = (battery or {}).get("start",[46800]*len(paths))[j-1]
         streak = 0
         u = f"R{j}"
         for t in range(last):
@@ -169,7 +169,7 @@ def profile(events,paths,jobs,battery,end,unfinished,over=False,manual=(),retain
             else:
                 streak += 1
                 longest = max(longest,streak)
-            if prev==after==grid.HOMES[j] and not fail[t]:
+            if battery is not None and prev==after==grid.HOMES[j] and not fail[t]:
                 if q<46800:
                     suppress[t] = 1
                 q = min(46800,q+16)
