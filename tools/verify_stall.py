@@ -133,6 +133,15 @@ class StallChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,message):
                 audit.exchange(x)
 
+    def test_first_cart_lift(self):
+        for i,expected in [(9297,"43|E1|O01-001|600"),(7153,"37|E1|O01-001|599")]:
+            row = search.make("mixed",i)
+            data = ref.run(row)["reference"]
+            self.assertEqual(data["report"]["faults"]["restart"],[expected])
+            onset = row["outages"][0]["startS"]
+            self.assertFalse(any(line.split("|")[2]=="Collect" and int(line.split("|")[1])<=onset
+                                 for line in data["events"]))
+
     def test_premises(self):
         g = ref.grid
         check = ref.Observer()

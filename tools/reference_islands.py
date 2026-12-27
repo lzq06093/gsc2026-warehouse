@@ -1053,7 +1053,9 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 else:
                     fault.frozen[u] = [(e[0]-fault.start[j],e[3],e[4]) for e in remaining]
         elif code=="E":
-            item = cart.pid or (cart.lift[0] if cart.lift else "")
+            # Before the first successful Collect, the proposed pallet id is
+            # provisional. An interruption belongs to the carton under lift.
+            item = cart.pid if cart.pid in plans else (cart.lift[0] if cart.lift else "")
             abort_lift()
             unschedule(lambda e:e[3] in ("CartGo","CartSwap","CartBack","CartRetry"))
             cart.track = [(s,p) for s,p in cart.track if s+cart.step<=now]

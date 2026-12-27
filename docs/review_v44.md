@@ -16,14 +16,14 @@ No new stage. The [progress argument](progress_argument.md) details definitions,
 Use new local output locations. Preserve the historical search inputs and use only a verified tuning prefix for the large pilot. Run the two MATLAB jobs in isolated staged copies with the normal input path and a verified raw file. Merge their observations by unique number, require all 2200, and use the writer once. The comparison reads all step receipts and reconstructs the panel without launching another search.
 
 ```text
-py -3.13 -B tools/stall_search.py sample out/autopilot/v44-set
-py -3.13 -B tools/stall_search.py remainder out/autopilot/v44-set
-py -3.13 -B tools/stall_hunt.py out/autopilot/v44-set out/autopilot/v44-directed
-py -3.13 -B tools/stall_panel.py out/autopilot/v44-set out/autopilot/v44-directed out/autopilot/v44-selected.jsonl
+py -3.13 -B tools/stall_search.py sample out/autopilot/v44-set2
+py -3.13 -B tools/stall_search.py remainder out/autopilot/v44-set2
+py -3.13 -B tools/stall_hunt.py out/autopilot/v44-set2 out/autopilot/v44-directed2
+py -3.13 -B tools/stall_panel.py out/autopilot/v44-set2 out/autopilot/v44-directed2 out/autopilot/v44-selected2.jsonl
 addpath('tools')
-a = compare_stall('out/autopilot/v44-selected.jsonl',1:2:2200)
-b = compare_stall('out/autopilot/v44-selected.jsonl',2:2:2200)
-python -B tools/stall_report.py --write out/autopilot/v44-set out/autopilot/v44-directed out/autopilot/v44-selected.jsonl out/autopilot/v44-observed.jsonl
+a = compare_stall('out/autopilot/v44-selected2.jsonl',1:2:2200)
+b = compare_stall('out/autopilot/v44-selected2.jsonl',2:2:2200)
+python -B tools/stall_report.py --write out/autopilot/v44-set2 out/autopilot/v44-directed2 out/autopilot/v44-selected2.jsonl out/autopilot/v44-observed.jsonl
 ```
 
 ## Acceptance
@@ -64,5 +64,5 @@ python -B tools/reference_supply.py
 python -B tools/reference_supply_small.py
 python -B tools/supply_report.py --compare out/autopilot/v43-ref out/autopilot/v43-actual out/autopilot/v43-small.jsonl out/autopilot/v43-enumerated.jsonl
 python -B tools/reference_stall.py
-python -B tools/stall_report.py --compare out/autopilot/v44-set out/autopilot/v44-directed out/autopilot/v44-selected.jsonl out/autopilot/v44-observed.jsonl
+python -B tools/stall_report.py --compare out/autopilot/v44-set2 out/autopilot/v44-directed2 out/autopilot/v44-selected2.jsonl out/autopilot/v44-observed.jsonl
 ```
