@@ -239,7 +239,7 @@ def pipe(row):
     return "|".join(map(str, row))
 
 
-def build(source, s, series, *, prepared=None, zone=None, fixed=None, shuffle=None, service=None, priority=None, cart=None, edits=None, fault=None):
+def build(source, s, series, *, prepared=None, zone=None, fixed=None, shuffle=None, service=None, priority=None, cart=None, edits=None, fault=None, battery=None):
     data, plan = inputs(source, s, series) if prepared is None else prepared
     box_ids, owners, stock = [], [], {}
     for key, slot in zip(data["orders"], plan["ranks"]):
@@ -272,7 +272,8 @@ def build(source, s, series, *, prepared=None, zone=None, fixed=None, shuffle=No
     for q in range(len(choices), len(plan["desired"])+1):
         proofs = []
         run = sim.simulate(data, planner=palletize, extractor=extract, zone_factory=zone, service=service,
-                           priority_factory=priority, cart_factory=cart, edits_factory=edits, fault_factory=fault)
+                           priority_factory=priority, cart_factory=cart, edits_factory=edits, fault_factory=fault,
+                           battery_factory=battery)
         if q == len(plan["desired"]):
             break
         span = choose(windows(run, plan["knownS"]), owners, plan["desired"][q], choices, plan["seed"]+601+q)

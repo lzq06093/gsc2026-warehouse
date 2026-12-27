@@ -339,7 +339,7 @@ class Fleet:
         return output
 
 
-def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=None, priority_factory=None, cart_factory=None, edits_factory=None, fault_factory=None):
+def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=None, priority_factory=None, cart_factory=None, edits_factory=None, fault_factory=None, battery_factory=None):
     case = {k: data[k] for k in INPUTS}
     robots, capacity = case["robots"], case["slotCount"]
     if not 1 <= robots <= len(HOMES) or not 0 <= capacity <= len(SLOTS):
@@ -357,6 +357,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     retained = edits.retained if edits else set()
     removed = edits.dropped if edits else set()
     fault = fleet.fault = fault_factory(data,zone,cart) if fault_factory else None
+    power = battery_factory(data['battery'],fleet) if battery_factory else None
     down = fault.stopped if fault else {}
     manual = fault.manual if fault else set()
     if cart:
@@ -409,7 +410,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     def push(t, kind, arg=""):
         nonlocal serial
         serial += 1
-        weight = {"OrderChange":4.5,"AisleClosure":1.5,"AisleReopening":2.5}.get(kind,PRIORITY.get(kind,0))
+        weight = {"OrderChange":4.5,"AisleClosure":1.5,"AisleReopening":2.5,"LowBattery":2.75}.get(kind,PRIORITY.get(kind,0))
         heappush(calendar,(t,weight,serial,kind,arg))
         if fault and fault.delays:
             if kind in ("Pick","Drop","Collect","CartGo","CartSwap","CartBack"):
@@ -597,6 +598,11 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         for s, b in list(reserved.items()):
             if locations[b] == s or b in carried and carried[b][9] == s:
                 continue
+            if fault and b in fault.claimed:
+                if b not in returning and any(s in FEEDS[j] and b in members(p,plans[p][stacked[p]:stacked[p]+FEED_COUNT])
+                                              for p,j in lanes.items()):
+                    continue
+                fault.claimed.remove(b)
             if not outbound_box(b) or b in returning:
                 del reserved[s]
 
@@ -877,8 +883,9 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         candidates = [("Return", b, "RET") for b in requests if b in returning and
                       (b in front or fault and locations[b].startswith("F") and
                        any(f"A{lane}" in fault.rescued and locations[b] in FEEDS[lane] for lane in STATIONS))]
-        candidates += [("Supply", b, s) for b, s in ready if b in front or
-                       locations[b].startswith("F") and locations[b] != s]
+        candidates += [("Supply", b, s) for b, s in ready if
+                       not (fault and b in fault.reserved) and (b in front or
+                       locations[b].startswith("F") and locations[b] != s)]
         listed = {b for _, b, _ in candidates}
         for s in RACK_OUT.values():
             if queues[s]:
@@ -887,11 +894,12 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                     candidates.append(("Supply", b, next(k for k, value in reserved.items() if value == b)))
         incoming = [queues[d][0] for d in DOORS if queues[d]]
         candidates += [("Store", b, None) for b in sorted(incoming, key=age.get)
-                       if b not in returning and b not in reserved.values()]
+                       if b not in returning and (b not in reserved.values() or fault and b in fault.reserved)]
         if ranking:
             candidates.sort(key=lambda task: not (task[0] == "Supply" and ranking.level[who[task[1]]] == 1))
         skipped = set()
-        while free := sorted(set(idle)-fleet.failed):
+        unavailable = power.active if power else set()
+        while free := sorted(set(idle)-fleet.failed-unavailable):
             batch = []
             for kind, b, dest in candidates:
                 if b in carried or b in skipped:
@@ -909,6 +917,12 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                      for _, b, _ in batch]
             assignment = min(permutations(free, len(batch)),
                              key=lambda order: sum(row[r] for row, r in zip(costs, order)))
+            if power and any(not power.admissible(fleet,r,STOPS[locations[b]],STOPS[dest])
+                             for r,(_,b,dest) in zip(assignment,batch,strict=True)):
+                for kind,b,_ in batch:
+                    if kind=="Store" and not (fault and b in fault.reserved):
+                        release_bin(b)
+                continue
             retry = False
             for r, (kind, b, dest) in zip(assignment, batch, strict=True):
                 origin = locations[b]
@@ -923,6 +937,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 path, times = result
                 if fault:
                     fault.reserved.discard(b)
+                    fault.claimed.discard(b)
                 adopt(fleet.paths, r, now, path)
                 del idle[r]
                 job = [kind, r, b, list(start), list(end), now, *times, origin, dest]
@@ -948,6 +963,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             fault.reassign.append(f"{now}|R{r}|{box}|{job[0]}|{job[9]}")
             if job[0]=="Store":
                 fault.reserved.add(box)
+            elif job[0]=="Supply":
+                fault.claimed.add(box)
 
     def abort_lift():
         if cart and cart.lift:
@@ -1166,7 +1183,11 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         if data.get("approach"):
             robot,path = fault.approach(data["approach"])
             fleet.paths[robot] = path
-    while calendar:
+    while calendar or power and power.active:
+        if power:
+            power.advance(fleet, min(calendar[0][0],CLOCK.limit) if calendar else CLOCK.limit,push)
+            if not calendar:
+                raise ValueError("rap:WarehouseStalled")
         now = calendar[0][0]
         if now > CLOCK.limit:
             raise ValueError("rap:WarehouseStalled")
@@ -1174,7 +1195,9 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             _, _, number, kind, arg = heappop(calendar)
             rid = b = p = order = place = ""
             outcome = "done"
-            if kind in ("AisleClosure","AisleReopening"):
+            if kind in ("LowBattery","ChargeReady","ReserveCheck"):
+                rid = f"R{arg}"
+            elif kind in ("AisleClosure","AisleReopening"):
                 place = f"Z{arg}"
                 fault.closure(kind,arg)
                 fleet.changed = True
@@ -1408,6 +1431,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             events.append([number, now, kind, rid, b, p, order, place, outcome])
             high_in = max(high_in, sum(s in wh.PORTS for s in locations.values()))
             high_stock = max(high_stock, sum(s in SLOTS for s in locations.values()))
+        if power:
+            power.update(fleet,idle)
         handle()
         if ranking:
             for k in priority:
@@ -1459,6 +1484,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         out["report"]["problems"]["dropped"] = sum(why=="dropped" for _,why,*_ in problems)
     if cart:
         out["report"]["expressCart"] = cart.report(doors)
+    if power:
+        out["report"]["battery"] = power.report()
     if fault:
         out["report"]["faults"] = fault.summary(now)
     if zone:

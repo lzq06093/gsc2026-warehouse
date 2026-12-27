@@ -9,6 +9,9 @@ if isfield(W,'requests')
         W = rap.faultPrune(W);
     end
     W = handleRequests(W);
+    if isfield(W,'power')
+        W = rap.batteryQueue(W);
+    end
     W = restoreTraffic(W);
     if isfield(W,'cart') && ~rap.offline(W,"E1") && (W.cart.mode=="route" || ~rap.offline(W,"U2"))
         W = rap.cartStep(W);
@@ -207,8 +210,13 @@ W.jobs(end+1) = struct('kind',kind,'robot',robot,'boxId',W.ids(i), ...
     'fromPlace',W.boxes(i).place,'toPlace',W.map.names(destination));
 if isfield(W,'fault')
     W.fault.reserve(i) = false;
+    W.fault.claimed(i) = false;
     W.faultLog.started(end+1) = struct('timeS',W.timeS,'robot',robot,'boxId',W.ids(i), ...
         'kind',kind,'target',W.map.names(destination),'pickS',at);
+end
+if isfield(W,'power')
+    W.batteryLog.starts(end+1) = struct('boxId',W.ids(i),'robot',robot,'assignedS',W.timeS, ...
+        'fromCell',from,'toCell',to);
 end
 W.robotJobs(robot) = numel(W.jobs);
 W.assigned(i) = numel(W.jobs);
@@ -306,6 +314,9 @@ function W = dispatchTraffic(W,active)
 skip = false(size(W.assigned));
 while true
     free = find(~W.failed & W.robotJobs==0);
+    if isfield(W,'power')
+        free = free(~W.power.forced(free));
+    end
     if isempty(free)
         return
     end
@@ -320,6 +331,12 @@ while true
         end
     end
     robots = free(rap.assignRobots(distances));
+    if isfield(W,'power')
+        [W,declined] = rap.batteryReserve(W,tasks,robots);
+        if declined
+            continue
+        end
+    end
     retry = false;
     for j = 1:numel(tasks)
         a = tasks(j);

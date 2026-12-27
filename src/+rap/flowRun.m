@@ -22,7 +22,10 @@ c = struct('events',0,'ticks',0,'lost',0,'duplicate',0,'issues',strings(0,1), ..
     'unstable',0,'mismatches',0,'poses',0,'replayed',0,'queueEmpty',false);
 calls = cell(1,0);
 n = numel(W.ids);
-while ~isempty(W.events)
+while ~isempty(W.events) || (isfield(W,'power') && any(W.power.forced))
+    if isfield(W,'power')
+        W = rap.batteryTick(W);
+    end
     times = [W.events.timeS];
     at = min(times);
     if at>m.time.limitS
@@ -82,8 +85,14 @@ while ~isempty(W.events)
         c.replayed = c.replayed+1;
     end
 end
+if isfield(W,'power')
+    W.batteryLog.final = rap.batteryReport(W);
+end
 W.paths = rap.robotTracks(W);
 c.traffic = rap.auditTraffic(W.map,W);
+if isfield(W,'power')
+    c.traffic = [c.traffic;rap.auditBattery(W.map,W.paths,W.jobs,W.log,W.batteryLog)];
+end
 c.island = rap.auditIslands(W.map,in,opts.recalls,opts.labels,W);
 c.queueEmpty = isempty(W.events);
 S = rap.warehouseScene(W,unique([W.log.timeS]));

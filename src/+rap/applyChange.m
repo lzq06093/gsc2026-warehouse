@@ -94,6 +94,9 @@ r = W.jobs(j).robot;
 pick = arrayfun(@(v) v.type=="TaskCompletion" && v.payload.kind=="Pick" && ...
     v.payload.boxId==W.ids(i),W.events);
 W.events(pick) = [];
+if isfield(W,'power')
+    W = rap.batteryCancel(W,j);
+end
 W.jobs(j) = [];
 W.assigned(i) = 0;
 W.robotJobs(r) = 0;

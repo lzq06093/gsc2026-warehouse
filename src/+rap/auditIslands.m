@@ -52,7 +52,7 @@ arrivals = [inbound.arrivalS];
 rank = zeros(numel(keys),1);
 rank(names) = 1:numel(keys);
 [~,priority] = sortrows([[inbound.dueS].' rank]);
-types = ["TaskCompletion" "RobotFailure" "RobotRecovery" "BoxArrival" "RecallRequest" "OrderChange" "OrderArrival"];
+types = ["TaskCompletion" "RobotFailure" "RobotRecovery" "LowBattery" "BoxArrival" "RecallRequest" "OrderChange" "OrderArrival"];
 changing = isstruct(history);
 script = [];
 changeNo = 0;
@@ -674,6 +674,8 @@ end
                     end
                 end
                 external(i) = true;
+            case "LowBattery"
+                need(isfield(map,'battery'),'unexpected battery observation');
             case {"RobotFailure","RobotRecovery"}
                 need(any(e.robotId=="R"+string(1:numel(carrying))),'stop ID');
             case "TaskCompletion"
@@ -687,6 +689,8 @@ end
                     end
                 end
                 switch e.kind
+                    case {"ChargeReady","ReserveCheck"}
+                        need(isfield(map,'battery'),'unexpected battery check');
                     case "CartStay"
                         need(carrier && keep(i) && where(i)==map.names(map.bigDoor),'retained cart lift');
                         place = where(i);

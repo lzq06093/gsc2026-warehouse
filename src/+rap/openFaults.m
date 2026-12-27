@@ -66,6 +66,7 @@ f.retired = false(size(units));
 f.elapsed = zeros(size(units));
 f.inService = false(size(W.robotJobs));
 f.reserve = false(size(W.ids));
+f.claimed = false(size(W.ids));
 f.manual = false(size(W.ids));
 f.help = false(size(W.racking));
 f.start = zeros(size(W.arms));

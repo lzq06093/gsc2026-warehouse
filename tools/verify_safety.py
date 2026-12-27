@@ -23,11 +23,18 @@ class SafetyChecks(unittest.TestCase):
         for name in ("S2", "S4", "S5", "S6"):
             self.assertFalse((matlab | {FIXTURE}) & set(spec[name]["files"]))
         self.assertTrue({"tools/reference_safety.py", "tools/verify_safety.py",
-                         "docs/safety_gate.md", "docs/review_v41.md"} <= set(package.FILES))
+                         "docs/safety_gate.md", "docs/review_v42.md"} <= set(package.FILES))
         source = {key: package.read_member(key).decode() for key in matlab}
         # Verify the entire prior collector after reversing only the suite registration.
         probe = package.read_member("src/+rap/probeS1.m").decode()
-        v40 = probe.replace(
+        v41 = probe.replace(
+            "battery = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','batteryTest.m'));\n", ""
+        ).replace(" || isempty(battery)", "").replace(
+            "All thirty-four project suites", "All thirty-three project suites"
+        ).replace(" reshape(battery,1,[])", "")
+        self.assertEqual(sha256(v41.encode()).hexdigest(),
+                         "fc350b1f70eca8bdca8a0e2188a8d4b9eeb36632bc8b5168798f8dd4e38398f8")
+        v40 = v41.replace(
             "fault = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','faultTest.m'));\n", ""
         ).replace(" || isempty(fault)", "").replace(
             "All thirty-three project suites", "All thirty-two project suites"

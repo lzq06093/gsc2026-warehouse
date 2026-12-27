@@ -162,7 +162,7 @@ class TrafficChecks(unittest.TestCase):
                                                 "robotTracks", "settleRoutes")}
         bound = source | {"tests/trafficTest.m", "tests/fixtures/traffic_expected.json"}
         self.assertTrue(bound <= set(manifest["stages"]["S1"]["files"]))
-        self.assertTrue(bound | {"docs/review_v41.md", "docs/robot_traffic.md", "tools/reference_traffic.py",
+        self.assertTrue(bound | {"docs/review_v42.md", "docs/robot_traffic.md", "tools/reference_traffic.py",
                                  "tools/verify_traffic.py"} <= set(pkg.FILES))
         for key, entry in manifest["stages"].items():
             if key not in ("S1", "S9"):

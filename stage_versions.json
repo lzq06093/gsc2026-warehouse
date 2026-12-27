@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c2eb2c274e11313bc",
-      "sha256": "2eb2c274e11313bcf00b57e5e8a670ac268af807f3306f44711b8f0d51314d65",
+      "computeVersion": "c3e733fb0ba5aa46c",
+      "sha256": "3e733fb0ba5aa46c971aff25bd2e308eab610eda397137e2d1dc195dbb102872",
       "files": [
         "START_HERE.m",
         "config/frozen_p1.json",
@@ -35,6 +35,7 @@
         "src/+rap/arrangeBack.m",
         "src/+rap/assignRecall.m",
         "src/+rap/assignRobots.m",
+        "src/+rap/auditBattery.m",
         "src/+rap/auditCart.m",
         "src/+rap/auditCartTraffic.m",
         "src/+rap/auditChange.m",
@@ -51,6 +52,12 @@
         "src/+rap/auditTraffic.m",
         "src/+rap/auditTwoArms.m",
         "src/+rap/auditWarehouse.m",
+        "src/+rap/batteryCancel.m",
+        "src/+rap/batteryProfile.m",
+        "src/+rap/batteryQueue.m",
+        "src/+rap/batteryReport.m",
+        "src/+rap/batteryReserve.m",
+        "src/+rap/batteryTick.m",
         "src/+rap/beginTake.m",
         "src/+rap/bigArm.m",
         "src/+rap/bigArmLoad.m",
@@ -91,6 +98,7 @@
         "src/+rap/decideWarehouse.m",
         "src/+rap/defaultStage.m",
         "src/+rap/dispatchStage.m",
+        "src/+rap/drawBattery.m",
         "src/+rap/drawCart.m",
         "src/+rap/drawCell.m",
         "src/+rap/drawFaults.m",
@@ -153,6 +161,7 @@
         "src/+rap/methodConfigs.m",
         "src/+rap/nextStates.m",
         "src/+rap/offline.m",
+        "src/+rap/openBattery.m",
         "src/+rap/openCart.m",
         "src/+rap/openCell.m",
         "src/+rap/openChanges.m",
@@ -267,6 +276,7 @@
         "src/+rap/warehouseReport.m",
         "src/+rap/warehouseScene.m",
         "tests/armTest.m",
+        "tests/batteryTest.m",
         "tests/cellTest.m",
         "tests/compareTest.m",
         "tests/contractsTest.m",
@@ -277,6 +287,7 @@
         "tests/fixtures/arm_cell_expected.json",
         "tests/fixtures/arm_expected.json",
         "tests/fixtures/audit_expected.json",
+        "tests/fixtures/battery.json",
         "tests/fixtures/cell_expected.json",
         "tests/fixtures/compare_expected.json",
         "tests/fixtures/erc_expected.json",
@@ -638,6 +649,7 @@
         "src/+rap/arrangeBack.m",
         "src/+rap/assignRecall.m",
         "src/+rap/assignRobots.m",
+        "src/+rap/auditBattery.m",
         "src/+rap/auditCart.m",
         "src/+rap/auditCartTraffic.m",
         "src/+rap/auditChange.m",
@@ -649,6 +661,12 @@
         "src/+rap/auditRecall.m",
         "src/+rap/auditTopDown.m",
         "src/+rap/auditTraffic.m",
+        "src/+rap/batteryCancel.m",
+        "src/+rap/batteryProfile.m",
+        "src/+rap/batteryQueue.m",
+        "src/+rap/batteryReport.m",
+        "src/+rap/batteryReserve.m",
+        "src/+rap/batteryTick.m",
         "src/+rap/beginTake.m",
         "src/+rap/bigArm.m",
         "src/+rap/bigArmLoad.m",
@@ -722,6 +740,7 @@
         "src/+rap/methodConfigs.m",
         "src/+rap/nextStates.m",
         "src/+rap/offline.m",
+        "src/+rap/openBattery.m",
         "src/+rap/openCart.m",
         "src/+rap/openCell.m",
         "src/+rap/openChanges.m",
@@ -792,8 +811,8 @@
         "src/+rap/warehouseReport.m",
         "src/+rap/warehouseScene.m"
       ],
-      "computeVersion": "c7c6a0309f272e900",
-      "sha256": "7c6a0309f272e9007a8249f3dc40317a12492b46b6c800c3d03ac30b8c5f33d6"
+      "computeVersion": "c276307b63eea5dbf",
+      "sha256": "276307b63eea5dbf605308667dafa1aa247cbda9fdbe032d98d4cb69843ae48b"
     }
   }
 }

@@ -39,7 +39,7 @@ class FlowGateChecks(unittest.TestCase):
             err.split(": ")[-1] for err in pkg.dependency_errors("S9", {"files": [pkg.FROZEN]})})
         self.assertTrue(set(spec["files"]) <= set(m["stages"]["S1"]["files"]))
         self.assertTrue({"tools/compare_flow.m", "tools/film_gate3.m", "tools/rehearse_gate3.m"} <= set(pkg.MODEL_TOOLS))
-        self.assertTrue({"docs/flow_gate.md", "docs/review_v41.md", "tools/flow_report.py",
+        self.assertTrue({"docs/flow_gate.md", "docs/review_v42.md", "tools/flow_report.py",
                          "tools/reference_flow_gate.py", "tools/verify_flow_gate.py"} <= set(pkg.FILES))
         self.assertEqual(m["framework"]["version"], report.FRAMEWORK)
         if pkg.RELEASE == ref.FLOW_RELEASE:

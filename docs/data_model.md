@@ -529,3 +529,7 @@ The optional changes input is a row of orderId, timeS, kind and value entries. S
 ## Outage observations
 
 Optional [equipment and closure inputs](faults.md) enable a separate report.faults structure. Calls are counted by robot, intake, rack, outbound and cart. The report records manualMoves and handling (second|unit|box|destination), held IDs, downtime (unit|seconds), restart (failure|unit|item|delay), reassignments (failure|robot|box|kind|destination) and retired IDs. No restart is encoded as -1. Downtime ends at repair, retirement or observation end. The physical replay takes the initial schedule, completion log, jobs, layout revisions, admissions and the append-only fault receipts with terminal positions. Rescue is a TaskCompletion with its reason in outcome. A disabled run omits these fields.
+
+## Optional battery records
+
+The [battery](battery.md) option enables the R fleet only. The report stores last and minimum charge, positive charging seconds and session counts by robot. Holds and ready records use second|robot|reason. Denials record the proposed pickup and drop cells. Replay receives event-time energy snapshots, assignments, original destinations, cancelled job lifetimes and the reported summary. It reconstructs all intermediate energy levels from tracks and input intervals.

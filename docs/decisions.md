@@ -58,3 +58,9 @@
 - v41. REVIEW. A blocked full rack input or retained head can require a logged 60 s manual move to its reserved slot before useful work can resume. No output can exceed two boxes.
 - v41. REVIEW. If a sort is in progress at the alarm, send its box to HOLD and close the provisional issue deck. Cancelled reservations must never count as completed placements.
 - v41. A restart is the next observed service start for the affected box or pallet, including transfer to another machine. A value of -1 means that no restart was observed. A direct staff handover is a terminal outcome.
+
+- v42. Require a full stationary second at the home charger to earn charge. Movement into home still consumes energy. A failed vehicle at home draws energy until recovery or removal.
+- v42. Count home top-ups separately from mandatory sessions. Keep the clock running to the end of mandatory charging and report the last shipment separately.
+- v42. REVIEW. An already-low start warns on the first away second if still low. An emergency floor or failed dispatch feasibility check overrides the ordinary quota. A running job continues to completion.
+- v42. REVIEW. Keep the original rack or feed reservation across a pre-pick outage, even when the only robot is unavailable through a lane release. This resolves a stale shelf claim and a changed feed exposed by the one-robot corpus. A return or invalidated deck can free the claim.
+- v42. Use all ten paired v38 tuning groups in both arrival modes with priority on. The mixed percentages are 10, 15, 20, 30, 50, 80 and 100 permuted by group.

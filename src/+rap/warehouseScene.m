@@ -30,6 +30,9 @@ if ranked
     trail = W.priorityTrace;
 end
 tracks = rap.robotTracks(W);
+if isfield(W.map,'battery')
+    [energy,atHome,goneAt,failedAt] = rap.batteryProfile(W.map,tracks);
+end
 ids = W.ids;
 names = "R"+string(1:numel(tracks));
 stations = "A"+string(1:W.map.armCount);
@@ -237,6 +240,14 @@ for k = 1:numel(times)
     end
     loose = where(live & ~onDeck);
     S(k).timeS = t;
+    if isfield(W.map,'battery')
+        value = energy(t+1,:);
+        charging = atHome(t+1,:) & value<W.map.battery.capacity & t<goneAt;
+        if t<size(failedAt,1)
+            charging = charging & ~failedAt(t+1,:);
+        end
+        S(k).battery = struct('level',value,'charging',charging,'retired',goneAt<=t);
+    end
     S(k).robots = [num2cell(poses) num2cell(cargo.') num2cell(double(failed.'))];
     S(k).arms = reshape(activity(:,:,k),W.map.armCount,3);
     S(k).pallets = pallets;

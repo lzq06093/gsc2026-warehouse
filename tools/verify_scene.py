@@ -92,7 +92,7 @@ class SceneChecks(unittest.TestCase):
         self.assertTrue(files <= set(m["stages"]["S1"]["files"]))
         self.assertTrue(tools <= set(pkg.MODEL_TOOLS))
         self.assertTrue((files | tools | {"tools/verify_scene.py", "tools/reference_scene.py",
-                                         "docs/warehouse_view.md", "docs/review_v41.md"}) <= set(pkg.FILES))
+                                         "docs/warehouse_view.md", "docs/review_v42.md"}) <= set(pkg.FILES))
         for key, stage in m["stages"].items():
             self.assertTrue(tools.isdisjoint(stage["files"]))
             if key not in ("S1", "S9"):
@@ -111,6 +111,11 @@ class SceneChecks(unittest.TestCase):
         after = pkg.read_member("src/+rap/decideWarehouse.m").decode()
         needle = 'for i = find(string({W.events.type})=="TaskCompletion")'
         self.assertEqual(after.count(needle), 1)
+        after = after.replace("    robots = free(rap.assignRobots(distances));\n    if isfield(W,'power')\n        [W,declined] = rap.batteryReserve(W,tasks,robots);\n        if declined\n            continue\n        end\n    end", "    robots = free(rap.assignRobots(distances));")
+        after = after.replace("    free = find(~W.failed & W.robotJobs==0);\n    if isfield(W,'power')\n        free = free(~W.power.forced(free));\n    end", "    free = find(~W.failed & W.robotJobs==0);")
+        after = after.replace("if isfield(W,'power')\n    W.batteryLog.starts(end+1) = struct('boxId',W.ids(i),'robot',robot,'assignedS',W.timeS, ...\n        'fromCell',from,'toCell',to);\nend\nW.robotJobs(robot) = numel(W.jobs);", "W.robotJobs(robot) = numel(W.jobs);")
+        after = after.replace("    W = handleRequests(W);\n    if isfield(W,'power')\n        W = rap.batteryQueue(W);\n    end\n    W = restoreTraffic(W);", "    W = handleRequests(W);\n    W = restoreTraffic(W);")
+        after = after.replace("    W.fault.claimed(i) = false;\n", "")
         # Recover v31 exactly, retaining the v30 empty-queue regression fingerprint.
         edits = (
             ("    if isfield(W,'fault')\n        W.faultLog.finalPlaces = [W.boxes.place];\n    end\n", ""),

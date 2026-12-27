@@ -37,7 +37,7 @@ if isfield(map,'changes')
     [~,ix] = sort([map.changes.timeS]);
     script = map.changes(ix);
 end
-types = ["TaskCompletion" "RobotFailure" "AisleClosure" "RobotRecovery" "AisleReopening" ...
+types = ["TaskCompletion" "RobotFailure" "AisleClosure" "RobotRecovery" "AisleReopening" "LowBattery" ...
     "BoxArrival" "RecallRequest" "OrderChange" "OrderArrival"];
 serial = str2double(extractAfter([log.eventId],"ev-"));
 [ok,precedence] = ismember([log.type],types);
@@ -51,6 +51,8 @@ for n = 1:numel(log)
     p = find(pids==e.palletId,1);
     unit = e.robotId;
     switch e.type
+        case "LowBattery"
+            need(isfield(map,'battery'),'battery disabled');
         case "BoxArrival"
             need(~isempty(b) && ~arrived(b) && e.orderId==keys(owns(b)) && arrivals(b)==clock,'arrival');
             rejected(b) = e.outcome~="accepted";
@@ -82,6 +84,8 @@ for n = 1:numel(log)
             end
         case "TaskCompletion"
             switch e.kind
+                case {"ChargeReady","ReserveCheck"}
+                    need(isfield(map,'battery'),'battery disabled');
                 case "Rescue"
                     for value = trace.handling
                         fields = split(value,"|");

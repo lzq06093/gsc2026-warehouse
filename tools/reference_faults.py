@@ -21,20 +21,25 @@ def close(t,d,*cells):
     return dict(startS=t,lengthS=d,cells=[list(x) for x in cells])
 
 
-def run(i,orders,failures,closures=(),edits=(),recalls=(),labels=(),vehicle=False,approach=None,stops=()):
+def run(i,orders,failures,closures=(),edits=(),recalls=(),labels=(),vehicle=False,approach=None,stops=(),power=None):
     source = {j:tuple(tuple(b[:4]) for b in o["boxes"]) for j,o in enumerate(orders,1)}
     data = dict(orders=orders,name="fault",robots=len(faults.sim.HOMES),slotCount=len(faults.sim.SLOTS),
                 stops=list(stops),labels=list(labels),recalls=[],arm=[],pallets=[],changes=edits,
                 outages=failures,closures=closures,approach=approach)
+    battery = None
+    if power:
+        from battery_model import Batteries
+        battery = Batteries
+        data.update(robots=power[0],battery=power[1])
     choices = [[2,2,j,t,t+1,t,1,1] for j,t in recalls]
     plan = dict(series="rehearsal",index=3,knownS=0,stock=False,ranks=list(source),
                 removed=[],seed=20283900+i,desired=["inbound"]*len(choices))
     ref = flow.build(source,3,"rehearsal",zone=cart.ranking.heavy.Zone,
                      priority=edit.Ranking if edits else edit.policies(orders),
                      cart=cart.road.Carrier if vehicle else None,prepared=(data,plan),fixed=choices,
-                     edits=edit.Changes,fault=faults.Failures if failures or closures else None)
+                     edits=edit.Changes,fault=faults.Failures if failures or closures else None,battery=battery)
     outages = [dict(f,lengthS=-1 if f["lengthS"]==math.inf else f["lengthS"]) for f in failures]
-    return dict(index=i,orders=orders,edits=edits,vehicle=vehicle,outages=outages,
+    return dict(dict(robots=power[0],battery=power[1]) if power else {},index=i,orders=orders,edits=edits,vehicle=vehicle,outages=outages,
                 closures=closures,approach=approach or [],reference=ref)
 
 
@@ -75,7 +80,7 @@ def controls():
                 vehicle=True)]
 
 
-def random_case(i):
+def random_case(i,power=None):
     rng = iter(flow.orders.seeded_order(400,20284100+i))
     def boxes(n):
         return [(220+next(rng)%75,165+next(rng)%60,125+next(rng)%50,20 if next(rng)%6==0 else 3)
@@ -103,7 +108,7 @@ def random_case(i):
     requests = [(3,57+next(rng)%150)] if i%3==1 else []
     labels = [["O02-003","mismatch"]] if i%7==0 else []
     stops = [[4,34,70]] if i%8==0 else []
-    return run(i,group,outages,roads,edits,requests,labels,use,stops=stops)
+    return run(i,group,outages,roads,edits,requests,labels,use,stops=stops,power=power)
 
 
 def fixture():

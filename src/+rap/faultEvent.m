@@ -219,6 +219,9 @@ j = W.robotJobs(r);
 job = W.jobs(j);
 i = find(W.assigned==j,1);
 W = cancel(W,"R"+string(r),["Pick" "Drop"]);
+if isfield(W,'power')
+    W = rap.batteryCancel(W,j);
+end
 W.jobs(j) = [];
 W.assigned(i) = 0;
 W.robotJobs(r) = 0;
@@ -230,6 +233,8 @@ if keep
     W.faultLog.reassignments(end+1) = join([string(W.timeS) "R"+string(r) job.boxId job.kind job.toPlace],"|");
     if job.kind=="Store"
         W.fault.reserve(i) = true;
+    elseif job.kind=="Supply"
+        W.fault.claimed(i) = true;
     end
 end
 end

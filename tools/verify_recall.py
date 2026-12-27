@@ -33,7 +33,7 @@ class RecallChecks(unittest.TestCase):
         added = MATLAB | {"tests/fixtures/recall_expected.json"}
         self.assertTrue(added <= set(spec["stages"]["S1"]["files"]))
         self.assertTrue(added | {"tools/reference_recall.py", "tools/verify_recall.py",
-                                 "docs/recall_model.md", "docs/review_v41.md"} <= set(package.FILES))
+                                 "docs/recall_model.md", "docs/review_v42.md"} <= set(package.FILES))
         for path in MATLAB:
             text = package.read_member(path).decode("utf-8")
             self.assertNotRegex(text, r"(?i)\b(?:loadBedBpp|gateOrders|tuningOrders|rand|randi|rng|sim)\b")

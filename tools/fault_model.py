@@ -91,6 +91,7 @@ class Failures:
         self.delay = RESCUE
         self.prune = []
         self.reserved = set()
+        self.claimed = set()
         self.rack_busy = set()
         lost = set()
         ends = {}

@@ -105,3 +105,7 @@ The current island workflow keeps withdrawn inventory in assigned slots. It does
 ## Fault response
 
 [Incident handling](faults.md) is a warehouse simulation with discrete failure times and deterministic staff service. An alarm is a request for help. The model has no staff walking paths, assignment roster, ergonomic check or general deadlock guarantee. A transfer by staff may overlap a manual service elsewhere. An interrupted automatic action can still contribute its initially booked time to legacy busy counters. Use the interruption report and receipts for actual downtime. The carrier stops at an integral anchor and the arm replay checks the planned extraction, without simulating a physical emergency stop.
+
+## Energy model
+
+The [home charging model](battery.md) uses a constant charge rate until full and a constant unit debit while away, including idle time. It omits taper, wear, temperature, charger failures, load dependence and the energy use of E1 and oversize vehicles. The shortest-time dispatch check excludes unknown future delays. Unusually long stops or small custom reserves can exhaust a battery and trigger a simulation error. Pilot timing cannot be generalized to other workloads.

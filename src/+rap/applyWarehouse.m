@@ -14,7 +14,10 @@ islands = isfield(W,'islands');
 a = e.payload;
 entry = struct('eventId',e.eventId,'timeS',e.timeS,'type',e.type,'kind',"",'robotId',"", ...
     'boxId',"",'palletId',"",'orderId',"",'place',"",'outcome',"done");
-if isfield(a,'incident') || (e.type=="TaskCompletion" && a.kind=="Rescue")
+if isfield(a,'battery')
+    entry.robotId = a.robotId;
+    entry.kind = a.kind;
+elseif isfield(a,'incident') || (e.type=="TaskCompletion" && a.kind=="Rescue")
     entry.kind = "";
     if e.type=="TaskCompletion"
         entry.kind = "Rescue";

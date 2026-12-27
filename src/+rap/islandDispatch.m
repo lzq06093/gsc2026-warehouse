@@ -8,6 +8,18 @@ if nargin==1
         job = W.assigned(i);
         fixed = place==map.feedList(pos) || (job && W.jobs(job).toPlace==map.feedList(pos));
         moving = W.retrieving(i) || any(map.rackOut==place);
+        if isfield(W,'fault') && W.fault.claimed(i)
+            lane = any(map.feeds==pos,2);
+            p = W.lanes(lane);
+            if p && ~W.returning(i)
+                n = numel(W.pallets(p).boxIds);
+                seq = W.sequence{p};
+                if any(seq(n+1:min(end,n+map.feedCount))==i)
+                    continue
+                end
+            end
+            W.fault.claimed(i) = false;
+        end
         if ~fixed && ~(moving && ~W.returning(i))
             W.feed(pos) = 0;
         end
@@ -150,6 +162,10 @@ for i = returned
     end
 end
 for i = ready
+    if isfield(W,'fault') && W.fault.reserve(i)
+        % An uncollected store job retains its original rack destination.
+        continue
+    end
     if ~W.assigned(i) && (any(front==i) || ...
             (W.boxes(i).state=="Staged" && W.boxes(i).place~=map.feedList(dest(i))))
         tasks(end+1,:) = [i dest(i)];
@@ -163,7 +179,7 @@ for i = outgoing(outgoing>0)
     end
 end
 for i = W.arrivalOrder(ismember(W.arrivalOrder,door))
-    if ~W.assigned(i) && ~W.returning(i) && ~any(W.feed==i)
+    if ~W.assigned(i) && ~W.returning(i) && (~any(W.feed==i) || (isfield(W,'fault') && W.fault.reserve(i)))
         tasks(end+1,:) = [i 0];
     end
 end

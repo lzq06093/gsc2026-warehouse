@@ -58,7 +58,7 @@ for j = 1:numel(units)
                 hi = Inf;
             end
         end
-        automatic = ids==u & types=="TaskCompletion" & ~ismember(kinds,["Rescue" "Convey"]);
+        automatic = ids==u & types=="TaskCompletion" & ~ismember(kinds,["Rescue" "Convey" "ChargeReady" "ReserveCheck"]);
         need(~any(automatic & t>lo & t<=hi),'completion during outage');
         % A completed pickup or scan can schedule its continuation in the
         % same second, before the failure is observed. It is then cancelled.

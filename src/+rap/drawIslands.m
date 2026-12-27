@@ -177,6 +177,9 @@ end
 if isfield(s,'faults')
     h = rap.drawFaults(h,s,robotXY);
 end
+if isfield(s,'battery')
+    h = rap.drawBattery(h,map,s.battery,robotXY);
+end
 end
 
 function emphasize(h,s,stock,queues,staged)

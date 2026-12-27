@@ -89,6 +89,9 @@ if isfield(W,'requests')
         end
     end
 end
+if isfield(W,'power')
+    r.battery = rap.batteryReport(W);
+end
 if isfield(W,'fault')
     r.faults = rap.faultReport(W);
     for k = 1:numel(W.orders)

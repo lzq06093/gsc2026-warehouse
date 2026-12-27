@@ -2,6 +2,13 @@ function [d,W,in,opts] = changeSynthetic(row)
 %CHANGESYNTHETIC Read a fixed edit script and compare all physical histories.
 [in,opts,plan,choices] = rap.syntheticInputs(row);
 opts.expressCart = row.vehicle;
+if isfield(row,'battery')
+    opts.robots = row.robots;
+    opts.battery = row.battery;
+    if isfield(opts.battery,'start')
+        opts.battery.start = reshape(opts.battery.start,1,[]);
+    end
+end
 opts.changes = struct('timeS',{},'kind',{},'value',{},'orderId',{});
 for i = 1:numel(row.edits)
     x = row.edits(i);
@@ -27,6 +34,16 @@ if isfield(row,'outages')
         for name = ["handling" "held" "downtime" "restart" "reassignments" "retired"]
             assert(isequal(a.(name)(:),reshape(string(b.(name)),[],1)),'test:FaultReport','%d %s',row.index,name);
         end
+    end
+end
+if isfield(row,'battery')
+    a = d.report.battery;
+    b = row.reference.report.battery;
+    for name = ["holds" "ready" "denials"]
+        assert(isequal(a.(name)(:),reshape(string(b.(name)),[],1)),'test:Battery','%d %s',row.index,name);
+    end
+    for name = ["last" "minimum" "seconds" "sessions"]
+        assert(isequal(a.(name)(:),b.(name)(:)),'test:Battery','%d %s',row.index,name);
     end
 end
 if ~match && key=="events"
