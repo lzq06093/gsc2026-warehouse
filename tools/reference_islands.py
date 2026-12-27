@@ -344,6 +344,10 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     robots, capacity = case["robots"], case["slotCount"]
     if not 1 <= robots <= len(HOMES) or not 0 <= capacity <= len(SLOTS):
         raise ValueError("rap:WarehouseInput")
+    supply = None
+    if data.get("supply","fixed")!="fixed":
+        from supply_model import Supply
+        supply = Supply(data["supply"])
     fleet = Fleet(robots, case["stops"])
     spec = {o["orderId"]: o for o in case["orders"]}
     ranking = priority_factory(spec) if priority_factory else None
@@ -591,6 +595,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 del reserved[job[9]]
             job[0], job[4], job[9] = "Return", list(STOPS["RET"]), "RET"
             fleet.changed = True
+        if supply:
+            supply.held = reserved.copy()
         fleet.update(now, calendar, carried, push)
         if cart and not (fault and fault.cart_off()):
             cart.choose(now,priority,known,released,requests,locations,reason,worker,plans,sealed,closed,
@@ -721,6 +727,9 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     def decide_arms():
         while True:
             fill()
+            if supply:
+                supply.adjust(now,lanes,plans,stacked,arms,members,spec,history,reserved,locations,queues,
+                              carried,worker,calendar,fleet,power,rows,change)
             repeat = False
             for j in arms:
                 if f"A{j}" in down:
@@ -1491,7 +1500,10 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
     if zone:
         report["handoffs"]["bigArm"] = sum(v == "bigArm" for v in reason.values())
         out["report"]["heavyZone"] = zone.describe(spec)
-    return {key: out[key] for key in (*INPUTS, "events", "jobs", "tracks", "decks", "requests", "problems", "report")}
+    result = {key: out[key] for key in (*INPUTS, "events", "jobs", "tracks", "decks", "requests", "problems", "report")}
+    if supply:
+        result["bargains"] = supply.trace
+    return result
 
 
 def process(data):

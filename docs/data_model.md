@@ -533,3 +533,7 @@ Optional [equipment and closure inputs](faults.md) enable a separate report.faul
 ## Optional battery records
 
 The [battery](battery.md) option enables the R fleet only. The report stores last and minimum charge, positive charging seconds and session counts by robot. Holds and ready records use second|robot|reason. Denials record the proposed pickup and drop cells. Replay receives event-time energy snapshots, assignments, original destinations, cancelled job lifetimes and the reported summary. It reconstructs all intermediate energy levels from tracks and input intervals.
+
+## Supply decision receipts
+
+The optional [supply policy](supply_order.md) adds a six-member rolling window. Each W.bargains row records model second, lane, pallet ID, original window IDs, rounds, number asked, original and chosen costs, chosen index sequence, the queried orders and replies and elapsed computation seconds. Replies list round, order code, cost, drive and arrivals in the original window order. The numeric order code concatenates one-based positions. Replay uses the separate reservation and trigger journal and the placement revisions tagged supply. Clocks remain separate from deterministic comparison strings.

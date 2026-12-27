@@ -17,6 +17,9 @@ if isfield(W,'requests')
         W = rap.cartStep(W);
     end
     if isfield(W,'islands')
+        if isfield(W,'supply')
+            W.supply.held = W.feed;
+        end
         W = rap.islandDispatch(W);
     end
     if isfield(W,'levels')
@@ -26,6 +29,9 @@ if isfield(W,'requests')
         repeat = true;
         while repeat
             W = fillLanes(W);
+            if isfield(W,'supply')
+                W = rap.supplyRound(W);
+            end
             [W,repeat] = rap.decideArms(W);
         end
         active = W.admissions(ismember(W.admissions,W.lanes));

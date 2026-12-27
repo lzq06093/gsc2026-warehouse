@@ -64,3 +64,11 @@
 - v42. REVIEW. An already-low start warns on the first away second if still low. An emergency floor or failed dispatch feasibility check overrides the ordinary quota. A running job continues to completion.
 - v42. REVIEW. Keep the original rack or feed reservation across a pre-pick outage, even when the only robot is unavailable through a lane release. This resolves a stale shelf claim and a changed feed exposed by the one-robot corpus. A return or invalidated deck can free the claim.
 - v42. Use all ten paired v38 tuning groups in both arrival modes with priority on. The mixed percentages are 10, 15, 20, 30, 50, 80 and 100 permuted by group.
+
+- v43. Check all vertical predecessors, then reuse the inherited support certificate across linear extensions. Its contacts cannot vary when overlapping lower members must precede every insertion. Independently check every realized prefix.
+- v43. Snapshot other-lane claims before tentative cleanup. Preserve prior pickups, rack retrievals and in-flight scans. If the scanned member is removed, do not lock the next box.
+- v43. REVIEW. Use the first feed as the representative unbooked destination and the actual reserved completion for booked deliveries. A carried storage task first finishes its reserved storage transfer in M3. Existing physical FIFO heads and active retrievals precede uncommitted work.
+- v43. REVIEW. Future repair durations are hidden. Apply a one-horizon charge to unavailable service and estimate charging from current energy. The predictor excludes future congestion and new interruptions.
+- v43. Use lexicographic order for equal costs across all rounds. Query each candidate at most once. A round with no new question does not increment the count.
+- v43. REVIEW. The requested enumeration measures the earliest fixed sequence, not the best adaptive policy. Report negative gaps as faster than the static reference, with equality counted separately.
+- v43. Count arm waiting only while a pallet occupies a lane, excluding busy service and exchange time. Count all moving empty intervals including returns. Preserve per-decision computation times in integer microseconds.

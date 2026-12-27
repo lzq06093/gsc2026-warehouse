@@ -286,7 +286,8 @@ def build(source, s, series, *, prepared=None, zone=None, fixed=None, shuffle=No
         content = [",".join([f"{name}-{i:03d}", *map(str, (x, y, z, angle))])
                    for i, x, y, z, angle in layout]
         decks.append(pipe([at, pid, why, built, *content]))
-    return dict(plan=plan, choices=choices, ids=box_ids, arrivals=[b[4] for o in data["orders"] for b in o["boxes"]],
+    trace = dict(bargains=run["bargains"]) if "bargains" in run else {}
+    return dict(trace,plan=plan, choices=choices, ids=box_ids, arrivals=[b[4] for o in data["orders"] for b in o["boxes"]],
                 stops=data["stops"], labels=[dict(boxId=b, problem=p) for b, p in data["labels"]],
                 events=run["events"], jobs=jobs, tracks=run["tracks"], decks=decks, calls=proofs,
                 requests=[dict(boxId=b, timeS=t, stage=place, state=mode, endedS=end, deferred=late)

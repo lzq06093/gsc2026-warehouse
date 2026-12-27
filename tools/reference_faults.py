@@ -21,11 +21,12 @@ def close(t,d,*cells):
     return dict(startS=t,lengthS=d,cells=[list(x) for x in cells])
 
 
-def run(i,orders,failures,closures=(),edits=(),recalls=(),labels=(),vehicle=False,approach=None,stops=(),power=None):
+def run(i,orders,failures,closures=(),edits=(),recalls=(),labels=(),vehicle=False,approach=None,stops=(),power=None,supply="fixed"):
     source = {j:tuple(tuple(b[:4]) for b in o["boxes"]) for j,o in enumerate(orders,1)}
     data = dict(orders=orders,name="fault",robots=len(faults.sim.HOMES),slotCount=len(faults.sim.SLOTS),
                 stops=list(stops),labels=list(labels),recalls=[],arm=[],pallets=[],changes=edits,
                 outages=failures,closures=closures,approach=approach)
+    data["supply"] = supply
     battery = None
     if power:
         from battery_model import Batteries
@@ -80,7 +81,7 @@ def controls():
                 vehicle=True)]
 
 
-def random_case(i,power=None):
+def random_case(i,power=None,supply="fixed"):
     rng = iter(flow.orders.seeded_order(400,20284100+i))
     def boxes(n):
         return [(220+next(rng)%75,165+next(rng)%60,125+next(rng)%50,20 if next(rng)%6==0 else 3)
@@ -108,7 +109,7 @@ def random_case(i,power=None):
     requests = [(3,57+next(rng)%150)] if i%3==1 else []
     labels = [["O02-003","mismatch"]] if i%7==0 else []
     stops = [[4,34,70]] if i%8==0 else []
-    return run(i,group,outages,roads,edits,requests,labels,use,stops=stops,power=power)
+    return run(i,group,outages,roads,edits,requests,labels,use,stops=stops,power=power,supply=supply)
 
 
 def fixture():

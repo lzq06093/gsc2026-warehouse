@@ -109,3 +109,7 @@ The current island workflow keeps withdrawn inventory in assigned slots. It does
 ## Energy model
 
 The [home charging model](battery.md) uses a constant charge rate until full and a constant unit debit while away, including idle time. It omits taper, wear, temperature, charger failures, load dependence and the energy use of E1 and oversize vehicles. The shortest-time dispatch check excludes unknown future delays. Unusually long stops or small custom reserves can exhaust a battery and trigger a simulation error. Pilot timing cannot be generalized to other workloads.
+
+## Supply negotiation
+
+M2 and M3 hold coordinates fixed within each revision. The negotiation estimate uses directed travel without congestion and a representative feed per lane. It does not predict unknown fault lengths. Unavailable service may carry a conservative horizon penalty. Earlier service commitments can outlive a revision. A better estimated cost can lead to a later real finish. The exact small benchmark enumerates static placement orders only. It is not a bound on all possible adaptive dispatch policies. Local timing includes machine load. See the [supply study](supply_order.md).

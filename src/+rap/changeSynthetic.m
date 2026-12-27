@@ -2,6 +2,9 @@ function [d,W,in,opts] = changeSynthetic(row)
 %CHANGESYNTHETIC Read a fixed edit script and compare all physical histories.
 [in,opts,plan,choices] = rap.syntheticInputs(row);
 opts.expressCart = row.vehicle;
+if isfield(row,'supply')
+    opts.supply = string(row.supply);
+end
 if isfield(row,'battery')
     opts.robots = row.robots;
     opts.battery = row.battery;
@@ -23,6 +26,10 @@ if isfield(row,'outages')
 end
 [d,W] = rap.flowRun(in,opts,plan,choices);
 [match,key] = rap.flowCrosscheck(d,row.reference);
+if isfield(d,'bargains')
+    assert(isequal(d.bargains(:),reshape(string(row.reference.bargains),[],1)), ...
+        'test:Supply','Case %d differs in negotiation.',row.index);
+end
 d.conditions = rap.flowCondition(d,match);
 if isfield(row,'outages')
     d.faultChecks = rap.faultCondition(d,match);

@@ -6,6 +6,10 @@ end
 m = rap.warehouseMap("islands");
 [W,checks,calls] = finalRun(m,in,opts);
 d = rap.flowEvidence(W,in,plan,opts,choices,checks,calls);
+if isfield(W,'bargains')
+    d.bargains = rap.supplyText(W.bargains);
+    d.bargainSeconds = [W.bargains.seconds];
+end
 d.seconds = toc(timer);
 end
 
@@ -94,6 +98,9 @@ if isfield(W,'power')
     c.traffic = [c.traffic;rap.auditBattery(W.map,W.paths,W.jobs,W.log,W.batteryLog)];
 end
 c.island = rap.auditIslands(W.map,in,opts.recalls,opts.labels,W);
+if isfield(W,'supply')
+    c.island = [c.island;rap.auditSupply(W.map,in,W.log,W.deckLog,W.paths,W.supply,W.bargains,W.supplyTrace)];
+end
 c.queueEmpty = isempty(W.events);
 S = rap.warehouseScene(W,unique([W.log.timeS]));
 totals = sum(vertcat(S.counts),2);

@@ -1,6 +1,7 @@
 function map = islandMap(map)
 %ISLANDMAP Directed floor, transfer addresses and nominal arm-relative slots.
 map.armCount = 3;
+map.window = 6;
 map.beltCount = 2;
 map.time.handleS = 18;
 map.time.rackS = 42;

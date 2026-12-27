@@ -6,7 +6,7 @@ P1 covers order selection, static 3D packing, stability checks, recall-risk scor
 
 ## P3 warehouse flow
 
-The [warehouse ledger](docs/warehouse_flow.md) tracks synthetic boxes through intake, storage, sorting, palletizing, loading and departure. The original S1 suite checks four complete examples, including all 1,039 events and 315 transport jobs. The optional [robot traffic model](docs/robot_traffic.md) adds assignment, collision avoidance, temporary stops and jam resolution. Its S1 suite checks five warehouses and twenty jams. Travel defaults to independent shortest distances. The arm uses a fixed duration per placement. With traffic enabled, [pre-load recall](docs/warehouse_recall.md) handles requests from order notice through loading. S1 exercises cases with synthetic inputs and the existing arm planner. The v29 S7 and S8 regressions retain the second evaluation's scenario selection. See the [v42 review guide](docs/review_v42.md) for inputs and read-only checks.
+The [warehouse ledger](docs/warehouse_flow.md) tracks synthetic boxes through intake, storage, sorting, palletizing, loading and departure. The original S1 suite checks four complete examples, including all 1,039 events and 315 transport jobs. The optional [robot traffic model](docs/robot_traffic.md) adds assignment, collision avoidance, temporary stops and jam resolution. Its S1 suite checks five warehouses and twenty jams. Travel defaults to independent shortest distances. The arm uses a fixed duration per placement. With traffic enabled, [pre-load recall](docs/warehouse_recall.md) handles requests from order notice through loading. S1 exercises cases with synthetic inputs and the existing arm planner. The v29 S7 and S8 regressions retain the second evaluation's scenario selection. See the [v43 review guide](docs/review_v43.md) for inputs and read-only checks.
 
 Set `options.traffic=true` and `options.twoArms=true` to enable [scanning before placement](docs/two_arms.md). Each lane has a packing arm and a separate problem pallet. Either arm can retrieve stacked boxes. Only one may handle a pallet recall at a time. The original behavior remains the default. Run `python -B tools/reference_two_arms.py` to reproduce the synthetic controls. The [overhead view](docs/warehouse_view.md) covers the default rows layout.
 
@@ -14,7 +14,7 @@ The v32 [rack islands](docs/rack_islands.md) layout adds two intake arms, eight 
 
 To render the synthetic island films, use MATLAB `addpath('tools')`, then `film_islands()` and `film_rack()`. The videos, PNG stills and read-back summaries stay under `out/film_v34`. The rack cutaway replays two transfers using the geometric model at double speed. Pass a fresh output folder to each function to retain previous renders.
 
-For the original rows overview, from the project root in MATLAB, run `addpath('tools')` and `folder = film_warehouse();` to render the synthetic overview. The tool writes a 1920 x 1080 MP4 and a still at model second 1338, then decodes every video frame. Use `python -B tools/reference_scene.py` for the independent check of 574 samples. The optional external comparison is documented in the [review guide](docs/review_v42.md).
+For the original rows overview, from the project root in MATLAB, run `addpath('tools')` and `folder = film_warehouse();` to render the synthetic overview. The tool writes a 1920 x 1080 MP4 and a still at model second 1338, then decodes every video frame. Use `python -B tools/reference_scene.py` for the independent check of 574 samples. The optional external comparison is documented in the [review guide](docs/review_v43.md).
 
 ## P2 recall station
 
@@ -41,6 +41,8 @@ Optional [order changes](docs/order_change.md) modify due times and classes, wit
 Optional [equipment interruptions and aisle closures](docs/faults.md) add pre-pick reassignment, retirement, partial pallet transfer and staff assistance. The view shows equipment failures, closures and the number of help calls. The ordinary gate verdict remains separate.
 
 Optional [home charging](docs/battery.md) uses the existing robot homes. The [pilot](results/p4_battery.md) compares four starting charge profiles on tuning orders.
+
+[Supply ordering](docs/supply_order.md) compares the fixed schedule with M2 and M3 on unchanged pallet geometry. The [paired pilot](results/p4_supply.md) and [decision timings](results/p4_supply.json) cover the tuning groups.
 
 The optional [heavy area](docs/heavy_zone.md) uses a larger arm at door 2, island 8 and station 3. It can also pack ordinary orders. The model tests static loads only. The pilot is limited by the small number of heavy boxes. Set heavyZone to logical true for the islands workflow to enable it.
 
@@ -141,7 +143,7 @@ The Windows launcher creates a fresh working copy under `out/local/` and runs MA
 
 The launcher records the development verdict separately from the MATLAB stage status. The local machine lacks Statistics and Machine Learning Toolbox. A missing `normcdf` leaves S1 at `ERROR` even when all tests pass. The development check accepts only the documented missing-toolbox exception, with the required probes and all tests passing without reuse. Keep private run folders and raw identifiers out of public releases.
 
-For direct MATLAB testing, extract `p1_code_v42.zip` into a new folder, enter that folder and call `START_HERE("S1")`. An incomplete stage preserves its result ZIP before raising `rap:IncompleteStage`. Inspect the diagnostics before considering recovery. Running `START_HERE` without an argument can advance to later stages.
+For direct MATLAB testing, extract `p1_code_v43.zip` into a new folder, enter that folder and call `START_HERE("S1")`. An incomplete stage preserves its result ZIP before raising `rap:IncompleteStage`. Inspect the diagnostics before considering recovery. Running `START_HERE` without an argument can advance to later stages.
 
 For the separate model comparison, add `tools` to the MATLAB path and call `check_arm_model()` with Robotics System Toolbox installed. This check uses the installed UR10e visuals and does not distribute them. The S1 arm suite needs only base MATLAB. The full S1 environment checks above remain unchanged.
 
@@ -156,6 +158,6 @@ To render the illustrative transfer with base MATLAB, use `addpath('tools')` and
 | `tools/` | Python reference calculations, release packaging and local checks |
 | `config/` | Frozen selection used by S1, S6, S7, S8 and S9 |
 | `results/` | Anonymous gate records and provisional summaries |
-| `docs/` | [Current review guide](docs/review_v42.md), [computation versions](docs/computation_versions.md) and [work log](docs/genai/log.md) |
+| `docs/` | [Current review guide](docs/review_v43.md), [computation versions](docs/computation_versions.md) and [work log](docs/genai/log.md) |
 
 S1 checks the environment and runs the tests. S2 validates the dataset and groups. S4 measures runtime, S5 tunes and S6 compares. S7 runs the fixed recall gate. S8 checks the timing model. S9 runs the warehouse gate. S1 already includes the full MATLAB unit test suite, so there is no separate S3. Files `docs/review_v04.md` through `docs/review_v28.md` are historical records of earlier releases.

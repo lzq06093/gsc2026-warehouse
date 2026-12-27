@@ -1002,6 +1002,12 @@ end
         verifyDeck(poses,boxes,ids,keys(belongs(p)));
         need(isequal(poses(1:built(p)),prior(1:built(p))),'changed stacked prefix');
         switch change.why
+            case "supply"
+                need(isfield(map,'supply') && numel(poses)==numel(prior),'unexpected supply');
+                [same,order] = ismember([poses.boxId],[prior.boxId]);
+                need(all(same) && isequal(poses,prior(order)),'supply geometry');
+                layout{p} = poses;
+                [~,planMembers{p}] = ismember([poses.boxId],ids);
             case "removed"
                 before = string({prior.boxId});
                 after = string({poses.boxId});
