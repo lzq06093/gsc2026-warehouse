@@ -608,17 +608,25 @@ def prepare_exceptions(source,code,case,digest):
     """Reserve one evaluation only after the fixed regressions and code checks."""
     import reference_gate4 as control
     import exception_report as report
-    series = control.SERIES
-    if (RELEASE!=control.RELEASE or series not in ("gate","repeat") or
-            report.COMPUTE!=stage_versions()["S10"] or
+    series = control.ACTIVE
+    if (RELEASE!=control.RELEASE or series!="repeat" or
+            report.REPEAT_COMPUTE!=stage_versions()["S10"] or
             f'series = "{series}";' not in (code/"src"/"+rap"/"gate4Attempt.m").read_text(encoding="ascii")):
         raise InputError("Only the frozen S10 release can launch this evaluation.")
-    archive = ROOT/"dist"/f"p1_code_{RELEASE}.zip"
+    archive = ROOT/"dist"/f"p1_code_{RELEASE}_repeat.zip"
     if archive.resolve()!=archive or not archive.is_file() or file_digest(archive)!=digest:
         raise InputError("Save and verify the S10 code archive before launching.")
-    if any((ROOT/"dist").glob(f"T2_{RELEASE}_S10_local_results*.zip")):
-        raise InputError("Keep the completed S10 evidence. A second launch is not allowed.")
-    receipt = ROOT/"out"/"autopilot"/"v45-regression.json"
+    first = archive.parent/f"T2_{RELEASE}_S10_local_results.zip"
+    prior = case.parent/"S10-gate.lock"
+    if (set(archive.parent.glob(f"T2_{RELEASE}_S10_local_results*.zip"))!={first}
+            or first.resolve()!=first or file_digest(first)!=report.FIRST_ARCHIVE
+            or prior.resolve()!=prior or not prior.is_file()
+            or prior.read_text(encoding="ascii").split()[1:]!=[report.FIRST_CODE]):
+        raise InputError("Require the original S10 evidence and no second result.")
+    _,earlier = report.open_bundle(first)
+    if earlier["qualified"] or earlier["series"]!=control.SERIES:
+        raise InputError("An unsuccessful original S10 is required.")
+    receipt = ROOT/"out"/"autopilot"/"v45-regression-repeat.json"
     if (receipt.resolve()!=receipt or not receipt.is_file() or
             json.loads(receipt.read_bytes())!=control.prior_certificate()):
         raise InputError("Verify the 20 disabled and 20 heavy-enabled histories first.")

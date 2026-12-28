@@ -1,5 +1,10 @@
 function h = gate4Input(in,opts,plan,ordinals,script)
 %GATE4INPUT Fingerprint physical orders and exogenous controls, excluding policy.
+% The fixed selector offsets all non-rehearsal slots. Practice uses tuning risk ordinals.
+if plan.series=="practice"
+    tuning = plan.ranks>0;
+    ordinals(tuning) = plan.ranks(tuning);
+end
 lines = join(["gate4" string([plan.seed opts.robots opts.slotCount])],"|");
 for j = 1:numel(in)
     entry = in(j);

@@ -3,6 +3,7 @@ classdef gate4Test < matlab.unittest.TestCase
     properties
         Rows
         Inputs
+        Transfers
         Root
     end
     methods (TestClassSetup)
@@ -13,6 +14,8 @@ classdef gate4Test < matlab.unittest.TestCase
             b = jsondecode(fileread(fullfile(tc.Root,'tests','fixtures','gate4_b.json')));
             tc.Inputs = [a.cases(:);b.cases(:)];
             tc.Rows = evaluate(tc.Inputs);
+            x = jsondecode(fileread(fullfile(tc.Root,'tests','fixtures','gate4_transfer.json')));
+            tc.Transfers = transferControls(x.cases);
         end
     end
     methods (Test)
@@ -22,7 +25,7 @@ classdef gate4Test < matlab.unittest.TestCase
             tc.verifyEqual(stage.jobs,[jobs "gate"]);
             tc.verifyEqual(numel(unique(stage.jobs)),51);
             tc.verifyEqual(stage.name,"S10");
-            tc.verifyEqual(rap.gate4Attempt(),"gate");
+            tc.verifyEqual(rap.gate4Attempt(),"repeat");
             a = rap.gate4Spec("a10_twoway","gate");
             tc.verifyEqual(a.ranks,193:197);
             tc.verifyEqual(a.seed,2027101000);
@@ -123,6 +126,23 @@ classdef gate4Test < matlab.unittest.TestCase
             tc.verifyNotEmpty(bad.diagnostic);
         end
 
+        function routedIntake(tc)
+            a = tc.Transfers;
+            tc.verifyEqual(a(1).data.side.items,[11 30 0 4860 5400 0]);
+            tc.verifyEqual(a(2).data.side.items,[11 10 0 1260 1800 0]);
+            tc.verifyEqual(a(3).data.side.items,[8 10 0 -1 243 0]);
+            tc.verifyEqual(a(4).data.side.items(:,1),[11;11;11;8;11]);
+            tc.verifyEqual(a(5).data.side.sentAsItem,["O01-003" "O01-001" "O01-002"]);
+            tc.verifyEqual(a(5).data.rejected(1:3),["size" "weight" "bigArm"]);
+            tc.verifyTrue(all([a.matched]));
+            tc.verifyTrue(a(1).equal);
+            tc.verifyEqual(refuseTooLarge(tc.Root),[true false true false false]);
+        end
+
+        function damagedTransfers(tc)
+            tc.verifyEqual(damageTransfers(tc.Transfers),13);
+        end
+
         function options(tc)
             a = tc.Inputs(1);
             [in,opts] = rap.gate4Scenario("a01_fixed",rap.gate4Synthetic(a),"rehearsal");
@@ -142,6 +162,74 @@ classdef gate4Test < matlab.unittest.TestCase
             tc.verifyEqual(checkOptions(tc.Root),18);
         end
     end
+end
+
+function rows = transferControls(input)
+for k = 1:numel(input)
+    a = input(k);
+    [item,w] = rap.gate4Case(string(a.name),rap.gate4Synthetic(a),"practice",a.reference);
+    assert(item.matched && item.equal,'test:Gate4','Practice %s differs at %s.',a.name,item.difference);
+    [ok,~,why] = rap.gate4Audit(item.data,item.matched);
+    assert(all(ok),'test:Gate4','Practice %s failed %s.',a.name,join(why));
+    at = item.data.arrivals(ismember(w.ids,w.oversize.sentAsItem));
+    moments = unique([0 at-1 at w.oversize.combinedEndS]);
+    frames = rap.warehouseScene(w,moments);
+    assert(all(sum(vertcat(frames.counts),2)+sum(moments(:)>=at,2)==numel(w.ids)));
+    rows(k) = item;
+end
+end
+
+function flags = refuseTooLarge(root)
+x = jsondecode(fileread(fullfile(root,'tests','fixtures','gate4_transfer.json')));
+a = x.cases(2);
+s = rap.gate4Synthetic(a);
+map = rap.oversizeMap();
+s(a.ranks(1)).boxes(1).lengthMm = map.itemLimit(1)+1;
+trial = rap.gate4Case(string(a.name),s,"practice",a.reference);
+assert(~trial.matched && trial.data.side.items(1,1)==map.human);
+proof = rap.gate4Audit(trial.data,trial.matched);
+flags = proof(1:5);
+end
+
+function k = damageTransfers(rows)
+m = rap.oversizeMap();
+for k = 1:13
+    d = rows(5).data;
+    if ismember(k,[9 10])
+        d = rows(3).data;
+    end
+    switch k
+        case 1
+            d.side.sentAsItem(end) = [];
+        case 2
+            d.side.sentAsItem = fliplr(d.side.sentAsItem);
+        case 3
+            d.side.sentAsItem(2) = d.side.sentAsItem(1);
+        case 4
+            d.side.items(1,6) = 1;
+        case 5
+            d.side.items(1,1) = m.human;
+        case 6
+            d.side.log(m.events(d.side.log(:,2))=="Depart",:) = [];
+        case 7
+            d.side.log(m.events(d.side.log(:,2))=="Load",:) = [];
+        case 8
+            d.side.log(1,1) = d.side.log(1,1)+1;
+        case 9
+            d.side.items(1,1) = m.sent;
+        case 10
+            d.side.log(m.events(d.side.log(:,2))=="Request",:) = [];
+        case 11
+            d.states(1) = "Shipped";
+        case 12
+            d.rejected(1) = "invalid";
+        case 13
+            d = rmfield(d,'side');
+    end
+    pass = rap.gate4Audit(d,true);
+    assert(~any(pass([2 4 5])),'test:Gate4','Transfer damage %d escaped.',k);
+    fprintf('V45_DAMAGE T%d -> checks 2 4 5\n',k);
+end
 end
 
 function rows = evaluate(inputs)

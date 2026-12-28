@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 RELEASE = "v45"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
-NAME = f"p1_code_{RELEASE}.zip"
+NAME = "p1_code_v45_repeat.zip" if RELEASE=="v45" else f"p1_code_{RELEASE}.zip"
 # ZIP clocks have two-second resolution. Fixed JST wall times keep rebuilds identical.
 ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v03": (2026, 12, 24, 2, 27, 0), "v04": (2026, 12, 24, 4, 0, 0),
@@ -520,6 +520,7 @@ FILES = (
     "docs/exception_gate.md",
     "docs/options.md",
     "src/+rap/gate4Attempt.m",
+    "src/+rap/gate4Diversion.m",
     "src/+rap/gate4Audit.m",
     "src/+rap/gate4Case.m",
     "src/+rap/gate4Equal.m",
@@ -539,6 +540,7 @@ FILES = (
     "src/+rap/stageS10.m",
     "tests/fixtures/gate4.json",
     "tests/fixtures/gate4_b.json",
+    "tests/fixtures/gate4_transfer.json",
     "tests/gate4Test.m",
     "tools/exception_report.py",
     "tools/gate4_audit.py",

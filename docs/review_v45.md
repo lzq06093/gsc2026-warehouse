@@ -66,13 +66,15 @@ python -B tools/stall_report.py --compare out/autopilot/v44-set2 out/autopilot/v
 python -B tools/reference_gate4.py
 python -B tools/reference_gate4.py --bundle dist/T2_v45_S10_local_results.zip
 python -B tools/exception_report.py --compare dist/T2_v45_S10_local_results.zip
+python -B tools/reference_gate4.py --bundle dist/T2_v45_S10_local_results_2.zip
+python -B tools/exception_report.py --compare dist/T2_v45_S10_local_results_2.zip
 ```
 
-## Execution evidence (JST, UTC+9)
+## First execution evidence (JST, UTC+9)
 
 Source commit `9209583c8f1b5fc5091d84b5b68f3fac34548add`. Resolve the final evidence commit with `git log -1 --format=%H p4-gate4 -- docs/review_v45.md`. The full final hash is also recorded in the local progress ledger.
 
-Local MATLAB 25.1.0.2943329 (R2025a), JST. All 527 S1 tests passed in 598.9486262 s. The full S1 run took 632.764 s. Computation `c0ff69431c3a75c6e`. The local development check passed. Statistics and Machine Learning Toolbox was unavailable. The normcdf probe left S1 at ERROR with s1_complete false. MATLAB exited 1 and the launcher exited 0. Formal verification was not run. The 37 command exit codes were all zero. The Python suite passed 282 checks in 661.066 s wall time.
+Local MATLAB 25.1.0.2943329 (R2025a), JST. All 527 S1 tests passed in 598.9486262 s. The full S1 run took 632.764 s. Computation `c0ff69431c3a75c6e`. The local development check passed. Statistics and Machine Learning Toolbox was unavailable. The normcdf probe left S1 at ERROR with s1_complete false. MATLAB exited 1 and the launcher exited 0. Formal verification was not run. The first 37 command exit codes were all zero. The Python suite passed 282 checks in 661.066 s wall time.
 
 Code `dist/p1_code_v45.zip` SHA-256 `76582a4b3f7e19ae593ca55f87df17f1327034a915b10cc43d2e55cfd8d561f3`. Result `dist/T2_v45_S1_local_results.zip` SHA-256 `d0279a7cf4d92d404efb85761dcd8aee1c0d0c01071042ce9a9e7b07f8170c22`.
 
@@ -931,3 +933,21 @@ S10 v45 cb80caf56a5ecc870 reports=identical qualified=False failed=['b06']
 wall_s=3.46
 exit 0
 ```
+
+## Second assessment procedure
+
+Preserve the first verdict, its 37 commands, materials and their original evidence commit. The second release adds the two final commands above. It reuses all 80 previously observed ranks. It does not establish performance on unseen data. The only procedural changes are the specified seed prefixes and the common v37 fallback. See the [protocol](exception_gate.md) for transfers. The archived selector `gate4Scenario.m` has SHA-256 `de309ff7a36af4604375297dbb12d16f2934607979ec175b2bf3418eab8bc802` in both releases.
+
+The practice pilot is restricted to the tuning 50. Use clean local output folders. The synthetic schedule uses the same 20 groups and original seeded geometry generator. In each group's A01, A02, B04, B06, B07, B09, B11, B15 and B18, the first one to three cartons exercise size, weight and big-arm limits. This includes stocking, through arrivals, occupied side aisles, emergency stops, battery use and pre-load requests. In both languages T1 through T13 damage the following evidence in order. Remove an ID, reverse the sequence, duplicate an ID, add a human move, mark rejection, delete departure, delete load, move arrival, ship a return, delete its request, duplicate shipment, claim an invalid transfer, remove the entire route. Each must fail inventory, custody and shipment. An over-limit item must also fail.
+
+```text
+py -3.13 -B tools/reference_gate4.py --practice out/autopilot/v45-practice
+py -3.13 -B tools/reference_gate4.py --practice-batch out/autopilot/v45-practice-full.jsonl
+addpath('tools')
+a = compare_gate4('out/autopilot/v45-practice',1:2:49,'practice')
+b = compare_gate4('out/autopilot/v45-practice',2:2:50,'practice')
+c = compare_gate4('out/autopilot/v45-practice-full.jsonl',1:500,'practice')
+d = compare_gate4('out/autopilot/v45-practice-full.jsonl',501:1000,'practice')
+```
+
+Run the two independent comparisons with `tools/reference_gate4.py --compare`, using the source followed by both observed JSONL files. Run the disabled and heavy-enabled gate-three checks again on the second freeze. Use a new `v45-regression-repeat.json` certificate. Keep both one-use locks. The second code ZIP has suffix `_repeat` and S1 and S10 local bundles have suffix `_2`. The first bundle must be present and unqualified for the second stage. Rendering reads only the respective saved media projections.

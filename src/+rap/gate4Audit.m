@@ -8,8 +8,10 @@ ledger = rap.faultCondition(d,matched);
 finish = c.queueEmpty && ~any(d.progress.flags) && r.endS<=m.time.limitS && ...
     all(ismember(string({r.orders.state}),["Shipped" "Cancelled" "Empty"])) && ...
     c.events==numel(d.events) && r.events==c.events && r.jobs==numel(d.jobs);
+[custody,out,back] = rap.gate4Diversion(d,e);
+diverted = out | back;
 safe = all(ledger(2:3)) && c.lost==0 && c.duplicate==0 && numel(d.ids)==numel(d.states) && ...
-    numel(d.ids)==numel(d.where) && ~any(d.rejected~="");
+    numel(d.ids)==numel(d.where) && custody;
 witness = d.script(startsWith(d.script,"witness|"));
 if ~isempty(witness)
     parts = split(witness(1),"|");
@@ -34,14 +36,17 @@ end
 requests = d.script(startsWith(d.script,"ask|"));
 valid = numel(requests)==numel(d.requests) && numel(requests)==size(d.choices,1);
 early = false(size(d.ids));
-sent = d.states=="Shipped";
-staff = d.where=="HOLD";
+sent = d.states=="Shipped" | out;
+staff = d.where=="HOLD" & ~diverted;
 for j = 1:min([numel(requests) numel(d.requests) size(d.choices,1)])
     q = d.requests(j);
     i = d.choices(j,3);
     valid = valid && requests(j)=="ask|"+q.boxId+"|"+string(q.timeS) && q.boxId==d.ids(i) && ...
         q.timeS==d.choices(j,6) && isfinite(q.endedS) && q.endedS>=q.timeS;
-    if ismember(q.stage,["loaded" "shipped"])
+    if diverted(i)
+        early(i) = true;
+        valid = valid && back(i) && ~sent(i) && ~ismember(q.stage,["loaded" "shipped"]);
+    elseif ismember(q.stage,["loaded" "shipped"])
         valid = valid && sent(i) && any(e(:,3)=="Load" & e(:,6)==d.where(i) & str2double(e(:,2))<=q.timeS);
     else
         early(i) = true;
@@ -49,7 +54,7 @@ for j = 1:min([numel(requests) numel(d.requests) size(d.choices,1)])
             (d.where(i)=="RET" || ismember(q.boxId,d.problemIds))) || (q.state=="HandedToHuman" && staff(i)));
     end
 end
-help = rap.gate4Help(d,e);
+help = rap.gate4Help(d,e,diverted);
 edited = false(size(sent));
 verified = true;
 if isfield(r,'changes')
@@ -63,7 +68,10 @@ end
 wanted = ~(early | staff | edited);
 editOnly = isequal(wanted,sent);
 [ok,reductions] = labelReceipts(d,e,m);
-shipped = verified && ok && isequal(wanted & ~reductions,sent) && sideReceipts(d);
+shipped = verified && ok && isequal(wanted & ~reductions,sent) && sideReceipts(d,nnz(diverted));
+if ismember(d.plan.series,["practice" "repeat"])
+    shipped = shipped && custody;
+end
 pass = [finish safe valid help shipped matched];
 labels = ["completion" "inventory or safety" "recall" "staff custody" "shipment" "independent history"];
 why = labels(~pass);
@@ -98,18 +106,18 @@ end
 ok = nnz(removed)==numel(d.labels);
 end
 
-function ok = sideReceipts(d)
+function ok = sideReceipts(d,n)
 items = d.script(startsWith(d.script,"side|"));
 if isempty(items)
-    ok = ~isfield(d,'side');
+    ok = n>0 || ~isfield(d,'side');
     return
 end
 map = rap.oversizeMap();
-ok = isfield(d,'side') && isempty(d.side.sentAsItem) && size(d.side.items,1)==numel(items);
+ok = isfield(d,'side') && numel(d.side.sentAsItem)==n && size(d.side.items,1)==numel(items)+n;
 if ok
     expected = repmat(map.sent,numel(items),1);
     fields = split(items(:),"|");
     expected(str2double(fields(:,4))>0) = map.ret;
-    ok = isequal(d.side.items(:,1),expected) && ~any(d.side.items(:,6));
+    ok = isequal(d.side.items(1:numel(items),1),expected) && ~any(d.side.items(:,6));
 end
 end

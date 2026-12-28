@@ -13,6 +13,7 @@ flow = gen.flow
 ROOT = flow.local.ROOT
 FIXTURE = flow.FIXTURE.with_name("gate4.json")
 SERIES = "gate"
+ACTIVE = "repeat"
 RELEASE = "v45"
 
 
@@ -59,18 +60,25 @@ def export(source,series,dest,workers=8):
         require(not errors,"Failed reference cases "+str(errors))
 
 
-def small_trial(number):
+def small_trial(number,series="rehearsal"):
     group,slot = divmod(number-1,len(gen.NAMES))
     name = gen.NAMES[slot]
     source = small(group+1)
-    ranks = gen.identity(name,"rehearsal")[2]
-    r = gen.compute(name,"rehearsal",source)
+    ranks = gen.identity(name,series)[2]
+    if series=="practice" and name[:3] in {"a01","a02","b04","b06","b07","b09","b11","b15","b18"}:
+        # Exercise every screening class. Keep the draw and job script intact.
+        cases = ((915,330,330,4),(250,200,175,350),(280,209,157,74))
+        n = 1+group%3
+        source[ranks[0]] = cases[:n]+source[ranks[0]][n:]
+    r = gen.compute(name,series,source)
     return dict(number=number,name=name,ranks=ranks,boxes=[source[i] for i in ranks],reference=r)
 
 
-def batch(dest):
+def batch(dest,series="rehearsal"):
+    from functools import partial
+    require(series in gen.TUNING,"Synthetic trials only")
     with dest.open("x",encoding="ascii",newline="\n") as file, ProcessPoolExecutor(8) as pool:
-        for row in pool.map(small_trial,range(1,1001),chunksize=2):
+        for row in pool.map(partial(small_trial,series=series),range(1,1001),chunksize=2):
             print(encode(row),file=file)
             if row["number"]%100==0:
                 print("Generated",row["number"],flush=True)
@@ -84,6 +92,11 @@ def fixture(part=0):
     return (encode(dict(schema="gate4/1",cases=rows))+"\n").encode("ascii")
 
 
+def transfer_fixture():
+    rows = [small_trial(i,"practice") for i in (1,36,45,48,136)]
+    return (encode(dict(schema="gate4/transfer",cases=rows))+"\n").encode("ascii")
+
+
 def comparison(data,control):
     import gate4_audit as audit
     row = data["row"]
@@ -94,7 +107,7 @@ def comparison(data,control):
             len(row["repeat"])==2 and row["repeat"][0]==row["repeat"][1]),"Repeat mismatch")
     return dict(events=len(d["events"]),jobs=len(d["jobs"]),calls=len(d["calls"]),
                 requests=len(d["requests"]),late=sum(q["stage"] in ("loaded","shipped") for q in d["requests"]),
-                reductions=int(not edit_only))
+                reductions=int(not edit_only),diverted=len(audit.seq(d.get("side",{}).get("sentAsItem",[]))))
 
 
 def compare(reference,outputs):
@@ -186,16 +199,19 @@ def main():
     mode = cli.add_mutually_exclusive_group()
     mode.add_argument("--rehearse",type=Path)
     mode.add_argument("--batch",type=Path)
+    mode.add_argument("--practice",type=Path)
+    mode.add_argument("--practice-batch",type=Path)
     mode.add_argument("--compare",nargs="+",type=Path)
     mode.add_argument("--baseline",nargs="+",type=Path)
     mode.add_argument("--bundle",type=Path)
     args = cli.parse_args()
-    if args.rehearse:
+    if args.rehearse or args.practice:
         raw = ROOT/"data"/"raw"/flow.local.DATA_NAME
-        export(gen.dataset(raw,"rehearsal"),"rehearsal",args.rehearse.absolute())
+        purpose = "practice" if args.practice else "rehearsal"
+        export(gen.dataset(raw,purpose),purpose,(args.rehearse or args.practice).absolute())
         require(flow.local.file_digest(raw)==flow.local.DATA_SHA256,"Tuning integrity")
-    elif args.batch:
-        batch(args.batch)
+    elif args.batch or args.practice_batch:
+        batch(args.batch or args.practice_batch,"practice" if args.practice_batch else "rehearsal")
     elif args.compare:
         compare(args.compare[0],args.compare[1:])
     elif args.baseline:
@@ -210,6 +226,7 @@ def main():
     else:
         require(fixture()==FIXTURE.read_bytes() and fixture(1)==FIXTURE.with_name("gate4_b.json").read_bytes(),
                 "Gate-four synthetic controls")
+        require(transfer_fixture()==FIXTURE.with_name("gate4_transfer.json").read_bytes(),"Aisle transfers")
         print("Gate-four synthetic reference matched.")
 
 

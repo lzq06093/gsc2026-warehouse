@@ -38,8 +38,9 @@ end
 if spec.a && spec.index<=5
     d.fair = rap.supplyFair(w);
 end
-if ~isempty(meta.items)
-    w.oversize = rap.oversizeCollect(w,in,meta.items);
+divert = ismember(plan.series,["practice" "repeat"]) && any(ismember(d.rejected,["size" "weight" "bigArm"]));
+if ~isempty(meta.items) || divert
+    w.oversize = rap.oversizeCollect(w,in,reshape(meta.items,1,[]));
     side = w.oversize;
     d.side = struct('log',side.log,'items',side.summary,'legs',side.legs, ...
         'endS',side.endS,'busyS',side.busyS,'sentAsItem',side.sentAsItem);

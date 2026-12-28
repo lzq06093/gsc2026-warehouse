@@ -16,7 +16,9 @@ grid = flow.sim
 rng = flow.orders.seeded_order
 clock = grid.CLOCK
 MODES = ("fixed","oneway","twoway")
-SERIES = ("rehearsal","gate","repeat")
+TUNING = ("rehearsal","practice")
+DIVERT = ("practice","repeat")
+SERIES = TUNING+("gate","repeat")
 NAMES = tuple(f"a{i:02d}_{m}" for i in range(1,11) for m in MODES)+tuple(f"b{i:02d}" for i in range(1,21))
 HEAVY = ((300,200,150,20),(310,210,145,21),(290,220,155,22))
 
@@ -25,14 +27,14 @@ def identity(name,series):
     require(name in NAMES and series in SERIES,"Unknown gate-four input")
     a = name.startswith("a")
     i = int(name[1:3])
-    step,offset,n = (5,0,50) if series=="rehearsal" else (8 if a else 4,120,80)
+    step,offset,n = (5,0,50) if series in TUNING else (8 if a else 4,120,80)
     ranks = [offset+(step*(i-1)+k)%n+1 for k in range(5)]
-    prefix = (202720 if series=="repeat" else 202710)+int(not a)
+    prefix = (202720 if series in DIVERT else 202710)+int(not a)
     return a,i,ranks,prefix*10000+100*i
 
 
 def dataset(source,series):
-    if series=="rehearsal":
+    if series in TUNING:
         return flow.dataset(source,"rehearsal")
     require(series in ("gate","repeat"),"Unknown evaluation")
     api = flow.local
@@ -131,7 +133,7 @@ def build(name,series,source):
     extra = b in (17,20)
     if extra:
         ranks.append(0)
-    ordinals = [v+(0 if series=="rehearsal" else 50) if v else 9000+b for v in ranks]
+    ordinals = [v+(0 if series in TUNING else 50) if v else 9000+b for v in ranks]
     notice = clock.truck*math.ceil((count*clock.arrival_gap+clock.truck)/clock.truck)
     known = notice if stock else 0
     plan = dict(index=i,series=series,knownS=known,ranks=ranks,removed=removed,seed=seed,stock=stock,desired=[])
@@ -280,12 +282,15 @@ def build(name,series,source):
 def compute(name,series,source,twice=True):
     data,plan,ordinals,asked,carrier,powered,script,wide_items = build(name,series,source)
     def one():
-        return simulate(data,plan,ordinals,asked,carrier,powered)
+        trace = simulate(data,plan,ordinals,asked,carrier,powered)
+        if wide_items or series in DIVERT and any(
+                x.split("|")[2]=="BoxArrival" and x.split("|")[-1] in {"size","weight","bigArm"}
+                for x in trace["events"]):
+            trace["side"] = wide.collect(dict(orders=data["orders"],events=trace["events"]),wide_items)
+        return trace
     result = one()
     if twice and name.startswith("a"):
         require(flow.json.dumps(result,allow_nan=False)==flow.json.dumps(one(),allow_nan=False),"Reference nondeterminism")
-    if wide_items:
-        result["side"] = wide.collect(dict(orders=data["orders"],events=result["events"]),wide_items)
     if name.startswith("a") and plan["index"]<=5:
         result["fair"] = supply.witness([o["boxes"] for o in data["orders"]],ordinals,result["decks"])
     result.update(script=script,inputSha=stamp(data,plan,ordinals,script),method=data["supply"])

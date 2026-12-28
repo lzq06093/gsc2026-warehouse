@@ -26,7 +26,60 @@ def normalize(raw):
     return d
 
 
-def service(d,events):
+def diversions(d,events):
+    """Link the ordinary screen to the side carrier without treating HOLD as a shipment."""
+    marked = {b:why for b,why in zip(d["ids"],d["rejected"],strict=True) if why}
+    side = d.get("side",{})
+    transfers = seq(side.get("sentAsItem",[]))
+    if d["plan"]["series"] not in g.DIVERT:
+        return {} if not marked and not transfers else None
+    incoming = [(b,why,int(t)) for _,t,op,_,b,_,_,p,why in events if op=="BoxArrival" and p=="HOLD"]
+    if (len(marked)!=len(incoming) or transfers!=[x[0] for x in incoming] or
+            len(set(transfers))!=len(transfers) or set(transfers)!=set(marked)):
+        return None
+    if not incoming:
+        return {}
+    m = g.wide
+    initial = sum(line.startswith("side|") for line in d["script"])
+    terminal = flow.matrix(side["items"])
+    journal = flow.matrix(side["log"])
+    if len(terminal)!=initial+len(transfers) or not journal or side["endS"]!=journal[-1][0]:
+        return None
+    if any(len(v)!=5 or not 0<=v[2]<=len(terminal) for v in journal):
+        return None
+    allowed = {"size","weight","bigArm"}
+    result = {}
+    for n,(b,why,t) in enumerate(incoming,initial+1):
+        k = d["ids"].index(b)
+        if (why not in allowed or marked[b]!=why or d["arrivals"][k]!=t or d["where"][k]!="HOLD"
+                or d["states"][k] in {"Shipped","Returned","Stored"}
+                or any(x[4]==b and x[2] not in {"BoxArrival","RecallRequest"} for x in events)):
+            return None
+        rows = [line for line in journal if line[2]==n]
+        def log(op):
+            return [entry for entry in rows if entry[1]==op]
+        if ([x[0] for x in rows]!=sorted(x[0] for x in rows) or log(m.ARRIVAL)!=[[t,m.ARRIVAL,n,0,0]]
+                or log(m.REJECT) or log(m.LATE) or not log(m.PICK)):
+            return None
+        loc,at,wait,load,end,human = terminal[n-1]
+        if human or at<t or wait!=at-t or log(m.ADMIT)!=[[at,m.ADMIT,n,0,m.ENTER]] or end>side["endS"]:
+            return None
+        requests = [q["timeS"] for q in d["requests"] if q["boxId"]==b]
+        if requests:
+            if (loc!=m.RETURNS or load!=-1 or log(m.LOAD) or log(m.DEPART) or
+                    [x[0] for x in log(m.ASK)]!=requests or end<requests[0] or
+                    [x for x in log(m.DROP) if x[4]==m.RETURNS]!=[[end,m.DROP,n,m.CART,m.RETURNS]]):
+                return None
+        elif (loc!=m.SENT or log(m.ASK) or not at<load<=end or
+              log(m.LOAD)!=[[load,m.LOAD,n,m.EXIT,m.TRUCK]] or
+              log(m.DEPART)!=[[end,m.DEPART,n,m.TRUCK,m.SENT]] or
+              len(log(m.BOOK))!=1 or not any(x[4]==m.EXIT and x[0]<load for x in log(m.DROP))):
+            return None
+        result[b] = loc
+    return result
+
+
+def service(d,events,moved):
     """Rebuild exactly the staff actions possible in the frozen incident list."""
     r = d["report"]
     faults = r.get("faults",{})
@@ -69,9 +122,10 @@ def service(d,events):
                     moves.append(g.pipe(t,u,name,"HOLD"))
                     current[name] = "HOLD"
     where = {b for b,x in zip(d["ids"],d["where"],strict=True) if x=="HOLD"}
+    where.difference_update(moved)
     return (sorted(moves)==sorted(faults.get("handling",[])) and len(moves)==faults.get("manualMoves",0)
             and sorted(held)==faults.get("held",[]) and held==where and len(held)==sum(o["withHuman"] for o in r["orders"])
-            and not any(d["rejected"]))
+            and all(not why or b in moved for b,why in zip(d["ids"],d["rejected"],strict=True)))
 
 
 def reduced(d,events):
@@ -97,17 +151,17 @@ def reduced(d,events):
     return removed
 
 
-def side_disposition(d):
+def side_disposition(d,moved):
     meta = [q.split("|") for q in d["script"] if q.startswith("side|")]
-    if not meta:
+    if not meta and not moved:
         return "side" not in d
     if "side" not in d:
         return False
     items = flow.matrix(d["side"]["items"])
     m = g.wide
-    if len(items)!=len(meta) or d["side"]["sentAsItem"]:
+    if len(items)!=len(meta)+len(moved) or seq(d["side"]["sentAsItem"])!=list(moved):
         return False
-    for x,q in zip(items,meta,strict=True):
+    for x,q in zip(items[:len(meta)],meta,strict=True):
         if x[5] or x[0]!=(m.RETURNS if int(q[3]) else m.SENT):
             return False
     return True
@@ -120,12 +174,16 @@ def evidence(d):
     finished = (checks["queueEmpty"] and not any(progress["flags"]) and report["endS"]<=g.clock.limit
                 and all(o["state"] in ("Shipped","Cancelled","Empty") for o in report["orders"])
                 and len(events)==checks["events"]==report["events"] and len(d["jobs"])==report["jobs"])
+    routed = diversions(d,events)
+    moved = routed or {}
     basic = g.fault.conditions(d)
     safe = (basic[1] and basic[2] and checks["lost"]==checks["duplicate"]==0 and
-            len(d["ids"])==len(d["states"])==len(d["where"]) and not any(d["rejected"]))
+            len(d["ids"])==len(d["states"])==len(d["where"]) and routed is not None)
     status = dict(zip(d["ids"],d["states"],strict=True))
     sent = {b for b in status if status[b]=="Shipped"}
     staff = {b for b,loc in zip(d["ids"],d["where"],strict=True) if loc=="HOLD"}
+    staff.difference_update(moved)
+    sent.update(b for b,z in moved.items() if z==g.wide.SENT)
     active = set()
     valid_requests = len(d["requests"])==len(d["choices"])
     observed = [q.split("|")[1:] for q in d["script"] if q.startswith("ask|")]
@@ -137,7 +195,10 @@ def evidence(d):
         valid_requests &= (receipt==[b,str(t)] and d["ids"][choice[2]-1]==b and t==choice[5]
                            and flow.local.number(x["endedS"]) and x["endedS"]>=t)
         late = x["stage"] in ("loaded","shipped")
-        if late:
+        if b in moved:
+            active.add(b)
+            valid_requests &= not late and b not in sent and moved[b]==g.wide.RETURNS
+        elif late:
             valid_requests &= b in sent and sites[b] in loads and loads[sites[b]]<=t
         else:
             active.add(b)
@@ -151,7 +212,9 @@ def evidence(d):
     control = set(d["ids"])-active-staff-excluded
     auto = reduced(d,events)
     strict = control==sent
-    shipping = auto is not None and excluded==edits and control-auto==sent and side_disposition(d)
+    shipping = auto is not None and excluded==edits and control-auto==sent and side_disposition(d,moved)
+    if d["plan"]["series"] in g.DIVERT:
+        shipping &= routed is not None
     # These windows are asserted on actual observations, independently of the selector.
     witness = [v.split("|") for v in d["script"] if v.startswith("witness|")]
     if witness:
@@ -166,7 +229,7 @@ def evidence(d):
             times = [int(q[1]) for q in events if q[2] in ("RobotFailure","RecallRequest")
                      or q[2]=="Scan" and q[8]=="unreadable"]
             safe &= len(times)==7 and max(times)-min(times)<=g.clock.window
-    return [bool(finished),bool(safe),bool(valid_requests),bool(service(d,events)),bool(shipping)],strict
+    return [bool(finished),bool(safe),bool(valid_requests),bool(service(d,events,moved)),bool(shipping)],strict
 
 
 def replay(raw):
@@ -199,9 +262,10 @@ def check(row,expected):
             "External schedule or negotiation")
     checked = (g.supply.power.check if "battery" in d["report"] else g.fault.check)(deepcopy(row["data"]),expected)
     require(checked["faultChecks"]==g.fault.conditions(checked),"Mismatch in independent conditions")
+    require(("side" in d)==("side" in expected),"Unexpected side route")
     if "side" in expected:
         audit_stall.compare_side(d["side"],expected["side"])
-        require(d["side"]["sentAsItem"]==expected["side"]["sentAsItem"],"Diversions")
+        require(seq(d["side"]["sentAsItem"])==expected["side"]["sentAsItem"],"Diversions")
     if "fair" in expected:
         g.supply.check_fair(d["fair"],expected["fair"])
     return d
@@ -263,8 +327,12 @@ def disagrees(d,expected):
             or len(d["calls"])!=len(expected["calls"])):
         return True
     try:
+        if ("side" in d)!=("side" in expected):
+            return True
         if "side" in expected:
             audit_stall.compare_side(d["side"],expected["side"])
+            if seq(d["side"]["sentAsItem"])!=expected["side"]["sentAsItem"]:
+                return True
         if "fair" in expected:
             g.supply.check_fair(d["fair"],expected["fair"])
         for k,(a,b) in enumerate(zip(d["calls"],expected["calls"],strict=True)):

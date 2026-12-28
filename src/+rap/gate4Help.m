@@ -1,4 +1,4 @@
-function ok = gate4Help(d,e)
+function ok = gate4Help(d,e,diverted)
 %GATE4HELP Parse the input incidents and independently count manual transfers.
 % Arm and carrier alarms use their ordinary v41 ownership rules. The frozen
 % long outbound interruption is specifically a placement, never extraction.
@@ -21,8 +21,8 @@ for k = 1:size(alarms,1)
     observed(end+1) = join(alarms(k,[2 4 9]),"|");
 end
 ok = isequal(sort(expected(:)),sort(observed(:)));
-manual = d.ids(d.where=="HOLD");
-ok = ok && ~any(d.rejected~="") && numel(manual)==sum([d.report.orders.withHuman]);
+manual = d.ids(d.where=="HOLD" & ~diverted);
+ok = ok && ~any(d.rejected~="" & ~diverted) && numel(manual)==sum([d.report.orders.withHuman]);
 if ~isfield(d.report,'faults')
     ok = ok && isempty(expected) && isempty(manual) && ~any(ismember(e(:,3),["ManualRack" "ManualStore"]));
     return

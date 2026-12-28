@@ -18,15 +18,23 @@ from freeze_p1 import members, read_json, require
 ROOT = package.ROOT
 RELEASE = reference.RELEASE
 COMPUTE = "cb80caf56a5ecc870"
+REPEAT_COMPUTE = "cfcff680e49e8b682"
+FIRST_ARCHIVE = "70be0a387eab3c9c3fc1e6dbf843b39722a92c9169ca442ddba1718524a573a6"
+FIRST_CODE = "76582a4b3f7e19ae593ca55f87df17f1327034a915b10cc43d2e55cfd8d561f3"
 FRAMEWORK = "fb74aeca1d133477c"
 NAMES = list(reference.gen.NAMES)+["gate"]
 REPORTS = ("p4_exceptions_runs.csv","p4_exceptions.json","p4_exceptions.md")
 
 
+def attempt(computation):
+    require(computation in (COMPUTE,REPEAT_COMPUTE),"Unknown S10 computation.")
+    return reference.SERIES if computation==COMPUTE else reference.ACTIVE
+
+
 def validate(summary,version,computation,expected=None):
     require(isinstance(summary,dict) and set(summary)==local.SUMMARY_FIELDS
             and version==RELEASE==summary["codeVersion"] and summary["stage"]=="S10"
-            and summary["frameworkVersion"]==FRAMEWORK and computation==COMPUTE==summary["computeVersion"]
+            and summary["frameworkVersion"]==FRAMEWORK and computation==summary["computeVersion"] and computation in (COMPUTE,REPEAT_COMPUTE)
             and summary["selectionMode"]=="explicit" and summary["status"]=="COMPLETE"
             and summary["reviewRequired"] is True and isinstance(summary["previousStagesComplete"],bool)
             and all(type(summary[k]) is int and summary[k]>=0 for k in ("attempted","reused","remaining"))
@@ -52,7 +60,7 @@ def validate(summary,version,computation,expected=None):
             break
         row = p["details"]
         require(set(row)=={"name","series","stalled","diagnostic","matched","difference","equal","repeat","data"}
-                and row["name"]==name and row["series"]==reference.SERIES and
+                and row["name"]==name and row["series"]==attempt(computation) and
                 all(type(row[k]) is bool for k in ("stalled","matched","equal")),"Invalid scenario "+name)
         rows.append(row)
         if row["stalled"]:
@@ -89,7 +97,8 @@ def validate(summary,version,computation,expected=None):
 
 def code_check(proof):
     # Later warehouses may have another S10 computation. Validate the archived bytes.
-    archive = ROOT/"dist"/f"p1_code_{RELEASE}.zip"
+    suffix = "" if attempt(proof["computeVersion"])==reference.SERIES else "_repeat"
+    archive = ROOT/"dist"/f"p1_code_{RELEASE}{suffix}.zip"
     require(archive.resolve() == archive and archive.is_file(), "Missing original S10 code archive.")
     payload = archive.read_bytes()
     require(local.sha(payload) == proof["codeZipSha256"], "S10 code checksum mismatch.")
@@ -98,7 +107,7 @@ def code_check(proof):
         manifest = read_json(code.read("stage_versions.json"))
         require(code.read("src/+rap/codeVersion.m") == version_text(manifest), "Wrong version labels.")
         require(local.sha(code.read(package.FROZEN)) == package.FROZEN_SHA, "Frozen plan changed.")
-        for spec, label in ((manifest["framework"], FRAMEWORK), (manifest["stages"]["S10"], COMPUTE)):
+        for spec, label in ((manifest["framework"], FRAMEWORK), (manifest["stages"]["S10"], proof["computeVersion"])):
             h = hashlib.sha256()
 
             def add(x):
@@ -135,7 +144,7 @@ def open_bundle(bundle):
         require(names == {f"run-{run}.json", f"batch-{run}.log", archive, "SHA256SUMS.txt"}
                 and archive.startswith(f"results_{RELEASE}_S10_") and archive.endswith("_JST.zip"),
                 "Run and archive identity mismatch.")
-        require(proof["stage"] == "S10" and proof["computeVersion"] == COMPUTE and proof["codeVersion"] == RELEASE
+        require(proof["stage"] == "S10" and proof["computeVersion"] in (COMPUTE,REPEAT_COMPUTE) and proof["codeVersion"] == RELEASE
                 and proof["local_dev_check"] is True and proof["s10_complete"] is True
                 and proof["timed_out"] is False and proof["official"] is False and proof["reasons"] == []
                 and local._number_equals(proof["matlab_exit"], 0)
@@ -150,7 +159,7 @@ def open_bundle(bundle):
     require(summary["resultZip"] == archive and all(proof[k] == summary[k] for k in
             ("stage", "codeVersion", "computeVersion", "matlabVersion", "platform", "previousStagesComplete")),
             "Result and run metadata differ.")
-    gate = validate(summary, RELEASE, COMPUTE)
+    gate = validate(summary, RELEASE, proof["computeVersion"])
     require(proof["gate"]==gate, "S10 report disagrees with checkpoints.")
     return summary, gate
 
@@ -159,8 +168,9 @@ def rebuild(bundle):
     summary,gate = open_bundle(bundle)
     target = ROOT/"out"/("exception-verify-"+local.now().strftime("%Y%m%d-%H%M%S-%f-JST"))
     raw = ROOT/"data"/"raw"/local.DATA_NAME
-    reference.export(reference.gen.dataset(raw,reference.SERIES),reference.SERIES,target)
-    validate(summary,RELEASE,COMPUTE,target)
+    series = attempt(summary["computeVersion"])
+    reference.export(reference.gen.dataset(raw,series),series,target)
+    validate(summary,RELEASE,summary["computeVersion"],target)
     require(local.file_digest(raw)==local.DATA_SHA256,"Source changed")
     print("Rebuilt all 50 S10 controls, qualified",gate["qualified"],"failed",gate["failed"])
 
@@ -193,17 +203,36 @@ def compact(row,checks):
         items = audit.flow.matrix(d["side"]["items"])
         details.update(sideSent=sum(t[0]==11 for t in items),sideReturned=sum(t[0]==8 for t in items),
                        sideEndS=d["side"]["endS"])
+    if row["series"]==reference.ACTIVE:
+        moves = audit.diversions(d,[v.split("|") for v in d["events"]])
+        details["receiptVerified"] = moves is not None
+        details["ordinarySent"] = details["shipped"]
+        details["diversions"] = []
+        details["combinedEndS"] = max(details["endS"],details.get("sideEndS",0))
+        for i,box in enumerate(audit.seq(d.get("side",{}).get("sentAsItem",[]))):
+            k = d["ids"].index(box)
+            index = i+sum(v.startswith("side|") for v in d["script"])
+            record = items[index]
+            state = (moves or {}).get(box)
+            details["diversions"].append(dict(box=box,reason=d["rejected"][k],at=d["arrivals"][k],
+                status=state,loaded=record[3],finished=record[4]))
+            details["shipped"] += int(state==audit.g.wide.SENT)
     return details
 
 
 def documents(summary,gate):
     rows = [compact(p["details"],v) for p,v in zip(summary["probes"][:-1],gate["a"]+gate["b"],strict=True)]
-    data = dict(schema="exception/1",release=RELEASE,series=reference.SERIES,compute=COMPUTE,official=False,
+    repeat = summary["computeVersion"]==REPEAT_COMPUTE
+    data = dict(schema="exception/1",release=RELEASE,series=attempt(summary["computeVersion"]),
+                compute=summary["computeVersion"],official=False,
                 gate=gate,legacy=reference.prior_certificate(),rows=rows)
     csv_file = io.StringIO(newline="")
     writer = csv.writer(csv_file,lineterminator="\n")
     fields = ["name","stalled","method","seed","knownS","boxes","shipped","events","jobs","lastPlaceS","endS",
               "maxQuietS","maxWalkingS","rounds","staffMoves","kept","dropped","inputSha"]
+    if repeat:
+        data.update(schema="exception/2",seenOrders=True,firstArchiveSha256=FIRST_ARCHIVE)
+        fields.extend(["ordinarySent","combinedEndS","receiptVerified"])
     writer.writerow(fields+["passed","failedConditions"])
     lines = ["# Exception gate | Local development","","Local verdict is **"+
              ("qualified" if gate["qualified"] else "not qualified")+"**. This was not an official verification.",
@@ -217,6 +246,13 @@ def documents(summary,gate):
              "See the companion JSON for individual digests, withdrawals, scripts, closures and outcomes.",
              "","| Trial | Last place (s) | End (s) | Boxes | Sent | Recalls | Label reductions | Staff calls | Moves | Failed checks |",
              "|---|---:|---:|---:|---:|---:|---:|---:|---:|---|"]
+    if repeat:
+        lines[0] = "# Exception gate | Second local assessment"
+        lines[3:3] = ["","This reuses the same 80 previously seen gate orders. The "
+                      "[first assessment](p4_exceptions.md) failed B06. The new prefixes are 202720 and 202721. "
+                      "All scenarios use the automatic v37 fallback for eligible screens. Sent includes verified "
+                      "departures of screened boxes and excludes additional synthetic aisle items. End is the "
+                      "ordinary clock. The CSV also records the combined end time."]
     for row in rows:
         failed = " ".join(map(str,row["failed"]))
         writer.writerow([row.get(k,"") for k in fields]+[not failed,failed])
@@ -224,6 +260,13 @@ def documents(summary,gate):
         fields_out += [len(row.get("requests",[])),len(row.get("labelReductions",[])),
                        sum(row.get("calls",{}).values()),row.get("staffMoves",0),failed or "-"]
         lines.append("| "+" | ".join(map(str,fields_out))+" |")
+    if repeat:
+        lines += ["","## Screened freight","","| Trial | ID | Reason | Arrival | Load | Finish | Receipt |",
+                  "|---|---|---|---:|---:|---:|---|"]
+        for r in rows:
+            for item in r.get("diversions",[]):
+                state = {audit.g.wide.SENT:"Depart",audit.g.wide.RETURNS:"Return"}.get(item["status"],"Failed")
+                lines.append("| "+r["name"]+" | {box} | {reason} | {at} | {loaded} | {finished} | ".format(**item)+state+" |")
     lines += ["","## Interpretation","",
               "A checks shared input, placement identity on unperturbed groups, automated fulfillment, "
               "and bounded repeatable negotiation. B checks completion, physical audits, pre-load requests, "
@@ -236,7 +279,10 @@ def documents(summary,gate):
 def process(bundle, write):
     summary, gate = open_bundle(bundle)
     payloads = documents(summary, gate)
-    paths = [ROOT/"results"/name for name in REPORTS]
+    names = REPORTS
+    if summary["computeVersion"]==REPEAT_COMPUTE:
+        names = [n.replace("p4_exceptions","p4_exceptions_repeat") for n in REPORTS]
+    paths = [ROOT/"results"/name for name in names]
     require(all(len(b) <= 131072 for b in payloads), "Report too large.")
     require(all(p.resolve() == p for p in paths), "Redirected report destination.")
     if write:
@@ -247,7 +293,7 @@ def process(bundle, write):
     else:
         for path, raw in zip(paths, payloads, strict=True):
             require(path.read_bytes() == raw, f"Report mismatch: {path.name}")
-    print(f"S10 {RELEASE} {COMPUTE} reports={'written' if write else 'identical'} "
+    print(f"S10 {RELEASE} {summary['computeVersion']} reports={'written' if write else 'identical'} "
           f"qualified={gate['qualified']} failed={gate['failed']}")
 
 

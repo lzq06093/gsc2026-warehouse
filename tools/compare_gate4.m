@@ -1,5 +1,10 @@
-function folder = compare_gate4(input,indices)
+function folder = compare_gate4(input,indices,purpose)
 %COMPARE_GATE4 Compare independent schedules, including the repeated A runs.
+if nargin<3
+    purpose = "rehearsal";
+end
+purpose = string(purpose);
+assert(isscalar(purpose) && ismember(purpose,["rehearsal" "practice"]));
 root = fileparts(fileparts(mfilename('fullpath')));
 old = path;
 restore = onCleanup(@() path(old));
@@ -41,7 +46,7 @@ for k = indices
         source = rap.gate4Synthetic(data);
     end
     try
-        [row,w] = rap.gate4Case(name,source,"rehearsal",control);
+        [row,w] = rap.gate4Case(name,source,purpose,control);
         if ~row.matched || ~row.equal
             miss = miss+1;
             fprintf('MISMATCH %d %s %s repeat=%d\n',k,name,row.difference,row.equal);

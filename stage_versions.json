@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c0ff69431c3a75c6e",
-      "sha256": "0ff69431c3a75c6ee406feb6ed413b7a7823e439e483182bcdb8a3c25c2a4e70",
+      "computeVersion": "c6108a5f10d1c480d",
+      "sha256": "6108a5f10d1c480ded8e93fe1f86c2dbb46835dbea1e62c941c4de0d0f345176",
       "files": [
         "START_HERE.m",
         "config/frozen_p1.json",
@@ -143,6 +143,7 @@
         "src/+rap/gate4Attempt.m",
         "src/+rap/gate4Audit.m",
         "src/+rap/gate4Case.m",
+        "src/+rap/gate4Diversion.m",
         "src/+rap/gate4Equal.m",
         "src/+rap/gate4Hash.m",
         "src/+rap/gate4Help.m",
@@ -331,6 +332,7 @@
         "tests/fixtures/flow_gate.json",
         "tests/fixtures/gate4.json",
         "tests/fixtures/gate4_b.json",
+        "tests/fixtures/gate4_transfer.json",
         "tests/fixtures/heavy.json",
         "tests/fixtures/island_film.json",
         "tests/fixtures/island_scenes_1.json",
@@ -870,8 +872,8 @@
     },
     "S10": {
       "revision": 1,
-      "computeVersion": "cb80caf56a5ecc870",
-      "sha256": "b80caf56a5ecc87058369dcffccbf12efcfe2a2d1b4db32afeb399bcb7639d80",
+      "computeVersion": "cfcff680e49e8b682",
+      "sha256": "fcff680e49e8b682a8c5068ef9b3c4a48af6ff67bb581ad0078816ed2c4aee75",
       "files": [
         "config/frozen_p1.json",
         "src/+rap/applyChange.m",
@@ -955,6 +957,7 @@
         "src/+rap/gate4Attempt.m",
         "src/+rap/gate4Audit.m",
         "src/+rap/gate4Case.m",
+        "src/+rap/gate4Diversion.m",
         "src/+rap/gate4Equal.m",
         "src/+rap/gate4Hash.m",
         "src/+rap/gate4Help.m",

@@ -60,3 +60,21 @@ The result is local development evidence. It does not establish an efficiency ra
 - One loaded robot R2 picks O01-001 at 18 and finishes delivery at 39. The only candidate interval contains 21 seconds. Its lower integer midpoint is floor((18 + 39)/2) = 28. A 900-second failure triggers the staff boundary at 628 and repair at 928.
 - A2 places the first of two cartons at 59. Scanning the second takes two seconds and placing it takes 18. Its eligible interval is [61,79) and the interruption is at 70. The first placement is excluded because the pallet had no built prefix.
 - In synthetic B02 the seeded interval is [178,197), so the stopped vehicle carries the actual parcel at 187 and its one HOLD receipt appears at 787. Both issue rules are tested before formal evaluation.
+
+## Post-failure protocol
+
+The [first review](review_v45.md) records the failed B06 screen dispositions and keeps the original outcomes. Section 4 of the brief calls for a second assessment. It reuses the same 80 already observed order ranks. These trials cannot serve as a fresh holdout. The script generator and the qualification requirements stay fixed. The specified new prefixes are 202720 and 202721. The tuning-only practice uses those prefixes with the original 50 tuning ranks and original tuning risk ordinals.
+
+The operator change is uniform. Whenever ordinary intake rejects an item for size, weight or bigArm, dispatch it with the [v37 carrier](oversize_zone.md), including when there is no extra manifest. Other checks, limits, interventions and the extra manifest for B18 and B20 stay unchanged. Do not route an invalid record as freight. Retain the ordinary screen receipt even when its physical destination changes.
+
+Join each rejected ID to exactly one automatic side route in arrival order, following any additional synthetic items. The ordinary screen time must equal the aisle arrival. Check the intake reason, waiting interval, pick, receipt, requested return or actual truck load and departure. Count the item once. An unexplained HOLD, duplicate, invalid reason, missing route, manual handling or unsupported item fails. The v37 audit checks the full carrier trajectory before the gate checks terminal receipts. The independent reference compares the full leg list and event records. At a time strictly before its arrival, the diverted box is still expected by ordinary intake. On arrival it moves to the side inventory. The temporary ordinary recall handoff for screened freight never substitutes for an actual O-RET receipt.
+
+The first gate keeps its original interpretation of HOLD in the shipment subset. Under the second rule every screen also needs a valid receipt for shipment reconciliation. A human move requires independent fault evidence. The report gives ordinary and reconciled departures separately and includes a list of side transfers. Aisle-only synthetic items are recorded apart from original carton counts. Neither a changed service rule nor a changed seed permits retroactively revising the first verdict.
+
+### Additional hand checks
+
+1. In the synthetic through-flow B06, one screened item arrives at 10. Pick finishes at 40. The greater port or center displacement is 15500 mm. Driving takes ceil(15.5 + 1000/300) = 19 seconds. After the 30-second drop it is ready at 89. The truck opens at 1200. Loading ends at 1260 and departure is 1800.
+2. In synthetic B15 the same physical receipt at 89 is followed by a recall at 159. The carrier is home. The empty approach takes 19 seconds, pick 30, the move from the exit to returns 5 and deposit 30. The completed return is at 243. No truck load is allowed.
+3. The stock example at second 30 waits for order notice at 3600. The first eligible loading window starts at 4800. Loading ends at 4860, departure at 5400. A separate 2001 mm load exceeds the 2000 mm limit and must fail automatic recovery.
+
+The original code archive and its failed stage are prerequisites for a new lock. The second archive has its own name and computation. Budget continuations remain in the original case directory for that attempt. Never start either series again once reserved.

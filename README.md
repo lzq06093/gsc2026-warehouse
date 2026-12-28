@@ -143,7 +143,7 @@ The Windows launcher creates a fresh working copy under `out/local/` and runs MA
 
 The launcher records the development verdict separately from the MATLAB stage status. The local machine lacks Statistics and Machine Learning Toolbox. A missing `normcdf` leaves S1 at `ERROR` even when all tests pass. The development check accepts only the documented missing-toolbox exception, with the required probes and all tests passing without reuse. Keep private run folders and raw identifiers out of public releases.
 
-For direct MATLAB testing, extract `p1_code_v45.zip` into a new folder, enter that folder and call `START_HERE("S1")`. An incomplete stage preserves its result ZIP before raising `rap:IncompleteStage`. Inspect the diagnostics before considering recovery. Running `START_HERE` without an argument can advance to later stages.
+For direct MATLAB testing, extract the verified code ZIP printed by `tools/package_t1.py` into a new folder, enter that folder and call `START_HERE("S1")`. An incomplete stage preserves its result ZIP before raising `rap:IncompleteStage`. Inspect the diagnostics before considering recovery. Running `START_HERE` without an argument can advance to later stages.
 
 For the separate model comparison, add `tools` to the MATLAB path and call `check_arm_model()` with Robotics System Toolbox installed. This check uses the installed UR10e visuals and does not distribute them. The S1 arm suite needs only base MATLAB. The full S1 environment checks above remain unchanged.
 
@@ -163,3 +163,7 @@ To render the illustrative transfer with base MATLAB, use `addpath('tools')` and
 S1 checks the environment and runs the tests. S2 validates the dataset and groups. S4 measures runtime, S5 tunes and S6 compares. S7 runs the fixed recall gate. S8 checks the timing model. S9 runs the warehouse gate. S10 runs the [exception gate](docs/exception_gate.md) with 51 checkpoints. See the [options list](docs/options.md) for defaults and dependencies. S1 already includes the full MATLAB unit test suite, so there is no separate S3. Files `docs/review_v04.md` through `docs/review_v28.md` are historical records of earlier releases.
 
 The [warehouse progress search](docs/progress_argument.md) checks reservation hypotheses, stalled work and continuous travel. Its [local report](results/p4_stall.md) distinguishes the original circular wait from post-repair trials and retains examples of delayed sorting access.
+
+## Exception gate records
+
+The first local S10 did not qualify. Two size screens in B06 remained at HOLD without a verified transfer. Keep the three `results/p4_exceptions` files and the original code and evidence ZIPs unchanged. The [second assessment](docs/exception_gate.md) reuses the same 80 previously seen gate orders with the specified new prefixes. Eligible screens use the existing separate aisle under a common rule for all scenarios. Its outputs use the `p4_exceptions_repeat` prefix. Use the review commands to verify saved results without launching another evaluation.

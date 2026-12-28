@@ -17,8 +17,10 @@ series = row.series;
 orders = [w.orders.orderId];
 map = rmfield(w.map,'travel');
 last = w.timeS;
+movedAt = zeros(1,0);
 if isfield(w,'oversize')
     last = w.oversize.combinedEndS;
+    movedAt = row.data.arrivals(ismember(row.data.ids,w.oversize.sentAsItem));
 end
 events = w.log;
 selected = ismember([events.type],["RobotFailure" "RobotRecovery" "OrderChange" "RecallRequest" ...
@@ -28,7 +30,8 @@ focus = focus(isfinite(focus));
 times = unique([round(linspace(0,last,min(last+1,660))) reshape(focus+(-6:6).',1,[])]);
 times = times(times>=0 & times<=last);
 scenes = rap.warehouseScene(w,times);
-assert(all(sum(vertcat(scenes.counts),2)==numel(w.ids)));
+ordinary = numel(w.ids)-sum(times(:)>=reshape(movedAt,1,[]),2);
+assert(all(sum(vertcat(scenes.counts),2)==ordinary));
 assert(scenes(end).counts(end)==nnz(row.data.states=="Shipped"));
 timeline = [events(selected).timeS];
 facts = strings(size(timeline));

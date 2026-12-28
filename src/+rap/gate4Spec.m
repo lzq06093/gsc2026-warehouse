@@ -5,7 +5,7 @@ if isnumeric(name)
     name = compose("b%02d",name);
 end
 if ~isscalar(name) || ~isstring(name) || ~ismember(name,rap.gate4Jobs()) || ...
-        ~isscalar(series) || ~isstring(series) || ~ismember(series,["rehearsal" "gate" "repeat"])
+        ~isscalar(series) || ~isstring(series) || ~ismember(series,["rehearsal" "practice" "gate" "repeat"])
     error('rap:Gate4Input','Unknown trial or series.');
 end
 s.name = name;
@@ -19,12 +19,12 @@ elseif s.index==20
 end
 s.series = series;
 s.stock = s.a && mod(s.index,2)==1;
-s.prefix = 202710+10*(series=="repeat")+~s.a;
+s.prefix = 202710+10*ismember(series,["repeat" "practice"])+~s.a;
 s.seed = s.prefix*10000+100*s.index;
 s.count = 200;
 stride = 4+4*s.a;
 first = 121;
-if series=="rehearsal"
+if ismember(series,["rehearsal" "practice"])
     s.count = 50;
     stride = 5;
     first = 1;
