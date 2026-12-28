@@ -6,6 +6,7 @@ from hashlib import sha256
 import math
 import re
 
+from fault_model import RESCUE
 import reference_flow_experiments as ref
 import reference_supply
 import supply_report
@@ -45,6 +46,54 @@ def normalize(d):
     return d
 
 
+def repair_hold(d,control,events):
+    """Reconstruct a cancelled permanent-failure trip from its custody receipts."""
+    pending = Counter()
+    if tuple(control[7:9])!=(2,3):
+        return pending
+    unit = "R"+str(ref.draw(control[3],int(control[-1])+11)[0])
+    begin = grid.CLOCK.window
+    end = begin+RESCUE
+    trace = d["report"]["faults"]
+    def times(kind):
+        return [(int(e[1]),e[3],e[8]) for e in events if e[2]==kind]
+    require(times("RobotFailure")==[(begin,unit,"")] and times("Rescue")==[(end,unit,"robot")]
+            and not times("RobotRecovery") and vector(trace["retired"])==[unit],"Robot rescue clock")
+    carrying = None
+    for _,t,kind,r,b,_,_,place,_ in events:
+        if r!=unit or kind not in ("Pick","Drop"):
+            continue
+        require(int(t)<=begin,"Transport after retirement")
+        if kind=="Pick":
+            require(carrying is None and place==unit,"Rescue pickup custody")
+            carrying = (int(t),kind,r,b)
+        else:
+            require(carrying is not None and carrying[-1]==b,"Rescue drop custody")
+            carrying = None
+    receipts = vector(trace["handling"])
+    held = vector(trace["held"])
+    require(len(receipts)==trace["manualMoves"]==len(held)<=1 and
+            sum(o["withHuman"] for o in d["report"]["orders"])==len(held),"Robot rescue quantity")
+    if held:
+        box = held[0]
+        require(box in d["ids"] and receipts==[f"{end}|{unit}|{box}|HOLD"] and
+                vector(trace["restart"])==[f"{begin}|{unit}|{box}|-1"] and
+                not trace["reassignments"],"Manual transfer witness")
+        i = d["ids"].index(box)
+        require(d["locations"][i]=="HOLD" and not d["rejected"][i] and
+                d["states"][i] not in ("Shipped","Returned"),"Staff custody")
+        history = [e for e in events if e[4]==box]
+        require(history and int(history[-1][1])<=begin,"Transfer chronology")
+        if carrying is None:
+            require(history[-1][2] in ("Unload","Retrieve"),"Transfer before pickup")
+        else:
+            require(carrying[-1]==box and history[-1][2:5]==["Pick",unit,box],"Transfer after pickup")
+            pending[carrying] = 1
+    else:
+        require(carrying is None,"Unaccounted pickup")
+    return pending
+
+
 def clocked(d,control,events):
     _,_,design,fleet,limit,width,*_,seed = control
     schedule = {}
@@ -61,7 +110,7 @@ def clocked(d,control,events):
         for h,name in enumerate(("Pick","Drop")):
             task_ends[(int(fields[8+h]),name,"R"+r,key)]+=1
     actual = Counter((int(t),kind,r,b) for _,t,kind,r,b,*_ in events if kind in ("Pick","Drop"))
-    require(task_ends==actual,"Job completion clock")
+    require(task_ends+repair_hold(d,control,events)==actual,"Job completion clock")
     seen = [e for e in events if e[2]=="ServiceWait"]
     if not design or not limit:
         require(not d["delay"] and not seen,"Unexpected wait")
@@ -134,6 +183,11 @@ def independent(d,oracle):
         require(d[field]==oracle.get(field,[]),"Different reference "+field)
     for key in ("orders","endS","reroutes","recalls","handoffs","moves","busyS"):
         require(d["report"][key]==oracle["report"][key],"Different report "+key)
+    observed = dict(d["report"].get("faults",{}))
+    if observed:
+        for field in ("retired","held","handling","restart","reassignments","downtime"):
+            observed[field] = vector(observed[field])
+    require(observed==oracle["report"].get("faults",{}),"Different rescue ledger")
     require(d["admissions"]==oracle["report"]["heavyZone"]["admissions"],"Different lane assignment")
     require(len(d["calls"])==len(oracle["calls"]),"Extraction calls")
     for a,b in zip(d["calls"],oracle["calls"],strict=True):

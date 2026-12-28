@@ -121,6 +121,41 @@ class FlowPilotChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"Wait observation"):
             audit.clocked(d,design,[e for e in events if e[2]!="ServiceWait"])
 
+    def test_cancelled_transport(self):
+        control = ref.recipe("S15",8)
+        r = "R"+str(ref.draw(control[3],control[-1]+11)[0])
+        stop = ref.clock.window
+        end = stop+audit.RESCUE
+        box = "O01-001"
+        events = [s.split("|") for s in (
+            f"1|10|Unload|U1|{box}|||B1|",f"2|{stop-1}|Pick|{r}|{box}|||{r}|",
+            f"3|{stop}|RobotFailure|{r}|||||",f"4|{end}|Rescue|{r}|||||robot")]
+        tr = dict(retired=r,handling=f"{end}|{r}|{box}|HOLD",held=box,manualMoves=1,
+                  restart=f"{stop}|{r}|{box}|-1",reassignments=[])
+        d = dict(ids=[box],states=["Received"],locations=["HOLD"],rejected=[""],jobs=[],delay=[],
+                 report=dict(orders=[dict(withHuman=1)],faults=tr))
+        audit.clocked(d,control,events)
+        audit.clocked(d,control,events[:1]+events[2:])
+        for field,value,message in (("handling","bad","transfer witness"),("retired","K2","rescue clock"),
+                                    ("manualMoves",0,"quantity"),("held","wrong","transfer witness"),
+                                    ("restart",[],"transfer witness"),("reassignments",["wrong"],"transfer witness")):
+            wrong = copy.deepcopy(d)
+            wrong["report"]["faults"][field] = value
+            with self.assertRaisesRegex(ValueError,message):
+                audit.clocked(wrong,control,events)
+        for i,j,t,message in [(1,1,str(stop+1),"retirement"),(1,4,"c","after pickup"),(1,7,"X","custody"),
+                              (2,3,"unauthorized","clock"),(3,1,str(end+1),"clock")]:
+            wrong = copy.deepcopy(events)
+            wrong[i][j] = t
+            with self.assertRaisesRegex(ValueError,message):
+                audit.clocked(d,control,wrong)
+        with self.assertRaisesRegex(ValueError,"pickup custody"):
+            audit.clocked(d,control,[*events[:2],*events[1:]])
+        with self.assertRaisesRegex(ValueError,"Staff custody"):
+            audit.clocked(dict(d,locations=["RET"]),control,events)
+        with self.assertRaisesRegex(ValueError,"Job completion clock"):
+            audit.clocked(d,ref.recipe("S15",7),events)
+
     def test_input_rates_and_clocks(self):
         data = {j:tuple((590,390,140+i,4) for i in range(10)) for j in range(1,6)}
         for index in range(1,29):

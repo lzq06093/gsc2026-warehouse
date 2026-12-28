@@ -70,3 +70,79 @@ The online simulation uses the existing frozen planner. A small process-local ca
 1. Synthetic case 3 starts with a direct supply of input carton 1. Pickup is logical draw 3. With seed 2027473013 the uniform is 0.4464912018436403. At maximum 11, floor(12 times that value) is five. The nominal pickup clock 38 becomes 43. The recorded vehicle remains at the origin through this clock. A different vehicle or travel prefix cannot change this draw.
 2. With two positions on a lane of six, the three legal address pairs are (1,2), (7,8) and (13,14). Address F1-3 is not usable. The representative supply window still contains up to six cartons. In the separate matched clock example, seals 100, 92 and 95 give primary -5 and secondary +3.
 3. A single candidate with seven four-second windows starting at 0,10,...,60 has midpoints 2,12,...,62. There is only one matched slot. Removing one second from the last window invalidates the whole match. A request at 60 resolved at 80 has latency 20. If transports change from 10 to 13 and the other order's late time from 1 to 4, both deltas are +3.
+
+## Observed pilot on 50 tuning orders
+
+All observations below are local development runs. [Independent replay](review_v47.md) covers all 1580 trajectories in the three panels. The [machine-readable pilot](../results/p5_flow_pilot.json) retains every scheduled group. There were no missing, stalled or invalid rows in these runs. An ok status allows documented assistance.
+
+### E3 pilot
+
+At the common design the last pallet sealed 9.03 seconds earlier on average with twoway versus fixed. It was earlier in 18 of the 30 comparisons and later in 12. The average difference favored twoway in ten designs. With maximum service delays of eight and sixteen seconds, it finished 0.87 and 35.57 s later on average. Oneway finished 6.10 s earlier than twoway at the common reference. The signs describe this pilot, with related draws and shared inputs. They do not establish which method will win on other orders. Every mean below includes all 30 observations.
+
+| ID | Robots | Max s | Feed | Mode | Fixed s | Oneway s | Twoway s | Twoway - fixed s | Earlier/equal/later | Twoway - oneway s |
+|---:|---:|---:|---:|---|---:|---:|---:|---:|---|---:|
+| 1 | 3 | 4 | 6 | through | 7318.90 | 7302.80 | 7287.17 | -31.73 | 21/1/8 | -15.63 |
+| 2 | 4 | 4 | 6 | through | 5484.83 | 5441.27 | 5451.97 | -32.87 | 19/0/11 | 10.70 |
+| 3 | 5 | 4 | 6 | through | 4775.80 | 4758.53 | 4747.97 | -27.83 | 16/0/14 | -10.57 |
+| 4 | 6 | 4 | 6 | through | 4262.57 | 4237.13 | 4241.17 | -21.40 | 19/0/11 | 4.03 |
+| 5 | 7 | 4 | 6 | through | 3863.73 | 3848.60 | 3854.70 | -9.03 | 18/0/12 | 6.10 |
+| 6 | 7 | 0 | 6 | through | 3679.87 | 3630.67 | 3643.67 | -36.20 | 22/0/8 | 13.00 |
+| 7 | 7 | 8 | 6 | through | 4117.53 | 4089.67 | 4118.40 | 0.87 | 16/0/14 | 28.73 |
+| 8 | 7 | 16 | 6 | through | 4674.67 | 4676.40 | 4710.23 | 35.57 | 8/0/22 | 33.83 |
+| 9 | 7 | 4 | 2 | through | 5754.03 | 5765.57 | 5603.97 | -150.07 | 28/0/2 | -161.60 |
+| 10 | 7 | 4 | 3 | through | 4506.37 | 4440.80 | 4382.60 | -123.77 | 26/0/4 | -58.20 |
+| 11 | 7 | 4 | 4 | through | 4066.27 | 3991.50 | 3997.73 | -68.53 | 24/0/6 | 6.23 |
+| 12 | 7 | 4 | 6 | stock | 7877.13 | 7736.87 | 7765.37 | -111.77 | 30/0/0 | 28.50 |
+
+Secondary mean differences at design 5, in the same direction, were 0.00 s of total lateness, -281.40 s of waiting, 19.80 s of empty motion, 0.8037 s of negotiation computation and 1.8395 s of total simulation computation. These diagnostics do not change the primary endpoint. [All 360 matched triplets](../results/p5_e3_pilot.csv) include individual measurements.
+
+### E5 pilot
+
+The 280 cases cover ten warehouses at every factor and level. The recorded losses, duplicates, collisions, stalls and late seconds were all zero. The 40 calls comprised ten for robots and thirty for rack arms. The intake, outbound, cart and failed extraction categories were zero. There were 148 manual movements and four operator-held cartons. Three followed an interrupted delivery and one followed a pre-pick interruption. The call count, operator-held count and manual movement count describe different events. The ledger retained 400 of 400 completed burst withdrawals. A reduction in pallet count can reflect removed freight.
+
+| Factor | Mean pallet change, none | Light | Medium | Heavy | Calls by level, none/light/medium/heavy |
+|---|---:|---:|---:|---:|---|
+| risk | 0.0 | -0.3 | 0.1 | 0.0 | 0/0/0/0 |
+| robot | 0.0 | 0.0 | 0.0 | 0.0 | 0/0/0/10 |
+| rack | 0.0 | 0.0 | 0.0 | 0.0 | 0/0/20/10 |
+| urgent | 0.0 | 0.0 | 0.0 | 0.0 | 0/0/0/0 |
+| closure | 0.0 | 0.0 | 0.0 | 0.0 | 0/0/0/0 |
+| energy | 0.0 | 0.0 | 0.0 | 0.0 | 0/0/0/0 |
+| burst | 0.0 | -0.2 | -0.3 | -0.4 | 0/0/0/0 |
+
+The risk panel preserves the same physical carton probabilities for evaluation. The label swaps can change the selected arrangement. The two columns below are the mean initial ERC per warehouse using the scoring labels shown.
+
+| Level | True labels | Planning labels |
+|---:|---:|---:|
+| 0 | 6.459 | 6.459 |
+| 1 | 8.367 | 6.225 |
+| 2 | 10.898 | 5.841 |
+| 3 | 15.945 | 6.393 |
+
+[All stress observations](../results/p5_e5_pilot.csv) distinguish interventions by reason, extra decks created and the final net change from the matched zero-level control.
+
+### E8 pilot
+
+All 30 cartons have seven distinct residence windows. All 210 withdrawals completed. The largest mean elapsed time occurred before arrival. Its mean of 1061.1 s consists of 723.0 s waiting for physical arrival and 338.1 s afterwards. On the two pallet locations every observation required more machine moves than its matched no-request run. Sealed pallets had the largest mean increase in moves. Open pallets had the larger mean elapsed time of the two. These observations do not support an assertion that all measures peak after stacking.
+
+| Location | Trials | Mean s | Median s | Range s | Mean move change | Increased moves | Other lateness change, s | Mean pallet change |
+|---|---:|---:|---:|---|---:|---:|---:|---:|
+| expected | 30 | 1061.10 | 1074.5 | 58 to 2017 | -4.00 | 0 | 0.00 | -0.067 |
+| inbound | 30 | 183.90 | 171.5 | 39 to 372 | -4.00 | 0 | 0.00 | -0.067 |
+| rack | 30 | 100.43 | 98 | 77 to 155 | -1.53 | 4 | 0.00 | -0.033 |
+| robot | 30 | 57.63 | 34 | 18 to 132 | -3.10 | 1 | 0.00 | -0.067 |
+| feed | 30 | 29.20 | 31 | 20 to 38 | -0.40 | 4 | 0.00 | 0.100 |
+| deck | 30 | 255.33 | 254.5 | 28 to 545 | 7.83 | 30 | 0.00 | 0.100 |
+| sealed | 30 | 167.93 | 159 | 78 to 338 | 8.57 | 30 | 0.00 | 0.067 |
+
+Of the 30 sealed cases, 27 were closed and three were reserved for loading. All three requests preceded Load. Negative changes include avoided transport or a deck that is no longer needed. [All single requests](../results/p5_e8_pilot.csv) retain the original resolution and request times.
+
+### Computer time for planning
+
+| Pilot | Checkpoints | Wall s | Checkpoint work s | Longest s | Estimate for 500 orders, s | Estimated hours |
+|---|---:|---:|---:|---:|---:|---:|
+| S14 | 360 | 18122.215 | 18091.688 | 77.531 | 180916.88 | 50.25 |
+| S15 | 280 | 5189.996 | 5167.851 | 198.794 | 51678.51 | 14.36 |
+| S16 | 10 | 3665.125 | 3642.214 | 523.458 | 36422.14 | 10.12 |
+
+The combined projection is 269017.52 s or 74.73 serial hours. This is ten times the summed pilot work. It assumes similar warehouse sizes, reuse and machine load. S14 overlapped S15 and then S16. Adding stage wall times double-counts that overlap. The estimates exclude the independent control runs. Only tuning orders were read for these experiments. No evaluation order was sampled to form this estimate.
