@@ -141,3 +141,5 @@
 
 - v49. Preserve geometry, mass, entry times and order risk ordinals while applying the v44 deletion candidates. Require the same complete signature and severity. Minimality means that no single allowed deletion preserves this observation. Keep the complete last pass count.
 - v49. Use random, rule and AI in each round. An invalid proposal receives a diagnostic and counts against the budget. A valid proposal includes a matched clean run and the challenge, each checked independently. Record structured execution errors as level 4 except model horizon errors at level 3. Report the clean side separately when its severity is higher. An equal severity prioritizes the challenge.
+
+- v49. Name the proposal generator's policy list policies. The static checker treats a line starting with methods as a class block. Preserve the checker and all sampling rules. The original 200 histories and the separate 1000 auxiliary tests do not call scenarioControl. Recheck the control generators against the frozen bytes after the rename.

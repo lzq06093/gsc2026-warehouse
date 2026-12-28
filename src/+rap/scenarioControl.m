@@ -8,7 +8,7 @@ x = struct('source',source,'seed',202749600+i,'mode',"through",'boxes',[4 4 4], 
     'urgent',[],'changes',[],'heavy',[],'oversize',[],'why',"");
 x.changes = struct('order',{},'timeS',{},'kind',{},'value',{});
 x.failures = struct('unit',{},'startS',{},'lengthS',{});
-methods = ["fixed" "oneway" "twoway"];
+policies = ["fixed" "oneway" "twoway"];
 if source=="rule"
     labels = ["recall" "unreadable" "stop" "failure" "closure" "battery" "urgent" "change" "heavy" "oversize" "supply"];
     pairs = nchoosek(1:numel(labels),2);
@@ -38,7 +38,7 @@ if source=="rule"
             case 10
                 x.oversize = [when -1];
             case 11
-                x.supply = methods(2+mod(i-1,2));
+                x.supply = policies(2+mod(i-1,2));
         end
     end
     x.why = "Pair "+labels(ids(1))+" and "+labels(ids(2))+" during the first minute.";
@@ -60,7 +60,7 @@ else
     x.sizeMm = [band(210,410,u(8)) band(160,290,u(9)) band(120,230,u(10))];
     x.gapS = pick(11,1,9);
     x.fleet = pick(12,1,size(m.robots,1));
-    x.supply = methods(pick(13,1,numel(methods)));
+    x.supply = policies(pick(13,1,numel(policies)));
     x.chargePct = pick(14,10,100);
     c = pick(15,0,min(n,4));
     x.recalls = [carton(sample(n,c,u(16:19)),:) reshape(pick(20:19+c,known,1140),[],1)];

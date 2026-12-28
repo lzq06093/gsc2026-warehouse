@@ -18,7 +18,7 @@ from freeze_p1 import members,read_json,require
 from warehouse_model_report import source_names
 
 RELEASE = "v49"
-STAMP = "cb0bc476b2cd1f407"
+STAMP = "ced9bba4ef0606cf6"
 FRAME = "fb74aeca1d133477c"
 ROOT = pkg.ROOT
 FIRST = ""
