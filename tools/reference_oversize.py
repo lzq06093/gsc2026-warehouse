@@ -66,7 +66,7 @@ class Journey:
         return [clock, stop_time, *start, *stop, self.load, 2, u, stop_time-clock], stop
 
 
-def simulate(items):
+def simulate(items, *, journey=Journey):
     # Index 0 is reserved for an empty cart. No calls to the MATLAB scheduler.
     goods = dict(enumerate(items, 1))
     if len({x["itemId"] for x in items}) != len(items):
@@ -90,7 +90,7 @@ def simulate(items):
 
     def drive(destination, cargo):
         nonlocal available, motion
-        motion = Journey(t, position, abscissa(destination), cargo)
+        motion = journey(t, position, abscissa(destination), cargo)
         available = t+motion.duration
 
     def priority(i):
@@ -234,7 +234,7 @@ def simulate(items):
     return dict(log=records, items=list(stats.values()), legs=legs, endS=t, busyS=busy)
 
 
-def collect(regular, manifest):
+def collect(regular, manifest, *, journey=Journey):
     """Rebuild only eligible diversions from ordinary arrival and request records."""
     requests = {}
     jobs = []
@@ -254,7 +254,7 @@ def collect(regular, manifest):
     require_distinct = {o["orderId"]+f"-{i:03d}" for o in regular["orders"] for i in range(1,len(o["boxes"])+1)}
     if require_distinct.intersection(row["itemId"] for row in manifest):
         raise ValueError("Duplicate ordinary box")
-    result = simulate(together)
+    result = simulate(together,journey=journey)
     result["sentAsItem"] = [x["itemId"] for x in jobs]
     return result
 

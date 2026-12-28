@@ -541,6 +541,7 @@ FILES = (
     "tests/fixtures/gate4.json",
     "tests/fixtures/gate4_b.json",
     "tests/fixtures/gate4_transfer.json",
+    "tests/fixtures/gate4_brake.json",
     "tests/gate4Test.m",
     "tools/exception_report.py",
     "tools/gate4_audit.py",

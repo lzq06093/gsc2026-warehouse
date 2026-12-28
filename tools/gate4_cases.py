@@ -279,6 +279,24 @@ def build(name,series,source):
     return inputs,plan,ordinals,requests,carrier,powered,script,manifest
 
 
+class RecordedJourney(wide.Journey):
+    """Keep the interruption and the end of braking as separate binary64 observations."""
+    def brake(self,clock):
+        elapsed = clock-self.start
+        rise = min(self.ramp,elapsed)
+        full = max(0,elapsed-self.ramp)
+        fall = max(0,elapsed-(self.duration-self.ramp))
+        # Integrate the rising triangle, plateau and trailing speed deficit.
+        progress = rise**2/2 + full*self.ramp - fall**2/2
+        braking = min(rise,self.duration-elapsed)
+        area = self.ramp*(self.duration-self.ramp)
+        gain = tuple((end-start)/area for start,end in zip(self.origin,self.target,strict=True))
+        entry = tuple(start+c*progress for start,c in zip(self.origin,gain,strict=True))
+        halt = tuple(x+c*(braking**2/2) for x,c in zip(entry,gain,strict=True))
+        seconds = math.ceil(braking-1e-10)
+        return [clock,clock+seconds,*entry,*halt,self.load,2,braking,seconds],halt
+
+
 def compute(name,series,source,twice=True):
     data,plan,ordinals,asked,carrier,powered,script,wide_items = build(name,series,source)
     def one():
@@ -286,7 +304,9 @@ def compute(name,series,source,twice=True):
         if wide_items or series in DIVERT and any(
                 x.split("|")[2]=="BoxArrival" and x.split("|")[-1] in {"size","weight","bigArm"}
                 for x in trace["events"]):
-            trace["side"] = wide.collect(dict(orders=data["orders"],events=trace["events"]),wide_items)
+            profile = RecordedJourney if series in DIVERT else wide.Journey
+            trace["side"] = wide.collect(dict(orders=data["orders"],events=trace["events"]),
+                                         wide_items,journey=profile)
         return trace
     result = one()
     if twice and name.startswith("a"):

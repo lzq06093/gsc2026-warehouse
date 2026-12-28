@@ -97,6 +97,10 @@ def transfer_fixture():
     return (encode(dict(schema="gate4/transfer",cases=rows))+"\n").encode("ascii")
 
 
+def braking_fixture():
+    return (encode(small_trial(545,"practice"))+"\n").encode("ascii")
+
+
 def comparison(data,control):
     import gate4_audit as audit
     row = data["row"]
@@ -227,6 +231,7 @@ def main():
         require(fixture()==FIXTURE.read_bytes() and fixture(1)==FIXTURE.with_name("gate4_b.json").read_bytes(),
                 "Gate-four synthetic controls")
         require(transfer_fixture()==FIXTURE.with_name("gate4_transfer.json").read_bytes(),"Aisle transfers")
+        require(braking_fixture()==FIXTURE.with_name("gate4_brake.json").read_bytes(),"Interrupted transfer")
         print("Gate-four synthetic reference matched.")
 
 

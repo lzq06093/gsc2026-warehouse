@@ -78,3 +78,7 @@ The first gate keeps its original interpretation of HOLD in the shipment subset.
 3. The stock example at second 30 waits for order notice at 3600. The first eligible loading window starts at 4800. Loading ends at 4860, departure at 5400. A separate 2001 mm load exceeds the 2000 mm limit and must fail automatic recovery.
 
 The original code archive and its failed stage are prerequisites for a new lock. The second archive has its own name and computation. Budget continuations remain in the original case directory for that attempt. Never start either series again once reserved.
+
+### Interrupted carrier receipt
+
+In synthetic case 545 the second transfer starts a 19-second loaded trip at 138. It is recalled at 144, six seconds into motion. For a 10/3-second ramp, the traveled fraction is 13/47 and braking adds 5/47. Record the position on interruption first, then add braking distance to that recorded point. The vehicle stops at 148 and the next trip begins at that precise position. Both items return. The gate compares the two reference coordinates exactly. Updating a single coordinate by one floating-point step fails the comparison. A separate numerical check compares the integrations over every pair of ports and interior second.

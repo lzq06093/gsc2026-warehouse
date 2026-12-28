@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c6108a5f10d1c480d",
-      "sha256": "6108a5f10d1c480ded8e93fe1f86c2dbb46835dbea1e62c941c4de0d0f345176",
+      "computeVersion": "c359e84a4e17ff2c8",
+      "sha256": "359e84a4e17ff2c85c8834bd118f163a57849c23efa0d2b3c1ee686fb7b584ed",
       "files": [
         "START_HERE.m",
         "config/frozen_p1.json",
@@ -332,6 +332,7 @@
         "tests/fixtures/flow_gate.json",
         "tests/fixtures/gate4.json",
         "tests/fixtures/gate4_b.json",
+        "tests/fixtures/gate4_brake.json",
         "tests/fixtures/gate4_transfer.json",
         "tests/fixtures/heavy.json",
         "tests/fixtures/island_film.json",

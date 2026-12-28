@@ -942,12 +942,12 @@ The practice pilot is restricted to the tuning 50. Use clean local output folder
 
 ```text
 py -3.13 -B tools/reference_gate4.py --practice out/autopilot/v45-practice
-py -3.13 -B tools/reference_gate4.py --practice-batch out/autopilot/v45-practice-full.jsonl
+py -3.13 -B tools/reference_gate4.py --practice-batch out/autopilot/v45-practice-braked.jsonl
 addpath('tools')
 a = compare_gate4('out/autopilot/v45-practice',1:2:49,'practice')
 b = compare_gate4('out/autopilot/v45-practice',2:2:50,'practice')
-c = compare_gate4('out/autopilot/v45-practice-full.jsonl',1:500,'practice')
-d = compare_gate4('out/autopilot/v45-practice-full.jsonl',501:1000,'practice')
+c = compare_gate4('out/autopilot/v45-practice-braked.jsonl',1:500,'practice')
+d = compare_gate4('out/autopilot/v45-practice-braked.jsonl',501:1000,'practice')
 ```
 
 Run the two independent comparisons with `tools/reference_gate4.py --compare`, using the source followed by both observed JSONL files. Run the disabled and heavy-enabled gate-three checks again on the second freeze. Use a new `v45-regression-repeat.json` certificate. Keep both one-use locks. The second code ZIP has suffix `_repeat` and S1 and S10 local bundles have suffix `_2`. The first bundle must be present and unqualified for the second stage. Rendering reads only the respective saved media projections.

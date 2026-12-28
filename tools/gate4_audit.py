@@ -254,6 +254,15 @@ def replay(raw):
     return d
 
 
+def match_side(d,expected):
+    actual = d["side"]
+    audit_stall.compare_side(actual,expected)
+    if d["plan"]["series"] in g.DIVERT:
+        for a,b in zip(flow.matrix(actual["legs"]),expected["legs"],strict=True):
+            require(a[:8]+a[9:]==b[:8]+b[9:] and abs(a[8]-b[8])<=1e-10,"Exact carrier coordinates")
+    require(seq(actual["sentAsItem"])==expected["sentAsItem"],"Diversions")
+
+
 def check(row,expected):
     d = replay(row["data"])
     require(row["matched"] and not row["difference"],"Failed MATLAB comparison")
@@ -264,8 +273,7 @@ def check(row,expected):
     require(checked["faultChecks"]==g.fault.conditions(checked),"Mismatch in independent conditions")
     require(("side" in d)==("side" in expected),"Unexpected side route")
     if "side" in expected:
-        audit_stall.compare_side(d["side"],expected["side"])
-        require(seq(d["side"]["sentAsItem"])==expected["side"]["sentAsItem"],"Diversions")
+        match_side(d,expected["side"])
     if "fair" in expected:
         g.supply.check_fair(d["fair"],expected["fair"])
     return d
@@ -330,9 +338,7 @@ def disagrees(d,expected):
         if ("side" in d)!=("side" in expected):
             return True
         if "side" in expected:
-            audit_stall.compare_side(d["side"],expected["side"])
-            if seq(d["side"]["sentAsItem"])!=expected["side"]["sentAsItem"]:
-                return True
+            match_side(d,expected["side"])
         if "fair" in expected:
             g.supply.check_fair(d["fair"],expected["fair"])
         for k,(a,b) in enumerate(zip(d["calls"],expected["calls"],strict=True)):

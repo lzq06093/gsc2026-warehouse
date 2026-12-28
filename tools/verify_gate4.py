@@ -70,7 +70,8 @@ class Gate4Checks(unittest.TestCase):
         self.assertTrue({"tools/exception_report.py","tools/reference_gate4.py","tools/gate4_cases.py",
                          "tools/gate4_audit.py","tools/verify_gate4.py","docs/exception_gate.md",
                          "docs/options.md","docs/review_v45.md","tests/gate4Test.m","tests/fixtures/gate4.json",
-                         "tests/fixtures/gate4_b.json","tests/fixtures/gate4_transfer.json"}<=set(pkg.FILES))
+                         "tests/fixtures/gate4_b.json","tests/fixtures/gate4_transfer.json",
+                         "tests/fixtures/gate4_brake.json"}<=set(pkg.FILES))
         self.assertTrue({"tools/film_gate4.m","tools/compare_gate4.m"}<=set(pkg.MODEL_TOOLS))
         self.assertNotIn("gateOrders",pkg.read_member("tools/compare_gate4.m").decode())
         self.assertEqual(pkg.read_member("src/+rap/probeS10.m").count(b"rap.gateOrders(200)"),1)
@@ -235,6 +236,36 @@ class Gate4Checks(unittest.TestCase):
             self.assertFalse(flags[1],bad)
             self.assertFalse(flags[3],bad)
             self.assertFalse(flags[4],bad)
+
+    def test_braking_transfer(self):
+        import math
+        data = json.loads(ref.braking_fixture())
+        self.assertEqual(ref.braking_fixture(),ref.FIXTURE.with_name("gate4_brake.json").read_bytes())
+        x = data["reference"]
+        side = x["side"]
+        self.assertEqual([entry[0] for entry in side["items"]],[g.wide.RETURNS]*2)
+        leg = side["legs"][3]
+        self.assertEqual(leg[:2],[144,148])
+        self.assertEqual(leg[4:6],side["legs"][4][2:4])
+        self.assertEqual(leg[4:6],[6936.170212765958,6744.68085106383])
+        audit.match_side(x,side)
+        damaged = deepcopy(side)
+        damaged["legs"][3][4] = math.nextafter(leg[4],-math.inf)
+        with self.assertRaisesRegex(ValueError,"Exact carrier coordinates"):
+            audit.match_side(x,damaged)
+        # Compare both integrations independently for every pair of docks and interior second.
+        points = [g.wide.abscissa(p) for p in range(g.wide.ENTER,g.wide.EXIT+1)]
+        total = 0
+        for start in points:
+            for finish in points:
+                first = g.wide.Journey(0,start,finish,1)
+                candidate = g.RecordedJourney(0,start,finish,1)
+                for tick in range(1,first.duration):
+                    a,b = first.brake(tick)[0],candidate.brake(tick)[0]
+                    self.assertEqual(a[:2]+a[6:],b[:2]+b[6:])
+                    self.assertLess(max(abs(s-t) for s,t in zip(a[2:6],b[2:6])),1e-10)
+                    total += 1
+        self.assertGreater(total,400)
 
     def test_frozen_attempt(self):
         from tempfile import TemporaryDirectory

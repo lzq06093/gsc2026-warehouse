@@ -139,6 +139,20 @@ classdef gate4Test < matlab.unittest.TestCase
             tc.verifyEqual(refuseTooLarge(tc.Root),[true false true false false]);
         end
 
+        function braking(tc)
+            r = jsondecode(fileread(fullfile(tc.Root,'tests','fixtures','gate4_brake.json')));
+            row = rap.gate4Case(string(r.name),rap.gate4Synthetic(r),"practice",r.reference);
+            tc.verifyTrue(row.matched);
+            tc.verifyEqual(row.data.side.items(:,1),[8;8]);
+            tc.verifyEqual(row.data.side.legs(4,[1 2 7 8 10]),[144 148 2 2 4]);
+            tc.verifyEqual(row.data.side.legs(4,5:6),row.data.side.legs(5,3:4));
+            tc.verifyEqual(row.data.side.legs(4,5:6),1000+[15500 15000]*18/47,'AbsTol',1e-10);
+            tc.verifyTrue(all(rap.gate4Audit(row.data,true)));
+            other = row.data.side.legs;
+            other(4,5) = other(4,5)+eps(other(4,5));
+            tc.verifyFalse(rap.gate4Equal(row.data.side.legs,other,"legs"));
+        end
+
         function damagedTransfers(tc)
             tc.verifyEqual(damageTransfers(tc.Transfers),13);
         end
