@@ -55,12 +55,23 @@ def inputs():
     return {k:local.sha(ref.encoded(v)) for k,v in ref.saved().items()}
 
 
+def source_names(z):
+    """Source packages include directories. The two result ZIPs must remain flat."""
+    names = z.namelist()
+    require(len(set(names))==len(names) and z.testzip() is None,"Duplicate or corrupt code member")
+    require(all(re.fullmatch(r"[A-Za-z0-9_+.-]+(?:/[A-Za-z0-9_+.-]+)*",s) and
+                not {".",".."}.intersection(s.split("/")) for s in names),"Unexpected code member")
+    return names
+
+
 def archived():
     outer = ROOT/"dist"/"T2_v48_S17_local_results.zip"
     code = ROOT/"dist"/"p1_code_v48.zip"
     require(all(x.is_file() and x.resolve()==x for x in (outer,code)),"Missing original archives")
+    require(local.file_digest(code)=="9ce1d37de4e8ba9476905c0c8e87c31bb18d0306ae7a56b6545cdfaada1c3e1d",
+            "Expected the original v48 source archive")
     with ZipFile(code) as z:
-        names = members(z)
+        names = source_names(z)
         require(z.testzip() is None and all("final_run.json" not in k and local.DATA_NAME not in k for k in names)
                 and local.sha(z.read(pkg.FROZEN))==pkg.FROZEN_SHA,"Changed source package")
         m = read_json(z.read("stage_versions.json"))

@@ -38,6 +38,25 @@ class ExecutionChecks(unittest.TestCase):
             self.assertFalse(local.judge_s17({},pkg.RELEASE,{})["local_dev_check"])
             read.assert_not_called()
 
+    def test_source_tree_and_flat_receipts(self):
+        import io
+        from zipfile import ZipFile
+        def sample(name):
+            raw = io.BytesIO()
+            with ZipFile(raw,"w") as z:
+                z.writestr(name,"synthetic")
+            return ZipFile(raw)
+        path = "src/+rap/buildWarehouseModel.m"
+        with sample(path) as z:
+            self.assertEqual(report.source_names(z),[path])
+            with self.assertRaisesRegex(ValueError,"member"):
+                report.members(z)
+        for unsafe in ("../a","/a","a/./b","a/../b","C:/tmp/a","a//b","x\\y"):
+            # ZipFile.writestr normalizes separators on Windows. Inject the raw name at the reader.
+            with sample("legal") as z,patch.object(z,"namelist",return_value=[unsafe]):
+                with self.assertRaisesRegex(ValueError,"code member"):
+                    report.source_names(z)
+
     def test_synthetic(self):
         self.assertEqual(e.fixture(),e.FIXTURE.read_bytes())
         self.assertEqual([len(e.synthetic(i)["ids"]) for i in range(1,5)],[1,5,12,24])
