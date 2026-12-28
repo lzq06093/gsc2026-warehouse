@@ -58,3 +58,59 @@ The extra independent coupling comparison, separate effective overrun, preflight
 3. E4, repair control 2. Two 300 by 200 by 150 mm boxes are stacked. A lower-only request requires one buffer, one extraction and one placement, three transports. The original elevated pose has no support after extraction. Strict restore fails with code 1. The local replacement is centered 100 mm from the nearest edge of its rectangular support. No extra deck or manual handoff is needed. For the singleton variant, extraction leaves zero contacts, no supported weight requirement and zero residual. Both predicates accept the empty remainder.
 
 Both implementations reproduce these controls. The numerical outcomes are synthetic checks.
+
+## Observations on the 50 tuning orders | pilot
+
+See the [machine-readable summary](../results/p5_cell_pilot.json) and per-order files in results. Counts and estimates below describe development runs. No inference about unseen orders is supported.
+
+### Pilot E1
+
+The 500 synthetic enumerations had maximum absolute error 3.8192e-14. Each rate used all 119 pallets with 36 exhaustive comparisons on pallets of up to 12 cartons. Mean costs and differences are unrelated moves per order. Pair excess and batch change subtract independent ERC. The matched change subtracts ERC with the product-adjusted marginals. Coverage counts pallets whose independent-sampling interval included the exact formula.
+
+| Rate | ERC | Pair excess | Batch change | Matched change | Covered | Max enumeration error |
+|---|---:|---:|---:|---:|---:|---:|
+| 1% | 0.456233 | 0.013484 | -0.056265 | -0.081632 | 113/119 | 3.053e-16 |
+| 3% | 1.291849 | 0.117302 | -0.145386 | -0.214895 | 115/119 | 7.772e-16 |
+| 5% | 2.032984 | 0.315600 | -0.212039 | -0.318647 | 110/119 | 7.772e-16 |
+| 10% | 3.523168 | 1.174001 | -0.303284 | -0.481890 | 114/119 | 9.992e-16 |
+
+### Pilot E2
+
+The two means use the B0 budget. The three stratum differences use M1R minus B1 in order of increasing B0 fill (17, 17, 16 orders). A negative difference indicates fewer expected unrelated moves. The final column uses the tighter B0 minus one requested budget for M1R. The records retain misses. See the full 80 combinations in the summary for counts, fallback, paired overruns and all other methods. These small groups do not establish a general effect of fill.
+
+| Rate | B1 | M1R | Low difference | Middle difference | High difference | Tighter budget missed |
+|---|---:|---:|---:|---:|---:|---:|
+| 1% | 0.916576 | 0.968294 | -0.039313 | 0.060553 | 0.139051 | 100% |
+| 3% | 2.546902 | 2.601336 | -0.118486 | -0.036972 | 0.335281 | 100% |
+| 5% | 3.936681 | 3.890712 | -0.168822 | -0.471595 | 0.536791 | 100% |
+| 10% | 6.547767 | 6.348085 | -0.555535 | -0.859822 | 0.879810 | 100% |
+
+### Pilot E4
+
+297 of 300 request slots were available. The counts for lower, middle, upper, pair, triple and product were 49, 49, 49, 50, 50, 50. Strict restore needed local fallback 238 times (232 for stability, 6 for access). Fallback can still finish automatically. Totals below include work before handoff and omit unknown manual effort. Fewer measured moves in an unfinished repair do not imply a better completed repair.
+
+| Policy | Automatic | Handoffs | Moves | Modeled seconds | Extra decks | Minimum margin, mm |
+|---|---:|---:|---:|---:|---:|---:|
+| rebuild | 73 | 224 | 4607 | 69670.79 | 2 | 5.000 |
+| restore | 297 | 0 | 4212 | 73009.34 | 27 | 5.000 |
+| local | 297 | 0 | 4212 | 73009.34 | 27 | 5.000 |
+
+Of 2357 individual deletions, 73 gave different geometric and static decisions. The [per-order file](../results/p5_e4_pilot.csv) names each discrepant position using anonymous indices. Initial verification used the two prespecified panels of 100. Supplemental checks after the singleton issue used the remaining 197 paired repairs and 2257 deletions. The original panel and method rules stayed fixed.
+
+### Machine time for planning | pilot
+
+The first two stages include all four rates in each probe. E4 uses a single fixed geometry at three percent. The last column budgets four runs of that work if a future protocol calls for four independent layouts. All entries are seconds.
+
+| Stage | Probe work, 50 | Wall, 50 | Projection, 500 | Projection, 500 at four rates |
+|---|---:|---:|---:|---:|
+| S11 | 77.039 | 94.277 | 770.4 | 770.4 |
+| S12 | 175.052 | 196.060 | 1750.5 | 1750.5 |
+| S13 | 2656.065 | 2680.782 | 26560.6 | 106242.6 |
+
+Linear projection on this machine gives 8.08 hours with E4 at its current single rate and 30.21 hours with four E4 runs. Multiply only summed probe work by ten or forty. Startup, checkpoint overhead, independent recomputation, figures and possible manual time are excluded. Changes in machine load, search complexity and distribution of carton counts can dominate that extrapolation. The reserved sample was never read for this estimate.
+
+### Supplemental checks after the pilot
+
+The two policies restore and local produced identical traces on all 297 tuning trials. The 59 strict successes had no buffer, make-room or shift action. The other 238 used the documented fallback. The identical totals therefore do not demonstrate that the policies are interchangeable. For rebuild, 211 handoffs had no refill or shift, four had a shift without a refill and nine followed at least one refill. Manual work was unmeasured. The geometric test rejected all 73 cases on which the two stability judgments differed, while vertical static equilibrium was feasible.
+
+Nine post-pilot synthetic bridges checked strict restoration away from the tuning cases. Each of three cartons weighs 5 kg and has depth 300 and height 150 mm, with zero rotation. Use a left base of width a in {100,180,250} at x=0 and a right base of width 400 at x=a. A cover 400 wide sits at x=a-d, z=150, with every y=0. Request the left base. For each a try d=80, then d=30. Finally try d=81 for each a. The right base then supports 320, 370 or 319 mm out of 400. The first two meet the inclusive 80 percent area requirement with the center inside. All six returned the cover to the original elevated pose and differed from local. Losing one additional mm from the 320 mm case forced fallback in all three trials. MATLAB and Python agreed on 27 deletions and 99 moves across all three methods. These synthetic checks did not change the pilot selections.
