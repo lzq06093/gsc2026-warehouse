@@ -299,6 +299,12 @@ for r = 1:numel(W.paths)
         due = W.dropDue(r);
         dwell = W.map.time.dropS;
     end
+    if isfield(W,'jitter')
+        if W.failed(r)
+            W.jitter.padding(r) = 0;
+        end
+        dwell = dwell+W.jitter.padding(r);
+    end
     if ~W.failed(r) && due>t && due-dwell<=t
         holdUntil(r) = due;
     else
@@ -583,7 +589,8 @@ for r = find(W.robotJobs>0)
     job = W.jobs(j);
     i = find(W.assigned==j,1);
     if ~W.returning(i) || ~ismember(job.kind,["Supply" "Store"]) || ...
-            (isfinite(job.pickedS) && W.dropDue(r)-W.map.time.dropS<=W.timeS)
+            (isfinite(job.pickedS) && W.dropDue(r)-W.map.time.dropS<=W.timeS) || ...
+            (isfield(W,'jitter') && W.jitter.padding(r)>0 && isfinite(job.pickedS))
         continue
     end
     if job.kind=="Supply"

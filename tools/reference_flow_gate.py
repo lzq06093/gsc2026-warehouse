@@ -239,7 +239,7 @@ def pipe(row):
     return "|".join(map(str, row))
 
 
-def build(source, s, series, *, prepared=None, zone=None, fixed=None, shuffle=None, service=None, priority=None, cart=None, edits=None, fault=None, battery=None):
+def build(source, s, series, *, prepared=None, zone=None, fixed=None, shuffle=None, service=None, priority=None, cart=None, edits=None, fault=None, battery=None, allocator=choose_decks):
     data, plan = inputs(source, s, series) if prepared is None else prepared
     box_ids, owners, stock = [], [], {}
     for key, slot in zip(data["orders"], plan["ranks"]):
@@ -252,7 +252,7 @@ def build(source, s, series, *, prepared=None, zone=None, fixed=None, shuffle=No
     def palletize(name, valid):
         pos = int(name[1:])-1
         ordinal = shuffle[pos] if shuffle else plan["ranks"][pos]+(0 if series == "rehearsal" else 50)
-        decks = choose_decks(stock[name], ordinal, valid)
+        decks = allocator(stock[name], ordinal, valid)
         return [dict(palletId=f"{name}-P{i:02d}", boxes=deck) for i, deck in enumerate(decks, 1)]
 
     def extract(t, j, pid, wanted, layout):
@@ -287,6 +287,8 @@ def build(source, s, series, *, prepared=None, zone=None, fixed=None, shuffle=No
                    for i, x, y, z, angle in layout]
         decks.append(pipe([at, pid, why, built, *content]))
     trace = dict(bargains=run["bargains"]) if "bargains" in run else {}
+    if "delay" in run:
+        trace["delay"] = run["delay"]
     return dict(trace,plan=plan, choices=choices, ids=box_ids, arrivals=[b[4] for o in data["orders"] for b in o["boxes"]],
                 stops=data["stops"], labels=[dict(boxId=b, problem=p) for b, p in data["labels"]],
                 events=run["events"], jobs=jobs, tracks=run["tracks"], decks=decks, calls=proofs,

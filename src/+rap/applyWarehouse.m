@@ -110,7 +110,19 @@ switch e.type
         if dual && startsWith(a.robotId,"A")
             station = str2double(extractAfter(a.robotId,1));
         end
+        if a.kind=="ServiceWait"
+            error('rap:WarehouseInput','A service overrun must be observed at pickup or drop.');
+        end
+        if isfield(W,'jitter') && any(a.kind==["Pick" "Drop"])
+            [W,wait] = rap.jitterStep(W,i,a.kind);
+            if wait
+                a.kind = "ServiceWait";
+                entry.kind = a.kind;
+            end
+        end
         switch a.kind
+            case "ServiceWait"
+                entry.place = W.boxes(i).place;
             case {"Collect","CartGo","CartSwap","CartBack","CartRetry"}
                 if changing && a.kind=="Collect" && W.edit.kept(i)
                     W.cart.lift = 0;

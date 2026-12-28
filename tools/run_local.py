@@ -44,7 +44,7 @@ def expected_tests():
                    "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
                    "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m",
                    "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m",
-                   "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m", "tests/warehouseTest.m", "tests/trafficTest.m", "tests/recallFlowTest.m", "tests/twoArmTest.m", "tests/sceneTest.m", "tests/islandTest.m", "tests/rackTest.m", "tests/islandSceneTest.m", "tests/flowGateTest.m", "tests/heavyTest.m", "tests/oversizeTest.m", "tests/priorityTest.m", "tests/expressCartTest.m", "tests/orderChangeTest.m", "tests/faultTest.m", "tests/batteryTest.m", "tests/supplyTest.m", "tests/stallTest.m", "tests/gate4Test.m", "tests/finalLockTest.m", "tests/ercExperimentTest.m", "tests/repairTest.m"):
+                   "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m", "tests/warehouseTest.m", "tests/trafficTest.m", "tests/recallFlowTest.m", "tests/twoArmTest.m", "tests/sceneTest.m", "tests/islandTest.m", "tests/rackTest.m", "tests/islandSceneTest.m", "tests/flowGateTest.m", "tests/heavyTest.m", "tests/oversizeTest.m", "tests/priorityTest.m", "tests/expressCartTest.m", "tests/orderChangeTest.m", "tests/faultTest.m", "tests/batteryTest.m", "tests/supplyTest.m", "tests/stallTest.m", "tests/gate4Test.m", "tests/finalLockTest.m", "tests/ercExperimentTest.m", "tests/repairTest.m", "tests/jitterTest.m", "tests/flowExperimentTest.m"):
         source = read_member(member).decode("utf-8")
         blocks = re.findall(r"(?ms)^    methods \(Test\)\n(.*?)^    end$", source)
         count = sum(len(re.findall(r"(?m)^        function \w+\(tc\)", b)) for b in blocks)
@@ -642,7 +642,8 @@ def prepare_exceptions(source,code,case,digest):
     return folder
 
 
-PILOTS = {"S11":"E1","S12":"E2","S13":"E4"}
+FLOW_PILOTS = {"S14":360,"S15":280,"S16":10}
+PILOTS = {"S11":"E1","S12":"E2","S13":"E4","S14":"E3","S15":"E5","S16":"E8"}
 
 
 def prepare_pilot(code):
@@ -662,8 +663,11 @@ def prepare_pilot(code):
 
 
 def judge_pilot(summary,version,expected):
-    from pallet_report import validate
     stage = _object(summary).get("stage")
+    if stage in FLOW_PILOTS:
+        from flow_pilot_report import validate
+    else:
+        from pallet_report import validate
     ok = False
     reasons = []
     try:
@@ -679,7 +683,8 @@ def judge_pilot(summary,version,expected):
 
 
 JUDGES = {"S1": judge_s1, "S2": judge_s2, "S4": judge_s4, "S5": judge_s5, "S6": judge_s6, "S7": judge_s7, "S8": judge_s8,
-          "S9": judge_s9, "S10": judge_s10, "S11": judge_pilot, "S12": judge_pilot, "S13": judge_pilot}
+          "S9": judge_s9, "S10": judge_s10, "S11": judge_pilot, "S12": judge_pilot, "S13": judge_pilot,
+          "S14": judge_pilot, "S15": judge_pilot, "S16": judge_pilot}
 
 
 def judge(summary, version, expected_tests, stage="S1"):
@@ -772,7 +777,9 @@ def continue_station(stage, cmd, code, env, output, timeout, version, rc, timed_
         if stage == "S10":
             from gate4_cases import NAMES
             names = [*NAMES,"gate"]
-        if stage in PILOTS:
+        if stage in FLOW_PILOTS:
+            names = [f"w{k:03d}" for k in range(1,FLOW_PILOTS[stage]+1)]
+        elif stage in PILOTS:
             names = [f"o{k:03d}" for k in range(1,51)]
         left = int(timeout-(time.perf_counter()-timer))
         if (len(slots) != len(names) or not used < len(finished) < len(names) or left < 1

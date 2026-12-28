@@ -133,6 +133,9 @@ for n = 1:numel(log)
                         put(b,e.place);
                     end
                     where(b) = e.place;
+                case "ServiceWait"
+                    need(isfield(map,'jitter') && isscalar(b) && startsWith(unit,"R") && ...
+                        arrived(b) && e.place==where(b),'delayed service custody');
                 case "Pick"
                     need(arrived(b) && ~sent(b) && ~manual(b) && (ismember(where(b),map.queueNames) || ...
                         ismember(where(b),map.feedList)) && ~any(where==unit) && e.place==unit,'robot pickup');

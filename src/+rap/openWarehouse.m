@@ -133,6 +133,25 @@ if traffic
         W = rap.warehouseEvent(W,last(r),"RobotRecovery","","",id);
     end
 end
+if isfield(options,'feedLimit')
+    width = options.feedLimit;
+    must(integer(width) && isscalar(width) && width>=2 && width<=map.feedCount);
+    W.map.feedCount = double(width);
+    W.map.feeds = map.feeds(:,1:width);
+    W.map.feedNames = map.feedNames(:,1:width);
+end
+if isfield(options,'jitter')
+    spec = options.jitter;
+    must(traffic && isstruct(spec) && isscalar(spec) && ...
+        isequal(sort(fieldnames(spec)),{'maxS';'seed'}) && ...
+        integer(spec.seed) && isscalar(spec.seed) && spec.seed>=1 && spec.seed<=4294944442 && ...
+        integer(spec.maxS) && isscalar(spec.maxS) && spec.maxS<=flintmax-1);
+    if spec.maxS>0
+        W.map.jitter = spec;
+        W.jitter = struct('pool',floor((1+double(spec.maxS))*rap.seededUniform(8*n,spec.seed)), ...
+            'padding',zeros(1,robots),'service',zeros(0,8));
+    end
+end
 if isfield(options,'arm')
     must(traffic && isa(options.arm,'function_handle') && isscalar(options.arm));
 end

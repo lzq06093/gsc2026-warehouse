@@ -39,7 +39,7 @@ if early
         [rest,ok] = rap.refitPallet(W.boxes,rows{1},original(numel(idx)+1:end,:));
         if ok && ~isempty(rest)
             lane = find(W.lanes==p,1);
-            spaces = W.feed((lane-1)*6+(1:6));
+            spaces = W.feed(W.map.feeds(lane,:));
             ok = any(spaces==0 | spaces==rest(1,1));
         end
     end

@@ -22,6 +22,8 @@ The reference entry point is `rap.runWarehouse(map,inbound,options)`. Omitted sw
 | battery | off | Island plant, provide a scalar structure to enable charging | [Battery](battery.md) |
 | supply | fixed | Island plant for oneway and twoway | [Negotiation](supply_order.md) |
 | oversize | off | Provide a manifest for the independent side aisle | [Oversize](oversize_zone.md) |
+| jitter | off | Traffic, seed and nonnegative integer maxS for pickup and drop | [Pilot](experiments_flow.md) |
+| feedLimit | 6 | Positions 1 through the specified limit of 2 to 6 in each lane | [Pilot](experiments_flow.md) |
 
 Battery fields are start, floor, low, high and together. The defaults are full, 10%, 20%, 80% and the larger of one or the fleet size divided by three rounded down. The capacity is 46800 and the home charge rate is 16 units per second. The optional class on each inbound order defaults to normal. Named classes are urgent, timed, official and normal. The synthetic approach prefix in the fault test adapter is a test input only.
 

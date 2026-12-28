@@ -137,7 +137,8 @@ switch code
         if W.robotJobs(j)
             job = W.jobs(W.robotJobs(j));
             item = job.boxId;
-            if isfinite(job.pickedS) || W.pickDue(j)-W.map.time.pickS<=W.timeS || W.fault.inService(j)
+            if isfinite(job.pickedS) || W.pickDue(j)-W.map.time.pickS<=W.timeS || W.fault.inService(j) || ...
+                    (isfield(W,'jitter') && W.jitter.padding(j)>0)
                 W.fault.inService(j) = true;
             else
                 W = revoke(W,j,true);

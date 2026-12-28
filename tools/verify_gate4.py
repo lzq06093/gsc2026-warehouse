@@ -69,7 +69,7 @@ class Gate4Checks(unittest.TestCase):
         self.assertEqual(report.NAMES[-2:],["b20","gate"])
         self.assertTrue({"tools/exception_report.py","tools/reference_gate4.py","tools/gate4_cases.py",
                          "tools/gate4_audit.py","tools/verify_gate4.py","docs/exception_gate.md",
-                         "docs/options.md","docs/review_v46.md","tests/gate4Test.m","tests/fixtures/gate4.json",
+                         "docs/options.md","docs/review_v47.md","tests/gate4Test.m","tests/fixtures/gate4.json",
                          "tests/fixtures/gate4_b.json","tests/fixtures/gate4_transfer.json",
                          "tests/fixtures/gate4_brake.json"}<=set(pkg.FILES))
         self.assertTrue({"tools/film_gate4.m","tools/compare_gate4.m"}<=set(pkg.MODEL_TOOLS))
@@ -341,8 +341,8 @@ class Gate4Checks(unittest.TestCase):
     def test_options(self):
         text = pkg.read_member("docs/options.md").decode()
         rows = re.findall(r"^\| (\w+) \| ([^|]+) \| ([^|]+) \| \[.+?\]\((.+?)\) \|$",text,re.M)
-        self.assertEqual(len(rows),18)
-        self.assertEqual(len({r[0] for r in rows}),18)
+        self.assertEqual(len(rows),20)
+        self.assertEqual(len({r[0] for r in rows}),20)
         code = "\n".join(pkg.read_member("src/+rap/"+n+".m").decode() for n in
                          ("openWarehouse","runWarehouse","openCart","openBattery","openChanges","openSupply",
                           "openFaults","prioritySetup"))

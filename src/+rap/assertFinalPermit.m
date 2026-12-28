@@ -10,7 +10,7 @@ try
     stamp = datetime(doc.approvedJst,'InputFormat','yyyy-MM-dd','Format','yyyy-MM-dd');
     day = datetime(todayJst,'InputFormat','yyyy-MM-dd','Format','yyyy-MM-dd');
     assert(string(stamp)==string(doc.approvedJst) && stamp<=day && year(day)==2027 && month(day)==2);
-    assert(ismember(experiment,["E1" "E2" "E4"]) && strcmp(doc.experiment,experiment));
+    assert(ismember(experiment,["E1" "E2" "E3" "E4" "E5" "E8"]) && strcmp(doc.experiment,experiment));
     settings = rap.sampling();
     assert(isequal(count,settings.groupSizes(3)) && isequal(doc.orderCount,count));
     allowed = strcmp(doc.commit,head);

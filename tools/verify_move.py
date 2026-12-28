@@ -21,10 +21,10 @@ class MoveChecks(unittest.TestCase):
         self.assertTrue(additions <= set(spec["stages"]["S1"]["files"]))
         for key, stage in spec["stages"].items():
             self.assertNotIn("tools/film_move.m", stage["files"])
-            if key not in ("S1", "S7", "S8", "S9", "S10", "S13"):
+            if key not in ("S1", "S7", "S8", "S9", "S10", "S13", "S14", "S15", "S16"):
                 self.assertFalse(additions & set(stage["files"]))
         self.assertTrue({"tools/film_move.m", "tools/reference_move.py", "tools/verify_move.py",
-                         "docs/motion_planning.md", "docs/review_v46.md"} <= set(pkg.FILES))
+                         "docs/motion_planning.md", "docs/review_v47.md"} <= set(pkg.FILES))
         for path in members | {"tests/moveTest.m", "tools/film_move.m"}:
             code = pkg.read_member(path).decode()
             self.assertNotRegex(code, r"(?i)\b(?:loadrobot|rigidBody\w*|armTree|rand|randn|rng|randperm|"

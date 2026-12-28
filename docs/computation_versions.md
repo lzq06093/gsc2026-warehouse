@@ -124,3 +124,5 @@ The new supply suite raises S1 to 35 suites. S9 reflects the updated island sche
 v44 adds the progress and exchange tests to S1. The shared dispatch change also updates the current S9 dependency hash. The recorded v35 evaluation retains its own version. No new stage or gate result is created.
 
 S10 adds 30 repeatable supply jobs, 20 exception jobs and one verdict. S1 adds the synthetic controls and option checks. Evaluations use the original v45 code, version manifest and result archives. Read-only verification uses the archived computation fingerprint after the warehouse changes.
+
+S11 through S13 retain the v46 pallet pilot archives. S14 through S16 add the v47 warehouse pilots with authenticated tuning input only. Two new S1 suites cover handling clocks, available feed positions, the stress roster, controlled risk exchanges and matched windows. S9 and S10 change when their shared scheduler gains optional features. The original decision bundles and historical comparisons remain fixed.

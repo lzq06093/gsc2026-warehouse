@@ -37,6 +37,15 @@ for r = 1:numel(W.paths)
             at = late;
         end
         due(r,:) = [W.pickDue(r) at];
+        if isfield(W,'jitter') && W.jitter.padding(r)>0
+            % A missed nominal deadline is visible. Its future release is not.
+            if isfinite(W.pickDue(r))
+                due(r,1) = t;
+            else
+                at = t;
+                due(r,2) = t;
+            end
+        end
         if ~isfinite(due(r,1))
             due(r,1) = late;
         end

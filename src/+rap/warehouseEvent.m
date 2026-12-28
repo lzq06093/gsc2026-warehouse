@@ -23,7 +23,11 @@ else
     payload = struct('kind',kind,'robotId',robotId,'boxId',boxId,'palletId',palletId);
 end
 if isfield(W,'fault') && type=="TaskCompletion"
-    W = rap.faultObserve(W,kind,robotId,boxId,palletId,timeS);
+    continuing = isfield(W,'jitter') && any(kind==["Pick" "Drop"]) && ...
+        W.jitter.padding(str2double(extractAfter(robotId,1)))>0;
+    if ~continuing
+        W = rap.faultObserve(W,kind,robotId,boxId,palletId,timeS);
+    end
 end
 W.serial = W.serial+1;
 W.events(end+1) = struct('eventId',string(sprintf('ev-%06d',W.serial)), ...

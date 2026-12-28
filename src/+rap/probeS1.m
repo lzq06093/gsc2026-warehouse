@@ -163,15 +163,17 @@ gate4 = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','gate4Test.m'))
 finalLock = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','finalLockTest.m'));
 ercExperiment = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','ercExperimentTest.m'));
 repair = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','repairTest.m'));
+jitter = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','jitterTest.m'));
+flowExperiment = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','flowExperimentTest.m'));
 if isempty(contracts) || isempty(recovery) || isempty(data) || isempty(packing) || ...
         isempty(erc) || isempty(methodsSuite) || isempty(smallExact) || isempty(compare) || isempty(stageRun) || ...
-        isempty(gateRun) || isempty(recall) || isempty(safety) || isempty(arm) || isempty(move) || isempty(runSuite) || isempty(recallGate) || isempty(newPallet) || isempty(cellSuite) || isempty(warehouse) || isempty(traffic) || isempty(recallFlow) || isempty(twoArm) || isempty(scene) || isempty(island) || isempty(rack) || isempty(islandScene) || isempty(flowGate) || isempty(heavy) || isempty(oversize) || isempty(priority) || isempty(expressCart) || isempty(orderChange) || isempty(fault) || isempty(battery) || isempty(supply) || isempty(stall) || isempty(gate4) || isempty(finalLock) || isempty(ercExperiment) || isempty(repair)
-    error('rap:MissingTests','All forty project suites must contain tests.');
+        isempty(gateRun) || isempty(recall) || isempty(safety) || isempty(arm) || isempty(move) || isempty(runSuite) || isempty(recallGate) || isempty(newPallet) || isempty(cellSuite) || isempty(warehouse) || isempty(traffic) || isempty(recallFlow) || isempty(twoArm) || isempty(scene) || isempty(island) || isempty(rack) || isempty(islandScene) || isempty(flowGate) || isempty(heavy) || isempty(oversize) || isempty(priority) || isempty(expressCart) || isempty(orderChange) || isempty(fault) || isempty(battery) || isempty(supply) || isempty(stall) || isempty(gate4) || isempty(finalLock) || isempty(ercExperiment) || isempty(repair) || isempty(jitter) || isempty(flowExperiment)
+    error('rap:MissingTests','All forty-two project suites must contain tests.');
 end
 suite = [reshape(contracts,1,[]) reshape(recovery,1,[]) reshape(data,1,[]) ...
     reshape(packing,1,[]) reshape(erc,1,[]) reshape(methodsSuite,1,[]) reshape(smallExact,1,[]) ...
     reshape(compare,1,[]) reshape(stageRun,1,[]) reshape(gateRun,1,[]) reshape(recall,1,[]) ...
-    reshape(safety,1,[]) reshape(arm,1,[]) reshape(move,1,[]) reshape(runSuite,1,[]) reshape(recallGate,1,[]) reshape(newPallet,1,[]) reshape(cellSuite,1,[]) reshape(warehouse,1,[]) reshape(traffic,1,[]) reshape(recallFlow,1,[]) reshape(twoArm,1,[]) reshape(scene,1,[]) reshape(island,1,[]) reshape(rack,1,[]) reshape(islandScene,1,[]) reshape(flowGate,1,[]) reshape(heavy,1,[]) reshape(oversize,1,[]) reshape(priority,1,[]) reshape(expressCart,1,[]) reshape(orderChange,1,[]) reshape(fault,1,[]) reshape(battery,1,[]) reshape(supply,1,[]) reshape(stall,1,[]) reshape(gate4,1,[]) reshape(finalLock,1,[]) reshape(ercExperiment,1,[]) reshape(repair,1,[])];
+    reshape(safety,1,[]) reshape(arm,1,[]) reshape(move,1,[]) reshape(runSuite,1,[]) reshape(recallGate,1,[]) reshape(newPallet,1,[]) reshape(cellSuite,1,[]) reshape(warehouse,1,[]) reshape(traffic,1,[]) reshape(recallFlow,1,[]) reshape(twoArm,1,[]) reshape(scene,1,[]) reshape(island,1,[]) reshape(rack,1,[]) reshape(islandScene,1,[]) reshape(flowGate,1,[]) reshape(heavy,1,[]) reshape(oversize,1,[]) reshape(priority,1,[]) reshape(expressCart,1,[]) reshape(orderChange,1,[]) reshape(fault,1,[]) reshape(battery,1,[]) reshape(supply,1,[]) reshape(stall,1,[]) reshape(gate4,1,[]) reshape(finalLock,1,[]) reshape(ercExperiment,1,[]) reshape(repair,1,[]) reshape(jitter,1,[]) reshape(flowExperiment,1,[])];
 [transcript, results] = evalc('run(suite)');
 info = rap.stageTestReport(results,numel(suite),transcript);
 end

@@ -242,6 +242,11 @@ def settle(tracks, t, pending, cart=None, fault=None):
     return done
 
 
+def feed_prefix(plan,stacked,width):
+    """The service queue exposes only the physical lane prefix."""
+    return plan[stacked:stacked+width]
+
+
 class Fleet:
     """Own the scheduled paths. Warehouse events continue to own stock."""
 
@@ -249,6 +254,7 @@ class Fleet:
         self.paths = {r: [HOMES[r]] for r in range(1, robots+1)}
         self.stops = stops
         self.cart = None
+        self.delay = None
         self.fault = None
         self.failed = set()
         self.changed = False
@@ -283,12 +289,15 @@ class Fleet:
             self.changed = False
             keep = set()
             for r, path in self.paths.items():
+                if self.delay and r in self.failed:
+                    self.delay.waiting.discard(r)
                 job = active.get(r)
                 until = t
                 if job:
                     unpicked = job[6] is None or job[6] > t
                     end = job[6] if unpicked else job[7]
-                    if r not in self.failed and end is not None and end-SERVICE <= t:
+                    if r not in self.failed and end is not None and (end-SERVICE <= t or
+                            self.delay and r in self.delay.waiting):
                         until = end
                         keep.add(job[2])
                     if unpicked and until == t:
@@ -349,12 +358,21 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         from supply_model import Supply
         supply = Supply(data["supply"])
     fleet = Fleet(robots, case["stops"])
+    lane_limit = data.get("feedLimit",FEED_COUNT)
+    if type(lane_limit) is not int or not 2<=lane_limit<=FEED_COUNT:
+        raise ValueError("rap:WarehouseInput")
+    lane_sites = {station:sites[:lane_limit] for station,sites in FEEDS.items()}
     spec = {o["orderId"]: o for o in case["orders"]}
     ranking = priority_factory(spec) if priority_factory else None
     priority = sorted(spec, key=ranking.order if ranking else lambda key: (spec[key]["dueS"],key))
     ids = {k: [f"{k}-{j+1:03}" for j in range(len(o["boxes"]))] for k, o in spec.items()}
     who = {b: k for k in ids for b in ids[k]}
     rows = {b: row for k in ids for b, row in zip(ids[k], spec[k]["boxes"], strict=True)}
+    if "jitter" in data:
+        from service_delays import ServiceDelays
+        sampler = ServiceDelays(data["jitter"],rows)
+        if data["jitter"]["maxS"]:
+            fleet.delay = sampler
     zone = zone_factory(rows, who) if zone_factory else None
     cart = fleet.cart = cart_factory(spec,ids,who,rows) if cart_factory else None
     edits = edits_factory(data["changes"],spec,ids) if edits_factory and data.get("changes") else None
@@ -587,7 +605,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         for b, job in sorted(carried.items(), key=lambda item: item[1][1]):
             if b not in returning or job[0] not in ("Store", "Supply"):
                 continue
-            if job[7] is not None and job[7]-CLOCK.drop <= now:
+            if job[7] is not None and (job[7]-CLOCK.drop <= now or (job[6] is not None and job[6]<=now and
+                    fleet.delay and job[1] in fleet.delay.waiting)):
                 continue
             if job[0] == "Store":
                 release_bin(b)
@@ -605,7 +624,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             if locations[b] == s or b in carried and carried[b][9] == s:
                 continue
             if fault and b in fault.claimed:
-                if b not in returning and any(s in FEEDS[j] and b in members(p,plans[p][stacked[p]:stacked[p]+FEED_COUNT])
+                if b not in returning and any(s in lane_sites[j] and b in members(p,feed_prefix(plans[p],stacked[p],lane_limit))
                                               for p,j in lanes.items()):
                     continue
                 fault.claimed.remove(b)
@@ -730,11 +749,11 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         for deck,lane in lanes.items():
             if stacked[deck] or arms[lane] or f"A{lane}" in down:
                 continue
-            sites = FEEDS[lane]
+            sites = lane_sites[lane]
             held = [reserved.get(p) for p in sites]
             if all(b and locations[b]==s and b not in returning and b not in carried
                    for b,s in zip(held,sites)):
-                need = members(deck,plans[deck][:FEED_COUNT])
+                need = members(deck,feed_prefix(plans[deck],0,lane_limit))
                 pairs.append((lane,deck,set(held),set(need)))
         for left,p,stock,need in sorted(pairs):
             for right,q,other,target in sorted(pairs):
@@ -774,7 +793,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                         change(p, "closed", plans[p], stacked[p])
                     repeat = True
                     continue
-                feeds = FEEDS[j]
+                feeds = lane_sites[j]
                 loose = next((reserved[s] for s in feeds if s in reserved and reserved[s] in returning
                               and reserved[s] not in carried and locations[reserved[s]] == s), None)
                 if loose:
@@ -841,9 +860,9 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             assigned.sort(key=lambda pair: ranking.level[owner(pair[0])] != 1)
             ranking.check_reservations([owner(deck) for deck, _ in assigned])
         for p, lane in assigned:
-            feeds = FEEDS[lane]
+            feeds = lane_sites[lane]
             held = 0
-            for b in members(p, plans[p][stacked[p]:stacked[p]+FEED_COUNT]):
+            for b in members(p, feed_prefix(plans[p],stacked[p],lane_limit)):
                 spot = next((s for s in feeds if reserved.get(s) == b), None)
                 if spot is None:
                     free = [s for s in feeds if s not in reserved]
@@ -921,7 +940,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         front = {queues[s][0] for s in (*DOORS, *RACK_OUT.values()) if queues[s]}
         candidates = [("Return", b, "RET") for b in requests if b in returning and
                       (b in front or fault and locations[b].startswith("F") and
-                       any(f"A{lane}" in fault.rescued and locations[b] in FEEDS[lane] for lane in STATIONS))]
+                       any(f"A{lane}" in fault.rescued and locations[b] in lane_sites[lane] for lane in STATIONS))]
         candidates += [("Supply", b, s) for b, s in ready if
                        not (fault and b in fault.reserved) and (b in front or
                        locations[b].startswith("F") and locations[b] != s)]
@@ -1029,7 +1048,7 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             job = next((work for work in carried.values() if work[1]==j),None)
             if job:
                 item = job[2]
-                picking = job[6] is not None and job[6]-SERVICE<=now
+                picking = job[6] is not None and (job[6]-SERVICE<=now or fleet.delay and j in fleet.delay.waiting)
                 if not picking and j not in fault.acted:
                     remove_job(job,True)
                 else:
@@ -1338,7 +1357,10 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 b = arg
                 job = carried[b]
                 rid = f"R{job[1]}"
-                if kind == "Pick":
+                if fleet.delay and fleet.delay.overrun(fleet,job,kind,now,push):
+                    kind = "ServiceWait"
+                    place = locations[b]
+                elif kind == "Pick":
                     if job[8] in queues:
                         if queues[job[8]].popleft() != b:
                             raise ValueError("Robot took a non-front box")
@@ -1538,6 +1560,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         report["handoffs"]["bigArm"] = sum(v == "bigArm" for v in reason.values())
         out["report"]["heavyZone"] = zone.describe(spec)
     result = {key: out[key] for key in (*INPUTS, "events", "jobs", "tracks", "decks", "requests", "problems", "report")}
+    if fleet.delay:
+        result["delay"] = fleet.delay.receipts
     if supply:
         result["bargains"] = supply.trace
     return result

@@ -170,6 +170,11 @@ def observe(time,lane,window,sequence,held,locations,queue,carried,workers,calen
         when = time
         if current:
             _,_,b,pick,end,_,a,d,_,_ = current
+            if fleet.delay and r in fleet.delay.waiting:
+                if a is not None and a>time:
+                    a = time
+                else:
+                    d = time
             when = d if d is not None else deadline
             appointments[b] = (a if a is not None else deadline,when,current[9])
             coord = tuple(end)

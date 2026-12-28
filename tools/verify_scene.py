@@ -92,10 +92,10 @@ class SceneChecks(unittest.TestCase):
         self.assertTrue(files <= set(m["stages"]["S1"]["files"]))
         self.assertTrue(tools <= set(pkg.MODEL_TOOLS))
         self.assertTrue((files | tools | {"tools/verify_scene.py", "tools/reference_scene.py",
-                                         "docs/warehouse_view.md", "docs/review_v46.md"}) <= set(pkg.FILES))
+                                         "docs/warehouse_view.md", "docs/review_v47.md"}) <= set(pkg.FILES))
         for key, stage in m["stages"].items():
             self.assertTrue(tools.isdisjoint(stage["files"]))
-            if key not in ("S1", "S9", "S10"):
+            if key not in ("S1", "S9", "S10", "S14", "S15", "S16"):
                 self.assertTrue(files.isdisjoint(stage["files"]))
         source = pkg.read_member("src/+rap/warehouseScene.m").decode()
         self.assertEqual(set(re.findall(r"\bW\.(\w+)", source)),
@@ -109,6 +109,10 @@ class SceneChecks(unittest.TestCase):
 
     def test_queue_fix(self):
         after = pkg.read_member("src/+rap/decideWarehouse.m").decode()
+        self.assertEqual(after.count("    if isfield(W,'jitter')\n        if W.failed(r)\n            W.jitter.padding(r) = 0;\n        end\n        dwell = dwell+W.jitter.padding(r);\n    end\n    if ~W.failed(r) && due>t && due-dwell<=t"),1)
+        after = after.replace("    if isfield(W,'jitter')\n        if W.failed(r)\n            W.jitter.padding(r) = 0;\n        end\n        dwell = dwell+W.jitter.padding(r);\n    end\n    if ~W.failed(r) && due>t && due-dwell<=t","    if ~W.failed(r) && due>t && due-dwell<=t")
+        self.assertEqual(after.count("            (isfinite(job.pickedS) && W.dropDue(r)-W.map.time.dropS<=W.timeS) || ...\n            (isfield(W,'jitter') && W.jitter.padding(r)>0 && isfinite(job.pickedS))"),1)
+        after = after.replace("            (isfinite(job.pickedS) && W.dropDue(r)-W.map.time.dropS<=W.timeS) || ...\n            (isfield(W,'jitter') && W.jitter.padding(r)>0 && isfinite(job.pickedS))","            (isfinite(job.pickedS) && W.dropDue(r)-W.map.time.dropS<=W.timeS)")
         after = after.replace("            W = fillLanes(W);\n            if isfield(W,'fault')\n                W = rap.exchangeFullFeeds(W);\n            end\n            if isfield(W,'supply')", "            W = fillLanes(W);\n            if isfield(W,'supply')")
         needle = 'for i = find(string({W.events.type})=="TaskCompletion")'
         self.assertEqual(after.count(needle), 1)

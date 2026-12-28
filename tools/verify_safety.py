@@ -23,11 +23,18 @@ class SafetyChecks(unittest.TestCase):
         for name in ("S2", "S4", "S5", "S6"):
             self.assertFalse((matlab | {FIXTURE}) & set(spec[name]["files"]))
         self.assertTrue({"tools/reference_safety.py", "tools/verify_safety.py",
-                         "docs/safety_gate.md", "docs/review_v46.md"} <= set(package.FILES))
+                         "docs/safety_gate.md", "docs/review_v47.md"} <= set(package.FILES))
         source = {key: package.read_member(key).decode() for key in matlab}
         # Verify the entire prior collector after reversing only the suite registration.
         probe = package.read_member("src/+rap/probeS1.m").decode()
-        v45 = probe.replace(
+        v46 = probe.replace(
+            "jitter = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','jitterTest.m'));\nflowExperiment = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','flowExperimentTest.m'));\n", ""
+        ).replace(" || isempty(jitter) || isempty(flowExperiment)", "").replace(
+            "All forty-two project suites", "All forty project suites"
+        ).replace(" reshape(jitter,1,[]) reshape(flowExperiment,1,[])", "")
+        self.assertEqual(sha256(v46.encode()).hexdigest(),
+                         "77619e78f019492b08726b15ec02691772f59cf2abc5e033c3f8b267061aaee9")
+        v45 = v46.replace(
             "finalLock = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','finalLockTest.m'));\nercExperiment = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','ercExperimentTest.m'));\nrepair = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','repairTest.m'));\n", ""
         ).replace(" || isempty(finalLock) || isempty(ercExperiment) || isempty(repair)", "").replace(
             "All forty project suites", "All thirty-seven project suites"

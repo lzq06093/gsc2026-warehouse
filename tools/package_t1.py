@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from functools import lru_cache
 import io
 import json
 import re
@@ -9,7 +10,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v46"
+RELEASE = "v47"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = "p1_code_v45_repeat.zip" if RELEASE=="v45" else f"p1_code_{RELEASE}.zip"
@@ -36,8 +37,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v29": (2027, 1, 14, 12, 0, 0),
             "v30": (2027, 1, 15, 12, 0, 0),
             "v31": (2027, 1, 16, 12, 0, 0),
-            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0), "v35": (2027, 1, 20, 12, 0, 0), "v36": (2027, 1, 21, 12, 0, 0), "v37": (2027, 1, 22, 12, 0, 0), "v38": (2027, 1, 23, 12, 0, 0), "v39": (2027, 1, 24, 12, 0, 0), "v40": (2027, 1, 25, 12, 0, 0), "v41": (2027, 1, 26, 12, 0, 0), "v42": (2027, 1, 27, 12, 0, 0), "v43": (2027, 1, 28, 12, 0, 0), "v44": (2027, 1, 29, 12, 0, 0), "v45": (2027, 1, 30, 12, 0, 0), "v46": (2027, 1, 31, 12, 0, 0)}
-MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m", "tools/check_cart.m", "tools/compare_cart.m", "tools/compare_changes.m", "tools/compare_faults.m", "tools/compare_battery.m", "tools/check_battery.m", "tools/compare_supply.m", "tools/compare_supply_small.m", "tools/check_supply.m", "tools/compare_stall.m", "tools/compare_gate4.m", "tools/film_gate4.m", "tools/compare_pallet_pilots.m")
+            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0), "v35": (2027, 1, 20, 12, 0, 0), "v36": (2027, 1, 21, 12, 0, 0), "v37": (2027, 1, 22, 12, 0, 0), "v38": (2027, 1, 23, 12, 0, 0), "v39": (2027, 1, 24, 12, 0, 0), "v40": (2027, 1, 25, 12, 0, 0), "v41": (2027, 1, 26, 12, 0, 0), "v42": (2027, 1, 27, 12, 0, 0), "v43": (2027, 1, 28, 12, 0, 0), "v44": (2027, 1, 29, 12, 0, 0), "v45": (2027, 1, 30, 12, 0, 0), "v46": (2027, 1, 31, 12, 0, 0), "v47": (2027, 2, 1, 12, 0, 0)}
+MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m", "tools/check_cart.m", "tools/compare_cart.m", "tools/compare_changes.m", "tools/compare_faults.m", "tools/compare_battery.m", "tools/check_battery.m", "tools/compare_supply.m", "tools/compare_supply_small.m", "tools/check_supply.m", "tools/compare_stall.m", "tools/compare_gate4.m", "tools/film_gate4.m", "tools/compare_pallet_pilots.m", "tools/compare_flow_pilots.m")
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -266,7 +267,7 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v46.md",
+    "docs/review_v47.md",
     "docs/warehouse_recall.md",
     "docs/two_arms.md",
     "docs/warehouse_view.md",
@@ -588,6 +589,38 @@ FILES = (
     "tools/reference_pallet.py",
     "tools/reference_repair.py",
     "tools/verify_pilots.py",
+    "docs/experiments_flow.md",
+    "src/+rap/auditJitter.m",
+    "src/+rap/flowExperiment.m",
+    "src/+rap/flowObservation.m",
+    "src/+rap/flowPilotArm.m",
+    "src/+rap/flowPilotCosts.m",
+    "src/+rap/flowPilotInput.m",
+    "src/+rap/flowPilotPlan.m",
+    "src/+rap/flowPilotProbe.m",
+    "src/+rap/flowPilotSpec.m",
+    "src/+rap/flowPilotSummary.m",
+    "src/+rap/flowPilotTargets.m",
+    "src/+rap/flowPilotTrace.m",
+    "src/+rap/jitterStep.m",
+    "src/+rap/pilotRisk.m",
+    "src/+rap/probeS14.m",
+    "src/+rap/probeS15.m",
+    "src/+rap/probeS16.m",
+    "src/+rap/stageS14.m",
+    "src/+rap/stageS15.m",
+    "src/+rap/stageS16.m",
+    "src/+rap/stressLevels.m",
+    "tests/fixtures/flow_pilots.json",
+    "tests/fixtures/jitter.json",
+    "tests/flowExperimentTest.m",
+    "tests/jitterTest.m",
+    "tools/flow_pilot_audit.py",
+    "tools/flow_pilot_report.py",
+    "tools/reference_flow_experiments.py",
+    "tools/reference_jitter.py",
+    "tools/service_delays.py",
+    "tools/verify_flow_pilots.py",
     *MODEL_TOOLS,
     "tools/windows_job.py",
     "tools/check_windows_job.py",
@@ -639,7 +672,7 @@ def approval_errors(member,text):
     """Pin both guard and call site. A removed or reordered check invalidates the release."""
     guards = {
         "src/+rap/finalOrders.m": "c1bd5828523c80ed7b134738348e6f7a889c5451ca7b155e9d5b72bf272f868f",
-        "src/+rap/assertFinalPermit.m": "a8eabe4bb5c0a92295b07d157dd0a41cd0d6f423e77f9b44471fa3bb9572b2ed"
+        "src/+rap/assertFinalPermit.m": "4ac209251bc060e94f335fb49408c63d95b58aa4a48ac6889d321af4d11b89bf"
 }
     if member in guards and hashlib.sha256(text.encode("utf-8")).hexdigest()!=guards[member]:
         return [f"{member}: final approval check changed"]
@@ -817,10 +850,16 @@ def flag_concatenations(source):
     return hits
 
 
+@lru_cache(maxsize=1024)
+def _flag_hits(source):
+    # Cache only pure text analysis. Any byte change gives a new key.
+    return tuple(flag_concatenations(source))
+
+
 def flag_concatenation_errors():
     return [f"C2: {member}:{line}: direct concatenation of {field}"
             for member in FILES if member.lower().endswith(".m") and (ROOT / member).is_file()
-            for line, field in flag_concatenations(read_member(member).decode("utf-8"))]
+            for line, field in _flag_hits(read_member(member).decode("utf-8"))]
 
 
 NON_ENGLISH = re.compile(
@@ -840,7 +879,7 @@ def documentation_errors():
     return errors
 
 
-def stage_digest(files, revision=None):
+def stage_digest(files, revision=None, *, reader=None):
     """Hash length-prefixed revision, paths and exact file bytes in manifest order."""
     digest = hashlib.sha256()
 
@@ -855,7 +894,7 @@ def stage_digest(files, revision=None):
         add(str(revision).encode("ascii"))
     for member in files:
         add(member.encode("utf-8"))
-        add(read_member(member))
+        add((reader or read_member)(member))
     return digest.hexdigest()
 
 
@@ -901,15 +940,15 @@ def load_manifest():
     return manifest
 
 
-def computed_versions(manifest=None):
+def computed_versions(manifest=None, *, reader=None):
     """Calculate expected labels without requiring the stored labels to be current."""
     if manifest is None:
         manifest = load_manifest()
-    framework = stage_digest(manifest["framework"]["files"])
+    framework = stage_digest(manifest["framework"]["files"],reader=reader)
     result = {"framework": {"version": "f" + framework[:16], "sha256": framework},
               "stages": {}}
     for name, spec in manifest["stages"].items():
-        digest = stage_digest(spec["files"], spec["revision"])
+        digest = stage_digest(spec["files"], spec["revision"],reader=reader)
         result["stages"][name] = {"computeVersion": "c" + digest[:16], "sha256": digest}
     return result
 
@@ -934,7 +973,7 @@ def stage_registry_text(manifest):
             + "c.s1Jobs = c.stages(1).jobs;\nend\n")
 
 
-def dependency_errors(name, spec):
+def dependency_errors(name, spec, *, reader=None):
     """Conservative static closure: literal rap references only, no dynamic dispatch."""
     errors, seen = [], set()
     entry = f"src/+rap/stage{name}.m"
@@ -948,7 +987,7 @@ def dependency_errors(name, spec):
         if member not in FILES or not (ROOT / member).is_file():
             errors.append(f"{name}: missing or case-mismatched dependency {member}")
             continue
-        text = read_member(member).decode("utf-8")
+        text = (reader or read_member)(member).decode("utf-8")
         if re.search(r"\bimport\s+rap\b|\b(?:str2func|feval|eval|evalc|evalin)\b", text):
             errors.append(f"{name}: dynamic dependency in {member}")
         pending.extend(f"src/+rap/{ref}.m" for ref in
@@ -957,7 +996,7 @@ def dependency_errors(name, spec):
         for f in ("tests/fixtures/cell_expected.json", "tests/fixtures/new_pallet_expected.json"):
             if f not in spec["files"]:
                 errors.append(f"S8: missing synthetic input {f}")
-    if name in ("S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13") and FROZEN not in spec["files"]:
+    if name in ("S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13", "S14", "S15", "S16") and FROZEN not in spec["files"]:
         errors.append(f"{name}: frozen settings omitted")
     for member in sorted(seen - set(spec["files"])):
         errors.append(f"{name}: dependency omitted: {member}")
@@ -970,6 +1009,15 @@ def dependency_errors(name, spec):
 
 
 def stage_versions():
+    # Give the dependency scanner and every stage hash the same verified bytes.
+    # Never carry a path lookup into a later validation or package build.
+    snapshot = {}
+
+    def checked(name):
+        if name not in snapshot:
+            snapshot[name] = read_member(name)
+        return snapshot[name]
+
     manifest = load_manifest()
     errors = [f"Source missing from release allowlist: {p}" for p in missing_source_files()]
     errors.extend(source_layout_errors())
@@ -1001,9 +1049,9 @@ def stage_versions():
             if spec["files"] != computation_files():
                 errors.append("S1: incomplete or unordered dependency list")
         else:
-            errors.extend(dependency_errors(name, spec))
+            errors.extend(dependency_errors(name, spec, reader=checked))
     try:
-        expected = computed_versions(manifest)
+        expected = computed_versions(manifest,reader=checked)
     except (OSError, ValueError) as exc:
         errors.append(str(exc))
         expected = None
@@ -1021,6 +1069,9 @@ def stage_versions():
                          ("src/+rap/stageRegistry.m", stage_registry_text(manifest))):
         if read_member(member).decode("utf-8") != text:
             errors.append(f"Unexpected content in {member}")
+    for name, raw in snapshot.items():
+        if read_member(name)!=raw:
+            errors.append(f"Source changed during verification: {name}")
     if errors:
         raise ValueError("\n".join(errors))
     return {k: v["computeVersion"] for k, v in manifest["stages"].items()}

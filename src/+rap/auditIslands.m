@@ -733,6 +733,9 @@ end
                     case {"Unload","Shelve","Retrieve"}
                         need(e.kind~="Retrieve" || ~keep(i) || external(i),'moved retained stock');
                         [place,expected] = handle(e,i);
+                    case "ServiceWait"
+                        need(isfield(map,'jitter') && isscalar(i) && startsWith(e.robotId,"R"),'unexpected delay');
+                        place = where(i);
                     case {"Pick","Drop"}
                         [place,expected] = transfer(e,i);
                     case "Scan"
