@@ -167,3 +167,5 @@ The [warehouse progress search](docs/progress_argument.md) checks reservation hy
 ## Exception gate records
 
 The first local S10 did not qualify. Two size screens in B06 remained at HOLD without a verified transfer. Keep the three `results/p4_exceptions` files and the original code and evidence ZIPs unchanged. The [second assessment](docs/exception_gate.md) reuses the same 80 previously seen gate orders with the specified new prefixes. Eligible screens use the existing separate aisle under a common rule for all scenarios. Its outputs use the `p4_exceptions_repeat` prefix. Use the review commands to verify saved results without launching another evaluation.
+
+The [second local evaluation](results/p4_exceptions_repeat.md) qualified. B06 sent all 215 cartons, including the two verified aisle transfers. The [first evaluation](results/p4_exceptions.md) remains unqualified. These results reuse the same orders and do not establish a research conclusion.
