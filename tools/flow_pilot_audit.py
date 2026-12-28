@@ -262,6 +262,7 @@ def observe_target(d,t):
     if kind==7:
         require(not any(e[2]=="Load" and e[5]==location and int(e[1])<=t[5]
                         for e in (line.split("|") for line in d["events"])),"Already loaded")
+    require(1<=t[7]<=t[6],"Selection outside the pre-draw pool")
     require(t[4]-t[3]>=4 and t[5]==(t[3]+t[4])//2,"Short dwell or changed midpoint")
 
 

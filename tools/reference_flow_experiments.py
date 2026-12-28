@@ -158,7 +158,8 @@ def select_boxes(d,seed):
     trials = []
     for slot in (1,2,3):
         fresh = [i for i in available if d["ids"][i-1].split("-")[0] not in chosen]
-        pool = fresh or available
+        # Keep the pre-draw size even when returning to an already used order.
+        pool = fresh or available.copy()
         if not pool:
             trials.extend([[slot,k,0,0,0,0,0,0] for k in range(1,8)])
             continue

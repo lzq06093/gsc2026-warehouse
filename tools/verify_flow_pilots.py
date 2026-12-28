@@ -174,6 +174,9 @@ class FlowPilotChecks(unittest.TestCase):
         self.assertEqual(report.complete_mean([-7,1]),-3)
 
     def test_location_damage(self):
+        reused = jitter.example(785)["targets"]
+        self.assertEqual([t[6:] for t in reused[::7]],[[3,2],[1,1],[1,1]])
+        self.assertTrue(all(1<=t[7]<=t[6] for t in reused))
         w = jitter.example(781)
         k = w["position"]
         d = w["scenario"]
