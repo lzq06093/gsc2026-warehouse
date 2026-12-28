@@ -28,7 +28,7 @@ classdef stageRunTest < matlab.unittest.TestCase
     methods (Test)
         function registryAndBudgets(tc)
             c = rap.stageRegistry();
-            tc.verifyEqual([c.stages.name],["S1" "S2" "S4" "S5" "S6" "S7" "S8" "S9" "S10" "S11" "S12" "S13" "S14" "S15" "S16"]);
+            tc.verifyEqual([c.stages.name],["S1" "S2" "S4" "S5" "S6" "S7" "S8" "S9" "S10" "S11" "S12" "S13" "S14" "S15" "S16" "S17"]);
             tc.verifyEqual([c.stages(3:4).sessionSeconds],[600 600]);
             tc.verifyEqual([c.stages(3:4).reserveSeconds],[120 120]);
             tc.verifyEqual([c.stages(3:4).stageSeconds],[1800 7200]);

@@ -1,0 +1,30 @@
+function p = vehicleTiming()
+%VEHICLETIMING Fixed E7 assumptions. Distances in metres and clocks in seconds.
+m = rap.warehouseMap("islands");
+p.stepS = .05;
+p.accel = .8;
+p.speed = 1.5;
+p.quarterS = 2;
+p.lagS = .1;
+p.errorM = .010;
+p.settleSamples = ceil(10*p.lagS/p.stepS);
+p.lengthM = .8;
+p.widthM = .58;
+p.limitM = .10;
+p.seed = 20274800;
+p.cellM = m.cellMm/1000;
+p.pickS = m.time.pickS;
+p.dropS = m.time.dropS;
+p.robots = size(m.robots,1);
+p.arms = ["U"+string(1:numel(m.belts)) "K"+string(1:numel(m.rackIn)) "A"+string(1:m.armCount)];
+p.stations = numel(p.arms);
+p.transport = 2*m.armCount+1;
+p.agents = p.robots+p.stations+p.transport;
+p.slowRobot = 1;
+p.slowS = 60;
+p.slowFactor = .5;
+p.slowArm = 1;
+p.armDurationFactor = 1.3;
+p.angleUnit = pi/2;
+p.period = round(1/p.stepS);
+end

@@ -100,7 +100,8 @@ class CellChecks(unittest.TestCase):
         self.assertFalse(files & (set(pkg.FRAMEWORK_FILES) | set(pkg.MODEL_TOOLS) | {"src/+rap/auditRecall.m"}))
         self.assertIn("tests/cellTest.m", m["stages"]["S1"]["files"])
         self.assertFalse(any(n.endswith(".slx") or n.startswith("results/") for n in pkg.FILES))
-        allowed = {"src/+rap/"+name+".m" for name in ("probeS1", "buildCell", "simCell", "probeS8")}
+        allowed = {"src/+rap/"+name+".m" for name in ("probeS1", "buildCell", "simCell", "probeS8",
+                                                             "buildWarehouseModel", "simWarehouse")}
         allowed.add("tools/show_cell.m")
         for n in set(pkg.FILES)-allowed:
             if n.endswith(".m"):
@@ -115,7 +116,7 @@ class CellChecks(unittest.TestCase):
         self.assertNotRegex(build, r"Stateflow|Simscape|Robotics|simtest")
         self.assertEqual(build.count("functionBlock(name,"), 2)
         self.assertTrue({"tools/show_cell.m", "tools/verify_cell.py", "tools/cell_report.py",
-                         "tools/reference_cell.py", "docs/review_v47.md", "docs/cell_model.md"} <= set(pkg.FILES))
+                         "tools/reference_cell.py", "docs/review_v48.md", "docs/cell_model.md"} <= set(pkg.FILES))
 
     def test_evidence_damage(self):
         d, expected = example(0)
