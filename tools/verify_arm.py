@@ -12,9 +12,9 @@ import reference_arm as ref
 class ArmChecks(unittest.TestCase):
     def test_model_and_scope(self):
         stage = pkg.load_manifest()["stages"]
-        standalone = {"tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m", "tools/check_cart.m", "tools/compare_cart.m", "tools/compare_changes.m", "tools/compare_faults.m", "tools/compare_battery.m", "tools/check_battery.m", "tools/compare_supply.m", "tools/compare_supply_small.m", "tools/check_supply.m", "tools/compare_stall.m", "tools/compare_gate4.m", "tools/film_gate4.m", "tools/compare_pallet_pilots.m", "tools/compare_flow_pilots.m", "tools/compare_execution.m", "tools/film_execution.m"}
+        standalone = {"tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m", "tools/check_cart.m", "tools/compare_cart.m", "tools/compare_changes.m", "tools/compare_faults.m", "tools/compare_battery.m", "tools/check_battery.m", "tools/compare_supply.m", "tools/compare_supply_small.m", "tools/check_supply.m", "tools/compare_stall.m", "tools/compare_gate4.m", "tools/film_gate4.m", "tools/compare_pallet_pilots.m", "tools/compare_flow_pilots.m", "tools/compare_execution.m", "tools/film_execution.m", "tools/compare_weak.m", "tools/reduce_weak.m"}
         self.assertEqual(set(pkg.MODEL_TOOLS), standalone)
-        self.assertTrue(standalone | {"docs/arm_model.md", "docs/review_v48.md",
+        self.assertTrue(standalone | {"docs/arm_model.md", "docs/review_v49.md",
                                       "tools/verify_arm.py", "tools/reference_arm.py"} <= set(pkg.FILES))
         with patch.object(pkg, "FILES", pkg.FILES+("tools/extra.m",)):
             self.assertIn("C1: file location not allowed: tools/extra.m", pkg.source_layout_errors())
@@ -26,7 +26,7 @@ class ArmChecks(unittest.TestCase):
         self.assertTrue(added <= set(stage["S1"]["files"]))
         for k, spec in stage.items():
             self.assertFalse(standalone & set(spec["files"]))
-            if k not in ("S1", "S7", "S8", "S9", "S10", "S13", "S14", "S15", "S16", "S17"):
+            if k not in ("S1", "S7", "S8", "S9", "S10", "S13", "S14", "S15", "S16", "S17", "S18"):
                 self.assertFalse(added & set(spec["files"]))
         for name in core | {"tests/armTest.m"}:
             self.assertNotRegex(pkg.read_member(name).decode(),

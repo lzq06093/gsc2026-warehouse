@@ -96,7 +96,7 @@ class Gate2Checks(unittest.TestCase):
 
     def test_gate2_release(self):
         stages = pkg.load_manifest()["stages"]
-        self.assertEqual(list(stages), ["S1", "S2", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17"])
+        self.assertEqual(list(stages), ["S1", "S2", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18"])
         self.assertEqual(pkg.dependency_errors("S7", stages["S7"]), [])
         files = set(stages["S7"]["files"])
         required = {f"src/+rap/{key}.m" for key in ("stageS7", "probeS7", "gateOrders", "pickPlan", "runConfig",

@@ -1,0 +1,1 @@
+{"source":"rule","seed":202749752,"mode":"through","boxes":[1,2],"sizeMm":[235,345,175,230,120,190],"gapS":6,"fleet":2,"supply":"fixed","recalls":[[1,1,11]],"unreadable":[],"stops":[],"failures":[],"closures":[],"chargePct":50,"urgent":[],"changes":[],"heavy":[[2,2]],"oversize":[[20,-1]],"why":"Small transfer and alarm arithmetic."}

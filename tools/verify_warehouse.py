@@ -97,7 +97,7 @@ class WarehouseChecks(unittest.TestCase):
         stable = dict(S2="c9c8fe0401de9e053", S4="c5e9d1b5c89c3b5f4", S5="ce242df384a857d65",
                       S6="c16c8e1c655ad2e38", S7="c1709230b687edfeb", S8="c2308e3ed440ffaa8")
         self.assertEqual(m["framework"]["version"], "fb74aeca1d133477c")
-        self.assertEqual(list(m["stages"]), ["S1", *stable, "S9", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17"])
+        self.assertEqual(list(m["stages"]), ["S1", *stable, "S9", "S10", "S11", "S12", "S13", "S14", "S15", "S16", "S17", "S18"])
         names = ("warehouseMap", "inboundSchedule", "warehousePlan", "warehouseEvent", "inspectBox",
                  "openWarehouse", "chooseSlot", "applyWarehouse", "decideWarehouse", "runWarehouse",
                  "warehouseReport", "validateWarehouse", "auditWarehouse")
@@ -107,7 +107,7 @@ class WarehouseChecks(unittest.TestCase):
         for key, version in stable.items():
             self.assertEqual(m["stages"][key]["computeVersion"], version)
             self.assertTrue(bound.isdisjoint(m["stages"][key]["files"]))
-        self.assertTrue(bound | {"docs/warehouse_flow.md", "docs/review_v48.md", "tools/verify_warehouse.py",
+        self.assertTrue(bound | {"docs/warehouse_flow.md", "docs/review_v49.md", "tools/verify_warehouse.py",
                                  "tools/reference_warehouse.py"} <= set(pkg.FILES))
         for name in matlab | {"tools/reference_warehouse.py"}:
             code = pkg.read_member(name).decode()

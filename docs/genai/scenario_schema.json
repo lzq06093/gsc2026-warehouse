@@ -1,0 +1,372 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "E6 proposal",
+  "description": "One synthetic warehouse. Dynamic references, time order, overlapping stops, actuator availability and change values are checked by both readers. The bulk files are arrays of 60 proposals.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "source",
+    "seed",
+    "mode",
+    "boxes",
+    "sizeMm",
+    "gapS",
+    "fleet",
+    "supply",
+    "recalls",
+    "unreadable",
+    "stops",
+    "failures",
+    "closures",
+    "chargePct",
+    "urgent",
+    "changes",
+    "heavy",
+    "oversize",
+    "why"
+  ],
+  "properties": {
+    "source": {
+      "type": "string",
+      "enum": [
+        "ai",
+        "random",
+        "rule",
+        "ai2"
+      ]
+    },
+    "seed": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 2000000000
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "through",
+        "stock"
+      ]
+    },
+    "boxes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 4,
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 8
+      }
+    },
+    "sizeMm": {
+      "type": "array",
+      "minItems": 6,
+      "maxItems": 6,
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 210,
+          "maximum": 410
+        },
+        {
+          "type": "integer",
+          "minimum": 210,
+          "maximum": 410
+        },
+        {
+          "type": "integer",
+          "minimum": 160,
+          "maximum": 290
+        },
+        {
+          "type": "integer",
+          "minimum": 160,
+          "maximum": 290
+        },
+        {
+          "type": "integer",
+          "minimum": 120,
+          "maximum": 230
+        },
+        {
+          "type": "integer",
+          "minimum": 120,
+          "maximum": 230
+        }
+      ],
+      "items": false
+    },
+    "gapS": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9
+    },
+    "fleet": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 7
+    },
+    "supply": {
+      "type": "string",
+      "enum": [
+        "fixed",
+        "oneway",
+        "twoway"
+      ]
+    },
+    "recalls": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 4,
+      "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1140
+          }
+        ],
+        "items": false
+      }
+    },
+    "unreadable": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 2,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          }
+        ],
+        "items": false
+      },
+      "uniqueItems": true
+    },
+    "stops": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 2,
+      "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 7
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1140
+          },
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600
+          }
+        ],
+        "items": false
+      }
+    },
+    "failures": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "unit",
+          "startS",
+          "lengthS"
+        ],
+        "properties": {
+          "unit": {
+            "type": "string",
+            "pattern": "^(R[1-7]|U[12]|K[1-8]|A[123]|E1)$"
+          },
+          "startS": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1140
+          },
+          "lengthS": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 3600
+              },
+              {
+                "const": -1
+              }
+            ]
+          }
+        }
+      }
+    },
+    "closures": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 1,
+      "items": {
+        "type": "array",
+        "minItems": 3,
+        "maxItems": 3,
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
+          },
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1140
+          },
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 3600
+          }
+        ],
+        "items": false
+      }
+    },
+    "chargePct": {
+      "type": "integer",
+      "minimum": 10,
+      "maximum": 100
+    },
+    "urgent": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 2,
+      "items": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 4
+      },
+      "uniqueItems": true
+    },
+    "changes": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 3,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order",
+          "timeS",
+          "kind",
+          "value"
+        ],
+        "properties": {
+          "order": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          "timeS": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1140
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "class",
+              "due",
+              "drop",
+              "cancel"
+            ]
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 14400
+          }
+        }
+      }
+    },
+    "heavy": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 2,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4
+          },
+          {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 8
+          }
+        ],
+        "items": false
+      },
+      "uniqueItems": true
+    },
+    "oversize": {
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 2,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "prefixItems": [
+          {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 300
+          },
+          {
+            "type": "integer",
+            "minimum": -1,
+            "maximum": 1140
+          }
+        ],
+        "items": false
+      }
+    },
+    "why": {
+      "type": "string",
+      "pattern": "^[ -~]+$",
+      "minLength": 1,
+      "maxLength": 300
+    }
+  }
+}

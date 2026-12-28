@@ -23,11 +23,18 @@ class SafetyChecks(unittest.TestCase):
         for name in ("S2", "S4", "S5", "S6"):
             self.assertFalse((matlab | {FIXTURE}) & set(spec[name]["files"]))
         self.assertTrue({"tools/reference_safety.py", "tools/verify_safety.py",
-                         "docs/safety_gate.md", "docs/review_v48.md"} <= set(package.FILES))
+                         "docs/safety_gate.md", "docs/review_v49.md"} <= set(package.FILES))
         source = {key: package.read_member(key).decode() for key in matlab}
         # Verify the entire prior collector after reversing only the suite registration.
         probe = package.read_member("src/+rap/probeS1.m").decode()
-        v47 = probe.replace(
+        v48 = probe.replace(
+            "weakSpot = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','weakSpotTest.m'));\n", ""
+        ).replace(" || isempty(weakSpot)", "").replace(
+            "All forty-five project suites", "All forty-four project suites"
+        ).replace(" reshape(weakSpot,1,[])", "")
+        self.assertEqual(sha256(v48.encode()).hexdigest(),
+                         "2fdfb8296df6a44c2c6d47433f86660c326a40c9fe4337efeb5914bcf6fc2f59")
+        v47 = v48.replace(
             "executionOrder = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','executionOrderTest.m'));\nwarehouseSmoke = matlab.unittest.TestSuite.fromFile(fullfile(root,'tests','warehouseSmokeTest.m'));\n", ""
         ).replace(" || isempty(executionOrder) || isempty(warehouseSmoke)", "").replace(
             "All forty-four project suites", "All forty-two project suites"
