@@ -50,3 +50,11 @@ All CSVs have a pilot label, anonymized rank and MATLAB computation seconds. Eac
 - `p5_cell_pilot.json` reports timing, projection, sampling coverage, capacity tradeoffs by fill, handoffs and receipt digests. S11 and S12 already evaluate four rates. Multiply measured probe work by ten for a linear 500-order projection. For E4 also show a conservative four-independent-run scenario. No final orders are needed for an estimate.
 
 The extra independent coupling comparison, separate effective overrun, preflight reason codes and lift-obstruction flag are project design decisions. Any changes made after trials are recorded in the review. The three pilot filesets are local development evidence only.
+
+## Hand checks for the pilot
+
+1. E1, two cartons. The probabilities of a lower and an upper request are 0.1 and 0.2. The outcomes neither, upper only, both and lower only have probabilities 0.72, 0.18, 0.02 and 0.08. Only the last outcome requires an unrelated move. Enumeration and the formula both give 0.08. The pair charge is 0.10. If one product draw orders both cartons at once, there is no unrelated relocation.
+2. E2, synthetic control 1. The only carton occupies 400 times 420 times 181 cubic mm. Divide by 1200 times 800 times 1500 to get fill 0.0211166666667. It needs one deck and has zero ERC at all rates. B0 minus one asks for zero decks, so every method misses that request. B1 realizes one. The paired M1 and M1R selections meet that effective one-deck limit. The first tied column is B0.
+3. E4, repair control 2. Two 300 by 200 by 150 mm boxes are stacked. A lower-only request requires one buffer, one extraction and one placement, three transports. The original elevated pose has no support after extraction. Strict restore fails with code 1. The local replacement is centered 100 mm from the nearest edge of its rectangular support. No extra deck or manual handoff is needed. For the singleton variant, extraction leaves zero contacts, no supported weight requirement and zero residual. Both predicates accept the empty remainder.
+
+Both implementations reproduce these controls. The numerical outcomes are synthetic checks.

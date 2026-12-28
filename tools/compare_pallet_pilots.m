@@ -25,9 +25,12 @@ for i = indices
         if kind=="pallet"
             d = rap.palletExample(x.boxes,i);
         else
-            d = rap.repairExample(x.rows,x.ids);
+            [d,~,survey] = rap.repairExample(x.rows,x.ids);
         end
         report = struct('index',i,'label',"pilot",'result',d);
+        if kind=="repair"
+            report.survey = survey;
+        end
     catch ex
         bad = bad+1;
         report = struct('index',i,'label',"pilot",'error',string(ex.identifier));

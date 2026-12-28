@@ -154,6 +154,19 @@ def repairs(result,boxes,witness):
         repair_case(q,rows,witness["checks"].get(str(q["code"])))
 
 
+def synthetic_removals(rows,measured):
+    """Reconstruct every single deletion, including the empty last remainder."""
+    observed = table(measured,7)
+    require(len(rows)==len(observed),"Removal count")
+    stack = dict(enumerate(rows))
+    for i,row in enumerate(observed):
+        rest = tuple(map(tuple,rows[:i]+rows[i+1:]))
+        flags = [int(bool(repair.episode.above(stack,i))),int(repair.checks.stable(rest)),
+                 int(repair.checks.balanced(rest))]
+        require(row[:6]==[1,i+1,i+1,*flags] and row[6]>=0 and int(row[6]<=1e-7)==flags[-1]
+                and (rest or row[6]==0),"Synthetic single removal")
+
+
 def synthetic(source,observations,expected=1000):
     controls = [json.loads(row) for row in source.read_bytes().splitlines()]
     require(len(controls)==expected,"Synthetic case count")
@@ -174,6 +187,9 @@ def synthetic(source,observations,expected=1000):
                 results["sampleRows"] += len(x["observed"])
             else:
                 repair_case(dict(plans=x,ids=c["ids"]),c["rows"],c["expected"])
+                synthetic_removals(c["rows"],entry["survey"])
+                results["removals"] += len(c["rows"])
+                results["singleton"] += int(len(c["rows"])==1)
                 results["motions"] += sum(r["moves"] for r in x.values())
                 results["restoreFailed"] += int(x["restore"]["restoreFailed"]>0)
             results["matched"] += 1

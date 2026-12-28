@@ -22,7 +22,7 @@ ROOT = pkg.ROOT
 RELEASE = "v46"
 FRAME = "fb74aeca1d133477c"
 EXPERIMENTS = {"S11":"E1","S12":"E2","S13":"E4"}
-STAMPS = {"S11": "c5529190711c312e1", "S12": "ca7a949223567a876", "S13": "c9cb2b3530362cc61"}
+STAMPS = {"S11": "c5529190711c312e1", "S12": "ca7a949223567a876", "S13": "cb9b716b92c066e19"}
 mean = statistics.fmean
 
 

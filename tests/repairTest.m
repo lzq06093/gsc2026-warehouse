@@ -33,6 +33,8 @@ classdef repairTest < matlab.unittest.TestCase
             decks = {[1 0 0 0 300 200 150 0;2 0 0 150 300 200 150 0]};
             raw = rap.removalSurvey(order,decks);
             tc.verifyEqual(raw(:,4:6),[1 0 0;0 1 1]);
+            single = rap.pilotBoxes([300 200 150 5 1],1);
+            tc.verifyEqual(rap.removalSurvey(single,{decks{1}(1,:)}),[1 1 1 0 1 1 0]);
             [q,n] = rap.repairRequests(order,decks,1);
             tc.verifyEqual(n,0);
             tc.verifyEqual([q.code],[1 3 4 6]);

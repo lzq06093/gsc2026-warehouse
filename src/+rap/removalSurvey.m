@@ -21,7 +21,7 @@ for j = 1:numel(decks)
         else
             supported = isempty(rap.palletIssues(after,task.palletId));
         end
-        [balanced,residual] = rap.forceBalance(geometry(keep,:),weights(keep));
+        [balanced,residual] = rap.forceBalance(geometry(keep,:),weights(keep,:));
         rows(end+1,:) = [j k deck(k,1) any(above(k,:)) supported balanced residual];
     end
 end

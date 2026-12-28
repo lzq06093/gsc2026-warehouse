@@ -114,6 +114,14 @@ class PilotChecks(unittest.TestCase):
     def test_sampler_and_stability(self):
         rows = [(0,0,0,300,200,150,5),(0,0,150,300,200,150,5)]
         self.assertTrue(repair.checks.stable(rows))
+        self.assertTrue(repair.checks.stable([]))
+        self.assertTrue(repair.checks.balanced(()))
+        self.assertEqual(audit.survey(dict(survey=[[1,1,1,0,1,1,0]],disagree=0)),[[1,1,1,0,1,1,0]])
+        audit.synthetic_removals(rows[:1],[1,1,1,0,1,1,0])
+        audit.synthetic_removals([list(t) for t in rows],[[1,1,1,1,0,0,1],[1,2,2,0,1,1,0]])
+        for changed in ([1,1,1,1,1,1,0],[1,1,1,0,0,1,0],[1,1,1,0,1,0,1],[1,1,1,0,1,1,1e-8]):
+            with self.assertRaisesRegex(ValueError,"Synthetic single removal"):
+                audit.synthetic_removals(rows[:1],changed)
         self.assertFalse(repair.checks.stable(rows[1:]))
         self.assertFalse(repair.checks.balanced(tuple(rows[1:])))
         x = [(i+1,b[:6],0) for i,b in enumerate(rows)]
