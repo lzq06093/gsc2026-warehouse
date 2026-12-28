@@ -16,7 +16,7 @@ def boundary_code(member, text):
     """Distinguish the P2 actor literal from the MATLAB command of the same name."""
     if member in MATLAB or member in {"src/+rap/safetyGate.m", "tests/safetyTest.m",
                                         "src/+rap/stepRecall.m", "tests/runTest.m", "tests/newPalletTest.m",
-                                        "src/+rap/applyWarehouse.m"}:
+                                        "src/+rap/applyWarehouse.m", "src/+rap/removalSurvey.m"}:
         if re.search(r"\b(?:eval|evalc|evalin|feval|str2func|builtin|system)\s*\(", text):
             raise AssertionError(f"Dynamic or shell call in {member}")
         return text.replace('"system"', '"automatic actor"')
@@ -29,11 +29,11 @@ class RecallChecks(unittest.TestCase):
         self.assertEqual(spec["framework"]["version"], "fb74aeca1d133477c")
         self.assertEqual([v["computeVersion"] for k, v in spec["stages"].items() if k != "S1"],
                          ["c9c8fe0401de9e053", "c5e9d1b5c89c3b5f4", "ce242df384a857d65", "c16c8e1c655ad2e38",
-                          "c1709230b687edfeb", package.stage_versions()["S8"], package.stage_versions()["S9"], package.stage_versions()["S10"]])
+                          "c1709230b687edfeb", package.stage_versions()["S8"], package.stage_versions()["S9"], package.stage_versions()["S10"], package.stage_versions()["S11"], package.stage_versions()["S12"], package.stage_versions()["S13"]])
         added = MATLAB | {"tests/fixtures/recall_expected.json"}
         self.assertTrue(added <= set(spec["stages"]["S1"]["files"]))
         self.assertTrue(added | {"tools/reference_recall.py", "tools/verify_recall.py",
-                                 "docs/recall_model.md", "docs/review_v45.md"} <= set(package.FILES))
+                                 "docs/recall_model.md", "docs/review_v46.md"} <= set(package.FILES))
         for path in MATLAB:
             text = package.read_member(path).decode("utf-8")
             self.assertNotRegex(text, r"(?i)\b(?:loadBedBpp|gateOrders|tuningOrders|rand|randi|rng|sim)\b")

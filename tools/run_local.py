@@ -44,7 +44,7 @@ def expected_tests():
                    "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
                    "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m",
                    "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m",
-                   "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m", "tests/warehouseTest.m", "tests/trafficTest.m", "tests/recallFlowTest.m", "tests/twoArmTest.m", "tests/sceneTest.m", "tests/islandTest.m", "tests/rackTest.m", "tests/islandSceneTest.m", "tests/flowGateTest.m", "tests/heavyTest.m", "tests/oversizeTest.m", "tests/priorityTest.m", "tests/expressCartTest.m", "tests/orderChangeTest.m", "tests/faultTest.m", "tests/batteryTest.m", "tests/supplyTest.m", "tests/stallTest.m", "tests/gate4Test.m"):
+                   "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m", "tests/warehouseTest.m", "tests/trafficTest.m", "tests/recallFlowTest.m", "tests/twoArmTest.m", "tests/sceneTest.m", "tests/islandTest.m", "tests/rackTest.m", "tests/islandSceneTest.m", "tests/flowGateTest.m", "tests/heavyTest.m", "tests/oversizeTest.m", "tests/priorityTest.m", "tests/expressCartTest.m", "tests/orderChangeTest.m", "tests/faultTest.m", "tests/batteryTest.m", "tests/supplyTest.m", "tests/stallTest.m", "tests/gate4Test.m", "tests/finalLockTest.m", "tests/ercExperimentTest.m", "tests/repairTest.m"):
         source = read_member(member).decode("utf-8")
         blocks = re.findall(r"(?ms)^    methods \(Test\)\n(.*?)^    end$", source)
         count = sum(len(re.findall(r"(?m)^        function \w+\(tc\)", b)) for b in blocks)
@@ -642,8 +642,44 @@ def prepare_exceptions(source,code,case,digest):
     return folder
 
 
+PILOTS = {"S11":"E1","S12":"E2","S13":"E4"}
+
+
+def prepare_pilot(code):
+    """Stage just the authenticated tuning rows. No raw order file in a pilot copy."""
+    import reference_pallet as reference
+    source = reference.tuning()
+    data = reference.manifest(source)
+    if sha(data)!=reference.TUNING_SHA:
+        raise InputError("The fixed tuning input differs.")
+    folder = code/"out"
+    folder.mkdir(exist_ok=True)
+    if folder.resolve()!=folder:
+        raise InputError("Unexpected pilot destination.")
+    with (folder/"pilot_tuning.json").open("xb") as f:
+        f.write(data)
+    return [len(source[k]) for k in range(1,51)]
+
+
+def judge_pilot(summary,version,expected):
+    from pallet_report import validate
+    stage = _object(summary).get("stage")
+    ok = False
+    reasons = []
+    try:
+        if stage not in PILOTS or version!=RELEASE:
+            raise ValueError("Not a current pilot.")
+        validate(summary,stage,stage_versions()[stage],expected,version)
+        ok = True
+    except Exception as ex:
+        reasons.append("Pilot check failed: "+(str(ex) if isinstance(ex,ValueError) else type(ex).__name__))
+    flag = stage.lower()+"_complete" if stage in PILOTS else "pilot_complete"
+    return {flag:ok,"label":"pilot","group":"tuning","local_dev_check":ok,"reasons":reasons,
+            "previousStagesComplete":_object(summary).get("previousStagesComplete")}
+
+
 JUDGES = {"S1": judge_s1, "S2": judge_s2, "S4": judge_s4, "S5": judge_s5, "S6": judge_s6, "S7": judge_s7, "S8": judge_s8,
-          "S9": judge_s9, "S10": judge_s10}
+          "S9": judge_s9, "S10": judge_s10, "S11": judge_pilot, "S12": judge_pilot, "S13": judge_pilot}
 
 
 def judge(summary, version, expected_tests, stage="S1"):
@@ -736,6 +772,8 @@ def continue_station(stage, cmd, code, env, output, timeout, version, rc, timed_
         if stage == "S10":
             from gate4_cases import NAMES
             names = [*NAMES,"gate"]
+        if stage in PILOTS:
+            names = [f"o{k:03d}" for k in range(1,51)]
         left = int(timeout-(time.perf_counter()-timer))
         if (len(slots) != len(names) or not used < len(finished) < len(names) or left < 1
                 or summary.get("reused") != used or summary["remaining"] != len(names)-len(finished)
@@ -799,13 +837,17 @@ def main(argv=None):
             compute_version = stage_versions()[args.stage]
             code = ready(case, binary)
             if args.stage != "S1":
-                if args.stage == "S10":
+                if args.stage in PILOTS:
+                    reference = prepare_pilot(code)
+                    placement = "tuning-only"
+                elif args.stage == "S10":
                     reference = prepare_exceptions(source, code, case, code_hash)
                 elif args.stage == "S9":
                     reference = prepare_flow(source, code, case, code_hash)
                 else:
                     reference = preflight(source) if args.stage == "S2" else preflight(source, args.stage)
-                placement = stage_data(source, case)
+                if args.stage not in PILOTS:
+                    placement = stage_data(source, case)
             else:
                 count = expected_tests()
             env = os.environ.copy()
@@ -814,7 +856,7 @@ def main(argv=None):
             env.pop("MATLABPATH", None)
             cmd = [str(exe), "-wait", "-sd", str(code), "-batch", f"START_HERE('{args.stage}')"]
             rc, timed_out = run_batch(cmd, code, env, output, args.timeout_seconds)
-            if args.stage in ("S7", "S8", "S9", "S10"):
+            if args.stage in ("S7", "S8", "S9", "S10") or args.stage in PILOTS:
                 rc, timed_out = continue_station(args.stage, cmd, code, env, output, args.timeout_seconds,
                                            compute_version, rc, timed_out, timer)
         except InputError as exc:
@@ -839,7 +881,7 @@ def main(argv=None):
     verdict = judge(summary, RELEASE, reference if args.stage != "S1" else count, args.stage)
     if timed_out:
         problems.append(f"Batch timed out after {args.timeout_seconds} seconds.")
-    if args.stage in ("S6", "S7", "S8", "S9", "S10") and rc != 0:
+    if (args.stage in ("S6", "S7", "S8", "S9", "S10") or args.stage in PILOTS) and rc != 0:
         problems.append(f"{args.stage} requires a successful MATLAB exit.")
     if problems:
         verdict.pop("gate", None)

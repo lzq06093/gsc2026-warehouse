@@ -9,7 +9,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v45"
+RELEASE = "v46"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = "p1_code_v45_repeat.zip" if RELEASE=="v45" else f"p1_code_{RELEASE}.zip"
@@ -36,8 +36,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v29": (2027, 1, 14, 12, 0, 0),
             "v30": (2027, 1, 15, 12, 0, 0),
             "v31": (2027, 1, 16, 12, 0, 0),
-            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0), "v35": (2027, 1, 20, 12, 0, 0), "v36": (2027, 1, 21, 12, 0, 0), "v37": (2027, 1, 22, 12, 0, 0), "v38": (2027, 1, 23, 12, 0, 0), "v39": (2027, 1, 24, 12, 0, 0), "v40": (2027, 1, 25, 12, 0, 0), "v41": (2027, 1, 26, 12, 0, 0), "v42": (2027, 1, 27, 12, 0, 0), "v43": (2027, 1, 28, 12, 0, 0), "v44": (2027, 1, 29, 12, 0, 0), "v45": (2027, 1, 30, 12, 0, 0)}
-MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m", "tools/check_cart.m", "tools/compare_cart.m", "tools/compare_changes.m", "tools/compare_faults.m", "tools/compare_battery.m", "tools/check_battery.m", "tools/compare_supply.m", "tools/compare_supply_small.m", "tools/check_supply.m", "tools/compare_stall.m", "tools/compare_gate4.m", "tools/film_gate4.m")
+            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0), "v35": (2027, 1, 20, 12, 0, 0), "v36": (2027, 1, 21, 12, 0, 0), "v37": (2027, 1, 22, 12, 0, 0), "v38": (2027, 1, 23, 12, 0, 0), "v39": (2027, 1, 24, 12, 0, 0), "v40": (2027, 1, 25, 12, 0, 0), "v41": (2027, 1, 26, 12, 0, 0), "v42": (2027, 1, 27, 12, 0, 0), "v43": (2027, 1, 28, 12, 0, 0), "v44": (2027, 1, 29, 12, 0, 0), "v45": (2027, 1, 30, 12, 0, 0), "v46": (2027, 1, 31, 12, 0, 0)}
+MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m", "tools/check_cart.m", "tools/compare_cart.m", "tools/compare_changes.m", "tools/compare_faults.m", "tools/compare_battery.m", "tools/check_battery.m", "tools/compare_supply.m", "tools/compare_supply_small.m", "tools/check_supply.m", "tools/compare_stall.m", "tools/compare_gate4.m", "tools/film_gate4.m", "tools/compare_pallet_pilots.m")
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -266,7 +266,7 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v45.md",
+    "docs/review_v46.md",
     "docs/warehouse_recall.md",
     "docs/two_arms.md",
     "docs/warehouse_view.md",
@@ -548,6 +548,46 @@ FILES = (
     "tools/gate4_cases.py",
     "tools/reference_gate4.py",
     "tools/verify_gate4.py",
+    "docs/experiments_cell.md",
+    "src/+rap/assertFinalPermit.m",
+    "src/+rap/auditBudget.m",
+    "src/+rap/auditRepair.m",
+    "src/+rap/budgetExperiment.m",
+    "src/+rap/enumerateErc.m",
+    "src/+rap/ercControl.m",
+    "src/+rap/ercExperiment.m",
+    "src/+rap/ercSample.m",
+    "src/+rap/finalOrders.m",
+    "src/+rap/palletExample.m",
+    "src/+rap/pilotBoxes.m",
+    "src/+rap/pilotDecks.m",
+    "src/+rap/pilotOrder.m",
+    "src/+rap/pilotPlan.m",
+    "src/+rap/pilotStratum.m",
+    "src/+rap/probeS11.m",
+    "src/+rap/probeS12.m",
+    "src/+rap/probeS13.m",
+    "src/+rap/removalSurvey.m",
+    "src/+rap/repairExample.m",
+    "src/+rap/repairExperiment.m",
+    "src/+rap/repairLedger.m",
+    "src/+rap/repairMargin.m",
+    "src/+rap/repairPlans.m",
+    "src/+rap/repairRequests.m",
+    "src/+rap/seededUniform.m",
+    "src/+rap/stageS11.m",
+    "src/+rap/stageS12.m",
+    "src/+rap/stageS13.m",
+    "tests/ercExperimentTest.m",
+    "tests/finalLockTest.m",
+    "tests/fixtures/pallet_pilots.json",
+    "tests/fixtures/repair_pilots.json",
+    "tests/repairTest.m",
+    "tools/audit_pilots.py",
+    "tools/pallet_report.py",
+    "tools/reference_pallet.py",
+    "tools/reference_repair.py",
+    "tools/verify_pilots.py",
     *MODEL_TOOLS,
     "tools/windows_job.py",
     "tools/check_windows_job.py",
@@ -595,10 +635,21 @@ def source_layout_errors():
     return [f"C1: file location not allowed: {p}" for p in sorted(invalid)]
 
 
+def approval_errors(member,text):
+    """Pin both guard and call site. A removed or reordered check invalidates the release."""
+    guards = {
+        "src/+rap/finalOrders.m": "c1bd5828523c80ed7b134738348e6f7a889c5451ca7b155e9d5b72bf272f868f",
+        "src/+rap/assertFinalPermit.m": "a8eabe4bb5c0a92295b07d157dd0a41cd0d6f423e77f9b44471fa3bb9572b2ed"
+}
+    if member in guards and hashlib.sha256(text.encode("utf-8")).hexdigest()!=guards[member]:
+        return [f"{member}: final approval check changed"]
+    return []
+
+
 def sampling_errors():
-    """Only S2 and the tuning and gate readers may access the external dataset."""
+    """Pin each authorized reader and prohibit direct data access elsewhere."""
     errors = []
-    readers = ("src/+rap/probeS2.m", "src/+rap/tuningOrders.m", "src/+rap/gateOrders.m")
+    readers = ("src/+rap/probeS2.m", "src/+rap/tuningOrders.m", "src/+rap/gateOrders.m", "src/+rap/finalOrders.m")
     for member in FILES:
         if not member.endswith(".m") or not (ROOT / member).is_file():
             continue
@@ -606,8 +657,11 @@ def sampling_errors():
         if member.startswith("src/"):
             for hit in re.finditer(r"\b(?:rand|randn|randi|randperm|rng|RandStream)\b", text, re.I):
                 errors.append(f"{member}: forbidden random function {hit[0]}")
+        errors.extend(approval_errors(member,text))
+        if member!="src/+rap/finalOrders.m" and member!="tests/finalLockTest.m" and re.search(r"\bfinalOrders\b",text,re.I):
+            errors.append(f"{member}: forbidden final reader call")
         if member not in readers and ("bed-bpp_v1" in text.lower() or "p1_data" in text.lower()):
-            errors.append(f"{member}: dataset name outside probeS2, tuningOrders or gateOrders")
+            errors.append(f"{member}: dataset name outside probeS2, tuningOrders, gateOrders or approved finalOrders")
         for name in ("loadBedBpp", "splitOrders"):
             if member not in (f"src/+rap/{name}.m", "tests/dataTest.m", *readers):
                 if re.search(rf"\b{name}\b", text, re.I):
@@ -903,7 +957,7 @@ def dependency_errors(name, spec):
         for f in ("tests/fixtures/cell_expected.json", "tests/fixtures/new_pallet_expected.json"):
             if f not in spec["files"]:
                 errors.append(f"S8: missing synthetic input {f}")
-    if name in ("S6", "S7", "S8", "S9", "S10") and FROZEN not in spec["files"]:
+    if name in ("S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13") and FROZEN not in spec["files"]:
         errors.append(f"{name}: frozen settings omitted")
     for member in sorted(seen - set(spec["files"])):
         errors.append(f"{name}: dependency omitted: {member}")
