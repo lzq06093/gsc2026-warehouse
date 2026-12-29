@@ -71,6 +71,7 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 - [Charging trial](../results/p4_battery.md) reports the cost of mandatory charging.
 - [Supply trial](../results/p4_supply.md) gives the matched sequence and timing checks.
 - [Stall search](../results/p4_stall.md) records observed stalls and the scope of the search.
+- [Expanded search](../results/p4_stall_extended.md) gives the two new failure mechanisms, full repeat and limits of the control panel.
 - [Interval study](../results/p5_interval_study.md) compares coverage under constructed populations.
 - [Discovery trial](../results/p5_weak_spots.md) reports the findings under equal proposal budgets.
 
