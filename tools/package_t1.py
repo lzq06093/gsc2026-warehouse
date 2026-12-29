@@ -675,6 +675,8 @@ FILES = (
     "src/+rap/weakRoster.m",
     "src/+rap/weakRun.m",
     "tests/fixtures/weak_spots.json",
+    "tests/fixtures/e6_minimized.json",
+    "tools/weak_reductions.py",
     "tests/weakSpotTest.m",
     "tools/reference_scenarios.py",
     "tools/reference_weak_spots.py",

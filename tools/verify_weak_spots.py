@@ -9,6 +9,7 @@ import run_local as local
 import reference_weak_spots as w
 import reference_scenarios as sc
 import weak_spot_report as rep
+import weak_reductions as red
 from reduce_stall import candidates
 
 
@@ -189,6 +190,101 @@ class WeakSpotChecks(unittest.TestCase):
             rep.summarize(rows)
         with self.assertRaisesRegex(ValueError,"Missing"):
             rep.summarize(rows[:-1])
+
+    def test_unchanged_timing_alerts(self):
+        cases = red.read_json(red.FIXTURE.read_bytes())["cases"]
+        self.assertEqual(red.FIXTURE.read_bytes(),red.encoded(cases))
+        self.assertEqual(len(cases),46)
+        self.assertEqual(len(set(t["key"] for t in cases)),46)
+        self.assertEqual((sum(sum(t["boxes"]) for t in cases),sum(t["attempts"] for t in cases),
+                          sum(len(t["path"]) for t in cases),sum(t["last"] for t in cases)),(126,2251,352,271))
+        self.assertEqual([t["name"] for t in cases if not t["path"]],["random13","ai15"])
+        inputs = sc.panels()
+        for case in cases:
+            job = case["name"]
+            s = inputs[job[:-2]][int(job[-2:])-1]
+            f = red.reduced_row(s,int(job[-2:]),case["path"])
+            self.assertEqual(case["boxes"],[len(x["boxes"]) for x in f["orders"]])
+            self.assertEqual(f["ranks"],case["ranks"])
+            self.assertEqual(case["last"],len(list(candidates(f))))
+            self.assertEqual(case["attempts"],case["last"]+sum(case["path"]))
+            self.assertEqual(case["level"],1)
+            self.assertGreaterEqual(case["finishS"],2*case["baseS"])
+            active = red.exposure(f,s)
+            self.assertEqual(case["key"],"double|warehouse|"+w.family(active,case["finishS"]))
+        with self.assertRaisesRegex(ValueError,"Reduction index"):
+            red.reduced_row(sc.decode(w.fixture()),1,[0])
+        s = sc.decode(w.fixture())
+        x = dict(name="rule01",path=[2,4],last=3,attempts=9,boxes=[1,1],ranks=[1,2],
+                 physical=[[311,192,137,3,12],[268,200,160,20,18]])
+        red.reduced_evidence(s,x)
+        for bad in (dict(x,last=2),dict(x,attempts=10),dict(x,ranks=[2,1]),dict(x,physical=x["physical"][::-1])):
+            with self.assertRaisesRegex(ValueError,"Deletion|fixed point"):
+                red.reduced_evidence(s,bad)
+
+    def test_last_shipment_is_supplemental(self):
+        def history(t):
+            return dict(seconds=3,data=dict(report=dict(orders=[dict(shipped=int(bool(t)),shippedS=t)]),
+                                        events=[f"1|{t or 1}|Depart||||||","2|500|RobotRecovery|R1|||||"]))
+        a,b = history(60),history(90)
+        x = dict(valid=True,outcome=dict(challenge=a,baseline=b,grade=dict(level=1,key="same")))
+        self.assertEqual(rep.shipment(x),[60,90,"earlier","RobotRecovery"])
+        keep = rep.repeat_signature(x)
+        x["outcome"]["baseline"]["seconds"] = 7
+        self.assertEqual(rep.repeat_signature(x),keep)
+        for t,label in ((None,"absent"),(90,"same"),(190,"later")):
+            x["outcome"]["challenge"] = history(t)
+            self.assertEqual(rep.shipment(x),[t,90,label,"RobotRecovery"])
+            self.assertEqual(rep.observation(x),(1,"same"))
+            self.assertNotEqual(rep.repeat_signature(x),keep)
+        x["outcome"]["challenge"]["data"]["events"].pop(0)
+        with self.assertRaisesRegex(ValueError,"Unwitnessed shipment"):
+            rep.shipment(x)
+
+    def test_earlier_physical_return(self):
+        # A public request acknowledges a prior physical withdrawal. Never fabricate a second move.
+        b = "O01-001"
+        d = tiny()
+        d.update(ids=[b],states=["Returned"],where=["Q1-P01"],rejected=[""],problemIds=[b],
+                 orderStates=["Cancelled"],requests=[dict(boxId=b,state="Completed",stage="returning",
+                                                          timeS=100,endedS=100,deferred=False)],
+                 choices=[[2,2,1,100,101,100,1,1]],plan=dict(desired=["inbound"],ranks=[1],removed=[]),decks=[],
+                 events=["1|0|BoxArrival||O01-001||O01|IN-1|accepted","2|5|OrderChange||||O01||returned",
+                         "3|60|Return|A1|O01-001|O01-P01||Q1-P01|dropped",
+                         "4|100|RecallRequest||O01-001|||Q1-P01|accepted"])
+        d["report"].update(events=4,orders=[dict(orderId="O01",state="Cancelled",boxes=1)],
+                           recalls=dict(earlyRuns=0,finalRuns=0),
+                           changes=dict(kept=[],dropped=[b],records=["5|O01|cancel|O01-001|returned"]))
+        d["checks"].update(events=4,ticks=4,poses=0)
+        frozen = deepcopy(d)
+        with self.assertRaisesRegex(ValueError,"return timing"):
+            w.flow.replay(d,fixed=True)
+        w.receipt(d)
+        self.assertEqual(d,frozen)
+        for change in ("cause","id","clock","status","request","place","timing","membership","reassign"):
+            bad = deepcopy(d)
+            if change=="cause":
+                bad["events"][2] = bad["events"][2].replace("dropped","")
+            elif change=="id":
+                bad["report"]["changes"]["records"] = ["5|O01|drop|O01-002|returned"]
+            elif change=="clock":
+                bad["report"]["changes"]["records"] = ["70|O01|drop|O01-001|returned"]
+            elif change=="status":
+                bad["events"][1] = bad["events"][1].replace("returned","kept")
+            elif change=="request":
+                bad["events"][-1] = bad["events"][-1].replace("accepted","duplicate")
+            elif change=="place":
+                bad["events"][-1] = bad["events"][-1].replace("Q1-P01","Q2-P01")
+            elif change=="timing":
+                bad["requests"][0]["endedS"] = 60
+            elif change=="membership":
+                bad["report"]["changes"]["dropped"] = []
+            else:
+                bad["events"].insert(3,"5|80|Pick|R1|O01-001|||R1|")
+                bad["checks"].update(events=5,ticks=5)
+                bad["report"]["events"]=5
+            with self.subTest(change=change),self.assertRaisesRegex(ValueError,"withdrawal|return timing"):
+                w.receipt(bad)
 
     def test_wrong_grade_and_type(self):
         s = sc.decode(w.fixture())

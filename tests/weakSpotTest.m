@@ -113,6 +113,11 @@ classdef weakSpotTest < matlab.unittest.TestCase
             tc.verifyEqual(in.order.boxes.boxId,"O01-001");
             tc.verifyError(@()rap.weakReduce(s,@(q)isempty(q.heavy)),'rap:WeakReduction');
         end
+        function retainedDurations(tc)
+            file = fullfile(fileparts(tc.File),'e6_minimized.json');
+            controls = jsondecode(fileread(file,Encoding="UTF-8"));
+            tc.verifyEqual(minimized(controls.cases),[46 126 352 2251 271]);
+        end
         function lastPass(tc)
             s = rap.weakFreeze(tc.S,1);
             [x,p,n,tried] = rap.weakReduce(s,@(v)sum(v.boxes)>=2 && ~isempty(v.recalls));
@@ -122,6 +127,31 @@ classdef weakSpotTest < matlab.unittest.TestCase
             tc.verifyEqual(x.fixed.rows,[311 192 137 3 12;268 200 160 20 18]);
         end
     end
+end
+
+function totals = minimized(cases)
+totals = zeros(1,5);
+seen = strings(1,0);
+for k = 1:numel(cases)
+    q = cases(k);
+    id = string(q.name);
+    [s,why,~,n] = rap.scenarioPanel(id);
+    assert(why=="" && ~any(seen==string(q.key)),'test:E6Roster','Missing or repeated witness.');
+    seen(end+1) = string(q.key);
+    x = rap.weakFreeze(s,n);
+    for j = reshape(q.path,1,[])
+        options = rap.weakChildren(x);
+        x = options{j};
+    end
+    assert(isequal(x.boxes,reshape(q.boxes,1,[])) && isequal(x.fixed.ranks,reshape(q.ranks,1,[])) && ...
+        numel(rap.weakChildren(x))==q.last && sum(q.path)+q.last==q.attempts, ...
+        'test:E6Minimal','Changed reduction %s.',id);
+    v = rap.weakCase(x,n);
+    g = v.grade;
+    assert(g.level==q.level && g.key==string(q.key) && g.finishS==q.finishS && g.baseS==q.baseS && ...
+        g.finishS>=2*g.baseS && g.baseS>0,'test:E6Duration','Changed observation %s.',id);
+    totals = totals+[1 sum(x.boxes) numel(q.path) q.attempts q.last];
+end
 end
 
 function v = diagnose(s)

@@ -238,7 +238,7 @@ def receipt(d):
     normalized = flow.normalized(d)
     for field in ("ids","states","where","rejected","events","decks","jobs"):
         normalized[field] = flow.items(normalized[field])
-    flow.replay(normalized,fixed=True)
+    flow.replay(normalized,fixed=True,prior_withdrawals=True)
 
 
 def match_record(d,expected):
@@ -394,7 +394,17 @@ def main():
         case = sc.decode(fixture())
         x = translate(case,1)
         require(x["battery"]["start"]==[23400]*2 and x["orders"][1]["boxes"][1][3]==20,"Physical projection")
-        print("Weak-spot schema and independent planning example matched.")
+        import weak_reductions as red
+        proposals = sc.panels()
+        cases = red.read_json(red.FIXTURE.read_bytes())["cases"]
+        for case in cases:
+            name = case["name"]
+            index = int(name[-2:])
+            s = proposals[name[:-2]][index-1]
+            row = red.reduced_row(s,index,case["path"])
+            found = red.timing(row,s)
+            require(all(found.get(k)==case[k] for k in ("key","baseS","finishS")),"Reduced timing "+name)
+        print("Weak-spot schema, hand projection and",len(cases),"reduced duration controls matched.")
 
 
 if __name__=="__main__":

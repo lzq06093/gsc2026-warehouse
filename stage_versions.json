@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c1ccef3d62eb6d0bd",
-      "sha256": "1ccef3d62eb6d0bd772c7012ac22f5b2b1f4c97959ca8a1addd4c7d85f7ca0bd",
+      "computeVersion": "c5abe9886226db574",
+      "sha256": "5abe9886226db57497d9c016154b6eb4dbf31d9af4702b3deec9a99f4d942da2",
       "files": [
         "START_HERE.m",
         "config/frozen_p1.json",
@@ -418,6 +418,7 @@
         "tests/fixtures/battery.json",
         "tests/fixtures/cell_expected.json",
         "tests/fixtures/compare_expected.json",
+        "tests/fixtures/e6_minimized.json",
         "tests/fixtures/erc_expected.json",
         "tests/fixtures/express_cart.json",
         "tests/fixtures/faults.json",

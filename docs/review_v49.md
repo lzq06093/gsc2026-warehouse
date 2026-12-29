@@ -8,6 +8,17 @@ Read [the experiment](weak_spots.md), [frozen hypotheses](genai/weak_spots.md), 
 2. Build the source ZIP. Run S1 with a 3600 s outside limit. At the source commit use `python -B tools/run_local.py --stage S18 --timeout-seconds 32400 --exe <installed-matlab>`. It runs the interleaved roster from its packaged files. No tuning, gate or final orders enter S18. Use `python -B tools/reference_weak_spots.py --export out/autopilot/v49-controls` for 180 corresponding independent receipts. Inspect the original with `python -B tools/weak_spot_report.py --inspect out/autopilot/v49-controls`.
 3. Preserve the original code, S1 and S18 archives under dist/v49-first before the verification pass. Use the v44 deletion procedure and check the hypotheses as documented. The second pass must preserve all inputs, rejections, deadlines and scoring. Its independent destination is out/autopilot/v49-after. The final report writer has exclusive-create semantics. Use `python -B tools/weak_spot_report.py --write` once on the validated evidence. For read-only verification use the commands below.
 
+### Minimized controls
+
+Keep the original three archives from 1129a469ebe6d9ddcc72fbfd99a6168300e032d6 under dist/v49-first. The observation reader now verifies prior withdrawals explicitly. The original independent controls are retained. The E6 controller and the scoring rules are unchanged. For each distinct duration signature take the first appearance in round order. Alternate these by position between v49-reduce-1.jsonl and v49-reduce-2.jsonl in out/autopilot. Each line contains name, key and level. The files refer to all 46 groups. In MATLAB call `reduce_weak(inputFile,"reduce")` on each. The reader also accepts "replay" for a saved sequence of deletion indices. Copy only the resulting 46 receipts into out/autopilot/v49-reduced, retaining immutable originals. Generate the independent controls with the following two commands using new output folders. The second command uses the first command's result. Check the preserved receipts with the report's read-only comparison.
+
+```text
+python -B tools/weak_reductions.py --search out/autopilot/v49-reduction-proofs out/autopilot/v49-reduce-1.jsonl out/autopilot/v49-reduce-2.jsonl
+python -B tools/weak_reductions.py --witnesses out/autopilot/v49-min-controls out/autopilot/v49-reduction-proofs
+```
+
+Run S1 at the updated source commit with the minimized controls, then repeat the complete S18 roster. Use the original controls for the first pass and a fresh independent export for the second. Compare every deterministic field, including nested observations, signatures, requests, physical trajectories, receipts and station actions. Exclude only measured host runtimes and retain the number of negotiation samples. A successful completion stamp records an experiment, including unfavorable observations.
+
 ## Acceptance
 
 ```text

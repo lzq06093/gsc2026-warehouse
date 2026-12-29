@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+from copy import deepcopy
 from collections import Counter
 import csv
 import io
@@ -21,8 +23,9 @@ RELEASE = "v49"
 STAMP = "ced9bba4ef0606cf6"
 FRAME = "fb74aeca1d133477c"
 ROOT = pkg.ROOT
-FIRST = ""
-LOCK = {}
+FIRST = "ced9bba4ef0606cf6"
+LOCK = {"before":("cd612b0236eac617a043d582c7ae9d66a0dca959a95d8b25f7316158b3e1983e",
+                  "9453fd2502387b92cd1dfb86be03cf7fbd103b1457e0bfc3ddc5589782d0ba0a")}
 VERSIONS = ("before","after")
 LEVELS = range(5)
 
@@ -165,6 +168,53 @@ def reconcile(panel,rows,controls):
     return dict(stats),bad
 
 
+def shipment(record):
+    """Secondary interpretation only. Timing alerts use full simulation duration."""
+    if not record["valid"]:
+        return [""]*4
+    outcome = record["outcome"]
+    end = []
+    for variant in ("challenge","baseline"):
+        d = outcome[variant]["data"]
+        orders = ref.flow.items(d["report"]["orders"])
+        departures = {int(x.split("|")[1]) for x in ref.flow.items(d["events"]) if x.split("|")[2]=="Depart"}
+        times = [o["shippedS"] for o in orders if o["shipped"]]
+        require(all(t in departures for t in times),"Unwitnessed shipment")
+        end.append(max(times,default=None))
+    a,b = end
+    status = "absent" if None in end else "same" if a==b else "later" if a>b else "earlier"
+    terminal = ref.flow.items(outcome["challenge"]["data"]["events"])[-1].split("|")[2]
+    return [a,b,status,terminal]
+
+
+def contrast(rows):
+    by_source = {s:Counter() for s in sc.SOURCES}
+    final = Counter()
+    for d in rows:
+        if observation(d)[0]==1:
+            _,_,status,event = shipment(d)
+            by_source[d["source"]][status]+=1
+            final[event]+=1
+    return dict(dispatch={s:dict(v) for s,v in by_source.items()},terminal=dict(final))
+
+
+def repeat_signature(x):
+    """Preserve all outcomes and receipts except measured host times."""
+    y = deepcopy(x)
+    if y["valid"]:
+        for k in ("challenge","baseline"):
+            item = y["outcome"][k]
+            del item["seconds"]
+            data = item["data"]
+            if "bargainSeconds" in data:
+                data["bargainSeconds"] = len(ref.flow.items(data["bargainSeconds"]))
+    return hashlib.sha256(json.dumps(y,sort_keys=True,allow_nan=False,separators=(",",":")).encode("ascii")).hexdigest()
+
+
+def fingerprint(rows):
+    return hashlib.sha256("".join(repeat_signature(x) for x in rows).encode("ascii")).hexdigest()
+
+
 def summarize(rows):
     """Include invalid attempts in numbering and never increment a cause twice."""
     require([r["name"] for r in rows]==sc.JOBS,"Missing or reordered attempts")
@@ -211,21 +261,22 @@ def inspect_run(folder,stamp,version,controls):
         print(key,"invalid",r["invalid"],"first",r["first"],"L0-L4",r["levels"],"unique L1-L4",r["unique"][1:])
     for job,msg in differences.items():
         print("Difference",job,msg)
-    return dict(**summary,**metadata,compared=checked),rows,differences
+    return dict(**summary,**metadata,**contrast(rows),eventDigest=fingerprint(rows),compared=checked),rows,differences
 
 
 def table(items):
     sink = io.StringIO(newline="")
     writer = csv.writer(sink,lineterminator="\n")
     writer.writerow(["pass","source","attempt","admitted","reason","level","signature","distinct_so_far",
-                     "duration_s","reference_s","triple","active_quiet_s","human","explained","affected_side"])
+                     "duration_s","reference_s","triple","active_quiet_s","human","explained","affected_side",
+                     "last_shipped_order_s","reference_last_shipped_s","dispatch_effect","last_ordinary_event"])
     for version,(summary,rows) in items.items():
         for r in rows:
             source,n = r["source"],r["attempt"]
             g = r["outcome"].get("grade",{})
             writer.writerow([version,source,n,int(r["valid"]),r["rejection"],g.get("level",""),
                              g.get("key",""),summary["sources"][source]["curve"][n-1]]+
-                            [g.get(key,"") for key in ("finishS","baseS","triple","quietS","held","allowed","side")])
+                            [g.get(key,"") for key in ("finishS","baseS","triple","quietS","held","allowed","side")]+shipment(r))
     return sink.getvalue().encode("ascii")
 
 
@@ -250,9 +301,48 @@ def narrative(results):
     for phase in VERSIONS:
         for src,s in results[phase]["sources"].items():
             text.append(f'| {phase} | {src} | '+" | ".join(map(str,s["curve"][9::10]))+" |")
-    text.extend(["","## What happened to the original findings",""])
+    initial = results["before"]
+    values = initial["dispatch"]
+    text.extend(["","## Reading the duration alerts","",
+                 "The highest count of distinct signatures in this run came from random proposals. "
+                 "Codex found fewer groups than random inputs and more than the fixed rules. "
+                 "All alerts concern full model duration. A signature describes an observed combination of settings. "
+                 "Many related combinations can expose the same timing mechanism. They should not be counted as "
+                 "independently established programming errors.","",
+                 "The model clock continues through a scheduled recovery or reopening even when ordinary shipping "
+                 "has ended. The following diagnostic was added after discovery. It compares the last shipment of an "
+                 "ordinary order with that in the corresponding reference. It leaves all prespecified scores intact.",
+                 "","| Source | Later | Same | Earlier | No ordinary shipment in one history |",
+                 "|---|---:|---:|---:|---:|"])
+    for src,c in values.items():
+        text.append("| "+src+" | "+" | ".join(str(c.get(k,0)) for k in ("later","same","earlier","absent"))+" |")
+    text.extend(["","The last ordinary event in flagged runs was "+
+                 ", ".join(str(n)+" times "+k for k,n in sorted(initial["terminal"].items()))+". "
+                 "The full completion clock includes side freight. The shipment diagnostic only measures "
+                 "ordinary freight. A cancellation or full withdrawal can leave no such shipment.",
+                 "","## Findings, reproductions and replay","",
+                 "The 49 alerted proposals formed 46 groups across the three sources. "
+                 "The same group counts once in each source where it appears. "
+                 "Every signature starts with double and the ordinary warehouse as the location. "
+                 "The table gives all remaining components. The first attempt in round order was minimized "
+                 "under the original v44 single-deletion rules. Each minimized case still failed the twofold "
+                 "duration screen. The automated regression verifies this classification and the duration pair. "
+                 "Level 1 permits recording the observation. No controller, deadline, battery, loading rule or "
+                 "score was changed to clear an alert. Replay refers to the complete input roster.","",
+                 "| First attempt | All hits | Incident families | Cartons left | Attempts / final pass | Reduced clean / challenge s | Replay |",
+                 "|---|---|---|---:|---:|---:|---|"])
     for a in results["history"]:
-        text.append("- "+a["story"])
+        text.append(f'| {a["name"]} | {", ".join(a["discoveries"])} | {a["key"].split("|")[-1]} | '
+                    f'{sum(a["boxes"])} | {a["attempts"]} / {a["last"]} | {a["baseS"]} / {a["finishS"]} | '
+                    f'{a["disposition"]} |')
+    text.extend(["","## Independent replay correction","",
+                 "The original reader raised a return timing error in random20 and random60. "
+                 "In both, the carton had already returned by the time the public request arrived. "
+                 "The two programs had identical event histories and completion dates. A hand-built test "
+                 "reproduced the reader failure. The E6-only check requires proof of the withdrawal, its completed "
+                 "physical move, continuous custody and the later acknowledgement. Nine damaged examples were "
+                 "rejected. All 342 complete histories in each pass passed verification with the corrected reader. "
+                 "The original observations remain intact. No level 2, 3 or 4 outcome was observed."])
     text.extend(["","The sample is small and the cases are related. Random sampling may produce invalid combinations. "
                  "A larger observed count is not evidence of a statistically significant advantage. "
                  "The replay uses the same observed inputs and is a regression check. "
@@ -273,16 +363,29 @@ def documents():
     require((a["platform"],a["matlab"])==(b["platform"],b["matlab"]),"Different platforms")
     require(all(x["rejection"]==y["rejection"] for x,y in zip(items["before"][1],items["after"][1],strict=True)),
             "Different admission")
+    records,stats = history(items)
     result = dict(officialEnvironment=False,panelSha=sc.HASHES,schemaSha=sc.SCHEMA_SHA,before=a,after=b,
-                  history=history(items))
+                  history=records,reductionChecks=stats)
     return {"p5_weak_spots.csv":table(items),"p5_weak_spots.json":(sc.compact(result)+"\n").encode("ascii"),
             "p5_weak_spots.md":narrative(result)}
 
 
 def history(items):
-    require(not items["before"][0]["causes"] and not items["after"][0]["causes"],
-            "Need a reduced regression and disposition for each original cause")
-    return [dict(story="No failure signature was observed in either pass.")]
+    import weak_reductions as reductions
+    before,after = (items[phase][0] for phase in VERSIONS)
+    source = ROOT/"out"/"autopilot"
+    original = before["causes"]
+    require(len(original)==46 and sum(len(v["discoveries"]) for v in original.values())==49 and
+            all(v["level"]==1 and k.startswith("double|warehouse|") for k,v in original.items()),
+            "Unexpected discovery population for this historical report")
+    cases,stats = reductions.checked(original,source/"v49-reduced",source/"v49-reduction-proofs",source/"v49-min-controls")
+    require(reductions.FIXTURE.read_bytes()==reductions.encoded(cases),"Regression set changed")
+    require(stats["searchExceptions"]==0 and stats["compared"]==2*len(cases),"Incomplete reduced evidence")
+    require(before["eventDigest"]==after["eventDigest"] and before["causes"]==after["causes"],
+            "Controller or recorded observations differ. Inspect the full replay.")
+    print("Reductions",stats)
+    return [dict(t,discoveries=original[t["key"]]["discoveries"],
+                 disposition="L1 persists",action="recorded without changing the controller") for t in cases],stats
 
 
 def main():

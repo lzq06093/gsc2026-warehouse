@@ -438,7 +438,35 @@ def problem_end(events,box,stamp,returned):
     return max(stamp,done)
 
 
-def replay(d, *, fixed=False):
+def withdrawal_end(d,req,returned):
+    """A later public request can acknowledge an earlier, documented physical withdrawal."""
+    box,at = req["boxId"],req["timeS"]
+    target,done = returned[box]
+    owner = box.rsplit("-",1)[0]
+    changes = d["report"].get("changes",{})
+    evidence = [row.split("|") for row in items(changes.get("records",[]))]
+    claims = [int(t) for t,o,k,b,outcome in evidence if o==owner and b==box
+              and k in ("cancel","drop") and outcome=="returned"]
+    require(len(claims)==1 and claims[0]<=done<=at and claims[0]<at and
+            box in items(changes.get("dropped",[])) and box not in items(changes.get("kept",[])),
+            "withdrawal history")
+    rows = [line.split("|") for line in d["events"]]
+    edited = [i for i,(_,t,k,_,_,_,o,_,v) in enumerate(rows)
+              if int(t)==claims[0] and k=="OrderChange" and o==owner and "returned" in v.split(",")]
+    back = [i for i,(_,t,k,_,b,_,_,p,v) in enumerate(rows) if b==box and int(t)==done and p==target
+            and (k in ("Return","Sort") or k=="Drop" and p=="RET") and v=="dropped"]
+    received = [i for i,(_,t,k,_,b,_,_,p,v) in enumerate(rows)
+                if k=="RecallRequest" and b==box and int(t)==at and p==target and v=="accepted"]
+    require(len(back)==len(received)==1 and any(i<back[0] for i in edited) and back[0]<received[0],
+            "withdrawal events")
+    require(all(i==received[0] or row[4]!=box for i,row in enumerate(rows) if i>back[0]),
+            "withdrawal custody")
+    j = d["ids"].index(box)
+    require(d["states"][j]=="Returned" and d["where"][j]==target,"withdrawal destination")
+    return at
+
+
+def replay(d, *, fixed=False, prior_withdrawals=False):
     """Check evidence without running a scheduler, a palletizer or a station."""
     c, r, ids = d["checks"], d["report"], d["ids"]
     if not fixed:
@@ -484,6 +512,9 @@ def replay(d, *, fixed=False):
     for req in d["requests"]:
         if fixed and req["state"]=="Completed" and req["stage"]=="problem":
             require(problem_end(d["events"],req["boxId"],req["timeS"],returned)==req["endedS"],"return timing")
+        elif (fixed and prior_withdrawals and req["state"]=="Completed" and req["stage"]=="returning"
+              and req["boxId"] in returned and returned[req["boxId"]][1]<=req["timeS"]):
+            require(withdrawal_end(d,req,returned)==req["endedS"],"return timing")
         elif req["state"] == "Completed":
             require(req["boxId"] in returned and returned[req["boxId"]][1] == req["endedS"], "return timing")
     require([o["state"] for o in r["orders"]] == d["orderStates"], "order state")
