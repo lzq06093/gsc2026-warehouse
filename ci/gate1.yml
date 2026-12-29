@@ -1,0 +1,156 @@
+# S2, S4, S5 and S6 with independent checks of every gate order.
+# Approx. 32 min for the longest measured worker. Per-job timeout at most 180 min. See docs/ci_plan.md.
+# Manual workflow_dispatch only. After public review use Actions > Run workflow. Inactive under ci/.
+name: "S2, S4, S5 and S6 with independent checks of every gate order"
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: "read"
+jobs:
+  s2:
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 60
+    if: "${{ github.event.repository.private == false }}"
+    steps:
+      - name: "Check out reviewed files"
+        uses: "actions/checkout@v4.2.2"
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: "Select Python 3.13"
+        uses: "actions/setup-python@v5.6.0"
+        with:
+          python-version: "3.13"
+      - name: "Select MATLAB R2026b"
+        uses: "matlab-actions/setup-matlab@v3"
+        with:
+          release: "R2026b"
+      - name: "Check inputs and prepare exact roster"
+        run: "python -B tools/ci_job.py prepare s2 1"
+      - name: "Run MATLAB verification"
+        uses: "matlab-actions/run-command@v3"
+        with:
+          command: "addpath('tools'); ci_stage('s2',1)"
+      - name: "Validate evidence in a separate process"
+        run: "python -B tools/ci_job.py finish s2 1"
+        if: "always()"
+      - name: "Retain only the evidence package"
+        uses: "actions/upload-artifact@v4.6.2"
+        with:
+          name: "s2"
+          path: "out/ci/artifacts/*.zip"
+          retention-days: 14
+          if-no-files-found: "error"
+          compression-level: 0
+        if: "always()"
+  s4:
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 60
+    if: "${{ github.event.repository.private == false }}"
+    needs: "s2"
+    steps:
+      - name: "Check out reviewed files"
+        uses: "actions/checkout@v4.2.2"
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: "Select Python 3.13"
+        uses: "actions/setup-python@v5.6.0"
+        with:
+          python-version: "3.13"
+      - name: "Select MATLAB R2026b"
+        uses: "matlab-actions/setup-matlab@v3"
+        with:
+          release: "R2026b"
+      - name: "Check inputs and prepare exact roster"
+        run: "python -B tools/ci_job.py prepare s4 1"
+      - name: "Run MATLAB verification"
+        uses: "matlab-actions/run-command@v3"
+        with:
+          command: "addpath('tools'); ci_stage('s4',1)"
+      - name: "Validate evidence in a separate process"
+        run: "python -B tools/ci_job.py finish s4 1"
+        if: "always()"
+      - name: "Retain only the evidence package"
+        uses: "actions/upload-artifact@v4.6.2"
+        with:
+          name: "s4"
+          path: "out/ci/artifacts/*.zip"
+          retention-days: 14
+          if-no-files-found: "error"
+          compression-level: 0
+        if: "always()"
+  s5:
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 75
+    if: "${{ github.event.repository.private == false }}"
+    needs: "s4"
+    steps:
+      - name: "Check out reviewed files"
+        uses: "actions/checkout@v4.2.2"
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: "Select Python 3.13"
+        uses: "actions/setup-python@v5.6.0"
+        with:
+          python-version: "3.13"
+      - name: "Select MATLAB R2026b"
+        uses: "matlab-actions/setup-matlab@v3"
+        with:
+          release: "R2026b"
+      - name: "Check inputs and prepare exact roster"
+        run: "python -B tools/ci_job.py prepare s5 1"
+      - name: "Run MATLAB verification"
+        uses: "matlab-actions/run-command@v3"
+        with:
+          command: "addpath('tools'); ci_stage('s5',1)"
+      - name: "Validate evidence in a separate process"
+        run: "python -B tools/ci_job.py finish s5 1"
+        if: "always()"
+      - name: "Retain only the evidence package"
+        uses: "actions/upload-artifact@v4.6.2"
+        with:
+          name: "s5"
+          path: "out/ci/artifacts/*.zip"
+          retention-days: 14
+          if-no-files-found: "error"
+          compression-level: 0
+        if: "always()"
+  s6:
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 180
+    if: "${{ github.event.repository.private == false }}"
+    needs: "s5"
+    steps:
+      - name: "Check out reviewed files"
+        uses: "actions/checkout@v4.2.2"
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: "Select Python 3.13"
+        uses: "actions/setup-python@v5.6.0"
+        with:
+          python-version: "3.13"
+      - name: "Select MATLAB R2026b"
+        uses: "matlab-actions/setup-matlab@v3"
+        with:
+          release: "R2026b"
+      - name: "Check inputs and prepare exact roster"
+        run: "python -B tools/ci_job.py prepare s6 1"
+      - name: "Run MATLAB verification"
+        uses: "matlab-actions/run-command@v3"
+        with:
+          command: "addpath('tools'); ci_stage('s6',1)"
+      - name: "Validate evidence in a separate process"
+        run: "python -B tools/ci_job.py finish s6 1"
+        if: "always()"
+      - name: "Retain only the evidence package"
+        uses: "actions/upload-artifact@v4.6.2"
+        with:
+          name: "s6"
+          path: "out/ci/artifacts/*.zip"
+          retention-days: 14
+          if-no-files-found: "error"
+          compression-level: 0
+        if: "always()"

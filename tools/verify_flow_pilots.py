@@ -30,7 +30,7 @@ class FlowPilotChecks(unittest.TestCase):
         self.assertNotIn("config/final_run.json",pkg.FILES)
         self.assertTrue({"tests/jitterTest.m","tests/flowExperimentTest.m","tools/reference_jitter.py",
             "tools/reference_flow_experiments.py","tools/flow_pilot_audit.py","tools/flow_pilot_report.py",
-            "docs/experiments_flow.md","docs/review_v50.md"}<=set(pkg.FILES))
+            "docs/experiments_flow.md","docs/review_v51.md"}<=set(pkg.FILES))
         self.assertIn("tools/compare_flow_pilots.m",pkg.MODEL_TOOLS)
         self.assertNotRegex(pkg.read_member("src/+rap/auditJitter.m").decode(),
                             r"rap\.(?:jitterStep|runWarehouse|applyWarehouse|decideWarehouse|planRoute|supplySnapshot)")

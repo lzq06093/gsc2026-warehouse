@@ -1,0 +1,44 @@
+# R2026b environment, S1 test suite and image.
+# Approx. 75 min for the longest measured worker. Per-job timeout at most 120 min. See docs/ci_plan.md.
+# Manual workflow_dispatch only. After public review use Actions > Run workflow. Inactive under ci/.
+name: "R2026b environment, S1 test suite and image"
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: "read"
+jobs:
+  s1:
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 120
+    if: "${{ github.event.repository.private == false }}"
+    steps:
+      - name: "Check out reviewed files"
+        uses: "actions/checkout@v4.2.2"
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: "Select Python 3.13"
+        uses: "actions/setup-python@v5.6.0"
+        with:
+          python-version: "3.13"
+      - name: "Select MATLAB R2026b"
+        uses: "matlab-actions/setup-matlab@v3"
+        with:
+          release: "R2026b"
+          products: "Simulink Optimization_Toolbox Statistics_and_Machine_Learning_Toolbox"
+      - name: "Run all S1 probes and save the image"
+        uses: "matlab-actions/run-command@v3"
+        with:
+          command: "START_HERE('S1')"
+      - name: "Require a complete smoke run"
+        run: "python -B tools/ci_job.py smoke"
+        if: "always()"
+      - name: "Retain only the evidence package"
+        uses: "actions/upload-artifact@v4.6.2"
+        with:
+          name: "s1"
+          path: "out/ci/artifacts/*.zip"
+          retention-days: 14
+          if-no-files-found: "error"
+          compression-level: 0
+        if: "always()"

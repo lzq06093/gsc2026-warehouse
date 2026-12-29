@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c7972c95842cb87b7",
-      "sha256": "7972c95842cb87b765c5da5aa97325965ef0adc65c928d1d2978f684c174bc01",
+      "computeVersion": "c10b7f7399616d795",
+      "sha256": "10b7f7399616d7957bb22f48875827f377a4029895c311d1bd1f9a27c859cd1f",
       "files": [
         "START_HERE.m",
         "config/analysis_plan.json",
@@ -102,6 +102,9 @@
         "src/+rap/checkSceneSamples.m",
         "src/+rap/checkpointRows.m",
         "src/+rap/chooseSlot.m",
+        "src/+rap/ciPartition.m",
+        "src/+rap/ciRoster.m",
+        "src/+rap/ciSelection.m",
         "src/+rap/claimAnalysisOutput.m",
         "src/+rap/collectRuns.m",
         "src/+rap/comparePlans.m",
@@ -415,6 +418,7 @@
         "tests/armTest.m",
         "tests/batteryTest.m",
         "tests/cellTest.m",
+        "tests/ciTest.m",
         "tests/compareTest.m",
         "tests/contractsTest.m",
         "tests/dataTest.m",
@@ -429,6 +433,7 @@
         "tests/fixtures/audit_expected.json",
         "tests/fixtures/battery.json",
         "tests/fixtures/cell_expected.json",
+        "tests/fixtures/ci.json",
         "tests/fixtures/compare_expected.json",
         "tests/fixtures/e6_minimized.json",
         "tests/fixtures/erc_expected.json",

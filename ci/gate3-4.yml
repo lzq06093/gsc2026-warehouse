@@ -1,0 +1,263 @@
+# Reproduce the frozen S9 and both S10 assessments without replacing either verdict.
+# Approx. 112 min for the longest measured worker. Per-job timeout at most 225 min. See docs/ci_plan.md.
+# Manual workflow_dispatch only. After public review use Actions > Run workflow. Inactive under ci/.
+name: "Reproduce the frozen S9 and both S10 assessments without replacing either verdict"
+on:
+  workflow_dispatch: {}
+permissions:
+  contents: "read"
+jobs:
+  s9-part:
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 195
+    if: "${{ github.event.repository.private == false }}"
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - name: "Check out reviewed files"
+        uses: "actions/checkout@v4.2.2"
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: "Select Python 3.13"
+        uses: "actions/setup-python@v5.6.0"
+        with:
+          python-version: "3.13"
+      - name: "Select MATLAB R2026b"
+        uses: "matlab-actions/setup-matlab@v3"
+        with:
+          release: "R2026b"
+      - name: "Check inputs and prepare exact roster"
+        run: "python -B tools/ci_job.py prepare s9 ${{ matrix.part }}"
+      - name: "Run MATLAB verification"
+        uses: "matlab-actions/run-command@v3"
+        with:
+          command: "addpath('tools'); ci_stage('s9',${{ matrix.part }})"
+      - name: "Validate evidence in a separate process"
+        run: "python -B tools/ci_job.py finish s9 ${{ matrix.part }}"
+        if: "always()"
+      - name: "Retain only the evidence package"
+        uses: "actions/upload-artifact@v4.6.2"
+        with:
+          name: "s9-part-${{ matrix.part }}"
+          path: "out/ci/artifacts/*.zip"
+          retention-days: 14
+          if-no-files-found: "error"
+          compression-level: 0
+        if: "always()"
+  s9:
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 115
+    if: "${{ github.event.repository.private == false }}"
+    needs: "s9-part"
+    steps:
+      - name: "Check out reviewed files"
+        uses: "actions/checkout@v4.2.2"
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: "Select Python 3.13"
+        uses: "actions/setup-python@v5.6.0"
+        with:
+          python-version: "3.13"
+      - name: "Select MATLAB R2026b"
+        uses: "matlab-actions/setup-matlab@v3"
+        with:
+          release: "R2026b"
+      - name: "Collect only this run's partitions"
+        uses: "actions/download-artifact@v4.3.0"
+        with:
+          pattern: "s9-part-*"
+          path: "out/ci/incoming"
+          merge-multiple: false
+      - name: "Check inputs and prepare exact roster"
+        run: "python -B tools/ci_job.py prepare s9 0"
+      - name: "Run MATLAB verification"
+        uses: "matlab-actions/run-command@v3"
+        with:
+          command: "addpath('tools'); ci_stage('s9',0)"
+      - name: "Validate evidence in a separate process"
+        run: "python -B tools/ci_job.py finish s9 0"
+        if: "always()"
+      - name: "Retain only the evidence package"
+        uses: "actions/upload-artifact@v4.6.2"
+        with:
+          name: "s9"
+          path: "out/ci/artifacts/*.zip"
+          retention-days: 14
+          if-no-files-found: "error"
+          compression-level: 0
+        if: "always()"
+  s10-first-part:
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 225
+    if: "${{ github.event.repository.private == false }}"
+    needs: "s9"
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - name: "Check out reviewed files"
+        uses: "actions/checkout@v4.2.2"
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: "Select Python 3.13"
+        uses: "actions/setup-python@v5.6.0"
+        with:
+          python-version: "3.13"
+      - name: "Select MATLAB R2026b"
+        uses: "matlab-actions/setup-matlab@v3"
+        with:
+          release: "R2026b"
+      - name: "Check inputs and prepare exact roster"
+        run: "python -B tools/ci_job.py prepare s10-first ${{ matrix.part }}"
+      - name: "Run MATLAB verification"
+        uses: "matlab-actions/run-command@v3"
+        with:
+          command: "addpath('tools'); ci_stage('s10-first',${{ matrix.part }})"
+      - name: "Validate evidence in a separate process"
+        run: "python -B tools/ci_job.py finish s10-first ${{ matrix.part }}"
+        if: "always()"
+      - name: "Retain only the evidence package"
+        uses: "actions/upload-artifact@v4.6.2"
+        with:
+          name: "s10-first-part-${{ matrix.part }}"
+          path: "out/ci/artifacts/*.zip"
+          retention-days: 14
+          if-no-files-found: "error"
+          compression-level: 0
+        if: "always()"
+  s10-first:
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 115
+    if: "${{ github.event.repository.private == false }}"
+    needs: "s10-first-part"
+    steps:
+      - name: "Check out reviewed files"
+        uses: "actions/checkout@v4.2.2"
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: "Select Python 3.13"
+        uses: "actions/setup-python@v5.6.0"
+        with:
+          python-version: "3.13"
+      - name: "Select MATLAB R2026b"
+        uses: "matlab-actions/setup-matlab@v3"
+        with:
+          release: "R2026b"
+      - name: "Collect only this run's partitions"
+        uses: "actions/download-artifact@v4.3.0"
+        with:
+          pattern: "s10-first-part-*"
+          path: "out/ci/incoming"
+          merge-multiple: false
+      - name: "Check inputs and prepare exact roster"
+        run: "python -B tools/ci_job.py prepare s10-first 0"
+      - name: "Run MATLAB verification"
+        uses: "matlab-actions/run-command@v3"
+        with:
+          command: "addpath('tools'); ci_stage('s10-first',0)"
+      - name: "Validate evidence in a separate process"
+        run: "python -B tools/ci_job.py finish s10-first 0"
+        if: "always()"
+      - name: "Retain only the evidence package"
+        uses: "actions/upload-artifact@v4.6.2"
+        with:
+          name: "s10-first"
+          path: "out/ci/artifacts/*.zip"
+          retention-days: 14
+          if-no-files-found: "error"
+          compression-level: 0
+        if: "always()"
+  s10-repeat-part:
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 225
+    if: "${{ github.event.repository.private == false }}"
+    needs: "s10-first"
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - name: "Check out reviewed files"
+        uses: "actions/checkout@v4.2.2"
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: "Select Python 3.13"
+        uses: "actions/setup-python@v5.6.0"
+        with:
+          python-version: "3.13"
+      - name: "Select MATLAB R2026b"
+        uses: "matlab-actions/setup-matlab@v3"
+        with:
+          release: "R2026b"
+      - name: "Check inputs and prepare exact roster"
+        run: "python -B tools/ci_job.py prepare s10-repeat ${{ matrix.part }}"
+      - name: "Run MATLAB verification"
+        uses: "matlab-actions/run-command@v3"
+        with:
+          command: "addpath('tools'); ci_stage('s10-repeat',${{ matrix.part }})"
+      - name: "Validate evidence in a separate process"
+        run: "python -B tools/ci_job.py finish s10-repeat ${{ matrix.part }}"
+        if: "always()"
+      - name: "Retain only the evidence package"
+        uses: "actions/upload-artifact@v4.6.2"
+        with:
+          name: "s10-repeat-part-${{ matrix.part }}"
+          path: "out/ci/artifacts/*.zip"
+          retention-days: 14
+          if-no-files-found: "error"
+          compression-level: 0
+        if: "always()"
+  s10-repeat:
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 115
+    if: "${{ github.event.repository.private == false }}"
+    needs: "s10-repeat-part"
+    steps:
+      - name: "Check out reviewed files"
+        uses: "actions/checkout@v4.2.2"
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: "Select Python 3.13"
+        uses: "actions/setup-python@v5.6.0"
+        with:
+          python-version: "3.13"
+      - name: "Select MATLAB R2026b"
+        uses: "matlab-actions/setup-matlab@v3"
+        with:
+          release: "R2026b"
+      - name: "Collect only this run's partitions"
+        uses: "actions/download-artifact@v4.3.0"
+        with:
+          pattern: "s10-repeat-part-*"
+          path: "out/ci/incoming"
+          merge-multiple: false
+      - name: "Check inputs and prepare exact roster"
+        run: "python -B tools/ci_job.py prepare s10-repeat 0"
+      - name: "Run MATLAB verification"
+        uses: "matlab-actions/run-command@v3"
+        with:
+          command: "addpath('tools'); ci_stage('s10-repeat',0)"
+      - name: "Validate evidence in a separate process"
+        run: "python -B tools/ci_job.py finish s10-repeat 0"
+        if: "always()"
+      - name: "Retain only the evidence package"
+        uses: "actions/upload-artifact@v4.6.2"
+        with:
+          name: "s10-repeat"
+          path: "out/ci/artifacts/*.zip"
+          retention-days: 14
+          if-no-files-found: "error"
+          compression-level: 0
+        if: "always()"

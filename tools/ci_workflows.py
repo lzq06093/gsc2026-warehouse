@@ -1,0 +1,287 @@
+"""Canonical manual-only workflow definitions and a deliberately small, strict YAML reader."""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+from pathlib import Path
+import re
+
+from freeze_p1 import read_json,require
+from reference_ci import ROOT,check_order,jobs,names
+import run_local
+
+CI = ROOT/"ci"
+BENCH = CI/"benchmarks.json"
+GROUPS = {
+    "python-checks":(),
+    "matlab-smoke":("s1",),
+    "gate1":("s2","s4","s5","s6"),
+    "gate2":("s7","s8"),
+    "gate3-4":("s9","s10-first","s10-repeat"),
+    "experiments":tuple("s"+str(i) for i in range(11,19))}
+TITLES = {
+    "python-checks":"Python contracts and independent controls",
+    "matlab-smoke":"R2026b environment, S1 test suite and image",
+    "gate1":"S2, S4, S5 and S6 with independent checks of every gate order",
+    "gate2":"S7, S8 and UR20 verification using Robotics System Toolbox",
+    "gate3-4":"Reproduce the frozen S9 and both S10 assessments without replacing either verdict",
+    "experiments":"Tuning-only S11 to S16, archived S17 and synthetic S18"}
+# Tags from the offline preparation plan. Review availability before enabling.
+PINS = {"checkout":"actions/checkout@v4.2.2","python":"actions/setup-python@v5.6.0",
+        "matlab":"matlab-actions/setup-matlab@v3","command":"matlab-actions/run-command@v3",
+        "upload":"actions/upload-artifact@v4.6.2","download":"actions/download-artifact@v4.3.0"}
+PART = "$"+"{{ matrix.part }}"
+PUBLIC = "$"+"{{ github.event.repository.private == false }}"
+HISTORY = {"s9","s10-first","s10-repeat","s17","s18"}
+PROFILES = {"s1":"Simulink Optimization_Toolbox Statistics_and_Machine_Learning_Toolbox",
+            "s8":"Simulink","s17":"Simulink","arm":"Robotics_System_Toolbox"}
+
+
+def estimates(info):
+    n = info["parts"]
+    rows = info["times"]
+    compute = rows[:-1] if info["stage"] in ("S9","S10") else rows
+    slowest = max(sum(compute[j::n]) for j in range(n))
+    # Charge every worker the observed overhead and an additional cold minute.
+    corrected = max(info["seconds"]/n,slowest+max(0,info["seconds"]-sum(rows))+60) if n>1 else info["seconds"]
+    return info["seconds"]/10,corrected/10
+
+
+def benchmarks(path=BENCH):
+    spec = read_json(path.read_bytes())
+    require(spec["schema"]=="local-ci-benchmarks/1" and spec["factor"]==6 and spec["retentionDays"]==14 and
+            spec["release"]=="R2026b","CI protocol")
+    require(spec["input"]["bytes"]==run_local.DATA_BYTES and
+            spec["input"]["sha256"]==run_local.DATA_SHA256,"Dataset commitment")
+    require(list(spec["history"]["cases"])==["g02","g05","g17"],"E7 input coverage")
+    runs = spec["stages"]
+    require(list(runs)==[name for group in GROUPS.values() for name in group],"Stage list")
+    for name,info in runs.items():
+        stage = info["stage"]
+        require(stage==name.split("-")[0].upper() and type(info["parts"]) is int and
+                type(info["timeout"]) is int and 0<info["timeout"]<360,"Job identity or timeout")
+        roster = names(stage)
+        require(len(roster)==len(info["times"]) and all(type(v) in (float,int) and math.isfinite(v) and v>=0
+                for v in [*info["times"],info["seconds"]]) and 0<info["payload"]<500000000,"Benchmarks")
+        parts,final = jobs(stage,info["parts"])
+        check_order(roster,parts,final)
+        full,worker = estimates(info)
+        require((full<=240 or len(parts)>1) and worker<240 and worker+25<info["timeout"],"Worker budget")
+        require(("frozen" in info)==(name in HISTORY),"Frozen tree inventory")
+        if "frozen" in info:
+            require(re.fullmatch("[0-9a-f]{40}",info["frozen"]["tree"]) and
+                    all(re.fullmatch("[0-9a-f]{64}",info["frozen"][k]) for k in ("manifest","digest")),
+                    "Frozen tree identity")
+    return spec
+
+
+def artifact_budget(runs):
+    # Twice the published ZIP size plus 512 KiB per output for compression, the new receipt and image.
+    raw = sum(q["payload"]*(1+int(q["parts"]>1)) for q in runs.values())
+    count = sum(q["parts"]+int(q["parts"]>1) for q in runs.values())+2
+    return raw,count,raw*2+count*524288
+
+
+def references():
+    nameset = sorted(p.name for p in (ROOT/"tools").glob("reference_*.py"))
+    require(nameset and all(re.fullmatch("reference_[a-z0-9_]+[.]py",s) for s in nameset),"Python inventory")
+    return nameset
+
+
+def step(title,action=None,run=None,**options):
+    entry={"name":title}
+    if action is not None:
+        entry["uses"]=PINS[action]
+        entry["with"]=options
+    else:
+        entry["run"]=run
+    return entry
+
+
+def python_steps():
+    return [step(f"Check {name}",run="python -B tools/"+name)
+            for name in ["transitions.py","verify_t1.py",*references()]]
+
+
+def setup(history,products=None):
+    result=[step("Check out reviewed files","checkout",**{"persist-credentials":False,"fetch-depth":0 if history else 1}),
+            step("Select Python 3.13","python",**{"python-version":"3.13"})]
+    if products is not None:
+        opts={"release":"R2026b"}
+        if products:
+            opts["products"]=products
+        result.append(step("Select MATLAB R2026b","matlab",**opts))
+    return result
+
+
+def upload(name):
+    result=step("Retain only the evidence package","upload",name=name,path="out/ci/artifacts/*.zip",
+                **{"retention-days":14,"if-no-files-found":"error","compression-level":0})
+    result["if"]="always()"
+    return result
+
+
+def job(timeout,steps,prior=None,parts=0):
+    data={"runs-on":"ubuntu-latest","timeout-minutes":timeout,"if":PUBLIC}
+    if prior:
+        data["needs"]=prior
+    if parts:
+        data["strategy"]={"fail-fast":False,"max-parallel":4,"matrix":{"part":list(range(1,parts+1))}}
+    data["steps"]=steps
+    return data
+
+
+def definition(group,spec=None):
+    runs=(spec or benchmarks())["stages"]
+    data={"name":TITLES[group],"on":{"workflow_dispatch":{}},"permissions":{"contents":"read"},"jobs":{}}
+    batch=data["jobs"]
+    if group=="python-checks":
+        steps=setup(False)+python_steps()
+        steps.extend([step("Record completed checks",run="python -B tools/ci_job.py python"),upload("python-checks")])
+        batch["checks"]=job(150,steps)
+        return data
+    previous=None
+    for ident in GROUPS[group]:
+        info=runs[ident]
+        parts=info["parts"]
+        if ident=="s1":
+            steps=setup(False,PROFILES[ident])
+            steps.append(step("Run all S1 probes and save the image","command",command="START_HERE('S1')"))
+            finish=step("Require a complete smoke run",run="python -B tools/ci_job.py smoke")
+            finish["if"]="always()"
+            steps.extend([finish,upload("s1")])
+            batch["s1"]=job(info["timeout"],steps)
+            continue
+        for kind in (["part","join"] if parts>1 else ["full"]):
+            index = PART if kind=="part" else "0" if kind=="join" else "1"
+            label = ident+"-part" if kind=="part" else ident
+            artifact = label+"-"+PART if kind=="part" else label
+            steps = setup(ident in HISTORY,PROFILES.get(ident,""))
+            if kind=="join":
+                steps.append(step("Collect only this run's partitions","download",pattern=ident+"-part-*",
+                                  path="out/ci/incoming",**{"merge-multiple":False}))
+            steps.append(step("Check inputs and prepare exact roster",run=f"python -B tools/ci_job.py prepare {ident} {index}"))
+            command=f"addpath('tools'); ci_stage('{ident}',{index})"
+            steps.append(step("Run MATLAB verification","command",command=command))
+            end=step("Validate evidence in a separate process",run=f"python -B tools/ci_job.py finish {ident} {index}")
+            end["if"]="always()"
+            steps.extend([end,upload(artifact)])
+            batch[label]=job(info["timeout"] if kind!="join" else 115,steps,previous,parts if kind=="part" else 0)
+            previous=label
+    if group=="gate2":
+        steps=setup(False,PROFILES["arm"])
+        steps.append(step("Check all UR20 pose paths","command",
+                          command="addpath('tools'); [r,folder]=check_arm_model(); assert(isfield(r,'passed') && r.passed)"))
+        steps.extend([step("Validate the 1000-pose report",run="python -B tools/ci_job.py arm"),upload("ur20")])
+        batch["arm"]=job(90,steps,previous)
+    return data
+
+
+def emit(obj,indent=0):
+    pad=" "*indent
+    lines=[]
+    for k,v in obj.items():
+        if isinstance(v,dict) and v:
+            lines.append(pad+k+":")
+            lines.extend(emit(v,indent+2))
+        elif k=="steps":
+            lines.append(pad+"steps:")
+            for item in v:
+                child=emit(item,indent+4)
+                lines.append(pad+"  - "+child[0].lstrip())
+                lines.extend(child[1:])
+        else:
+            lines.append(pad+k+": "+json.dumps(v,ensure_ascii=True))
+    return lines
+
+
+def header(group,doc,runs):
+    timings=[math.ceil(estimates(runs[k])[1]) for k in GROUPS[group]]
+    note=f"Approx. {max(timings)} min for the longest measured worker" if timings else "Allow 150 min for Python checks"
+    maximum=max(x["timeout-minutes"] for x in doc["jobs"].values())
+    return [f"# {TITLES[group]}.",f"# {note}. Per-job timeout at most {maximum} min. See docs/ci_plan.md.",
+            "# Manual workflow_dispatch only. After public review use Actions > Run workflow. Inactive under ci/."]
+
+
+def serialized(group,spec):
+    doc=definition(group,spec)
+    return ("\n".join(header(group,doc,spec["stages"])+emit(doc))+"\n").encode("ascii")
+
+
+def parse(data):
+    """Only generated mapping blocks, step lists and JSON-style scalars. No implicit shell or YAML features."""
+    require(data.isascii() and len(data)<=131072 and data.endswith(b"\n"),"YAML encoding")
+    source=data.decode("ascii").split("\n")[:-1]
+    require(len(source)>3 and all(x.startswith("# ") for x in source[:3]),"YAML header")
+    lines=[]
+    for line in source[3:]:
+        match=re.fullmatch(r"( *)(- )?([a-z][a-z0-9_-]*):(?: (.*))?",line)
+        require(match and len(match[1])%2==0,"Unsupported YAML line")
+        lines.append((len(match[1]),bool(match[2]),match[3],match[4]))
+    def mapping(i,depth,first=None):
+        require(depth<=12,"YAML nesting")
+        result={} if first is None else first
+        while i<len(lines) and lines[i][0]>=depth:
+            pad,dash,key,token=lines[i]
+            require(pad==depth and not dash and key not in result,"Duplicate or misaligned YAML key")
+            i+=1
+            if key=="steps":
+                require(token is None,"Step list")
+                steps=[]
+                while i<len(lines) and lines[i][0]>depth:
+                    p,item,name,value=lines[i]
+                    require(p==depth+2 and item and name=="name" and isinstance(value,str),"Step name")
+                    entry,i=mapping(i+1,depth+4,{"name":json.loads(value)})
+                    steps.append(entry)
+                require(steps,"Empty steps")
+                result[key]=steps
+            elif token is None:
+                result[key],i=mapping(i,depth+2)
+            else:
+                value=json.loads(token)
+                require(type(value) in (str,int,bool) or (type(value) is dict and token=="{}") or
+                        (isinstance(value,list) and all(type(j) is int for j in value)),"Unsupported YAML scalar")
+                result[key]=value
+        require(result,"Empty mapping")
+        return result,i
+    doc,cursor=mapping(0,0)
+    require(cursor==len(lines),"Unparsed YAML")
+    return doc
+
+
+def review(group,raw,spec):
+    actual=parse(raw)
+    require(raw==serialized(group,spec) and json.dumps(actual)==json.dumps(definition(group,spec)),"Workflow drift "+group)
+    require(actual["permissions"]=={"contents":"read"} and actual["on"]=={"workflow_dispatch":{}},"Workflow access")
+    return actual
+
+
+def check():
+    spec=benchmarks()
+    files={q.name for q in CI.iterdir() if q.suffix.lower() in {".yml",".yaml"}}
+    require(files=={k+".yml" for k in GROUPS},"Workflow inventory")
+    for active in (ROOT/".github"/"workflows").glob("*.y*ml"):
+        require(active.name in files and active.resolve()==active and active.read_bytes()==(CI/active.name).read_bytes(),
+                "Active workflow differs from the reviewed template")
+    docs={}
+    for group in GROUPS:
+        source=CI/(group+".yml")
+        require(source.resolve()==source,"Redirected workflow")
+        docs[group]=review(group,source.read_bytes(),spec)
+    return docs
+
+
+def main():
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--compare",action="store_true",required=True)
+    cli.parse_args()
+    docs=check()
+    raw,n,ceiling=artifact_budget(benchmarks()["stages"])
+    require(ceiling<500000000,"Artifact estimate")
+    print("Verified",len(docs),"manual templates,",len(references()),"independent Python entries,",n,
+          "artifact uploads in the plan. Historical payload estimate",raw,"budget",ceiling,"bytes.")
+
+
+if __name__=="__main__":
+    main()
