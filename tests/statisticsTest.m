@@ -26,6 +26,18 @@ classdef statisticsTest < matlab.unittest.TestCase
             tc.verifyError(@()rap.figureSources("absent","formal"),'rap:UndecidedInterval');
             tc.verifyError(@()rap.analysisPlan("unreviewed"),'rap:AnalysisMode');
         end
+        function exclusiveDirectory(tc)
+            tmp = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture());
+            folder = fullfile(tmp.Folder,'analysis','results');
+            rap.claimAnalysisOutput(folder);
+            tc.verifyTrue(isfolder(folder));
+            marker = fullfile(folder,'sentinel.txt');
+            writelines("owned",marker);
+            tc.verifyError(@()rap.claimAnalysisOutput(folder),'rap:AnalysisOutput');
+            tc.verifyError(@()rap.claimAnalysisOutput(marker),'rap:AnalysisOutput');
+            tc.verifyEqual(strtrim(string(fileread(marker))),"owned");
+            tc.verifyError(@()rap.claimAnalysisOutput(""),'rap:AnalysisOutput');
+        end
         function pairedSigns(tc)
             r = rap.pairedSummary([0 0 1 11 8 42],[1;.5;1;10;12;8],20275045);
             tc.verifyEqual([r.better r.tied r.worse r.worst],[3 1 2 34]);

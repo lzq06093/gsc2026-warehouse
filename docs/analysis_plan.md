@@ -51,6 +51,8 @@ addpath('tools')
 folder = make_figures()
 ```
 
+Each MATLAB export must win an exclusive directory creation before opening a file. The two paired warehouse runs include their first and last indices in the folder name. An existing directory or a simultaneous claim fails closed. Use distinct accepted logs for the comparison.
+
 The first complete set goes to `out/figures`. A repeat creates a fresh dated subfolder there. Each chart has a 3000 by 1900 PNG at 300 dpi, a 720 by 456 point SVG, a data CSV and a one-paragraph caption. The page uses shapes, line patterns, text and a colorblind-oriented palette. Negative and positive values carry explicit signs. Only the tradeoff panel truncates a strictly positive axis, and it shows the omitted range boundary. The palette encoder preserves the printed pixel grid. The archive size limit is checked on each image. Review the output visually after regeneration. See `paired.csv` for the prespecified contrasts and all interval endpoints.
 
 In Python use the first output by default.

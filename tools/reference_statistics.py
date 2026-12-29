@@ -280,6 +280,7 @@ def compare_aux(folder,logs):
     maximum = 0.
     stats = Counter()
     seen = set()
+    require(logs and len(set(p.resolve() for p in logs))==len(logs),"Distinct warehouse logs required")
     for path in logs:
         with path.open("rb") as f:
             for line in f:

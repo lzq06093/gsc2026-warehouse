@@ -5,9 +5,15 @@ original = path;
 restore = onCleanup(@()path(original));
 addpath(fullfile(root,'src'));
 stamp = char(datetime('now','TimeZone','Asia/Tokyo','Format','yyyyMMdd-HHmmss-SSS'));
-folder = fullfile(root,'out',['statistics-' stamp '-JST']);
-assert(~isfolder(folder));
-mkdir(folder);
+kind = 'coverage';
+if nargin>0
+    assert(nargin==2 && isnumeric(indices) && isvector(indices) && ~isempty(indices) && ...
+        all(ismember(indices,1:1000)) && numel(unique(indices))==numel(indices),'rap:ComparisonIds','Use distinct case numbers.');
+    indices = reshape(indices,1,[]);
+    kind = sprintf('paired-%04d-%04d',indices(1),indices(end));
+end
+folder = fullfile(root,'out',['statistics-' kind '-' stamp '-JST']);
+rap.claimAnalysisOutput(folder);
 fprintf('Output: %s\n',folder);
 t = tic;
 if nargin==0

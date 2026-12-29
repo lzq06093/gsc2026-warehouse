@@ -686,6 +686,7 @@ FILES = (
     "docs/analysis_plan.md",
     "src/+rap/FigurePage.m",
     "src/+rap/analysisPlan.m",
+    "src/+rap/claimAnalysisOutput.m",
     "src/+rap/drawFigure.m",
     "src/+rap/figureControls.m",
     "src/+rap/figureRaster.m",

@@ -25,7 +25,7 @@ end
 assert(all(ismember(indices,1:12)) && numel(unique(indices))==numel(indices) && ~isempty(indices));
 assert(~isfolder(folder) && ~isfile(folder),'rap:FigureOutput','Choose a new directory.');
 D = rap.figureSources(source,mode);
-mkdir(folder);
+rap.claimAnalysisOutput(folder);
 fprintf('Output: %s\n',folder);
 rap.writeFigureData(D,folder);
 for k = reshape(indices,1,[])

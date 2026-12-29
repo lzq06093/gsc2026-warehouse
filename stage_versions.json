@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "cb87abf378146bf43",
-      "sha256": "b87abf378146bf43241cb05e9828168eb8585a712128e212292d5dbd60bb5e92",
+      "computeVersion": "c7972c95842cb87b7",
+      "sha256": "7972c95842cb87b765c5da5aa97325965ef0adc65c928d1d2978f684c174bc01",
       "files": [
         "START_HERE.m",
         "config/analysis_plan.json",
@@ -102,6 +102,7 @@
         "src/+rap/checkSceneSamples.m",
         "src/+rap/checkpointRows.m",
         "src/+rap/chooseSlot.m",
+        "src/+rap/claimAnalysisOutput.m",
         "src/+rap/collectRuns.m",
         "src/+rap/comparePlans.m",
         "src/+rap/compareSmall.m",

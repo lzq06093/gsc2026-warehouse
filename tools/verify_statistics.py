@@ -16,7 +16,7 @@ import reference_statistics as stats
 class StatisticsChecks(unittest.TestCase):
     def test_registration(self):
         self.assertTrue({"tools/compare_statistics.m","tools/make_figures.m"}<=set(pkg.MODEL_TOOLS))
-        files = {"src/+rap/"+name+".m" for name in ("pairedSummary","analysisPlan","intervalCase",
+        files = {"src/+rap/"+name+".m" for name in ("pairedSummary","analysisPlan","intervalCase","claimAnalysisOutput",
                  "figureControls","figureSources","figureSamples","figureRaster","drawFigure","FigurePage","writeFigureData")}
         files.update({"config/analysis_plan.json","tests/statisticsTest.m",
                       "tests/fixtures/statistics.json","tests/fixtures/figure_numbers.json"})
@@ -29,6 +29,16 @@ class StatisticsChecks(unittest.TestCase):
         for name in files:
             self.assertNotRegex(pkg.read_member(name).decode("ascii"),
                                 r"\b(?:loadBedBpp|finalOrders|tuningOrders|gateOrders|runWarehouse|comparePlans)\(")
+
+    def test_unique_destinations(self):
+        for script in ("tools/compare_statistics.m","tools/make_figures.m"):
+            src = pkg.read_member(script).decode("ascii")
+            self.assertEqual(src.count("rap.claimAnalysisOutput(folder)"),1)
+            self.assertLess(src.index("rap.claimAnalysisOutput(folder)"),src.index("fopen("))
+        with self.assertRaisesRegex(ValueError,"Distinct warehouse logs"):
+            stats.compare_aux(None,[stats.FIXTURE,stats.FIXTURE.parent/".."/"fixtures"/stats.FIXTURE.name])
+        with self.assertRaisesRegex(ValueError,"Distinct warehouse logs"):
+            stats.compare_aux(None,[])
 
     def test_locked_contrasts(self):
         plan = stats.plan()
