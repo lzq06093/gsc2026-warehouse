@@ -1,0 +1,82 @@
+{
+  "schema": "rap-analysis/1",
+  "interval": "undecided",
+  "confidence": 0.95,
+  "draws": 10000,
+  "direction": "first-minus-second",
+  "better": "negative",
+  "quantile": "linear-type-7",
+  "bias": "midrank",
+  "zeroVariance": "point-with-flag",
+  "zeroResampleSE": "omit-pivot-only-and-count",
+  "primary": {
+    "E2": {
+      "first": "M1R",
+      "second": "B1",
+      "metric": "ERC",
+      "rate": 0.03,
+      "cap": "plus1",
+      "pairedLimit": "B1_actual",
+      "unit": "order",
+      "seed": 20275002
+    },
+    "E3": {
+      "first": "twoway",
+      "second": "fixed",
+      "metric": "sealS",
+      "design": 5,
+      "robots": 7,
+      "maxS": 4,
+      "feedLimit": 6,
+      "mode": "through",
+      "unit": "warehouse-mean-of-three-draws",
+      "seed": 20275003
+    },
+    "E4": {
+      "first": "local",
+      "second": "rebuild",
+      "metric": "seconds",
+      "tier": "lower",
+      "requested": 1,
+      "unit": "order",
+      "censoring": "report-availability-and-handoffs-use-complete-pairs-only",
+      "seed": 20275004
+    }
+  },
+  "study": {
+    "sizes": [
+      50,
+      200,
+      500
+    ],
+    "trials": 2000,
+    "sampleBase": 2027500000,
+    "bootstrapBase": 2077500000,
+    "shapes": [
+      {
+        "name": "symmetric",
+        "lower": -1,
+        "upper": 1,
+        "pUpper": 0.5
+      },
+      {
+        "name": "skew85",
+        "lower": -0.52,
+        "upper": 1.83,
+        "pUpper": 0.15
+      },
+      {
+        "name": "skew97",
+        "lower": -0.52,
+        "upper": 1.83,
+        "pUpper": 0.03
+      },
+      {
+        "name": "zero",
+        "lower": 0,
+        "upper": 0,
+        "pUpper": 0
+      }
+    ]
+  }
+}
