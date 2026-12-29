@@ -33,13 +33,13 @@ Dates and clocks use JST (UTC+9). The tables cover the v33 starting point and th
 | [v49](history/review_v49.md) | Weakness search | Each pass used 180 slots and rejected nine, with 49 low-severity duration alerts among the 171 valid proposals. All 342 histories per pass matched. Of 46 distinct signatures, random found 21, fixed rules 10 and Codex 16. Counts overlap. | 579 | 878.1 |
 | [v50](history/review_v50.md) | Paired statistics and figures | All 72000 intervals from 24000 artificial samples agreed. The 12 plots, 5 Markdown pages, 19 README claims and 1000 auxiliary comparisons were verified. The original shared-path attempt was rejected and retained. | 593 | 745.274 |
 | [v51](history/review_v51.md) | Manual verification preparation | The clean clone ran 48 commands, including 356 Python and 601 MATLAB checks. Five archived decisions were recovered. All 81 worker and join rosters agreed. Six templates remain inactive. | 601 | 804.74 |
-| [v52](review_v52.md) | Walkthrough and maintenance | Four demos, indexed help, release checks and six local source clips. Final source verification follows the source commit. | Pending | Pending |
+| [v52](review_v52.md) | Local release walkthrough | All four synthetic examples ran in 31.094 s on a clean project. After fixing the presentation clock, 200 legacy cases, 1000 synthetic pairs, 9000 sampled observations and the 5040-frame floor grid agreed. Six silent source clips contain 7555 frames. All 614 registered tests passed locally. | 614 | 781.841 |
 
 The two entries for v45 follow the first and repeat assessments. Trial outcomes include failures. Some optional features have separate manual-intervention accounting. None of the pilot effect sizes are claims about an independent population.
 
 ## Source history
 
-The named commit includes the local evidence log. The review identifies the earlier source commit used to create the code ZIP. Code and result hashes were checked against retained archives. A later handoff update may advance a branch without changing that evidence.
+Each evidence commit includes the local log. The v52 row identifies its tested source until the last handoff update. The review identifies the earlier source commit used to create the code ZIP. Code and result hashes were checked against retained archives. A later handoff update may advance a branch without changing that evidence.
 
 | Release | Local branch | Evidence commit | S1 computation |
 |---|---|---|---|
@@ -62,6 +62,7 @@ The named commit includes the local evidence log. The review identifies the earl
 | v49 | `p5-weak-spots` | `bc305e84853e7f133ad20bab0c36ab74079938e5` | `c5abe9886226db574` |
 | v50 | `p5-figures` | `ab54860dd636b664d3d7d0857e22256d7b4d7a41` | `c7972c95842cb87b7` |
 | v51 | `v0-actions` | `aef4f9eaad1110099e52557e9e1364933f2bbeb8` | `c10b7f7399616d795` |
+| v52 | `p6-release-prep` | Source `8dc750ecaf55a5a930bc4d98b27261ed0f1c41b0`, then see the [v52 review](review_v52.md) | `c8e94010f9d972f7d` |
 
 ## Items for independent review
 
@@ -88,7 +89,7 @@ The middle column gives all lines marked REVIEW in [the decision record](decisio
 | v49 | REVIEW, 138, 139, 140, 147, 148 | Only 32 alerts delayed an ordinary shipment. Thirteen had identical last departures and four had none. Review the earlier physical withdrawals, the duration clock and deletion controls. AI has no runtime role. |
 | v50 | REVIEW, 151, 152, 159 | Resolve the prespecified interval before seeing reserved orders. E2 uses the loose realized B1 limit, E3 ten warehouse means, E4 only 22 lower-tier pairs with automated completion. Twenty-seven partial rebuilds do not measure staff time. |
 | v51 | REVIEW, 161, 162, 164, 165 | Keep both missing URLs and all deployments blocked. Review six commits with private mail metadata, a separate alias, rights to the E7 projections, action tags, public eligibility, disk and estimated 127 MB of artifacts. No Linux run. |
-| v52 | REVIEW, 170, 171, 183 | Retain the original dependency hashes. Check the historical oversize overlay against Pick and Drop events. The new presentation corrects vehicle custody on 265 of 3601 model seconds for the rehearsal. |
+| v52 | REVIEW, 170, 171, 183 | Use companion help for locked headers. Review the original vehicle custody display and the exact handoff seconds 187 and 213. The earlier takes and all diagnostic records are retained. Check the historical input and image rights before distribution. |
 
 ## Limitations and owner decisions
 
