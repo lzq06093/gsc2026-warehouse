@@ -137,7 +137,7 @@ def documents(source,figures,folder,mode):
     built = ref.build(source,mode)
     error = ref.check(figures,built)
     if mode=="pilot":
-        print("README claims matched",check_readme((ROOT/"README.md").read_text(encoding="utf-8"),built))
+        print("README and linked pilot claims matched",check_readme((ROOT/"README.md").read_text(encoding="utf-8"),built))
     panels = {"paired":pair_tables(figures,mode),"pallets":pallet_tables(figures),
               "flow":flow_tables(figures),"discovery_and_gates":other_tables(figures)}
     gallery = ["## Measurement tables","\n".join("- ["+k.replace("_"," ").title()+"]("+k+".md)" for k in panels),

@@ -1,5 +1,9 @@
 function h = drawIslands(map,orderIds,s,h)
 %DRAWISLANDS Update the same vector artists for every observed second.
+%   Inputs - Island map, order identifiers, snapshot and optional existing handles.
+%   Outputs - Updated floor and inventory panel handles.
+%   Units - cells, pixels and model seconds.
+%   Errors - MATLAB validation or assertion failures can occur.
 if nargin<4 || isempty(h)
     if isfield(s,'heavy') && ~isfield(map,'armModels')
         map = rap.heavyMap(map);
@@ -59,72 +63,8 @@ for j = 1:size(robotXY,1)
         paintBox(cargo,pos+[0 17],[21 10],shade(h,loadId),any(loadId==s.pending),h);
     end
 end
-modes = [s.doors(:,1);s.racks(:,1);s.arms(:,1)];
-tips = h.armXY;
-for j = 1:size(s.doors,1)
-    tips(j,:) = screen(h,L.belts(j,:));
-    if s.doors(j,1)=="collect"
-        tips(j,:) = screen(h,s.cart.anchor+[0.5 0.5]);
-    end
-end
-for j = 1:size(s.racks,1)
-    actor = size(s.doors,1)+j;
-    target = s.racks(j,3);
-    if s.racks(j,1)=="pass"
-        tips(actor,:) = screen(h,L.belts(map.queueNames==target,:));
-    elseif target~=""
-        tips(actor,:) = h.slotXY(h.slotNames==target,:);
-    end
-end
 deck = string(s.pallets(:,2));
-for j = 1:map.armCount
-    actor = size(tips,1)-map.armCount+j;
-    i = find(deck=="A"+string(j),1);
-    q = 0;
-    face = h.tile;
-    recall = false;
-    if ~isempty(i)
-        q = s.pallets{i,3};
-        face = shade(h,s.pallets{i,1});
-        recall = any(places==s.pallets{i,1});
-    end
-    tile(h.order(j),h.qty(j),q,face,recall,h);
-    tile(h.problem(j),h.problemQty(j),s.problem{j,2},h.problemInk,any(places==s.problem{j,1}),h);
-    h.qty(j).String = string(q);
-    h.problemQty(j).String = string(s.problem{j,2});
-    source = where(ids==s.arms(j,2));
-    tips(actor,:) = screen(h,L.order(j,:));
-    if s.arms(j,1)=="scan" && any(ismember(h.feeds,source))
-        tips(actor,:) = h.feedXY(h.feeds==source,:);
-    elseif any(s.arms(j,1)==["take" "sort"])
-        tips(actor,:) = screen(h,L.problem(j,:));
-    elseif s.arms(j,1)=="fetch"
-        tips(actor,:) = screen(h,L.out);
-    end
-    h.action(j).String = upper(s.arms(j,1));
-    h.item(j).String = shorten(join(s.arms(j,2:3),"   "),22);
-end
-for j = 1:numel(modes)
-    start = h.armXY(j,:);
-    tip = tips(j,:);
-    color = h.idle;
-    if modes(j)=="idle"
-        tip = start;
-    else
-        color = h.active;
-        distance = norm(tip-start);
-        cap = 59;
-        if modes(j)=="fetch"
-            cap = 35;
-        end
-        if modes(j)=="scan"
-            cap = 37;
-        end
-        tip = start+(tip-start)*min(0.82,cap/max(1,distance));
-    end
-    set(h.reach(j),'XData',[start(1) tip(1)],'YData',[start(2) tip(2)],'Color',color);
-    set(h.arm(j),'FaceColor',color,'UserData',modes(j));
-end
+showArms(h,map,s,deck,where,ids,places);
 for j = 1:numel(h.dockNames)
     targets = find(deck==h.dockNames(j));
     for k = 1:L.capacity
@@ -179,6 +119,75 @@ if isfield(s,'faults')
 end
 if isfield(s,'battery')
     h = rap.drawBattery(h,map,s.battery,robotXY);
+end
+end
+
+function showArms(h,map,s,deck,where,ids,places)
+L = h.layout;
+modes = [s.doors(:,1);s.racks(:,1);s.arms(:,1)];
+tips = h.armXY;
+for j = 1:size(s.doors,1)
+    tips(j,:) = screen(h,L.belts(j,:));
+    if s.doors(j,1)=="collect"
+        tips(j,:) = screen(h,s.cart.anchor+[0.5 0.5]);
+    end
+end
+for j = 1:size(s.racks,1)
+    actor = size(s.doors,1)+j;
+    target = s.racks(j,3);
+    if s.racks(j,1)=="pass"
+        tips(actor,:) = screen(h,L.belts(map.queueNames==target,:));
+    elseif target~=""
+        tips(actor,:) = h.slotXY(h.slotNames==target,:);
+    end
+end
+for j = 1:map.armCount
+    actor = size(tips,1)-map.armCount+j;
+    i = find(deck=="A"+string(j),1);
+    q = 0;
+    face = h.tile;
+    recall = false;
+    if ~isempty(i)
+        q = s.pallets{i,3};
+        face = shade(h,s.pallets{i,1});
+        recall = any(places==s.pallets{i,1});
+    end
+    tile(h.order(j),h.qty(j),q,face,recall,h);
+    tile(h.problem(j),h.problemQty(j),s.problem{j,2},h.problemInk,any(places==s.problem{j,1}),h);
+    h.qty(j).String = string(q);
+    h.problemQty(j).String = string(s.problem{j,2});
+    source = where(ids==s.arms(j,2));
+    tips(actor,:) = screen(h,L.order(j,:));
+    if s.arms(j,1)=="scan" && any(ismember(h.feeds,source))
+        tips(actor,:) = h.feedXY(h.feeds==source,:);
+    elseif any(s.arms(j,1)==["take" "sort"])
+        tips(actor,:) = screen(h,L.problem(j,:));
+    elseif s.arms(j,1)=="fetch"
+        tips(actor,:) = screen(h,L.out);
+    end
+    h.action(j).String = upper(s.arms(j,1));
+    h.item(j).String = shorten(join(s.arms(j,2:3),"   "),22);
+end
+for j = 1:numel(modes)
+    start = h.armXY(j,:);
+    tip = tips(j,:);
+    color = h.idle;
+    if modes(j)=="idle"
+        tip = start;
+    else
+        color = h.active;
+        distance = norm(tip-start);
+        cap = 59;
+        if modes(j)=="fetch"
+            cap = 35;
+        end
+        if modes(j)=="scan"
+            cap = 37;
+        end
+        tip = start+(tip-start)*min(0.82,cap/max(1,distance));
+    end
+    set(h.reach(j),'XData',[start(1) tip(1)],'YData',[start(2) tip(2)],'Color',color);
+    set(h.arm(j),'FaceColor',color,'UserData',modes(j));
 end
 end
 
@@ -273,16 +282,20 @@ h.sec = label(ax,[1870 1038],"",14,white,"right");
 rect(ax,[1596 498],[612 996],white);
 cloud(ax,screen(h,L.floor),repmat([s-1.8 s-1.8],size(L.floor,1),1),h.tile);
 % Derive one-way arrows from forbidden directed edges.
-arrows = zeros(0,2);
+% Each cell has at most two forbidden vertical directions.
+arrows = NaN(8*size(L.floor,1),2);
+used = 0;
 for p = L.floor.'
     for direction = [-1 1]
         to = p.'+[0 direction];
         if to(2)>=1 && to(2)<=L.size(2) && m.walkable(to(2),to(1)) && m.travel(p.',to)>1
             mid = screen(h,(p.'+to)/2);
-            arrows = [arrows;mid+[-6 3*direction];mid+[0 -3*direction];mid+[6 3*direction];NaN NaN];
+            arrows(used+(1:3),:) = mid+[-6 3*direction;0 -3*direction;6 3*direction];
+            used = used+4;
         end
     end
 end
+arrows = arrows(1:used,:);
 line(ax,arrows(:,1),arrows(:,2),'Color',note,'LineWidth',1.3);
 for i = 1:size(L.centers,1)
     center = screen(h,L.centers(i,:));
@@ -336,6 +349,16 @@ label(ax,screen(h,mean(L.robots,1))-[0 46],"ROBOT HOMES",11,note,"center");
 for k = 1:numel(m.belts)
     label(ax,screen(h,L.belts(k,:))-[0 46],m.belts(k),11,note,"center");
 end
+h = stations(h,m,n,note);
+end
+
+function h = stations(h,m,n,note)
+L = h.layout;
+s = h.scale;
+ink = h.base;
+ax = h.axes;
+orders = h.orders;
+white = [1 1 1];
 for j = 1:m.armCount
     for i = 1:2
         pos = screen(h,L.order(j,:));

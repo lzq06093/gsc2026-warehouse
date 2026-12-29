@@ -43,23 +43,23 @@ The v22 S1 computation adds seven motion functions, fixed drawing limits, the mo
 
 The v23 review guide lists the unchanged framework and P1 versions. S1 now covers both buffer tables, MakeRoom, the automatic recall loop, its shared geometry helper, the extended state search and the synthetic run fixture. The old motion fixture is byte-identical after regeneration. The independent Python checks run outside the MATLAB computation.
 
-The [v24 review guide](review_v24.md) adds S7 with its own dependency closure, including the frozen settings, gate reader, selected packing plans, arm model, recall loop and post-run audit. Changes to the margin comparisons affect S1 and S7 only. The fourth release-only MATLAB tool is `tools/film_recall.m`. The archived code ZIP used for S7 precedes the append-only work log update and must be retained for provenance.
+The [v24 review guide](history/review_v24.md) adds S7 with its own dependency closure, including the frozen settings, gate reader, selected packing plans, arm model, recall loop and post-run audit. Changes to the margin comparisons affect S1 and S7 only. The fourth release-only MATLAB tool is `tools/film_recall.m`. The archived code ZIP used for S7 precedes the append-only work log update and must be retained for provenance.
 
-Within v24, requiring all seven lower closures changed `recallVerdict.m` and its tests. The [review guide](review_v24.md) lists the revised versions. The first S1 and S7 computations used `ca5674d284bc52f51` and `c0605b6edb20af13c`. The three original ZIP files have the suffix `_first_6of7.zip`. The v24 S7 decision is **not qualified** because case 4 ended in an `arrange` handoff.
+Within v24, requiring all seven lower closures changed `recallVerdict.m` and its tests. The [review guide](history/review_v24.md) lists the revised versions. The first S1 and S7 computations used `ca5674d284bc52f51` and `c0605b6edb20af13c`. The three original ZIP files have the suffix `_first_6of7.zip`. The v24 S7 decision is **not qualified** because case 4 ended in an `arrange` handoff.
 
-The [v25 review](review_v25.md) adds home motion and pallet exchange. S1 uses the new fixture and suite. S7 binds the generated controls directly in probeS7 and retains its own dependency closure. The framework and S2, S4, S5 and S6 stay unchanged. Preserve both sets of result archives and each original code archive. The second decision uses different order ranks.
+The [v25 review](history/review_v25.md) adds home motion and pallet exchange. S1 uses the new fixture and suite. S7 binds the generated controls directly in probeS7 and retains its own dependency closure. The framework and S2, S4, S5 and S6 stay unchanged. Preserve both sets of result archives and each original code archive. The second decision uses different order ranks.
 
 ## Timed station (v26)
 
-The [v26 review](review_v26.md) adds S8. Its dependency closure includes the frozen P1 settings, gate selection, recall planner, cell builder, controller, servo wiring, loop, measurements and both synthetic fixtures. The earlier S7 calculation remains `c55a7a5c42745048b`. The nine framework files and S2, S4, S5 and S6 remain unchanged. S1 now includes cellTest. The registry and code labels are derived. The diagram and film exporters are release-only tools. Preserve the code ZIP used for the run before appending the log.
+The [v26 review](history/review_v26.md) adds S8. Its dependency closure includes the frozen P1 settings, gate selection, recall planner, cell builder, controller, servo wiring, loop, measurements and both synthetic fixtures. The earlier S7 calculation remains `c55a7a5c42745048b`. The nine framework files and S2, S4, S5 and S6 remain unchanged. S1 now includes cellTest. The registry and code labels are derived. The diagram and film exporters are release-only tools. Preserve the code ZIP used for the run before appending the log.
 
 ## Warehouse ledger and flow (v27)
 
-The [v27 review](review_v27.md) adds warehouse functions, warehouseTest and a synthetic fixture to S1. No stage was added. The nine framework files retain `fb74aeca1d133477c`. S2, S4, S5, S6, S7 and S8 retain their previous dependency lists and computation versions. The S8 evidence reader now compares against the archived release for read-only review. Fresh results must match the current release. Retain the source ZIP used for S1 before appending the run log.
+The [v27 review](history/review_v27.md) adds warehouse functions, warehouseTest and a synthetic fixture to S1. No stage was added. The nine framework files retain `fb74aeca1d133477c`. S2, S4, S5, S6, S7 and S8 retain their previous dependency lists and computation versions. The S8 evidence reader now compares against the archived release for read-only review. Fresh results must match the current release. Retain the source ZIP used for S1 before appending the run log.
 
 ## Optional warehouse traffic (v28)
 
-The [v28 review](review_v28.md) adds the routing functions, trafficTest and synthetic traffic fixture to S1. The default warehouse behaviour and the original warehouse fixture and test file are retained. The framework and S2, S4, S5, S6, S7 and S8 retain their full dependency lists and computation versions. There is no new stage. Preserve the exact versioned code archive alongside the S1 evidence before appending the run log.
+The [v28 review](history/review_v28.md) adds the routing functions, trafficTest and synthetic traffic fixture to S1. The default warehouse behaviour and the original warehouse fixture and test file are retained. The framework and S2, S4, S5, S6, S7 and S8 retain their full dependency lists and computation versions. There is no new stage. Preserve the exact versioned code archive alongside the S1 evidence before appending the run log.
 
 ## Warehouse recall and singleton regression (v29)
 
@@ -75,19 +75,19 @@ S1 includes the visualization functions, four synthetic fixtures, the extended t
 
 ## Rack islands (v32)
 
-Only the S1 computation changes. It adds the island map and handlers, directional routing and checking, an independent replay, the island suite and two control files. The [external comparison](review_v44.md) is packaged as a standalone tool. Its two input files and local outputs are excluded. All previous tests and fixtures remain unchanged. The framework and S2, S4, S5, S6, S7 and S8 retain the v31 manifests.
+Only the S1 computation changes. It adds the island map and handlers, directional routing and checking, an independent replay, the island suite and two control files. The [external comparison](history/review_v44.md) is packaged as a standalone tool. Its two input files and local outputs are excluded. All previous tests and fixtures remain unchanged. The framework and S2, S4, S5, S6, S7 and S8 retain the v31 manifests.
 
 ## Side-grip station (v33)
 
-S1 now includes the [station model](rack_arm.md), rackTest, the rack controls and updated island handlers, replay, tests and two island fixtures. The [review procedure](review_v44.md) uses two standalone MATLAB tools outside the stage calculations. The framework and S2, S4, S5, S6, S7 and S8 keep their v32 manifests and identifiers. No new stage is registered. The random corpora stay external.
+S1 now includes the [station model](rack_arm.md), rackTest, the rack controls and updated island handlers, replay, tests and two island fixtures. The [review procedure](history/review_v44.md) uses two standalone MATLAB tools outside the stage calculations. The framework and S2, S4, S5, S6, S7 and S8 keep their v32 manifests and identifiers. No new stage is registered. The random corpora stay external.
 
 ## Island view (v34)
 
-Only S1 changes. The projection, rendering code, rack playback, scene evidence, checks and fixtures enter the computation. Standalone film tools remain outside stage manifests. The v33 warehouse equations and all older fixtures retain their bytes. See the [review procedure](review_v44.md).
+Only S1 changes. The projection, rendering code, rack playback, scene evidence, checks and fixtures enter the computation. Standalone film tools remain outside stage manifests. The v33 warehouse equations and all older fixtures retain their bytes. See the [review procedure](history/review_v44.md).
 
 ## Warehouse gate (v35)
 
-S1 now has 27 suites, a 1200-second session allowance and a 3600-second accumulated limit. Its reserve is 120 seconds. S2, S4, S5, S6, S7, S8 and the framework retain their earlier manifests. The S9 dependency closure includes both the frozen settings and the complete warehouse with the gate rules. Its 5400-second sessions reserve 300 seconds and the accumulated limit is 21600 seconds. Rehearsal, synthetic batch and film tools are outside stage closures. The [gate review](review_v44.md) records the evaluated version. A later release may change S9 and must check the archived dependency digest and the same event and transport hashes with new options disabled.
+S1 now has 27 suites, a 1200-second session allowance and a 3600-second accumulated limit. Its reserve is 120 seconds. S2, S4, S5, S6, S7, S8 and the framework retain their earlier manifests. The S9 dependency closure includes both the frozen settings and the complete warehouse with the gate rules. Its 5400-second sessions reserve 300 seconds and the accumulated limit is 21600 seconds. Rehearsal, synthetic batch and film tools are outside stage closures. The [gate review](history/review_v44.md) records the evaluated version. A later release may change S9 and must check the archived dependency digest and the same event and transport hashes with new options disabled.
 
 ## Heavy zone (v36)
 

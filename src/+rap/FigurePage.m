@@ -1,5 +1,9 @@
 classdef FigurePage < handle
     %FIGUREPAGE Use the same page coordinates for MATLAB print and editable SVG.
+    %   Inputs - Analysis mode, interval choice and drawing coordinates.
+    %   Outputs - Handle holding parallel printed and editable drawings.
+    %   Units - page points and pixels.
+    %   Errors - Local identifiers include rap:FigureOutput, rap:FigureType.
     properties (Constant)
         ink = "#142C3D"
         muted = "#496071"
@@ -203,7 +207,7 @@ classdef FigurePage < handle
             assert(~isfile(png) && ~isfile(svg),'rap:FigureOutput','Output exists.');
             drawnow
             temporary = string(tempname(fileparts(stem)))+".png";
-            print(p.fig,temporary,'-dpng','-r300','-painters');
+            print(p.fig,temporary,'-dpng','-r300','-vector');
             discard = onCleanup(@()delete(temporary));
             rap.figureRaster(imread(temporary),png);
             clear discard

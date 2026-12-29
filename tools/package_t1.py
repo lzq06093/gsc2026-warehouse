@@ -10,7 +10,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v51"
+RELEASE = "v52"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = "p1_code_v45_repeat.zip" if RELEASE=="v45" else f"p1_code_{RELEASE}.zip"
@@ -37,8 +37,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v29": (2027, 1, 14, 12, 0, 0),
             "v30": (2027, 1, 15, 12, 0, 0),
             "v31": (2027, 1, 16, 12, 0, 0),
-            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0), "v35": (2027, 1, 20, 12, 0, 0), "v36": (2027, 1, 21, 12, 0, 0), "v37": (2027, 1, 22, 12, 0, 0), "v38": (2027, 1, 23, 12, 0, 0), "v39": (2027, 1, 24, 12, 0, 0), "v40": (2027, 1, 25, 12, 0, 0), "v41": (2027, 1, 26, 12, 0, 0), "v42": (2027, 1, 27, 12, 0, 0), "v43": (2027, 1, 28, 12, 0, 0), "v44": (2027, 1, 29, 12, 0, 0), "v45": (2027, 1, 30, 12, 0, 0), "v46": (2027, 1, 31, 12, 0, 0), "v47": (2027, 2, 1, 12, 0, 0), "v48": (2027, 2, 2, 12, 0, 0), "v49": (2027, 2, 3, 12, 0, 0), "v50": (2027, 2, 4, 12, 0, 0), "v51": (2027, 2, 5, 12, 0, 0)}
-MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m", "tools/check_cart.m", "tools/compare_cart.m", "tools/compare_changes.m", "tools/compare_faults.m", "tools/compare_battery.m", "tools/check_battery.m", "tools/compare_supply.m", "tools/compare_supply_small.m", "tools/check_supply.m", "tools/compare_stall.m", "tools/compare_gate4.m", "tools/film_gate4.m", "tools/compare_pallet_pilots.m", "tools/compare_flow_pilots.m", "tools/compare_execution.m", "tools/film_execution.m", "tools/compare_weak.m", "tools/reduce_weak.m", "tools/compare_statistics.m", "tools/make_figures.m", "tools/compare_ci.m", "tools/ci_stage.m")
+            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0), "v35": (2027, 1, 20, 12, 0, 0), "v36": (2027, 1, 21, 12, 0, 0), "v37": (2027, 1, 22, 12, 0, 0), "v38": (2027, 1, 23, 12, 0, 0), "v39": (2027, 1, 24, 12, 0, 0), "v40": (2027, 1, 25, 12, 0, 0), "v41": (2027, 1, 26, 12, 0, 0), "v42": (2027, 1, 27, 12, 0, 0), "v43": (2027, 1, 28, 12, 0, 0), "v44": (2027, 1, 29, 12, 0, 0), "v45": (2027, 1, 30, 12, 0, 0), "v46": (2027, 1, 31, 12, 0, 0), "v47": (2027, 2, 1, 12, 0, 0), "v48": (2027, 2, 2, 12, 0, 0), "v49": (2027, 2, 3, 12, 0, 0), "v50": (2027, 2, 4, 12, 0, 0), "v51": (2027, 2, 5, 12, 0, 0), "v52": (2027, 2, 6, 12, 0, 0)}
+MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m", "tools/check_cart.m", "tools/compare_cart.m", "tools/compare_changes.m", "tools/compare_faults.m", "tools/compare_battery.m", "tools/check_battery.m", "tools/compare_supply.m", "tools/compare_supply_small.m", "tools/check_supply.m", "tools/compare_stall.m", "tools/compare_gate4.m", "tools/film_gate4.m", "tools/compare_pallet_pilots.m", "tools/compare_flow_pilots.m", "tools/compare_execution.m", "tools/film_execution.m", "tools/compare_weak.m", "tools/reduce_weak.m", "tools/compare_statistics.m", "tools/make_figures.m", "tools/compare_ci.m", "tools/ci_stage.m", "tools/compare_release.m", "tools/film_walkthrough.m", "tools/film_demo_cell.m", "tools/film_demo_floor.m")
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -267,7 +267,7 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v51.md",
+    "docs/review_v52.md",
     "docs/warehouse_recall.md",
     "docs/two_arms.md",
     "docs/warehouse_view.md",
@@ -726,6 +726,83 @@ FILES = (
     "tools/rehearse_ci.py",
     "tools/scan_release.py",
     "tools/verify_ci.py",
+    "docs/api/ab.md",
+    "docs/api/cd.md",
+    "docs/api/efgh.md",
+    "docs/api/ijklmnop.md",
+    "docs/api/index.md",
+    "docs/api/qrs.md",
+    "docs/api/tuvwxyz.md",
+    "docs/handoff_v34_onward.md",
+    "docs/history/index.md",
+    "docs/index.md",
+    "docs/media/cell.svg",
+    "docs/media/warehouse.svg",
+    "docs/pilot_checks.md",
+    "docs/quality.md",
+    "docs/third_party.md",
+    "docs/walkthrough.md",
+    "examples/demo_bargain.m",
+    "examples/demo_cell.m",
+    "examples/demo_pallet.m",
+    "examples/demo_warehouse.m",
+    "examples/rap_help.m",
+    "gsc2026.prj",
+    "resources/project/EEtUlUb-dLAdf0KpMVivaUlztwA/7PxaIehtEVHzJryONiMOcK8UbVsd.xml",
+    "resources/project/EEtUlUb-dLAdf0KpMVivaUlztwA/7PxaIehtEVHzJryONiMOcK8UbVsp.xml",
+    "resources/project/EEtUlUb-dLAdf0KpMVivaUlztwA/mafrskTU6u1ue_SBFGUgJZJRyKsd.xml",
+    "resources/project/EEtUlUb-dLAdf0KpMVivaUlztwA/mafrskTU6u1ue_SBFGUgJZJRyKsp.xml",
+    "resources/project/EEtUlUb-dLAdf0KpMVivaUlztwA/zIy6NPp8sLUMxb5rr1fpU8ixoDkd.xml",
+    "resources/project/EEtUlUb-dLAdf0KpMVivaUlztwA/zIy6NPp8sLUMxb5rr1fpU8ixoDkp.xml",
+    "resources/project/NjSPEMsIuLUyIpr2u1Js5bVPsOs/2kj09UetkV_lru3gvSPXnY6-nM4d.xml",
+    "resources/project/NjSPEMsIuLUyIpr2u1Js5bVPsOs/2kj09UetkV_lru3gvSPXnY6-nM4p.xml",
+    "resources/project/NjSPEMsIuLUyIpr2u1Js5bVPsOs/KKyDJtbdIBOlaeHmIZd5VX6vqx8d.xml",
+    "resources/project/NjSPEMsIuLUyIpr2u1Js5bVPsOs/KKyDJtbdIBOlaeHmIZd5VX6vqx8p.xml",
+    "resources/project/NjSPEMsIuLUyIpr2u1Js5bVPsOs/QWNDYJD5mGW1bWYvPx9DtKnxzw4d.xml",
+    "resources/project/NjSPEMsIuLUyIpr2u1Js5bVPsOs/QWNDYJD5mGW1bWYvPx9DtKnxzw4p.xml",
+    "resources/project/NjSPEMsIuLUyIpr2u1Js5bVPsOs/R1RggVhA72agIvELiuhWPRS8F0Id.xml",
+    "resources/project/NjSPEMsIuLUyIpr2u1Js5bVPsOs/R1RggVhA72agIvELiuhWPRS8F0Ip.xml",
+    "resources/project/NjSPEMsIuLUyIpr2u1Js5bVPsOs/aEHSZBIY-yve10yGis12Zr5DLZod.xml",
+    "resources/project/NjSPEMsIuLUyIpr2u1Js5bVPsOs/aEHSZBIY-yve10yGis12Zr5DLZop.xml",
+    "resources/project/NjSPEMsIuLUyIpr2u1Js5bVPsOs/j4xwF_j8iFTVayUMfxLgMnTbencd.xml",
+    "resources/project/NjSPEMsIuLUyIpr2u1Js5bVPsOs/j4xwF_j8iFTVayUMfxLgMnTbencp.xml",
+    "resources/project/NjSPEMsIuLUyIpr2u1Js5bVPsOs/r8LR4nLmg9ai3oHrW1r_-KocQzkd.xml",
+    "resources/project/NjSPEMsIuLUyIpr2u1Js5bVPsOs/r8LR4nLmg9ai3oHrW1r_-KocQzkp.xml",
+    "resources/project/OfxnnyUcu5GSELEDRUyOXcMZW0c/0svTqDZyxKsHr8tr9l_5tqIMcqwd.xml",
+    "resources/project/OfxnnyUcu5GSELEDRUyOXcMZW0c/0svTqDZyxKsHr8tr9l_5tqIMcqwp.xml",
+    "resources/project/Project.xml",
+    "resources/project/R6m7AxFfSX7StHtVJ9WG44h96GM/vH6_y7kgT4t7f1SDCWtzaJXb8W4d.xml",
+    "resources/project/R6m7AxFfSX7StHtVJ9WG44h96GM/vH6_y7kgT4t7f1SDCWtzaJXb8W4p.xml",
+    "resources/project/Wn5Z3vbmXlwGCAQi9rziwRAwzRg/Ux8E6Q5CWbw0nH74Ie586OweJ4kd.xml",
+    "resources/project/Wn5Z3vbmXlwGCAQi9rziwRAwzRg/Ux8E6Q5CWbw0nH74Ie586OweJ4kp.xml",
+    "resources/project/fjRQtWiSIy7hIlj-Kmk87M7s21k/NjSPEMsIuLUyIpr2u1Js5bVPsOsd.xml",
+    "resources/project/fjRQtWiSIy7hIlj-Kmk87M7s21k/NjSPEMsIuLUyIpr2u1Js5bVPsOsp.xml",
+    "resources/project/qaw0eS1zuuY1ar9TdPn1GMfrjbQ/OfxnnyUcu5GSELEDRUyOXcMZW0cd.xml",
+    "resources/project/qaw0eS1zuuY1ar9TdPn1GMfrjbQ/OfxnnyUcu5GSELEDRUyOXcMZW0cp.xml",
+    "resources/project/qaw0eS1zuuY1ar9TdPn1GMfrjbQ/R6m7AxFfSX7StHtVJ9WG44h96GMd.xml",
+    "resources/project/qaw0eS1zuuY1ar9TdPn1GMfrjbQ/R6m7AxFfSX7StHtVJ9WG44h96GMp.xml",
+    "resources/project/qaw0eS1zuuY1ar9TdPn1GMfrjbQ/Wn5Z3vbmXlwGCAQi9rziwRAwzRgd.xml",
+    "resources/project/qaw0eS1zuuY1ar9TdPn1GMfrjbQ/Wn5Z3vbmXlwGCAQi9rziwRAwzRgp.xml",
+    "resources/project/root/EEtUlUb-dLAdf0KpMVivaUlztwAp.xml",
+    "resources/project/root/GiiBklLgTxteCEmomM8RCvWT0nQd.xml",
+    "resources/project/root/GiiBklLgTxteCEmomM8RCvWT0nQp.xml",
+    "resources/project/root/fjRQtWiSIy7hIlj-Kmk87M7s21kp.xml",
+    "resources/project/root/qaw0eS1zuuY1ar9TdPn1GMfrjbQp.xml",
+    "resources/project/rootp.xml",
+    "src/+rap/demoAisle.m",
+    "src/+rap/demoAudit.m",
+    "src/+rap/demoClock.m",
+    "src/+rap/demoFolder.m",
+    "src/+rap/demoTravel.m",
+    "src/+rap/demoWarehouse.m",
+    "src/+rap/drawWalkthrough.m",
+    "tests/fixtures/walkthrough.json",
+    "tests/fixtures/walkthrough_b20.json",
+    "tests/releaseTest.m",
+    "tools/reference_release.py",
+    "tools/release_report.py",
+    "tools/release_sources.py",
+    "tools/verify_release.py",
     *MODEL_TOOLS,
     "tools/windows_job.py",
     "tools/check_windows_job.py",
@@ -754,11 +831,17 @@ STAGE_FIELDS = {"name", "jobs", "optionalProbes", "sessionSeconds", "reserveSeco
                 "stageSeconds", "probe"}
 
 
+EXAMPLE_FILES = ("examples/demo_pallet.m", "examples/demo_warehouse.m", "examples/demo_bargain.m",
+                 "examples/demo_cell.m", "examples/rap_help.m")
+
+
 def missing_source_files():
     sources = {p.relative_to(ROOT).as_posix()
                for p in (ROOT / "src").rglob("*.m") if p.is_file()}
     sources.update(p.relative_to(ROOT).as_posix()
                    for p in (ROOT / "tests").rglob("*") if p.is_file())
+    sources.update(p.relative_to(ROOT).as_posix()
+                   for p in (ROOT / "examples").rglob("*.m") if p.is_file())
     return sorted(sources.difference(FILES))
 
 
@@ -767,7 +850,7 @@ def source_layout_errors():
     invalid = {p.relative_to(ROOT).as_posix()
                for p in (ROOT / "src").rglob("*") if p.is_file()
                and not re.fullmatch(allowed_source, p.relative_to(ROOT).as_posix(), re.ASCII)}
-    invalid.update(p for p in FILES if p.lower().endswith(".m") and p not in MODEL_TOOLS
+    invalid.update(p for p in FILES if p.lower().endswith(".m") and p not in MODEL_TOOLS and p not in EXAMPLE_FILES
                    and not re.fullmatch(
         rf"START_HERE\.m|{allowed_source}|tests/[A-Za-z]\w*\.m", p, re.ASCII))
     return [f"C1: file location not allowed: {p}" for p in sorted(invalid)]

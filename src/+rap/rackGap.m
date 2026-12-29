@@ -1,5 +1,9 @@
 function [gap,points,held,boxMm] = rackGap(qDeg,heightMm,obstacles,support,change)
 %RACKGAP Link/world, link/tool, self and tool/world lower clearances.
+%   Inputs - Joint row, item height, obstacles, support and change flag.
+%   Outputs - Lower gaps, link points, held shape and carton geometry.
+%   Units - mm and degrees.
+%   Errors - Local identifiers include rap:RackInput.
 if nargin<4
     support = 0;
 end

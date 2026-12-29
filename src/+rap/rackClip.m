@@ -1,5 +1,9 @@
 function clip = rackClip()
 %RACKCLIP Replay two complete, reversible synthetic transfers at island one.
+%   Inputs - No arguments.
+%   Outputs - Two synthetic transfers with paths, durations and scene geometry.
+%   Units - degrees for joint angles, seconds for time and mm for geometry.
+%   Errors - Local identifiers include film:Continuity.
 s = rap.rackStation();
 clip = struct('station',s,'sizeMm',[560 400 240],'weightKg',6,'id',["IN-034" "OUT-052"], ...
     'columns',[6 2],'levels',[1 5],'lanes',[1 3],'seconds',0);

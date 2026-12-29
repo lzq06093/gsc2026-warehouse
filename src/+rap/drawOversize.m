@@ -1,5 +1,9 @@
 function h = drawOversize(h,s)
 %DRAWOVERSIZE Add an independent panel without moving any ordinary floor artist.
+%   Inputs - Plot handles and one side-aisle snapshot.
+%   Outputs - Updated dedicated-lane panel handles.
+%   Units - mm and pixels.
+%   Errors - No named project error is declared here.
 m = s.map;
 if ~isfield(h,'aisle')
     width = 300;

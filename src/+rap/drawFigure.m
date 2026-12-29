@@ -1,5 +1,9 @@
 function description = drawFigure(p,k,D)
 %DRAWFIGURE Twelve charts with independent coordinates and publication-sized text.
+%   Inputs - FigurePage object, panel index and figure data.
+%   Outputs - Panel description after drawing into the supplied page.
+%   Units - page points and axis-specific units.
+%   Errors - No named project error is declared here.
 charts = {@layout,@cost,@sampling,@tradeoff,@delta,@supply,@repair,@stress,@withdraw,@discovery,@vehicle,@gates};
 description = charts{k}(p,D,D.F{k});
 end

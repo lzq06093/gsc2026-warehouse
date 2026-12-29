@@ -83,6 +83,8 @@ jobs:
         run: "python -B tools/reference_recall.py"
       - name: "Check reference_recall_flow.py"
         run: "python -B tools/reference_recall_flow.py"
+      - name: "Check reference_release.py"
+        run: "python -B tools/reference_release.py"
       - name: "Check reference_repair.py"
         run: "python -B tools/reference_repair.py"
       - name: "Check reference_run.py"

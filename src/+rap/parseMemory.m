@@ -1,5 +1,9 @@
 function info = parseMemory(meminfo, process, maximum, current, legacy)
 %PARSEMEMORY Parse Linux text snapshots without reading the filesystem.
+%   Inputs - Host, process and resource-limit text snapshots.
+%   Outputs - Parsed usage and retained raw observations.
+%   Units - bytes.
+%   Errors - No named project error is declared here.
 % Linux /proc labels its 1024-byte units "kB". cgroup files use bytes.
 info.raw = struct('meminfo',string(meminfo),'status',string(process), ...
     'memoryMax',string(maximum),'memoryCurrent',string(current), ...

@@ -1,5 +1,9 @@
 function h = drawCart(h,s)
 %DRAWCART Show the two-by-two carrier, a separate pallet and the live count.
+%   Inputs - Plot handles and a scene with a cart state.
+%   Outputs - Updated vehicle footprint, pallet and load label.
+%   Units - cells and pixels.
+%   Errors - No named project error is declared here.
 if ~isfield(h,'carrier')
     h.carrier.body = patch(h.axes,NaN,NaN,h.base,'EdgeColor','w','LineWidth',1.8);
     h.carrier.deck = patch(h.axes,NaN,NaN,[1 0.80 0.35],'EdgeColor','w','LineWidth',1.1);

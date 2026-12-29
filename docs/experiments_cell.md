@@ -2,7 +2,7 @@
 
 ## Scope and inputs
 
-S11, S12 and S13 each use exactly 50 tuning checkpoints. All numeric results, files and timing extrapolations are pilot observations. These experiments do not supply a final estimate or a claim of superiority. No plot is generated here. Check the [review record](review_v46.md) for execution evidence.
+S11, S12 and S13 each use exactly 50 tuning checkpoints. All numeric results, files and timing extrapolations are pilot observations. These experiments do not supply a final estimate or a claim of superiority. No plot is generated here. Check the [review record](history/review_v46.md) for execution evidence.
 
 Use the frozen settings from v16 without adjusting the methods. The launcher authenticates the v16 S5 archive and its ordered tuning keys with the frozen digests. It checks the original file checksum, decodes the objects under those 50 keys only and passes the MATLAB pilots an independently pinned numeric manifest. Carton sequence, dimensions, mass and equality of product labels are preserved. The actual identifiers are not included. No experiment stage receives the source file or a gate or final-group reader.
 

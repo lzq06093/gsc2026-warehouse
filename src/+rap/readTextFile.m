@@ -1,10 +1,14 @@
 function text = readTextFile(file)
 %READTEXTFILE Read UTF-8 bytes without adding or removing line endings.
+%   Inputs - Path to a text file.
+%   Outputs - Decoded contents with original line endings.
+%   Units - UTF-8 text.
+%   Errors - Local identifiers include rap:MemoryRead.
 [fid,msg] = fopen(file,'rb');
 if fid < 0
     error('rap:MemoryRead','%s',msg);
 end
-closer = onCleanup(@() fclose(fid)); %#ok<NASGU>
+closer = onCleanup(@() fclose(fid));
 bytes = fread(fid,Inf,'*uint8');
 [msg,err] = ferror(fid);
 % Reading to EOF can leave the end-of-file indicator set.

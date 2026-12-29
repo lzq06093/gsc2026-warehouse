@@ -1,5 +1,9 @@
 function h = drawRack(clip,f,viewIndex,h)
 %DRAWRACK Animate real capsule endpoints and the flange-mounted tool in a cutaway.
+%   Inputs - Transfer clip, kinematic sample, camera index and optional prior handles.
+%   Outputs - Updated cutaway with moving joints and load.
+%   Units - mm for lengths, degrees for joints or yaw and kg for masses.
+%   Errors - No named project error is declared here.
 if nargin<4 || isempty(h)
     h = create(clip);
 end

@@ -1,0 +1,19 @@
+# Pilot evidence and its limits
+
+This page keeps exploratory observations outside the four gate decisions. The checks reconstruct the following statements from the archived CSVs. None of the figures describes an unseen evaluation sample.
+
+## Pallets and recovery
+
+The [pallet comparisons](experiments_cell.md) use the tuning set. Each stage has 50 tuning checkpoints. The same planned risks are available to the methods and evaluator. A simulated handoff is not a measured staff completion time.
+
+Pilot E2 had 44 lower, 6 higher and 0 tied costs on 50 orders. The mean M1R minus B1 difference was -0.135 moves. Pilot E3 averaged -9.03 s for two-way minus fixed across 10 warehouse means. Pilot E4 had 22 lower-tier pairs that completed both policies. Local minus rebuild averaged -389.20 s in this subset. Manual completion time is unknown.
+
+The recovery contrast excludes unfinished policies. The [analysis plan](analysis_plan.md) defines that subset and explains why the interval choice is pending. Keep adverse and incomplete observations visible. Do not infer the benefit of a policy across all removals from the completed subset.
+
+## Flow, timing and failure discovery
+
+The [flow experiments](experiments_flow.md) compare the same underlying warehouse groups. A negative time difference in one comparison does not imply an earlier truck. Timing changes and extreme delays can reverse a direction.
+
+[Warehouse timing](warehouse_model.md) uses paired clocks. The four synthetic cases and three archived S9 examples retain the scheduled order. The sampling model is a timing comparison with simplified collision geometry.
+
+The [offline discovery design](weak_spots.md) assigns equal initial budgets. Each source has sixty attempts including rejected inputs. Keep duplicates and rejected attempts when describing effort. [Proposal origins](genai/weak_spots.md) distinguish prewritten hypotheses from runtime control.

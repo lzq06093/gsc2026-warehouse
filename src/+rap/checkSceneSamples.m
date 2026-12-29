@@ -1,5 +1,9 @@
 function n = checkSceneSamples(W,name,lines)
 %CHECKSCENESAMPLES Compare the full canonical projection, including singleton rows.
+%   Inputs - Finished warehouse, case identifier and serialized sample lines.
+%   Outputs - Number of matching frames after comparison.
+%   Units - count and model seconds.
+%   Errors - Local identifiers include test:Scene.
 header = jsondecode(lines(1));
 times = reshape(header{2},1,[]);
 assert(string(header{1})==name && numel(lines)==1+numel(times),'test:Scene','Wrong scene input.');

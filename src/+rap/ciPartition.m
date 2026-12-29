@@ -1,5 +1,9 @@
 function [indices,terminal] = ciPartition(count,parts,part,hasVerdict)
 %CIPARTITION Allocate checkpoints without distributing a dependent verdict.
+%   Inputs - Workload size, worker count, worker index and dependent-verdict flag.
+%   Outputs - Ordered checkpoint indices and any deferred final index.
+%   Units - positive counts and one-based indices.
+%   Errors - Local identifiers include rap:CiPartition.
 if ~whole(count) || ~whole(parts) || ~whole(part) || ~islogical(hasVerdict) || ~isscalar(hasVerdict) || ...
         count<1 || parts<1 || parts>256 || part<1 || part>parts || double(parts)>double(count)-double(hasVerdict)
     error('rap:CiPartition','Invalid workload, partition count or worker index.');

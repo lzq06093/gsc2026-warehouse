@@ -1,5 +1,9 @@
 function [d,W,in,opts] = prioritySynthetic(row)
 %PRIORITYSYNTHETIC Reproduce the seeded flow from sizes and a scenario index.
+%   Inputs - Numeric synthetic trial definition.
+%   Outputs - Completed trial, warehouse, input orders and options.
+%   Units - grid cells for positions and model seconds for times.
+%   Errors - Local identifiers include test:Priority, test:PriorityHistory.
 s = row.reference.plan.index;
 ranks = 1+mod(3*(s-1)+(0:4),60);
 for j = 1:numel(ranks)

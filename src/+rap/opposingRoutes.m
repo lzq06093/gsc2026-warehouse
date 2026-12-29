@@ -1,5 +1,9 @@
 function out = opposingRoutes(m,seed)
 %OPPOSINGROUTES A separate two-robot probe at the two active feed strips.
+%   Inputs - Island map and seed.
+%   Outputs - Start positions, routes and times for an opposing pair.
+%   Units - grid cells for positions and model seconds for times.
+%   Errors - Local identifiers include test:Stall.
 slots = rap.seededOrder(m.feedCount,seed+84000);
 a = m.lanes(m.feeds(1,slots(1)),:);
 b = m.lanes(m.feeds(2,slots(2)),:);

@@ -1,5 +1,9 @@
 function writeFigureData(D,folder)
 %WRITEFIGUREDATA Emit only plotted values and the three prespecified paired estimates.
+%   Inputs - Plot source data and fresh output directory.
+%   Outputs - No value. Writes displayed observations and paired estimates.
+%   Units - per-series units.
+%   Errors - Local identifiers include rap:FigureOutput.
 head = [ ...
     "unit,role,x_cell,y_cell,heavy,dy" ...
     "box,p_request,moves_alone,erc_contribution,pair_contribution" ...

@@ -1,5 +1,9 @@
 function h = drawWarehouse(map,orderIds,scene,h)
 %DRAWWAREHOUSE Build an invisible overview once and update its artists in place.
+%   Inputs - Layout, order identifiers, scene and optional prior handles.
+%   Outputs - Figure and reusable graphics objects for either layout.
+%   Units - cells, pixels and model seconds.
+%   Errors - No named project error is declared here.
 if map.layout=="islands"
     if nargin<4
         h = [];
@@ -247,6 +251,16 @@ for r = 1:robots
     h.robotId(r) = label(ax,0,0,string(r),17,white,'center',true);
     h.cargo(r) = block(ax,[0 0],[1 1],blue);
 end
+h = counters(h,map,robots,blue,teal);
+end
+
+function h = counters(h,map,robots,blue,teal)
+ax = h.axes;
+ink = h.ink;
+muted = h.muted;
+empty = h.empty;
+white = [1 1 1];
+orders = h.orders;
 % Inventory panel. Values, action names and status are readable without color.
 block(ax,[1526 963],[722 178],ink);
 block(ax,[1170 963],[10 178],[0.16 0.78 0.70]);

@@ -1,5 +1,9 @@
 function list = weakChildren(s)
 %WEAKCHILDREN Same candidate order as v44 reduce_stall.candidates on explicit rows.
+%   Inputs - Explicit scenario.
+%   Outputs - Ordered candidates for deletion or simplification.
+%   Units - grid cells for positions and model seconds for times.
+%   Errors - Local identifiers include rap:WeakReduction.
 assert(isfield(s,'fixed'),'rap:WeakReduction','Freeze the input before reducing.');
 list = {};
 for field = ["recalls" "stops" "closures" "failures" "unreadable" "changes" "oversize"]

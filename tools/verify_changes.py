@@ -52,7 +52,7 @@ class ChangeChecks(unittest.TestCase):
 
     def test_scope(self):
         self.assertTrue({"tools/reference_changes.py","tools/verify_changes.py","docs/order_change.md",
-                         "docs/review_v51.md","src/+rap/auditChange.m","tests/orderChangeTest.m",
+                         "docs/review_v52.md","src/+rap/auditChange.m","tests/orderChangeTest.m",
                          "tests/fixtures/order_change.json"}<=set(pkg.FILES))
         self.assertIn("tools/compare_changes.m",pkg.MODEL_TOOLS)
         source = pkg.read_member("src/+rap/auditChange.m").decode()

@@ -1,5 +1,9 @@
 function counts = recallCounts(ledger)
 %RECALLCOUNTS Count unique requests, outcomes and completed actions.
+%   Inputs - Recovery ledger and event history.
+%   Outputs - Unique request, outcome and completed-action totals.
+%   Units - counts.
+%   Errors - No named project error is declared here.
 log = ledger.events;
 kinds = string({log.kind});
 actors = string({log.actor});

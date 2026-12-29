@@ -1,5 +1,9 @@
 function inbound = inboundSchedule(orders,seed)
 %INBOUNDSCHEDULE Assign deadlines and box arrivals without changing input order.
+%   Inputs - Orders in input sequence and integer seed.
+%   Outputs - Arrivals and deadlines in that same sequence.
+%   Units - model seconds.
+%   Errors - No named project error is declared here.
 map = rap.warehouseMap();
 t = map.time;
 n = numel(orders);

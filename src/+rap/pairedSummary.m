@@ -1,5 +1,9 @@
 function r = pairedSummary(a,b,seed)
 %PAIREDSUMMARY Compare matched costs. Negative differences favor a.
+%   Inputs - Two aligned cost samples and deterministic seed.
+%   Outputs - Paired comparison for the first sample minus the second.
+%   Units - input cost units.
+%   Errors - Local identifiers include rap:PairDegenerate, rap:PairInput, rap:PairSeed.
 if ~samples(a) || ~samples(b) || numel(a)~=numel(b) || numel(a)<2
     error('rap:PairInput','Two equally long finite vectors with at least two pairs are required.');
 end

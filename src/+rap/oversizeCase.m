@@ -1,5 +1,10 @@
 function [result,items] = oversizeCase(control)
 %OVERSIZECASE Decode portable synthetic controls. No external orders.
+%   Inputs - Portable numeric control.
+%   Outputs - Synthetic side-aisle history and scripted items.
+%   Units - mm, kg and model seconds.
+%   Errors - Local identifiers include test:AisleClock, test:AisleItems, test:AisleLegs,
+%   test:AisleLog.
 items = reshape(control.input,1,[]);
 if isempty(items)
     m = rap.oversizeMap();

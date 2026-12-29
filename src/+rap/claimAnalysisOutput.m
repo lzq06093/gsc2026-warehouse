@@ -1,5 +1,9 @@
 function claimAnalysisOutput(folder)
 %CLAIMANALYSISOUTPUT Only the process creating the final directory may open its files.
+%   Inputs - Path of a new directory.
+%   Outputs - No value. Creates a single-writer folder or rejects the claim.
+%   Units - filesystem path.
+%   Errors - Local identifiers include rap:AnalysisOutput.
 folder = string(folder);
 assert(isscalar(folder) && ~ismissing(folder) && strlength(folder)>0, ...
     'rap:AnalysisOutput','An output directory is required.');

@@ -1,5 +1,9 @@
 function issues = auditIslandScene(W,s,marked)
 %AUDITISLANDSCENE Replay input records without calling the projection or dispatch.
+%   Inputs - Finished warehouse, scene snapshots and marked observations.
+%   Outputs - Differences in displayed occupancy, services and recall markers.
+%   Units - grid cells for positions and model seconds for times.
+%   Errors - Inspect the returned issues. No named project error is declared here.
 issues = strings(0,1);
 m = W.map;
 queues = num2cell(m.queueNames(:));
@@ -47,16 +51,18 @@ elseif ~isequal(s.doors,doors) || ~isequal(s.racks,racks)
     issues(end+1) = "handler interval or source";
 end
 if nargin==3
-    expected = strings(0,1);
+    expected = strings(numel(W.requests),1);
+    count = 0;
     for r = W.requests
         if r.timeS<=s.timeS && (isnan(r.endedS) || r.endedS>s.timeS)
             i = find(W.ids==r.boxId,1);
             if any(m.queueNames==where(i))
-                expected(end+1,1) = r.boxId;
+                count = count+1;
+                expected(count) = r.boxId;
             end
         end
     end
-    if ~isequal(sort(expected),sort(marked(:)))
+    if ~isequal(sort(expected(1:count,1)),sort(marked(:)))
         issues(end+1) = "belt recall outline";
     end
 end

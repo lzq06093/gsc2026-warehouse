@@ -73,7 +73,7 @@ The online simulation uses the existing frozen planner. A small process-local ca
 
 ## Observed pilot on 50 tuning orders
 
-All observations below are local development runs. [Independent replay](review_v47.md) covers all 1580 trajectories in the three panels. The [machine-readable pilot](../results/p5_flow_pilot.json) retains every scheduled group. There were no missing, stalled or invalid rows in these runs. An ok status allows documented assistance.
+All observations below are local development runs. [Independent replay](history/review_v47.md) covers all 1580 trajectories in the three panels. The [machine-readable pilot](../results/p5_flow_pilot.json) retains every scheduled group. There were no missing, stalled or invalid rows in these runs. An ok status allows documented assistance.
 
 ### E3 pilot
 

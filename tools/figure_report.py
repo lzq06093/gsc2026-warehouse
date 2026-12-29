@@ -254,21 +254,28 @@ def check_readme(text,built):
     nums = ("zero","one","two","three","four","five","six","seven","eight","nine","ten")
     attempts = max(row[1] for row in tables[9])
     spelling = {60:"sixty"}
-    keep = [*legacy_claims(),claims(built),
+    keep = [*legacy_claims(),
             f'All {nums[gate[0][5]]} lower requests must end with automatic closure. {nums[gate[0][4]].capitalize()} did.',
             f'uses {gate[2][1]} predeclared island scenarios',
             f'B06 sent all {int(second["shipped"])} cartons, including the '
             +nums[int(second["shipped"])-int(second["ordinarySent"])]+" verified aisle transfers",
+            ]
+    trial = [claims(built),
             f'Each stage has {len(tables[4])} tuning checkpoints',
             f'each source has {spelling.get(attempts,str(attempts))} attempts',
             f'The {nums[len([v for v in tables[10] if v[0].startswith("s")])//2]} synthetic cases and '
             +nums[len([v for v in tables[10] if v[0].startswith("g")])//2]+" archived S9 examples"]
+    require("(docs/pilot_checks.md)" in text,"README pilot evidence link")
+    pilot = (ROOT/"docs"/"pilot_checks.md").read_text(encoding="utf-8")
+    for key in trial:
+        require(key.lower() in pilot.lower(),"Pilot text differs from CSV: "+key)
+        require(key.lower() not in text.lower(),"Keep tuning numbers outside README")
     for key in keep:
         require(key.lower() in text.lower(),"README differs from CSV: "+key)
     require(all(not int(row[k]) for row in first for k in ("collisions","unstable","mismatches")) and
             [int(x["index"]) for x in first if x["outcome"]!="done"]==[2,4] and
             "Case 4 required a human handoff" in text and "Case 2 also required a handoff" in text,"Gate 2 cases")
-    return len(keep)+2
+    return len(keep)+len(trial)+2
 
 
 def verify(folder,mode,built):
@@ -287,7 +294,7 @@ def verify(folder,mode,built):
         print(name,len(built[0][j-1]),"rows",colors,"colors",n,"text objects")
     print(details,"visible number and caption checks matched.")
     checked = check_readme((ROOT/"README.md").read_text(encoding="utf-8"),built) if mode=="pilot" else 0
-    print("Read back 12 PNGs and SVGs,",nr,"labels. README matches",checked,"CSV claims. Max numeric error",peak)
+    print("Read back 12 PNGs and SVGs,",nr,"labels. README and linked pilot page match",checked,"CSV claims. Max numeric error",peak)
     return peak
 
 

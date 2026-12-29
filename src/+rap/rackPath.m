@@ -1,5 +1,9 @@
 function path = rackPath(kind,key,heightMm,loaded)
 %RACKPATH Build a rest-to-target route, or a chain of empty posture changes.
+%   Inputs - Transfer kind, target index, height and loaded flag.
+%   Outputs - Ordered joint chords or empty posture transition.
+%   Units - mm and degrees.
+%   Errors - Local identifiers include rap:RackInput.
 if nargin~=4 || ~isstring(kind) || ~isscalar(kind) || ismissing(kind) || ...
         ~isa(key,'double') || ~isreal(key) || ~isequal(size(key),[1 2]) || ...
         any(~isfinite(key) | key<1 | key~=fix(key)) || ~islogical(loaded) || ~isscalar(loaded) || ...

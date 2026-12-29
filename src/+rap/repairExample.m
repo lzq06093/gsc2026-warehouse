@@ -1,5 +1,9 @@
 function [result,L,survey] = repairExample(rows,requests)
 %REPAIREXAMPLE A complete synthetic one-deck comparison.
+%   Inputs - Eight-column synthetic placement rows and requested indices.
+%   Outputs - Repair comparisons, starting ledger and optional removal survey.
+%   Units - mm, kg, degrees and seconds.
+%   Errors - No named project error is declared here.
 rows = reshape(rows,[],8);
 n = size(rows,1);
 turn = rows(:,8)==90;

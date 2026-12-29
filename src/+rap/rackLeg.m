@@ -1,5 +1,9 @@
 function result = rackLeg(q,heightMm,obstacles,support,change,linkMm)
 %RACKLEG Sweep one or more consecutive unwrapped joint chords.
+%   Inputs - Joint path, item height, obstacles, support, transition and link limits.
+%   Outputs - Chord sweep results and limiting gap.
+%   Units - mm and degrees.
+%   Errors - Local identifiers include rap:RackInput.
 if nargin<4
     support = 0;
 end

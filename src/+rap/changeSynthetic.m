@@ -1,5 +1,9 @@
 function [d,W,in,opts] = changeSynthetic(row)
 %CHANGESYNTHETIC Read a fixed edit script and compare all physical histories.
+%   Inputs - Synthetic schedule with edit, disruption and optional energy fields.
+%   Outputs - Verified evidence, warehouse, decoded manifest and settings.
+%   Units - grid cells for positions and model seconds for times.
+%   Errors - Local identifiers include test:Battery, test:Changes, test:FaultReport, test:Supply.
 [in,opts,plan,choices] = rap.syntheticInputs(row);
 opts.expressCart = row.vehicle;
 if isfield(row,'supply')

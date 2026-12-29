@@ -1,5 +1,9 @@
 function [boxes,support] = rackScene(column,level,lane)
 %RACKSCENE Sorted lower corner and extent rows, plus the active support index.
+%   Inputs - Rack column, level and target lane.
+%   Outputs - Obstacle rows and index of the active support.
+%   Units - indices and mm.
+%   Errors - Local identifiers include rap:RackInput.
 if nargin~=3 || ~index(column,11) || ~index(level,5) || ~index(lane,4) || ...
         (column==0)~=(level==0) || (column>0 && lane>0)
     error('rap:RackInput','Select a slot, a single belt or the closed station.');

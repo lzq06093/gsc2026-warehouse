@@ -1,5 +1,9 @@
 function D = figureSources(folder,mode)
 %FIGURESOURCES Process published measurements only, after locking the analysis mode.
+%   Inputs - Result folder and locked analysis mode.
+%   Outputs - Named tables and source metadata for plotting.
+%   Units - per-series units.
+%   Errors - Local identifiers include rap:FigureInput.
 if nargin<2
     mode = "pilot";
 end
@@ -44,10 +48,13 @@ D.keys{12} = {1,["G2_first" "G2_repeat" "G3" "G4_first" "G4_repeat"]};
 end
 
 function [samples,trade,points,summary] = palletPanels(folder,D)
-samples = zeros(0,7);
-trade = zeros(0,7);
-for rate = D.rates
+pallets = cell(numel(D.rates),1);
+trade = zeros(numel(D.rates)*numel(D.methods)*numel(D.caps),7);
+entryIndex = 0;
+for rateIndex = 1:numel(D.rates)
+    rate = D.rates(rateIndex);
     t = tagged(folder,compose("e1_%02d",rate),D.mode);
+    series = cell(height(t),1);
     for i = 1:height(t)
         parts = split(t.perPallet(i),"|");
         records = zeros(numel(parts),23);
@@ -58,15 +65,9 @@ for rate = D.rates
             records(j,:) = v;
         end
         need(abs(sum(records(:,6))-number(t.independentErc(i)))<1e-8,"Pallet sum");
-        samples = [samples;repmat([rate i],size(records,1),1) records(:,[1 6 12 8 9])];
+        series{i} = [repmat([rate i],size(records,1),1) records(:,[1 6 12 8 9])];
     end
-    current = samples(:,1)==rate;
-    grouped = rap.figureSamples(samples(current,:));
-    if rate==D.rates(1)
-        pallets = grouped;
-    else
-        pallets = [pallets;grouped];
-    end
+    pallets{rateIndex} = rap.figureSamples(vertcat(series{:}));
     u = tagged(folder,compose("e2_%02d",rate),D.mode);
     n = height(u);
     need(n==height(t),"Pallet pairing");
@@ -79,7 +80,8 @@ for rate = D.rates
                 need(entry(2)>=1 && numel(entry)==8+entry(2) && entry(8)==(entry(2)>entry(6)),"Pallet cap");
                 data(i,:) = entry(1:8);
             end
-            trade(end+1,:) = [rate j k n mean(data(:,2:3),1) sum(data(:,8))];
+            entryIndex = entryIndex+1;
+            trade(entryIndex,:) = [rate j k n mean(data(:,2:3),1) sum(data(:,8))];
             if rate==3 && field=="B0_base"
                 limits = data(:,2)+1;
             elseif rate==3 && field=="B1_plus1"
@@ -96,15 +98,15 @@ for rate = D.rates
         end
     end
 end
-samples = pallets;
+samples = vertcat(pallets{:});
 end
 
 function [v,summary] = supplyPanel(folder,D)
 t = tagged(folder,"e3",D.mode);
 n = height(t)/(3*12);
 need(n==fix(n) && n>0 && (D.mode~="pilot" || n==10),"Supply group count");
-v = zeros(0,10);
 settings = [3:7 7*ones(1,7);4*ones(1,5) 0 8 16 4 4 4 4;6*ones(1,8) 2 3 4 6].';
+v = zeros(size(settings,1)*numel(D.policies),10);
 for j = 1:size(settings,1)
     r = t(number(t.design)==j,:);
     key = 3*(number(r.warehouse)-1)+number(r.arrivalDraw);
@@ -120,7 +122,7 @@ for j = 1:size(settings,1)
         name = D.policies(k);
         need(all(r.(name+"_status")=="ok"),"Missing supply observation");
         times(key,k) = number(r.(name+"_sealS"));
-        v(end+1,:) = [j settings(j,:) mode k height(r) n mean(times(:,k)) mean(times(:,k)-times(:,1))];
+        v((j-1)*numel(D.policies)+k,:) = [j settings(j,:) mode k height(r) n mean(times(:,k)) mean(times(:,k)-times(:,1))];
     end
     if j==D.plan.primary.E3.design
         two = mean(reshape(times(:,3),3,[]),1);
@@ -132,7 +134,7 @@ end
 
 function [v,summary] = repairPanel(folder,D)
 t = tagged(folder,"e4",D.mode);
-v = zeros(0,10);
+v = zeros(numel(D.tiers)*numel(D.repairs),10);
 for j = 1:numel(D.tiers)
     tier = D.tiers(j)+"_";
     request = t.(tier+"request");
@@ -155,8 +157,8 @@ for j = 1:numel(D.tiers)
     end
     allDone = ~any(handoff,2);
     need(any(allDone),"No complete three-policy repair");
-    for k = 1:3
-        v(end+1,:) = [j k height(t) height(r) sum(handoff(:,k)) nnz(allDone) ...
+    for k = 1:numel(D.repairs)
+        v((j-1)*numel(D.repairs)+k,:) = [j k height(t) height(r) sum(handoff(:,k)) nnz(allDone) ...
             mean(m(allDone,k)) mean(seconds(allDone,k)) sum(m(:,k)) sum(seconds(:,k))];
     end
     if tier=="lower_"
@@ -168,8 +170,8 @@ end
 
 function [matrix,places] = stressPanels(folder,D)
 t = tagged(folder,"e5",D.mode);
-matrix = zeros(0,13);
 levels = rap.stressLevels();
+matrix = zeros(numel(levels),13);
 n = height(t)/numel(levels);
 need(n>0 && n==fix(n) && (D.mode~="pilot" || n==10),"Stress design size");
 for j = 1:numel(D.stress)
@@ -182,13 +184,13 @@ for j = 1:numel(D.stress)
         if h==0
             baseline = duration;
         end
-        matrix(end+1,:) = [j h levels(j,h+1) n duration duration-baseline mean(number(r.lateS)) ...
+        matrix((j-1)*size(levels,2)+h+1,:) = [j h levels(j,h+1) n duration duration-baseline mean(number(r.lateS)) ...
             sum(number(r.human)) mean(number(r.palletsMinusControl)) nnz(r.stalled=="True") ...
             sum(number(r.lost)) sum(number(r.duplicate)) sum(number(r.collisions))];
     end
 end
 t = tagged(folder,"e8",D.mode);
-places = zeros(0,6);
+places = zeros(numel(D.locations),6);
 need(height(t)==3*n*numel(D.locations),"Withdrawal roster");
 for j = 1:numel(D.locations)
     r = t(t.location==D.locations(j),:);
@@ -201,18 +203,19 @@ for j = 1:numel(D.locations)
         all(number(r.startS)<=number(r.requestS) & number(r.requestS)<number(r.endExclusiveS)),"Withdrawal window");
     need(isequal(order,targets) && height(r)==3*n && size(unique(order(:,1:2),'rows'),1)==3*n && ...
         all(r.status=="ok" & r.baselineStatus=="ok"),"Withdrawal pairing");
-    places(end+1,:) = [j height(r) mean(number(r.latencyS)) mean(number(r.extraMoves)) ...
+    places(j,:) = [j height(r) mean(number(r.latencyS)) mean(number(r.extraMoves)) ...
         mean(number(r.otherLateDeltaS)) mean(number(r.palletDelta))];
 end
 end
 
 function v = discoveries(folder,panels)
 t = dataFile(folder,"p5_weak_spots");
-v = zeros(0,5);
+v = zeros(60*numel(panels),5);
 for j = 1:numel(panels)
     a = t(t.source==panels(j) & t.pass=="before",:);
     need(isequal(number(a.attempt),(1:60).'),"E6 discovery budget");
-    keys = strings(0,1);
+    keys = strings(height(a),1);
+    observed = 0;
     for i = 1:height(a)
         flag = number(a.admitted(i));
         level = -1;
@@ -222,12 +225,13 @@ for j = 1:numel(panels)
             need(ismember(level,0:4),"Observation severity");
             if level>0
                 need(~ismissing(a.signature(i)),"Missing cause");
-                keys(end+1) = a.signature(i);
+                observed = observed+1;
+                keys(observed) = a.signature(i);
             end
         end
-        total = numel(unique(keys));
+        total = numel(unique(keys(1:observed)));
         need(number(a.distinct_so_far(i))==total,"Discovery curve");
-        v(end+1,:) = [j i flag level total];
+        v((j-1)*height(a)+i,:) = [j i flag level total];
     end
 end
 end
@@ -240,7 +244,7 @@ metadata = jsondecode(fileread(fullfile(folder,'p5_e7.json'),Encoding="UTF-8"));
 cases = metadata.cases;
 names = string({cases.name});
 need(numel(unique(names))==7 && height(t)==2*numel(names),"Timed histories");
-v = zeros(0,8);
+v = zeros(height(t),8);
 for i = 1:numel(cases)
     for slow = 0:1
         r = t(t.("case")==names(i) & number(t.slowed)==slow,:);
@@ -255,7 +259,7 @@ for i = 1:numel(cases)
         simulation = number(r.simulink_s);
         need(light==cases(i).lightS && abs(simulation-q.activeEndS)<1e-9 && ...
             abs(simulation/light-1-number(r.fraction_longer))<1e-9,"Timing record");
-        v(end+1,:) = [i slow light simulation 100*number(r.fraction_longer) value numel(gap) cases(i).seed];
+        v(2*i-1+slow,:) = [i slow light simulation 100*number(r.fraction_longer) value numel(gap) cases(i).seed];
     end
 end
 need(sum(v(:,7))==height(close),"Unmatched approach");

@@ -53,7 +53,7 @@ B02 ranks uninterrupted pick-to-drop intervals by box ID, breaking ties by start
 5. The v30 scan rule reduces the shipping quantity. Require two retry scans, the third failure, removal from the planned deck and a confirmed problem-pallet receipt. No label exclusion is allowed from the input flag alone. Also report a separate edit-only equality that counts no scanner reductions. This interpretation is marked REVIEW in the [decision record](decisions.md).
 6. Check both side-route final dispositions and the entire route. Compare the independent chronology, service ledger, poses, arm actions, trajectories, control scripts and progress observations. The arm motion comparison allows 1e-6 degrees for joint and yaw values. Verification preserves both negative results and operational errors.
 
-The result is local development evidence. It does not establish an efficiency ranking, general recovery or real equipment safety. Two overhead films use only saved scene projections for B19 and B20. Their clocks show simulated time. Samples are denser around incidents. See the [review guide](review_v45.md) for reproduction and immutable artifacts.
+The result is local development evidence. It does not establish an efficiency ranking, general recovery or real equipment safety. Two overhead films use only saved scene projections for B19 and B20. Their clocks show simulated time. Samples are denser around incidents. See the [review guide](history/review_v45.md) for reproduction and immutable artifacts.
 
 ## Hand checks
 
@@ -63,7 +63,7 @@ The result is local development evidence. It does not establish an efficiency ra
 
 ## Post-failure protocol
 
-The [first review](review_v45.md) records the failed B06 screen dispositions and keeps the original outcomes. Section 4 of the brief calls for a second assessment. It reuses the same 80 already observed order ranks. These trials cannot serve as a fresh holdout. The script generator and the qualification requirements stay fixed. The specified new prefixes are 202720 and 202721. The tuning-only practice uses those prefixes with the original 50 tuning ranks and original tuning risk ordinals.
+The [first review](history/review_v45.md) records the failed B06 screen dispositions and keeps the original outcomes. Section 4 of the brief calls for a second assessment. It reuses the same 80 already observed order ranks. These trials cannot serve as a fresh holdout. The script generator and the qualification requirements stay fixed. The specified new prefixes are 202720 and 202721. The tuning-only practice uses those prefixes with the original 50 tuning ranks and original tuning risk ordinals.
 
 The operator change is uniform. Whenever ordinary intake rejects an item for size, weight or bigArm, dispatch it with the [v37 carrier](oversize_zone.md), including when there is no extra manifest. Other checks, limits, interventions and the extra manifest for B18 and B20 stay unchanged. Do not route an invalid record as freight. Retain the ordinary screen receipt even when its physical destination changes.
 

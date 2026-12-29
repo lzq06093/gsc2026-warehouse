@@ -1,5 +1,9 @@
 function L = sceneLayout(map)
 %SCENELAYOUT Map positions in cell units. Arm and dock offsets are schematic.
+%   Inputs - Warehouse map.
+%   Outputs - Display coordinates for lanes, arms and loading points.
+%   Units - grid cells.
+%   Errors - No named project error is declared here.
 L.size = [map.width map.height];
 L.robots = map.robots;
 L.inbound = map.inbound;

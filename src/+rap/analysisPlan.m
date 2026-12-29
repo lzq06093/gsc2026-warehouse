@@ -1,5 +1,9 @@
 function p = analysisPlan(mode)
 %ANALYSISPLAN Validate the prespecified comparisons before opening any result file.
+%   Inputs - Pilot or formal mode.
+%   Outputs - Locked contrasts, resampling settings and interval choice.
+%   Units - indices, rates and unit-specific contrasts.
+%   Errors - Local identifiers include rap:AnalysisMode, rap:AnalysisPlan, rap:UndecidedInterval.
 if nargin==0
     mode = "pilot";
 end

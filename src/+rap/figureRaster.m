@@ -1,5 +1,9 @@
 function count = figureRaster(rgb,output)
 %FIGURERASTER Keep the printed resolution and encode the chart as a palette PNG.
+%   Inputs - RGB pixel matrix and destination path.
+%   Outputs - Palette size and a lossless indexed file for the reduced palette.
+%   Units - pixels and colour counts.
+%   Errors - Local identifiers include rap:FigureOutput.
 % Preserve source colors exactly where possible. Quantize only the color table.
 assert(isa(rgb,'uint8') && size(rgb,3)==3 && ~isfile(output),'rap:FigureOutput','Bad raster target.');
 [h,w,~] = size(rgb);

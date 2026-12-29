@@ -1,5 +1,9 @@
 function groups = figureSamples(values)
 %FIGURESAMPLES Keep individual pallets on small panels. Bound the SVG and CSV for larger panels.
+%   Inputs - Series of plot values.
+%   Outputs - Display groups for exact points or bounded aggregation.
+%   Units - same scale as the series.
+%   Errors - MATLAB validation or assertion failures can occur.
 % Columns are rate, rank, pallet, four costs, pallet multiplicity and total orders.
 n = size(values,1);
 assert(n>=1 && size(values,2)==7 && all(isfinite(values),'all') && all(values(:,1)==values(1,1)));

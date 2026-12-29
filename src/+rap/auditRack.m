@@ -1,5 +1,9 @@
 function report = auditRack(heights)
 %AUDITRACK Exhaust the specified station heights, branches and transfer pairs.
+%   Inputs - Distinct test heights from 100 to 430.
+%   Outputs - Path counts, limiting gaps, slowest transfers and failure names.
+%   Units - mm, seconds and acceleration.
+%   Errors - Local identifiers include rap:RackInput.
 if nargin~=1 || ~isa(heights,'double') || ~isreal(heights) || ~isvector(heights) || ...
         isempty(heights) || any(~isfinite(heights) | heights<100 | heights>430) || ...
         numel(heights)~=numel(unique(heights))
@@ -16,7 +20,7 @@ for a = 1:4
     for b = 1:4
         p = rap.rackPath("change",[a b],0,false);
         cost(a,b) = p.seconds;
-        if a<b && numel(p.legs)==1
+        if a<b && isscalar(p.legs)
             report = check(report,p,closed,closed,0,s);
             report.changes = report.changes+1;
         end

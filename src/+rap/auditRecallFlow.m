@@ -1,5 +1,9 @@
 function issues = auditRecallFlow(map,inbound,recalls,W)
 %AUDITRECALLFLOW Reconstruct ownership and shipment from independent evidence.
+%   Inputs - Map, inbound manifest, requests and completed warehouse.
+%   Outputs - Replay discrepancies for pre-load withdrawal.
+%   Units - grid cells for positions and model seconds for times.
+%   Errors - Inspect the returned issues. Local identifiers include rap:FlowAudit.
 issues = strings(0,1);
 try
     replay(map,inbound,recalls,W.log,W.jobs,W.deckLog,W.armCalls);
@@ -303,7 +307,7 @@ end
                 before = string({prior.boxId});
                 after = string({poses.boxId});
                 lost = setdiff(before,after);
-                need(numel(lost)==1 && numel(before)==numel(after)+1 && ...
+                need(isscalar(lost) && numel(before)==numel(after)+1 && ...
                     any(ids(asked)==lost),'invalid plan removal');
                 layout{p} = poses;
             case "cancelled"
@@ -377,7 +381,7 @@ end
         expected = "after";
         if early
             expected = "early";
-            need(numel(reply.decks)==1,'early exchange');
+            need(isscalar(reply.decks),'early exchange');
         end
         moved = strings(1,0);
         for d = 1:numel(reply.decks)

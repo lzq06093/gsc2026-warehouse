@@ -1,5 +1,9 @@
 function drawCell(file,arm,qDeg,cell,limitsMm)
 %DRAWCELL Render the same capsule and prism geometry used by the distance queries.
+%   Inputs - New PNG path, arm model, joint angles, cell and optional limits.
+%   Outputs - No value. Writes a geometric workcell view.
+%   Units - mm for lengths, degrees for joints or yaw and kg for masses.
+%   Errors - Local identifiers include rap:ArmInput, rap:FileExists.
 if nargin < 4 || ~((isstring(file) && isscalar(file) && ~ismissing(file)) || ...
         (ischar(file) && isrow(file))) || strlength(strip(string(file))) == 0
     error('rap:ArmInput','Expected a PNG path, arm, angle row and workcell.');
@@ -102,6 +106,7 @@ phi = [(-90:6:0) (0:6:90)].';
 r = cap.radiusMm;
 z = r*sind(phi)+[zeros(16,1);ones(16,1)*norm(v)];
 radial = r*cosd(phi);
+xyz = zeros(numel(phi),numel(theta),3);
 for i = 1:3
     xyz(:,:,i) = cap.aMm(i)+z*n(i)+radial*(u(i)*cosd(theta)+w(i)*sind(theta));
 end

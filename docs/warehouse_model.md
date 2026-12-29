@@ -12,7 +12,7 @@ file = rap.buildWarehouseModel(tempname);
 open_system(file)
 ```
 
-The saved model has a fixed discrete step of 0.05 s. Use the S17 launcher in the [review guide](review_v48.md) to run all examples without a desktop. The model uses MATLAB Function blocks, a delay, source blocks, a history sink and termination logic. It requires no additional physical or discrete-event library.
+The saved model has a fixed discrete step of 0.05 s. Use the S17 launcher in the [review guide](history/review_v48.md) to run all examples without a desktop. The model uses MATLAB Function blocks, a delay, source blocks, a history sink and termination logic. It requires no additional physical or discrete-event library.
 
 ## What enters the model
 

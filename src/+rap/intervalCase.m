@@ -1,5 +1,9 @@
 function row = intervalCase(h,j,i)
 %INTERVALCASE One outer data set and 10000 inner paired bootstrap replicates.
+%   Inputs - Distribution, sample-size index and trial number.
+%   Outputs - Resampled intervals and coverage evidence.
+%   Units - indices and normalized contrasts.
+%   Errors - Local identifiers include rap:IntervalIndex.
 persistent setup
 if isempty(setup)
     p = rap.analysisPlan();

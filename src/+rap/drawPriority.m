@@ -1,5 +1,9 @@
 function h = drawPriority(h,s,stock,queues,staged)
 %DRAWPRIORITY Mark service classes with distinct symbols on the live floor.
+%   Inputs - Plot handles, current priority state and three displayed inventory lists.
+%   Outputs - Updated service-class symbols.
+%   Units - unitless class ranks and pixels.
+%   Errors - No named project error is declared here.
 r = s.priority;
 names = ["urgent" "timed" "official"];
 if ~isfield(h,'service')

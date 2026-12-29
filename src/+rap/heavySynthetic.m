@@ -1,5 +1,9 @@
 function [d,W,in,opts] = heavySynthetic(row)
 %HEAVYSYNTHETIC Reproduce the seeded flow from sizes and a scenario index.
+%   Inputs - Case index and synthetic size parameters.
+%   Outputs - Trial record, final warehouse, inputs and options.
+%   Units - grid cells for positions and model seconds for times.
+%   Errors - Local identifiers include test:Heavy, test:HeavyHistory.
 s = row.reference.plan.index;
 ranks = 1+mod(3*(s-1)+(0:4),60);
 for j = 1:numel(ranks)

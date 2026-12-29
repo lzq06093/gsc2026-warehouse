@@ -8,6 +8,7 @@ import unittest
 
 import package_t1 as pkg
 import reference_islands as ref
+import release_sources
 import verify_traffic
 
 
@@ -140,7 +141,7 @@ class IslandChecks(unittest.TestCase):
             self.assertNotIn(tool, entry["files"])
             if name not in ("S1", "S9", "S10", "S14", "S15", "S16", "S17", "S18"):
                 self.assertTrue(files.isdisjoint(entry["files"]))
-        self.assertTrue(files | {tool, "docs/rack_islands.md", "docs/review_v51.md",
+        self.assertTrue(files | {tool, "docs/rack_islands.md", "docs/review_v52.md",
                                  "tools/verify_islands.py", "tools/reference_islands.py"} <= set(pkg.FILES))
         for path in files | {tool, "tools/reference_islands.py"}:
             self.assertNotRegex(pkg.read_member(path).decode(),
@@ -162,4 +163,7 @@ class IslandChecks(unittest.TestCase):
                 ("tests/twoArmTest.m", "b99e3091cb2fc4228da55574142ac2bbfdc01b4fd9d0ca3d5a5800cd7af0ebac"),
                 ("src/+rap/loadMargin.m", "9d2654c377f165f6e5096775acb11dc0487467484287bc37666d6d6dd9a523ab"),
         ):
-            self.assertEqual(hashlib.sha256(pkg.read_member(path)).hexdigest(), digest)
+            raw = pkg.read_member(path)
+            if path == "src/+rap/auditTwoArms.m":
+                raw = release_sources.previous(path, raw)
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), digest)

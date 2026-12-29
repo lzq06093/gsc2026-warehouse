@@ -1,5 +1,9 @@
 function [in,opts,plan,choices] = syntheticInputs(row)
 %SYNTHETICINPUTS Construct only from parcel geometry and the external schedule.
+%   Inputs - Synthetic geometry and external schedule.
+%   Outputs - Manifest, settings, plan and requests.
+%   Units - grid cells for positions and model seconds for times.
+%   Errors - No named project error is declared here.
 for j = 1:numel(row.orders)
     item = row.orders(j);
     key = string(item.orderId);

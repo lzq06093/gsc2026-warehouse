@@ -1,5 +1,9 @@
 function h = drawFaults(h,s,xy)
 %DRAWFAULTS Overlay blocked cells, equipment crosses and help count.
+%   Inputs - Plot handles, current scene and projected robot positions.
+%   Outputs - Updated closures, fault marks and assistance totals.
+%   Units - pixels and counts.
+%   Errors - No named project error is declared here.
 f = s.faults;
 ink = [0.69 0.15 0.07];
 if ~isfield(h,'incident')

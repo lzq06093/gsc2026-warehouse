@@ -1,5 +1,9 @@
 function [d,w] = stallCase(row,source)
 %STALLCASE Run only from the supplied input and optional tuning prefix.
+%   Inputs - Scenario control and optional approved prefix.
+%   Outputs - Observed stall-search evidence and warehouse state.
+%   Units - grid cells for positions and model seconds for times.
+%   Errors - Local identifiers include test:Stall.
 if string(row.family)=="large"
     assert(nargin==2 && numel(source)==50 && numel(row.ranks)==5 && all(ismember(row.ranks,1:50)));
     cursor = 0;

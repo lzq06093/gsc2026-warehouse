@@ -112,7 +112,7 @@ class RackChecks(unittest.TestCase):
         external = "tools/check_rack.m"
         self.assertIn(external, pkg.MODEL_TOOLS)
         self.assertTrue(files | {external, "tools/verify_rack.py", "tools/reference_rack.py",
-                                 "docs/rack_arm.md", "docs/review_v51.md"} <= set(pkg.FILES))
+                                 "docs/rack_arm.md", "docs/review_v52.md"} <= set(pkg.FILES))
         for key, entry in pkg.load_manifest()["stages"].items():
             self.assertNotIn(external, entry["files"])
             if key == "S1":

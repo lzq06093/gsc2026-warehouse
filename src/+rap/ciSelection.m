@@ -1,5 +1,9 @@
 function chosen = ciSelection(req)
 %CISELECTION Verify the external roster and derive the local worker independently.
+%   Inputs - Verification request with expected names, worker position and preload count.
+%   Outputs - Ordered jobs for the worker or join.
+%   Units - one-based workers, zero denotes a join.
+%   Errors - Local identifiers include rap:CiSelection.
 roster = reshape(string(req.all),1,[]);
 chosen = reshape(string(req.selected),1,[]);
 stage = string(req.stage);

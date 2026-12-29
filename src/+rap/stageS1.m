@@ -1,5 +1,9 @@
 function stage = stageS1()
 %STAGES1 Settings for the implemented environment and contract checks.
+%   Inputs - No arguments.
+%   Outputs - Environment and contract-check job descriptor.
+%   Units - job counts and seconds.
+%   Errors - No named project error is declared here.
 stage.name = "S1";
 stage.jobs = ["environment" "memory" "integerSolver" "statistics" "image" "tests" "simulink"];
 stage.optionalProbes = ["memory" "simulink"];

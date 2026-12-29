@@ -45,7 +45,7 @@ The event verifier uses only recorded operations and their outcomes. It checks t
 
 ## Reproducing and reducing findings
 
-See [the review guide](review_v49.md). The deletion pass uses the v44 candidate order for requests, stops, closures, outages, bad labels, edits, side items, complete orders and individual cartons. The first preserving deletion restarts the pass. Keep original masses, physical times, risk ordinals and local target references. Require the same severity and full signature. One final exhaustive pass proves minimality under single deletions in this candidate set. This does not establish a global minimum under all possible input transformations. Keep an index path to replay the reduced case and record negative results.
+See [the review guide](history/review_v49.md). The deletion pass uses the v44 candidate order for requests, stops, closures, outages, bad labels, edits, side items, complete orders and individual cartons. The first preserving deletion restarts the pass. Keep original masses, physical times, risk ordinals and local target references. Require the same severity and full signature. One final exhaustive pass proves minimality under single deletions in this candidate set. This does not establish a global minimum under all possible input transformations. Keep an index path to replay the reduced case and record negative results.
 
 The first synthetic pass is the E6 discovery result. Sixty related attempts are too few to infer a reliable ordering of methods. Keep both counts per attempt and counts of distinct signatures. An absence of findings only describes the tested cases. Use the original controls after major changes and treat reruns as regression evidence.
 

@@ -1,6 +1,10 @@
 function info = readMemory(reader)
 %READMEMORY Use Windows counters by default on Windows. Injected readers
 % always exercise the same text path, regardless of the host platform.
+%   Inputs - Optional text reader callback.
+%   Outputs - Available memory observations, scope and diagnostics.
+%   Units - bytes.
+%   Errors - No named project error is declared here.
 if nargin == 0 && ispc
     info = struct('source',"MATLAB memory on Windows",'units',"bytes", ...
         'scope',"Host and MATLAB process snapshot. No account quota inferred.", ...

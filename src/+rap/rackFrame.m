@@ -1,5 +1,9 @@
 function frame = rackFrame(clip,t)
 %RACKFRAME Sample normalized trapezoidal progress over equal-length chords.
+%   Inputs - Transfer clip and time within the clip.
+%   Outputs - Interpolated joint state, load and transfer phase.
+%   Units - degrees for joint angles, seconds for time and mm for geometry.
+%   Errors - MATLAB validation or assertion failures can occur.
 assert(isscalar(t) && isfinite(t) && t>=0 && t<=clip.seconds);
 k = find(t<[clip.plan.finish],1);
 if isempty(k)

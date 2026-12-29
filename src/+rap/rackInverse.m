@@ -1,5 +1,9 @@
 function q = rackInverse(wristMm,flangeZMm,headingDeg,mode,side)
 %RACKINVERSE Unwrapped side pick for one specified shoulder and wrist branch.
+%   Inputs - Wrist position, flange height, heading, branch and side.
+%   Outputs - Unwrapped six-angle side-grip solution.
+%   Units - mm and degrees.
+%   Errors - Local identifiers include rap:RackInput.
 if nargin~=5 || ~isa(wristMm,'double') || ~isreal(wristMm) || ...
         ~isequal(size(wristMm),[1 2]) || ~all(isfinite(wristMm)) || ...
         ~scalar(flangeZMm) || ~scalar(headingDeg) || ~scalar(side) || abs(side)~=1 || ...

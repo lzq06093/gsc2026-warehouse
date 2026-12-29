@@ -1,5 +1,9 @@
 function result = supplySmall(row)
 %SUPPLYSMALL Rerun real transfers for every legal static order on one pallet.
+%   Inputs - Synthetic single-pallet order and fleet settings.
+%   Outputs - Observed transfers for each legal static sequence.
+%   Units - grid cells for positions and model seconds for times.
+%   Errors - Local identifiers include test:Single.
 m = rap.warehouseMap("islands");
 x = row.order.boxes;
 n = size(x,1);
@@ -10,7 +14,7 @@ order = rap.makeOrder(raw,key,1,0.03);
 one = struct('order',order,'knownS',row.order.knownS,'arrivalS',x(:,5).','dueS',row.order.dueS);
 o = struct('traffic',true,'twoArms',true,'robots',row.robots);
 original = rap.warehousePlan(order);
-assert(numel(original.pallets)==1 && n>=3 && n<=m.window);
+assert(isscalar(original.pallets) && n>=3 && n<=m.window);
 [~,by] = sort([original.placements.sequence]);
 items = original.placements(by);
 [~,id] = ismember([items.boxId],[order.boxes.boxId]);
@@ -66,7 +70,7 @@ while ~isempty(w.events)
 end
 w.paths = rap.robotTracks(w);
 placed = w.log([w.log.kind]=="Place");
-assert(numel(placed)==n && all([placed.robotId]=="A1") && numel(w.pallets)==1 && ...
+assert(numel(placed)==n && all([placed.robotId]=="A1") && isscalar(w.pallets) && ...
     w.orders.state=="Shipped" && isempty(rap.auditTraffic(w.map,w)));
 recalls = struct('timeS',{},'boxId',{});
 labels = struct('boxId',{},'problem',{});

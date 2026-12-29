@@ -116,7 +116,7 @@ class CellChecks(unittest.TestCase):
         self.assertNotRegex(build, r"Stateflow|Simscape|Robotics|simtest")
         self.assertEqual(build.count("functionBlock(name,"), 2)
         self.assertTrue({"tools/show_cell.m", "tools/verify_cell.py", "tools/cell_report.py",
-                         "tools/reference_cell.py", "docs/review_v51.md", "docs/cell_model.md"} <= set(pkg.FILES))
+                         "tools/reference_cell.py", "docs/review_v52.md", "docs/cell_model.md"} <= set(pkg.FILES))
 
     def test_evidence_damage(self):
         d, expected = example(0)
