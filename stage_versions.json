@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c932f7ada1e09e4e7",
-      "sha256": "932f7ada1e09e4e7a17b22bb15469881a5bf4950ba003d1eba8a7fa51ceae071",
+      "computeVersion": "c098112ea3e645c30",
+      "sha256": "098112ea3e645c3049da638c431ce9dccf1f5da36bc30c5a5a3d7fcd3b5dfd21",
       "files": [
         "START_HERE.m",
         "config/analysis_plan.json",
@@ -306,6 +306,7 @@
         "src/+rap/probeS9.m",
         "src/+rap/progressChecks.m",
         "src/+rap/progressReport.m",
+        "src/+rap/propertyPair.m",
         "src/+rap/rackClip.m",
         "src/+rap/rackFrame.m",
         "src/+rap/rackGap.m",
@@ -490,6 +491,8 @@
         "tests/fixtures/pallet_pilots.json",
         "tests/fixtures/plans_expected.json",
         "tests/fixtures/priority.json",
+        "tests/fixtures/properties.json",
+        "tests/fixtures/property_totals.json",
         "tests/fixtures/rack_clip.json",
         "tests/fixtures/rack_expected.json",
         "tests/fixtures/recall_expected.json",
@@ -537,6 +540,7 @@
         "tests/oversizeTest.m",
         "tests/packingTest.m",
         "tests/priorityTest.m",
+        "tests/propertyTest.m",
         "tests/rackTest.m",
         "tests/recallFlowTest.m",
         "tests/recallGateTest.m",

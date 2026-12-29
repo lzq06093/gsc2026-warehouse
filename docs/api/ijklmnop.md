@@ -914,3 +914,14 @@ Replay transactions and actual tracks. No routing or dispatch.
 - **Outputs**  Reconstructed progress and waiting evidence.
 - **Units**  grid cells for positions and model seconds for times.
 - **Errors**  No named project error is declared here.
+
+## rap.propertyPair
+
+`facts = propertyPair(kind,value,A,B,reserved)`
+
+Compare the completed synthetic island histories used in the [paired study](../warehouse_properties.md). This diagnostic does not schedule moves.
+
+- **Inputs**  Property name, positive increment, original and transformed histories and the extra-slot observation.
+- **Outputs**  Thirteen counts and clock values, including separate literal and predicted comparison flags.
+- **Units**  Model seconds, box and operation counts, one-based indices and unitless indicators.
+- **Errors**  rap:PropertyInput, rap:PropertySlot, rap:PropertyClock, rap:PropertyTime, rap:PropertyEvent, rap:PropertyJob, rap:PropertyTrack, rap:PropertyDeck, rap:PropertyRequest, rap:PropertyProblem, rap:PropertyLedger and rap:PropertyReport.
