@@ -190,6 +190,23 @@ class CiChecks(unittest.TestCase):
             self.assertEqual(len(cfg["all"]),len(work.benchmarks()["stages"][label]["times"]))
             self.assertFalse(cfg["hasVerdict"])
 
+    def test_historical_pilot_binding(self):
+        runs = work.benchmarks()["stages"]
+        self.assertEqual(set(inputs.FROZEN),work.HISTORY)
+        for name in ("s14","s15","s16"):
+            historical = runs[name]
+            self.assertEqual(historical["source"],"v47")
+            self.assertEqual(historical["frozen"]["tree"],"b51618ed5fbbfd7953b210e88a61025b2636ea30")
+            self.assertEqual(historical["frozen"]["members"],344)
+            for rank in (1,historical["parts"],0):
+                cfg = inputs.configuration(name,rank)
+                self.assertEqual((cfg["codeVersion"],cfg["computeVersion"]),("v47",historical["calculation"]))
+            lost = deepcopy(runs)
+            del lost[name]["frozen"]
+            with patch.object(work,"benchmarks",return_value={"stages":lost}):
+                with self.assertRaisesRegex(ValueError,"changed computation"):
+                    inputs.configuration(name,1)
+
     def test_abstract_cross_platform(self):
         left=summary("S6")
         right=deepcopy(left)

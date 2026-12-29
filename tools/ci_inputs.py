@@ -20,7 +20,7 @@ import run_local as local
 
 ROOT = pkg.ROOT
 WORK = ROOT/"out"/"ci"/"work"
-FROZEN = ("s9","s10-first","s10-repeat","s17","s18")
+FROZEN = ("s9","s10-first","s10-repeat","s14","s15","s16","s17","s18")
 WALL = "fb74aeca1d133477c"
 
 

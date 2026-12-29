@@ -1183,7 +1183,13 @@
         40.9787,
         41.135161,
         36.771577
-      ]
+      ],
+      "frozen": {
+        "tree": "b51618ed5fbbfd7953b210e88a61025b2636ea30",
+        "manifest": "cedb861c8972c67f3e79163295b29f341be515d32dd3940b6c3c7b15f5de4481",
+        "members": 344,
+        "digest": "6fd4267c9b1a9e2a7a59ae1ce4c357d6d9e67114225541e9e368f1360fc5ad7b"
+      }
     },
     "s15": {
       "stage": "S15",
@@ -1474,7 +1480,13 @@
         21.328587,
         108.340271,
         161.054946
-      ]
+      ],
+      "frozen": {
+        "tree": "b51618ed5fbbfd7953b210e88a61025b2636ea30",
+        "manifest": "cedb861c8972c67f3e79163295b29f341be515d32dd3940b6c3c7b15f5de4481",
+        "members": 344,
+        "digest": "6fd4267c9b1a9e2a7a59ae1ce4c357d6d9e67114225541e9e368f1360fc5ad7b"
+      }
     },
     "s16": {
       "stage": "S16",
@@ -1495,7 +1507,13 @@
         439.932646,
         346.768425,
         289.366874
-      ]
+      ],
+      "frozen": {
+        "tree": "b51618ed5fbbfd7953b210e88a61025b2636ea30",
+        "manifest": "cedb861c8972c67f3e79163295b29f341be515d32dd3940b6c3c7b15f5de4481",
+        "members": 344,
+        "digest": "6fd4267c9b1a9e2a7a59ae1ce4c357d6d9e67114225541e9e368f1360fc5ad7b"
+      }
     },
     "s17": {
       "stage": "S17",
