@@ -31,6 +31,8 @@ jobs:
         run: "python -B tools/reference_audit.py"
       - name: "Check reference_battery.py"
         run: "python -B tools/reference_battery.py"
+      - name: "Check reference_capacity.py"
+        run: "python -B tools/reference_capacity.py"
       - name: "Check reference_cart.py"
         run: "python -B tools/reference_cart.py"
       - name: "Check reference_cell.py"

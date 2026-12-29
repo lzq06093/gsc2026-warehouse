@@ -36,3 +36,25 @@ Use [the synthetic fixture](../tests/fixtures/capacity.json) for a source-only c
 The MATLAB driver is compare_capacity(group,indices), after adding src and tools. Use the groups synthetic or tuning. For a full run take the odd and even indices as disjoint parts. Each trial is saved in a fresh dated output directory before the next starts. Disjoint continuation uses the still missing indices only. Use separate, empty destinations. Keep failed rows. The tuning workspace must already contain the authenticated out/pilot_tuning.json. Its SHA-256 is checked before reading. Use the selective pilot export, never a copy of the original order file.
 
 The Python reference accepts --export under out, a --group and, for tuning only, --manifest pointing at the same protected pilot export. Use up to eight worker processes. Pass both MATLAB directories to --observed, the reference directory to --oracle and the manifest to --manifest with capacity_report.py --write. This local command creates the two aggregate files and a private receipt index once. For synthetic data use --synthetic without a manifest. For an existing complete pilot use --compare, which rebuilds the table and figure from the locked receipts and compares them byte by byte. The index and all raw histories stay outside the code archive.
+
+## Observed pilot
+
+**The largest average change over the tested ranges came from vehicle count.** Going from three to seven vehicles shortened mean completion by 42.3 minutes. Going from two to six usable positions per lane saved 22.4 minutes. Cutting rack service from 60 to 30 seconds saved 9.72 minutes. Each comparison holds the other two factors fixed, with equal weights. The ranges differ and their effects interact. Adding the three savings would count some waiting twice.
+
+![Pilot means for all 150 settings and the three endpoint contrasts](../results/capacity_pilot.svg)
+
+The [150-row table](../results/capacity_pilot.csv) gives the same experiment in seconds. Every cell contains all ten groups. All 1500 runs finished with the last occupied departure as their final event. All five deadlines were met in each trial. There were no stalls, intake handoffs or audit failures. The ten reference histories matched their earlier S16 records. No parameter was selected or updated.
+
+### Where the delay moves
+
+- The mean end-time gains from adding one vehicle at a time were 24.7, 10.5, 4.4 and 2.7 minutes. The first extra vehicle mattered most. Across the full three-to-seven comparison, 287 of 300 groups paired at fixed width and speed finished earlier, 13 finished on the same departure and none finished later.
+- The corresponding gains per extra feed were 13.9, 5.7, 2.3 and 0.5 minutes. At the standard 42-second rack service, widening from two to six saved nine minutes on average with three vehicles and 30 minutes with seven. More vehicles can expose a feed constraint. In the full endpoint comparison, all 300 final seals were earlier but only 204 departures were earlier.
+- Shortening rack service from 60 to 30 seconds brought 81 of 250 departures forward. The other 169 were unchanged. Seals were earlier in 244 pairs, equal in one and later in five, by up to 51 seconds. With seven vehicles and two feeds the departure gain averaged 30 minutes. With three vehicles and six feeds it averaged zero. The relative delay from the three resources depends on their combination.
+
+At the reference of seven vehicles, six feeds and 42 seconds, the last seal averaged 3678.1 seconds and the last truck left at 5400 in each group. At 30 seconds the seal averaged 3614.2, 63.9 seconds earlier, while every last truck still left at 5400. In this pilot, looking at the seal alone would overstate the end-to-end benefit of faster racks at the reference setting.
+
+### One missed departure
+
+For group seven with seven vehicles and six feeds, the last order uses two pallets. At a 36-second rack time its last seal was at 2935. Conveyor transfer ended at 2995, five seconds before the truck became available at 3000. Both pallets joined that load and departed at 3600. The 30-second setting changed the handling sequence. Its last seal was at 2987 and transfer ended at 3047. The order was still waiting at the opening. Under the [loading rule](../src/+rap/applyWarehouse.m) a waiting order with two remaining pallets could not join mid-window. Both left at 5400. The 42-second control missed the same opening with transfer at 3045.
+
+The 87-minute minimum plotted mean occurs twice, with seven vehicles, 36-second service and either five or six feeds. It is only three minutes below the 90-minute reference mean. In the six-feed comparison that gap comes from one of ten groups catching one earlier departure. A separate test would be needed to recommend any physical change. The 1500 trials reuse 50 tuning orders and a single arrival draw per group.
