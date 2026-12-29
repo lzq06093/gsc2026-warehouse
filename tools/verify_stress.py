@@ -16,6 +16,14 @@ import stress_cases as s
 import stress_report as report
 
 
+def scratch():
+    parent = pkg.ROOT/"out"
+    if parent.resolve()!=parent:
+        raise ValueError("Redirected test directory")
+    parent.mkdir(exist_ok=True)
+    return TemporaryDirectory(dir=parent,prefix="checks-stress-")
+
+
 class StressChecks(unittest.TestCase):
     def test_design(self):
         audit.check_plan(s.design())
@@ -38,7 +46,7 @@ class StressChecks(unittest.TestCase):
                 s.make("mixed",i)
 
     def test_prefix_guard(self):
-        with TemporaryDirectory() as tmp:
+        with scratch() as tmp:
             path = Path(tmp).resolve()/"prefix"
             with self.assertRaisesRegex(ValueError,"Staged pilot file"):
                 s.decode_prefix(path)
@@ -76,6 +84,7 @@ class StressChecks(unittest.TestCase):
         self.assertEqual(s.parent_steps(artificial),{("opposed",3):[3,6]})
         stats = report.historical.stats([dict(a,score=v) for v in (0,1,3,9)])
         self.assertEqual((stats["medianS"],stats["p95S"]),(1,9))
+        self.assertEqual(s.restored("opposed",3,[200]),baseline.mutate(s.make("opposed",3),200))
         for other in ([1,1],[5,3],[201],[0],[True]):
             with self.assertRaisesRegex(ValueError,"Accepted step"):
                 s.restored("opposed",3,other)
@@ -124,12 +133,20 @@ class StressChecks(unittest.TestCase):
         self.assertEqual([r["index"] for r in a[-5:-2]],[1562,229,570])
         with self.assertRaisesRegex(ValueError,"Attempt count"):
             audit.panel(panel[:-1])
+        # Step two repeats step one. The highest remaining base is the first
+        # shuffled draw. Skip that base exactly once in the control stratum.
+        changes[1]["input"] = changes[0]["input"]
+        minimal[41361]["score"] = 100099
+        b = s.choose(panel)
+        self.assertEqual(b,audit.panel(panel))
+        self.assertEqual([x["step"] for x in b[:2]],[1,3])
+        self.assertEqual((b[199]["index"],b[199]["step"],b[200]["index"]),(41362,0,17739))
 
     def test_blocks(self):
         case = s.make("mixed",1)
         item = s.attempt(case)
         key = ["mixed",1,1]
-        with TemporaryDirectory() as temp:
+        with scratch() as temp:
             p = Path(temp).resolve()/"example"
             stamp = batch.now()
             data = dict(plan=batch.STAMP,key=key,started=stamp,ended=stamp,rows=[item])
