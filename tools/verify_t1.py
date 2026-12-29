@@ -394,7 +394,10 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v54.md", FILES)
+        self.assertIn("docs/review_v55.md", FILES)
+        self.assertNotIn("docs/review_v54.md", FILES)
+        self.assertTrue({"docs/inbound_station_study.md","docs/media/inbound_station.svg",
+                         "tests/fixtures/inbound_study.json"}<=set(FILES))
         self.assertNotIn("docs/review_v53.md", FILES)
         self.assertTrue({"docs/outbound_station_study.md","docs/media/outbound_station.svg",
                          "tests/fixtures/outbound_study.json"}<=set(FILES))
@@ -546,8 +549,8 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v54")
-            self.assertEqual(ZIP_TIME[RELEASE], (2027, 2, 8, 12, 0, 0))
+            self.assertEqual(RELEASE, "v55")
+            self.assertEqual(ZIP_TIME[RELEASE], (2027, 2, 9, 12, 0, 0))
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v31"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v30"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v29"])

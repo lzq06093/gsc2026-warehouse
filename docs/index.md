@@ -16,6 +16,8 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 
 ## From intake to departure
 
+- [Inbound station study](inbound_station_study.md) compares reachable points, timing assumptions and physical limits.
+
 - [Outbound station study](outbound_station_study.md) compares reachable points, timing assumptions and physical limits.
 
 - [Ledger and processes](warehouse_flow.md) follows boxes, vehicles and pallets through the event queue.
@@ -55,7 +57,8 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 - [Decision log](decisions.md) identifies implementation choices and points for independent review.
 - [Release walkthrough review](review_v52.md) records checks of the four demos, source materials and video clocks.
 - [Expanded stall search](review_v53.md) records the previous local checks.
-- [Current review](review_v54.md) lists the source, tests, commands and known limitations.
+- [Outbound station study](review_v54.md) records the previous local checks.
+- [Current review](review_v55.md) lists the source, tests, commands and known limitations.
 - [History](history/index.md) indexes each earlier review in implementation order.
 - [Discovery report pointer](review_v49.md) preserves the original link from the frozen weak-spot report.
 - [Continuity report](handoff_v34_onward.md) records release outcomes, unresolved questions and the local evidence boundary.

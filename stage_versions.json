@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c4b277ab70d6426a6",
-      "sha256": "4b277ab70d6426a64d8302e35c4a9a5bf06559fd5108833dace49463f89b37f8",
+      "computeVersion": "ce523272e2ed181b6",
+      "sha256": "e523272e2ed181b622c50d7ccf3885203696bbe9d24b44ba173889fbe410dc4e",
       "files": [
         "START_HERE.m",
         "config/analysis_plan.json",
@@ -459,6 +459,7 @@
         "tests/fixtures/gate4_brake.json",
         "tests/fixtures/gate4_transfer.json",
         "tests/fixtures/heavy.json",
+        "tests/fixtures/inbound_study.json",
         "tests/fixtures/island_film.json",
         "tests/fixtures/island_scenes_1.json",
         "tests/fixtures/island_scenes_2.json",

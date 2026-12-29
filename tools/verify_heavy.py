@@ -18,7 +18,7 @@ class HeavyChecks(unittest.TestCase):
         for name in ("S2", "S4", "S5", "S6", "S7", "S8"):
             self.assertTrue(source.isdisjoint(spec[name]["files"]))
         self.assertTrue({"tools/check_gate3_heavy.m", "tools/compare_heavy.m"} <= set(pkg.MODEL_TOOLS))
-        self.assertTrue({"docs/heavy_zone.md", "docs/review_v54.md", "tests/heavyTest.m", "tests/fixtures/heavy.json",
+        self.assertTrue({"docs/heavy_zone.md", "docs/review_v55.md", "tests/heavyTest.m", "tests/fixtures/heavy.json",
                          "tools/heavy_report.py", "tools/reference_heavy.py", "tools/verify_heavy.py"} <= set(pkg.FILES))
         self.assertEqual(local.file_digest(ref.FIXTURE), "830d78b57d85c69d0312b17c972e533e77b0a862a8ad3b8614764f27f50d82d9")
         self.assertNotRegex(pkg.read_member("src/+rap/auditTopDown.m").decode(),
