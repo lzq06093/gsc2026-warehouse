@@ -98,6 +98,13 @@ def execute(root,label,args,timer,commands):
     require(not process.returncode,"Rehearsal step failed. Inspect its private log.")
 
 
+def collect(repo,names):
+    """The child may only write under its own root. The parent collects known receipts."""
+    require(names in (("python.json",),("probe.png","smoke.json")),"Unexpected receipt list")
+    for name in names:
+        inputs.fresh(repo.parent/name,cross.safe_bytes(repo/"out"/"ci-local"/name))
+
+
 def copies(dest,archives):
     if archives is None:
         return {}
@@ -147,6 +154,7 @@ def run(exe,archives,only_python):
     entries=[]
     for cmd in jobs:
         execute(repo,cmd,run_python(cmd),900,entries)
+    collect(repo,("python.json",))
     smoke={}
     if not only_python:
         # The installed Windows launcher performs this exact S1 command in a second checked code copy.
@@ -156,6 +164,7 @@ def run(exe,archives,only_python):
         launcher=[sys.executable,"-B","tools/run_local.py","--stage","S1","--timeout-seconds","3600","--exe",str(exe)]
         execute(repo,matlab,launcher,None,entries)
         execute(repo,last,run_python(last),900,entries)
+        collect(repo,("probe.png","smoke.json"))
         smoke=cross.read_json((home/"smoke.json").read_bytes())
         archive=repo/"dist"/f"T2_{pkg.RELEASE}_S1_local_results.zip"
         smoke.update(package=archive.name,sha256=sha256(archive.read_bytes()).hexdigest())
@@ -206,6 +215,8 @@ def check(home=None):
         require(log.resolve()==log and row["exit"]==0 and row["log"]==log.name and
                 row==cross.read_json(log.with_suffix(".json").read_bytes()) and
                 sha256(log.read_bytes()).hexdigest()==row["sha256"],"Bad step log")
+    for name in ("python.json","probe.png","smoke.json"):
+        require(cross.safe_bytes(home/name)==cross.safe_bytes(repo/"out"/"ci-local"/name),"Receipt mismatch")
     require(json.loads((home/"python.json").read_bytes())==jobs[:-1],"Python audit")
     s=record["smoke"]
     raw=cross.safe_bytes(repo/"dist"/s["package"])

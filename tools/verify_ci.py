@@ -6,9 +6,9 @@ from copy import deepcopy
 from hashlib import sha256
 import io
 import json
-import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
@@ -141,6 +141,32 @@ class CiChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 work.review("gate3-4",data+extra,spec)
 
+    def test_local_receipt_boundary(self):
+        folder=pkg.ROOT/"out"
+        folder.mkdir(exist_ok=True)
+        with TemporaryDirectory(dir=folder) as tmp:
+            case=Path(tmp)/"ci-r"/"local"
+            repo=case/"repo"
+            repo.mkdir(parents=True)
+            head="1"*40
+            inputs.fresh(case/"rehearsal.json",json.dumps(dict(head=head)).encode("ascii"))
+            with patch.object(worker,"ROOT",repo),patch.object(inputs,"ROOT",repo), \
+                 patch.object(inputs,"git",return_value=head.encode()),patch.object(worker,"os",SimpleNamespace(environ={})), \
+                 patch("sys.stdout",new=io.StringIO()):
+                with self.assertRaisesRegex(ValueError,"external destination"):
+                    inputs.fresh(case/"outside.txt",b"forbidden")
+                worker.local_step("python")
+                self.assertFalse((case/"python.json").exists())
+                with self.assertRaises(FileExistsError):
+                    worker.local_step("python")
+            self.assertFalse((case/"outside.txt").exists())
+            rehearsal.collect(repo,("python.json",))
+            self.assertEqual(json.loads((case/"python.json").read_bytes()),[x["run"] for x in work.python_steps()])
+            with self.assertRaises(FileExistsError):
+                rehearsal.collect(repo,("python.json",))
+            with self.assertRaisesRegex(ValueError,"receipt list"):
+                rehearsal.collect(repo,("any-file",))
+
     def test_rehearsal_is_narrow(self):
         jobs,cmd,check=rehearsal.read_steps()
         self.assertEqual(cmd,"START_HERE('S1')")
@@ -151,7 +177,7 @@ class CiChecks(unittest.TestCase):
                      "python -B tools/verify_t1.py --write","python -B tools/run_local.py --stage S2"):
             with self.assertRaisesRegex(ValueError,"Unapproved local step"):
                 rehearsal.run_python(item)
-        with patch.dict(os.environ,{},clear=True),self.assertRaisesRegex(ValueError,"manual Linux"):
+        with patch.object(inputs,"os",SimpleNamespace(environ={})),self.assertRaisesRegex(ValueError,"manual Linux"):
             inputs.live()
         for dest in ("TODO(url)",work.benchmarks()["input"]["sourcePage"],"http://invalid","file:///local"):
             with self.assertRaises(ValueError):

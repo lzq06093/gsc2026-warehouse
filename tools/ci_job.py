@@ -110,8 +110,9 @@ def local_step(action):
     require(state.resolve()==state and state.is_file(),"Missing rehearsal state")
     meta=cross.read_json(state.read_bytes())
     require(meta["head"]==inputs.git("rev-parse","HEAD").decode().strip(),"Not the rehearsal checkout")
+    directory=ROOT/"out"/"ci-local"
     if action=="python":
-        inputs.fresh(ROOT.parent/"python.json",json.dumps([step["run"] for step in plan.python_steps()]).encode("ascii"))
+        inputs.fresh(directory/"python.json",json.dumps([step["run"] for step in plan.python_steps()]).encode("ascii"))
         print("Rehearsal completed the Python list without publishing an artifact.")
         return
     package=ROOT/"dist"/f"T2_{pkg.RELEASE}_S1_local_results.zip"
@@ -120,8 +121,8 @@ def local_step(action):
             "Unverified local S1 source")
     facts=check_smoke(s,hosted=False)
     image=cross.unpack(body)["probe.png"]
-    inputs.fresh(ROOT.parent/"probe.png",image)
-    inputs.fresh(ROOT.parent/"smoke.json",json.dumps(facts).encode("ascii"))
+    inputs.fresh(directory/"probe.png",image)
+    inputs.fresh(directory/"smoke.json",json.dumps(facts).encode("ascii"))
     print(json.dumps(facts))
 
 
