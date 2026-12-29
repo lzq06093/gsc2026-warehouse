@@ -1,0 +1,201 @@
+"""Offline checks of extended stress controls. No tuning data or MATLAB required."""
+from copy import deepcopy
+from hashlib import sha256
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import package_t1 as pkg
+import reference_stress as audit
+import stall_cases as baseline
+import stall_panel
+import stress_batch as batch
+import stress_cases as s
+import stress_report as report
+
+
+class StressChecks(unittest.TestCase):
+    def test_design(self):
+        audit.check_plan(s.design())
+        for k in ("steps","sample","starts","draw","block"):
+            d = s.design()
+            d[k] -= 1
+            with self.subTest(k=k),self.assertRaises(ValueError):
+                audit.check_plan(d)
+        self.assertEqual(s.SIZES,audit.NUMBERS)
+        self.assertEqual(sum(s.SIZES.values()),202000)
+        self.assertEqual(sum(len(list(batch.blocks(name))) for name in s.SIZES),1010)
+        for name,budget in audit.NUMBERS.items():
+            groups = list(batch.blocks(name))
+            self.assertEqual([groups[0][0],groups[-1][0]],[[name,1,200],[name,budget-199,budget]])
+        self.assertEqual(baseline.SEEDS["mixed"],202844000)
+        self.assertEqual(baseline.BUDGET["large"],200)
+        self.assertEqual(s.make("mixed",100000)["seed"],253100000)
+        for i in (0,True,100001,1.0):
+            with self.assertRaisesRegex(ValueError,"Case identity"):
+                s.make("mixed",i)
+
+    def test_prefix_guard(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp).resolve()/"prefix"
+            with self.assertRaisesRegex(ValueError,"Staged pilot file"):
+                s.decode_prefix(path)
+            path.write_bytes(b"{}")
+            with self.assertRaisesRegex(ValueError,"Pilot digest"):
+                s.decode_prefix(path)
+        with patch.object(s,"prefix",return_value={i:((240,180,110,2),) for i in range(1,51)}):
+            self.assertEqual(s.make("large",2000)["ranks"],[46,47,48,49,50])
+            self.assertEqual(s.make("large",1991)["ranks"],[1,2,3,4,5])
+        with patch.object(s,"prefix",side_effect=AssertionError):
+            self.assertEqual(audit.fixture(),s.FIXTURE.read_bytes())
+
+    def test_new_cases(self):
+        cases = json.loads(s.FIXTURE.read_bytes())["cases"]
+        self.assertEqual([v["progress"]["quietS"] for v in cases],[0,60,0,17,0,60,53,0,17,0])
+        self.assertEqual([len(v["reference"]["events"]) for v in cases],[80,88,54,18,95,141,162,82,18,72])
+        self.assertEqual([v["progress"]["movingS"] for v in cases],[24,22,27,28,29,27,38,24,28,27])
+        self.assertNotEqual(s.make("mixed",1),baseline.build("mixed",1))
+        parent = s.make("opposed",3)
+        change = baseline.mutate(parent,2)
+        self.assertEqual(s.attempt(change,2)["blocked"],dict(episodes=1,maximumS=24))
+
+    def test_strict_parent(self):
+        a = s.attempt(s.make("opposed",3))
+        rows = batch.walk_group(("opposed",3,a["score"],[],1,3))
+        state = dict(id=("opposed",3),kept=[],score=a["score"])
+        batch.track(state,rows,1,3)
+        self.assertEqual(state["kept"],[])
+        self.assertEqual([x["step"] for x in rows],[1,2,3])
+        self.assertEqual(s.parent_steps([a,*rows]),{})
+        for j,x in enumerate(rows,1):
+            q = baseline.mutate(s.make("opposed",3),j)
+            self.assertEqual(x,s.attempt(q,j))
+        artificial = [dict(a,step=k,score=score) for k,score in enumerate([10,10,8,12,11,12,13])]
+        self.assertEqual(s.parent_steps(artificial),{("opposed",3):[3,6]})
+        stats = report.historical.stats([dict(a,score=v) for v in (0,1,3,9)])
+        self.assertEqual((stats["medianS"],stats["p95S"]),(1,9))
+        for other in ([1,1],[5,3],[201],[0],[True]):
+            with self.assertRaisesRegex(ValueError,"Accepted step"):
+                s.restored("opposed",3,other)
+
+    def test_interrupted_chain(self):
+        row = s.make("recall",4)
+        first = baseline.mutate(row,1)
+        second = baseline.mutate(first,2)
+        trial = s.attempt(second,2)
+        kept = {("recall",4):[1,2]}
+        self.assertEqual(s.restore_trial(trial,kept),second)
+        with self.assertRaisesRegex(ValueError,"Selected input"):
+            s.restore_trial(trial,{})
+        start = dict(id=("recall",4),kept=[],score=0)
+        entry = s.attempt(first,1)
+        with self.assertRaisesRegex(ValueError,"Walk block"):
+            batch.track(start,[entry],1,2)
+        with self.assertRaisesRegex(ValueError,"Receipt identity"):
+            batch.track(start,[trial],1,1)
+        restored = batch.walk_group(("recall",4,entry["score"],[1],2,2))
+        self.assertEqual(restored,[trial])
+
+    def test_tie_order(self):
+        inputs = [dict(family=name,index=i,step=j,score=gap,input=token)
+                  for name,i,j,gap,token in [("low",1,0,10,"L"),("blocked",3,0,10,"C"),
+                  ("blocked",2,2,10,"B"),("mixed",2,3,13,"M"),("blocked",2,0,10,"B")]]
+        self.assertEqual([r["input"] for r in s.ordered(inputs)],["M","B","B","C","L"])
+        self.assertEqual(audit.best_first(inputs,4),[(-13,"mixed",2,3),(-10,"blocked",2,0),
+                                                     (-10,"blocked",3,0),(-10,"low",1,0)])
+        with self.assertRaisesRegex(ValueError,"Identical input"):
+            audit.best_first([*inputs,dict(inputs[0],score=11)],4)
+        with self.assertRaisesRegex(ValueError,"Too few ranked"):
+            s.choose(inputs)
+
+    def test_roster(self):
+        minimal = [{"family":k,"index":i,"step":0,"score":i,"input":k+str(i)}
+                   for k,size in audit.NUMBERS.items() for i in range(1,size+1)]
+        parents = [v for v in minimal if v["index"]>audit.NUMBERS[v["family"]]-20]
+        changes = [dict(v,step=i) for v in parents for i in range(1,201)]
+        for v in changes[:200]:
+            v.update(score=100100,input="x"+str(v["step"]))
+        panel = [*minimal,*changes]
+        a = s.choose(panel)
+        self.assertEqual(a,audit.panel(panel))
+        self.assertEqual((a[0]["step"],a[199]["step"],a[200]["index"]),(1,200,41362))
+        self.assertEqual([r["index"] for r in a[-5:-2]],[1562,229,570])
+        with self.assertRaisesRegex(ValueError,"Attempt count"):
+            audit.panel(panel[:-1])
+
+    def test_blocks(self):
+        case = s.make("mixed",1)
+        item = s.attempt(case)
+        key = ["mixed",1,1]
+        with TemporaryDirectory() as temp:
+            p = Path(temp).resolve()/"example"
+            stamp = batch.now()
+            data = dict(plan=batch.STAMP,key=key,started=stamp,ended=stamp,rows=[item])
+            p.write_bytes(s.encode(dict(data=data,sha256=s.digest(data))))
+            self.assertEqual(batch.load(p,key),audit.check_block(p,key))
+            with self.assertRaisesRegex(ValueError,"Group identity"):
+                audit.check_block(p,["mixed",1,200])
+            with self.assertRaisesRegex(ValueError,"New local output"):
+                batch.store(p,b"overwrite")
+            data["rows"][0]["index"] = 999
+            p.write_bytes(s.encode(dict(data=data,sha256="changed")))
+            with self.assertRaisesRegex(ValueError,"Group checksum"):
+                audit.check_block(p,key)
+            with self.assertRaisesRegex(ValueError,"Block contents"):
+                batch.load(p,key)
+            data["ended"] = stamp[:-6]+"+08:00"
+            p.write_bytes(s.encode(dict(data=data,sha256=s.digest(data))))
+            with self.assertRaisesRegex(ValueError,"JST interval"):
+                audit.check_block(p,key)
+
+    def test_receipts(self):
+        spec = s.make("recall",4)
+        row = s.attempt(spec)
+        audit.check_trial(row,spec,0)
+        batch.partial_check(row,"recall",4,0)
+        for field,x,reason in [("seed",1,"Wrong seed"),("step",3,"Wrong seed"),
+                  ("input","other","ancestry"),("problem","limit","Unresolved outcome"),
+                  ("motion",3600,"interval"),("score",3600,"interval"),
+                  ("at",-1,"interval"),("digest","xx","Trace"),("jobs",-1,"Trace"),
+                  ("checked",dict(row["checked"],ticks=0),"counts"),("violated",{"home":1},"premise"),
+                  ("blocked",{"episodes":2},"premise")]:
+            with self.subTest(field=field),self.assertRaisesRegex(ValueError,reason):
+                audit.check_trial(dict(row,**{field:x}),spec,0)
+        for key in (dict(problem="limit"),dict(violated={"request":1})):
+            with self.assertRaisesRegex(ValueError,"Inspect"):
+                batch.partial_check(dict(row,**key),"recall",4,0)
+
+    def test_trace(self):
+        spec = s.make("recall",4)
+        trial = s.attempt(spec)
+        reference = dict(stall_panel.evidence(spec),number=1,step=0)
+        report.check_input(reference,trial,{},1)
+        for key,value,why in [("step",3,"Materialized"),("seed",0,"Materialized"),
+                              ("number",2,"Materialized"),("slotCount",1,"Materialized")]:
+            with self.assertRaisesRegex(ValueError,why):
+                report.check_input(dict(reference,**{key:value}),trial,{},1)
+        corrupted = deepcopy(reference)
+        corrupted["reference"]["events"].pop()
+        with self.assertRaisesRegex(ValueError,"Selected trace"):
+            report.check_input(corrupted,trial,{},1)
+        with self.assertRaisesRegex(ValueError,"Progress mismatch"):
+            report.check_input(reference,dict(trial,motion=0),{},1)
+        with self.assertRaisesRegex(ValueError,"Ancestry mismatch"):
+            report.check_input(reference,dict(trial,input="test"),{},1)
+
+    def test_scope(self):
+        self.assertTrue({"tools/stress_cases.py","tools/stress_batch.py","tools/reference_stress.py",
+                         "tools/stress_report.py","tools/verify_stress.py","tools/compare_stress.m",
+                         "tests/stressTest.m","tests/fixtures/stress.json","docs/review_v53.md"}<=set(pkg.FILES))
+        self.assertIn("tools/compare_stress.m",pkg.MODEL_TOOLS)
+        self.assertEqual(sha256(s.FIXTURE.read_bytes()).hexdigest(),
+                         "b27e4b022d6717a52a0cb88f6a7116233d3cb59f48659eef38014967b603a222")
+        for path in ("tools/stress_cases.py","tools/stress_batch.py","tools/stress_report.py",
+                     "tools/reference_stress.py","tools/compare_stress.m"):
+            self.assertNotRegex(pkg.read_member(path).decode(),r"data/raw|loadBedBpp|gateOrders|tuningOrders|"
+                                r"finalOrders|source_data\(|search\.make\(|\.dataset\(")
+        self.assertIn(b"rap.pilotOrder(",pkg.read_member("tools/compare_stress.m"))
+        self.assertNotRegex(pkg.read_member("tools/stress_report.py").decode(),
+                            r"search\.run\(|progress\.run\(|s\.attempt\(|\.walk_group\(|\.choose\(")

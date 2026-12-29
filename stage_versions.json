@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c8e94010f9d972f7d",
-      "sha256": "8e94010f9d972f7d29c024628aebbdf8088438140320ae2ca4dc0c78c32ea72d",
+      "computeVersion": "c914062362f37c5a2",
+      "sha256": "914062362f37c5a24b5918da4fb3418ea086ca02dffc450606ebef93eb12d845",
       "files": [
         "START_HERE.m",
         "config/analysis_plan.json",
@@ -492,6 +492,7 @@
         "tests/fixtures/stall.json",
         "tests/fixtures/stall_reduced.json",
         "tests/fixtures/statistics.json",
+        "tests/fixtures/stress.json",
         "tests/fixtures/supply.json",
         "tests/fixtures/supply_small.json",
         "tests/fixtures/traffic_expected.json",
@@ -533,6 +534,7 @@
         "tests/stageRunTest.m",
         "tests/stallTest.m",
         "tests/statisticsTest.m",
+        "tests/stressTest.m",
         "tests/supplyTest.m",
         "tests/trafficTest.m",
         "tests/twoArmTest.m",

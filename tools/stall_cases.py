@@ -19,8 +19,9 @@ ROADS = [(2,2),(6,4),(6,6),(6,8),(11,3),(2,13)]
 MODES = supply_model.METHODS
 
 
-def build(family,i,source=None):
-    seed = SEEDS[family]+i
+def build(family,i,source=None,*,seed=None):
+    if seed is None:
+        seed = SEEDS[family]+i
     stream = iter(FLOW.orders.seeded_order(512,seed))
     def draw(m):
         return next(stream)%m

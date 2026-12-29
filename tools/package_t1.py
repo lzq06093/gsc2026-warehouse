@@ -10,7 +10,7 @@ from pathlib import Path
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-RELEASE = "v52"
+RELEASE = "v53"
 FROZEN = "config/frozen_p1.json"
 FROZEN_SHA = "494d496207966693373e7ee7c3529e8649e1fbfe936e28693431cb4225c78960"
 NAME = "p1_code_v45_repeat.zip" if RELEASE=="v45" else f"p1_code_{RELEASE}.zip"
@@ -37,8 +37,8 @@ ZIP_TIME = {"v01": (2026, 12, 24, 0, 0, 0), "v02": (2026, 12, 24, 1, 48, 0),
             "v29": (2027, 1, 14, 12, 0, 0),
             "v30": (2027, 1, 15, 12, 0, 0),
             "v31": (2027, 1, 16, 12, 0, 0),
-            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0), "v35": (2027, 1, 20, 12, 0, 0), "v36": (2027, 1, 21, 12, 0, 0), "v37": (2027, 1, 22, 12, 0, 0), "v38": (2027, 1, 23, 12, 0, 0), "v39": (2027, 1, 24, 12, 0, 0), "v40": (2027, 1, 25, 12, 0, 0), "v41": (2027, 1, 26, 12, 0, 0), "v42": (2027, 1, 27, 12, 0, 0), "v43": (2027, 1, 28, 12, 0, 0), "v44": (2027, 1, 29, 12, 0, 0), "v45": (2027, 1, 30, 12, 0, 0), "v46": (2027, 1, 31, 12, 0, 0), "v47": (2027, 2, 1, 12, 0, 0), "v48": (2027, 2, 2, 12, 0, 0), "v49": (2027, 2, 3, 12, 0, 0), "v50": (2027, 2, 4, 12, 0, 0), "v51": (2027, 2, 5, 12, 0, 0), "v52": (2027, 2, 6, 12, 0, 0)}
-MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m", "tools/check_cart.m", "tools/compare_cart.m", "tools/compare_changes.m", "tools/compare_faults.m", "tools/compare_battery.m", "tools/check_battery.m", "tools/compare_supply.m", "tools/compare_supply_small.m", "tools/check_supply.m", "tools/compare_stall.m", "tools/compare_gate4.m", "tools/film_gate4.m", "tools/compare_pallet_pilots.m", "tools/compare_flow_pilots.m", "tools/compare_execution.m", "tools/film_execution.m", "tools/compare_weak.m", "tools/reduce_weak.m", "tools/compare_statistics.m", "tools/make_figures.m", "tools/compare_ci.m", "tools/ci_stage.m", "tools/compare_release.m", "tools/film_walkthrough.m", "tools/film_demo_cell.m", "tools/film_demo_floor.m")
+            "v32": (2027, 1, 17, 12, 0, 0), "v33": (2027, 1, 18, 12, 0, 0), "v34": (2027, 1, 19, 12, 0, 0), "v35": (2027, 1, 20, 12, 0, 0), "v36": (2027, 1, 21, 12, 0, 0), "v37": (2027, 1, 22, 12, 0, 0), "v38": (2027, 1, 23, 12, 0, 0), "v39": (2027, 1, 24, 12, 0, 0), "v40": (2027, 1, 25, 12, 0, 0), "v41": (2027, 1, 26, 12, 0, 0), "v42": (2027, 1, 27, 12, 0, 0), "v43": (2027, 1, 28, 12, 0, 0), "v44": (2027, 1, 29, 12, 0, 0), "v45": (2027, 1, 30, 12, 0, 0), "v46": (2027, 1, 31, 12, 0, 0), "v47": (2027, 2, 1, 12, 0, 0), "v48": (2027, 2, 2, 12, 0, 0), "v49": (2027, 2, 3, 12, 0, 0), "v50": (2027, 2, 4, 12, 0, 0), "v51": (2027, 2, 5, 12, 0, 0), "v52": (2027, 2, 6, 12, 0, 0), "v53": (2027, 2, 7, 12, 0, 0)}
+MODEL_TOOLS = ("tools/armTree.m", "tools/check_arm_model.m", "tools/film_move.m", "tools/film_recall.m", "tools/show_cell.m", "tools/film_warehouse.m", "tools/compare_two_arms.m", "tools/compare_islands.m", "tools/check_rack.m", "tools/film_islands.m", "tools/film_rack.m", "tools/check_film.m", "tools/rehearse_gate3.m", "tools/compare_flow.m", "tools/film_gate3.m", "tools/check_gate3_heavy.m", "tools/compare_heavy.m", "tools/compare_oversize.m", "tools/check_priority.m", "tools/compare_priority.m", "tools/check_cart.m", "tools/compare_cart.m", "tools/compare_changes.m", "tools/compare_faults.m", "tools/compare_battery.m", "tools/check_battery.m", "tools/compare_supply.m", "tools/compare_supply_small.m", "tools/check_supply.m", "tools/compare_stall.m", "tools/compare_gate4.m", "tools/film_gate4.m", "tools/compare_pallet_pilots.m", "tools/compare_flow_pilots.m", "tools/compare_execution.m", "tools/film_execution.m", "tools/compare_weak.m", "tools/reduce_weak.m", "tools/compare_statistics.m", "tools/make_figures.m", "tools/compare_ci.m", "tools/ci_stage.m", "tools/compare_release.m", "tools/film_walkthrough.m", "tools/film_demo_cell.m", "tools/film_demo_floor.m", "tools/compare_stress.m")
 FILES = (
     "START_HERE.m",
     "README.md",
@@ -267,7 +267,7 @@ FILES = (
     "tests/fixtures/orders_expected.json",
     "tests/fixtures/transitions.json",
     "docs/data_model.md",
-    "docs/review_v52.md",
+    "docs/review_v53.md",
     "docs/warehouse_recall.md",
     "docs/two_arms.md",
     "docs/warehouse_view.md",
@@ -803,6 +803,13 @@ FILES = (
     "tools/release_report.py",
     "tools/release_sources.py",
     "tools/verify_release.py",
+    "tests/fixtures/stress.json",
+    "tests/stressTest.m",
+    "tools/reference_stress.py",
+    "tools/stress_batch.py",
+    "tools/stress_cases.py",
+    "tools/stress_report.py",
+    "tools/verify_stress.py",
     *MODEL_TOOLS,
     "tools/windows_job.py",
     "tools/check_windows_job.py",

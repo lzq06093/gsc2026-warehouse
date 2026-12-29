@@ -51,7 +51,8 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 - [Gate 4 first](../results/p4_exceptions.md) preserves the B06 shipment failure.
 - [Gate 4 repeat](../results/p4_exceptions_repeat.md) reports the changed handling route on previously observed ranks.
 - [Decision log](decisions.md) identifies implementation choices and points for independent review.
-- [Current review](review_v52.md) lists the source, tests, commands and known limitations.
+- [Release walkthrough review](review_v52.md) records checks of the four demos, source materials and video clocks.
+- [Current review](review_v53.md) lists the source, tests, commands and known limitations.
 - [History](history/index.md) indexes each earlier review in implementation order.
 - [Discovery report pointer](review_v49.md) preserves the original link from the frozen weak-spot report.
 - [Continuity report](handoff_v34_onward.md) records release outcomes, unresolved questions and the local evidence boundary.
