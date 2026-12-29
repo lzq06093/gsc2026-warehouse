@@ -14,6 +14,7 @@ import stall_panel
 import stress_batch as batch
 import stress_cases as s
 import stress_report as report
+import stress_witness as witness
 
 
 def scratch():
@@ -202,7 +203,113 @@ class StressChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"Ancestry mismatch"):
             report.check_input(reference,dict(trial,input="test"),{},1)
 
+    def test_minimal_controls(self):
+        self.assertEqual(witness.verify_examples(),5)
+        catalog = witness.witnesses()
+        self.assertEqual([x["tried"] for x in catalog.values()],[22,21,37,21,31])
+        self.assertEqual([x["deletions"] for x in catalog.values()],[10,13,13,14,14])
+        terminals = [x["reduced"]["reference"]["requests"][0]["endedS"] for x in catalog.values()]
+        self.assertEqual(terminals,[817,257,235,155,781])
+        self.assertEqual(sum(x["before"]["problem"]=="limit" for x in catalog.values()),4)
+        self.assertEqual(catalog[24559]["before"]["problem"],"IndexError")
+
+    def test_cancelled_place(self):
+        r = witness.witnesses()[9070]["reduced"]
+        spec = witness.spec(r)
+        good = r["reference"]
+        self.assertEqual(witness.check_interruption(spec,good),"Sort")
+        for field,find,old,new,why in [
+                ("events","|RecallRequest|","|accepted","|other","Request witness"),
+                ("events","|155|Scan|","|stack","|recall","Committed feed"),
+                ("events","|167|RobotFailure|","|167|","|173|","No interrupted placement"),
+                ("decks","|removed|","|removed|","|plan|","Missing suffix removal"),
+                ("decks","|removed|","002,0,0","002,1,0","Built prefix"),
+                ("decks","|removed|","002,0,0,0,0","002,0,0,0,0|O02-001,0,219,0,0","still planned"),
+                ("events","|817|Sort|","|Sort|","|Place|","carton placed"),
+                ("events","|817|Sort|","|Sort|","|Container|","Physical return count"),
+                ("events","|799|Scan|","|recall","|again","Missing return scan")]:
+            damaged = deepcopy(good)
+            i, = [i for i,k in enumerate(damaged[field]) if find in k]
+            damaged[field][i] = damaged[field][i].replace(old,new)
+            with self.subTest(why=why),self.assertRaisesRegex(ValueError,why):
+                witness.check_interruption(spec,damaged)
+        changed = deepcopy(good)
+        changed["requests"][0]["endedS"] -= 1
+        with self.assertRaisesRegex(ValueError,"Return clock"):
+            witness.check_interruption(spec,changed)
+        lost = witness.witnesses()[99652]["reduced"]
+        bad = deepcopy(lost["reference"])
+        bad["events"] = [z for z in bad["events"] if "|Rescue|" not in z]
+        with self.assertRaisesRegex(ValueError,"Missing assistance"):
+            witness.check_interruption(witness.spec(lost),bad)
+
+    def test_final_step(self):
+        e = witness.road
+        left,right = e.NEXT[e.DOCK]
+        run = e.final_approach
+        self.assertEqual(run(e.DOCK,2,{},set()),[(2,left),(4,e.DOCK)])
+        self.assertEqual(run(e.DOCK,2,{1:[(17,2)]*6+[(16,2)],2:[(20,2)]},set()),[(6,left),(8,e.DOCK)])
+        self.assertEqual(run(e.DOCK,2,{},set([(17,2)])),[(2,right),(4,e.DOCK)])
+        self.assertIsNone(run(e.DOCK,2,{1:[(17,2)],2:[(20,2)]},set()))
+        self.assertIsNone(run(e.DOCK,2,{},set([(17,2),(20,2)])))
+        self.assertIsNone(run(e.OUT,2,{},set([(20,12)])))
+        self.assertEqual(run(e.OUT,2,{},set()),[(2,(20,12)),(4,e.OUT)])
+        self.assertEqual(e.route(e.DOCK,e.DOCK,2,{}),[])
+        self.assertNotEqual(e.route(e.DOCK,e.DOCK,2,{1:[(21,2)]*11+[(20,2),(19,2),(19,1)]}),[])
+
+    def test_terminal_evidence(self):
+        good = witness.witnesses()[24559]["reduced"]["reference"]
+        witness.check_dock(good)
+        modified = deepcopy(good)
+        modified["report"]["expressCart"]["moves"].pop()
+        with self.assertRaisesRegex(ValueError,"Physical return"):
+            witness.check_dock(modified)
+        modified = deepcopy(good)
+        modified["events"] = [x.replace("|144|CartBack|","|140|CartBack|") for x in modified["events"]]
+        with self.assertRaisesRegex(ValueError,"leg arrival"):
+            witness.check_dock(modified)
+        modified = deepcopy(good)
+        modified["tracks"][0] = "9E1N"
+        with self.assertRaisesRegex(ValueError,"Occupied return"):
+            witness.check_dock(modified)
+
+    def test_perturbations(self):
+        values = witness.schedule()
+        self.assertEqual(len(values),1000)
+        self.assertEqual(len(set(values)),1000)
+        for i,request,failure,duration in values:
+            self.assertTrue(witness.FIRST_SCAN[i]<request<failure<witness.FIRST_SCAN[i]+18)
+            self.assertTrue(0<duration<=600 or i!=16246)
+        for k in witness.FIRST_SCAN:
+            need = {599,600} if k==16246 else {599,600,601,-1}
+            self.assertTrue(need<={q[-1] for q in values if q[0]==k})
+        self.assertEqual([k for k,_,_,_ in values[:4]],[9070,16246,22777,99652])
+        for i in [0,1001,True]:
+            with self.assertRaisesRegex(ValueError,"Perturbation number"):
+                witness.shake(i)
+        self.assertEqual(witness.anchors(9)["path"],[[18,20,12],[20,21,12]])
+        self.assertEqual(witness.anchors(10)["path"],[[37,19,2],[39,18,2]])
+
+    def test_preserved_controls(self):
+        for i,case in witness.witnesses().items():
+            base = witness.spec(case["original"])
+            now = s.attempt(base)
+            old = dict(case["before"],input=now["input"],step=0)
+            self.assertEqual(report.compare_before(old,now),1)
+            self.assertEqual(report.compare_before(now,now),0)
+            with self.assertRaisesRegex(ValueError,"New search input"):
+                report.compare_before(old,dict(now,input="replaced"))
+            with self.assertRaisesRegex(ValueError,"Previously complete"):
+                report.compare_before(now,dict(now,motion=0))
+            with self.assertRaisesRegex(ValueError,"Changed repaired"):
+                report.compare_before(old,dict(now,digest="evidence"))
+            with self.assertRaisesRegex(ValueError,"Unverified repair"):
+                report.compare_before(old,dict(now,problem="limit"))
+
     def test_scope(self):
+        self.assertTrue({"tools/compare_witness.m","tools/stress_witness.py",
+                         "tests/fixtures/stress_reduced.json"}<=set(pkg.FILES))
+        self.assertIn("tools/compare_witness.m",pkg.MODEL_TOOLS)
         self.assertTrue({"tools/stress_cases.py","tools/stress_batch.py","tools/reference_stress.py",
                          "tools/stress_report.py","tools/verify_stress.py","tools/compare_stress.m",
                          "tests/stressTest.m","tests/fixtures/stress.json","docs/review_v53.md"}<=set(pkg.FILES))

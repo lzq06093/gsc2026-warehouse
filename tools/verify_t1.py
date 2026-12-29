@@ -361,7 +361,7 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(sum(counts[:47]), 601)
         self.assertGreaterEqual(counts[47], 13)
         self.assertEqual(sum(counts[:48]), 614)
-        self.assertGreaterEqual(counts[48], 7)
+        self.assertGreaterEqual(counts[48], 10)
         self.assertEqual(sum(counts), run_local.expected_tests())
 
     def test_empty_or_commented_assertions_rejected(self):

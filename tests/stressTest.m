@@ -61,6 +61,42 @@ classdef stressTest < matlab.unittest.TestCase
             tc.verifyFalse(isequal(tc.Data{1}.events,tc.Data{8}.events));
         end
 
+        function positiveApproach(tc)
+            m = atAnchor();
+            a = m.express;
+            pause = a.moveS;
+            route = rap.cartRoute(m,{},pause,a.dock);
+            tc.verifyEqual(route(:,1),[pause;pause+a.moveS]);
+            tc.verifyEqual(route(:,2:3),[a.dock+[-1 0];a.dock]);
+            tc.verifyEqual(route(1,4:9),route(2,4:9));
+            tc.verifyEqual(numel(unique(route(1,4:9))),6);
+        end
+
+        function approachWait(tc)
+            m = atAnchor();
+            a = m.express;
+            left = a.dock+[-1 0];
+            right = a.dock+[2 0];
+            m.withdrawn = false(1,2);
+            paths = {[repmat(left,6,1);left+[-1 0]],right};
+            route = rap.cartRoute(m,paths,a.moveS,a.dock);
+            tc.verifyEqual(route(1,1:3),[6 left]);
+            tc.verifyEqual(route(2,1:3),[6+a.moveS a.dock]);
+            tc.verifyEmpty(rap.cartRoute(m,{left,right},a.moveS,a.dock));
+        end
+
+        function approachClosure(tc)
+            m = atAnchor();
+            a = m.express;
+            left = a.dock+[-1 0];
+            right = a.dock+[2 0];
+            m.blocked(m.index(left(2),left(1))) = 1;
+            route = rap.cartRoute(m,{},a.moveS,a.dock);
+            tc.verifyEqual(route(1,2:3),a.dock+[1 0]);
+            m.blocked(m.index(right(2),right(1))) = 1;
+            tc.verifyEmpty(rap.cartRoute(m,{},a.moveS,a.dock));
+        end
+
         function corruptedSnapshots(tc)
             row = tc.Rows(6);
             row.progress.startS = row.progress.startS-1;
@@ -102,4 +138,14 @@ for j = 1:numel(n)
     p = rap.seededOrder(n(j),253150000+200000*(j-1));
     m(j,:) = p(1:3);
 end
+end
+
+function m = atAnchor()
+m = rap.expressMap(rap.heavyMap(rap.warehouseMap("islands")));
+a = m.express;
+m.blocked = zeros(1,size(m.cells,1));
+m.withdrawn = false(1,0);
+dock = find(all(a.positions==a.dock,2),1);
+other = find(a.edges(:,dock),1);
+m.express.moves = [0 a.dock union(a.cells(dock,:),a.cells(other,:))];
 end

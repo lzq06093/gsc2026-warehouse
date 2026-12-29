@@ -1,6 +1,6 @@
 # Expanded progress search | v53
 
-This first supplementary study repeats the [v44 procedure](history/review_v44.md) with new seeds. There is no new evaluation stage. The [historical correction](../results/p4_stall.md) and [limitations of the argument](progress_argument.md) still apply. All baseline decisions, thresholds, operating modes and fallback rules are unchanged. The only addition to the original generator is an optional explicit seed.
+This first supplementary study repeats the [v44 procedure](history/review_v44.md) with new seeds. There is no new evaluation stage. The [historical correction](../results/p4_stall.md) and [limitations of the argument](progress_argument.md) still apply. The seven base counts increase tenfold. The stall thresholds, operating modes, gate outcomes and intervention limits are unchanged. The original generator takes an optional explicit seed. The two newly observed failures and their corrections are recorded below.
 
 ## Frozen scope before the first batch
 
@@ -31,7 +31,7 @@ python -B tools/stress_batch.py walk --workers 12
 python -B tools/stress_batch.py panel --workers 12
 ```
 
-The sample, remaining base and directed commands can resume. Completed groups of 200 base cases or 20 steps are checksummed and never replaced. Only the parent installs a result under out/autopilot/v53-search. Incomplete temporary files are outside the inventory. The final selection has a fresh name and is written once. For each of two isolated MATLAB copies stage only the verified pilot manifest at out/pilot_tuning.json. Add the tools and src folders. Call `compare_stress(input,1:2:2200)` or `compare_stress(input,2:2:2200)`, where input is the absolute path to selected.jsonl. Merge by number, rejecting gaps, errors or duplicates. Save as observed.jsonl beside that file. After S1, create both result files once with `python -B tools/stress_report.py --write`. The report checks the complete base and walk ancestry and replays the 2200 selected observations without calling a dispatcher.
+The sample, remaining base and directed commands can resume. Completed groups of 200 base cases or 20 steps are checksummed and never replaced. Only the parent installs a result under out/autopilot/v53-repeat. Incomplete temporary files are outside the inventory. The final selection has a fresh name and is written once. For each of two isolated MATLAB copies stage only the verified pilot manifest at out/pilot_tuning.json. Add the tools and src folders. Call `compare_stress(input,1:2:2200)` or `compare_stress(input,2:2:2200)`, where input is the absolute path to selected.jsonl. Merge by number, rejecting gaps, errors or duplicates. Save as observed.jsonl beside that file. After S1, create both result files once with `python -B tools/stress_report.py --write`. The report checks the complete base and walk ancestry and replays the 2200 selected observations without calling a dispatcher.
 
 The original 1040 external v33 controls use the two complete input files and compare_islands. Then run the source archive and S1 procedure from the [local guide](walkthrough.md). Reuse only the previous completed gates and pilots for the historical comparisons.
 
@@ -40,6 +40,32 @@ The original 1040 external v33 controls use the two complete input files and com
 - The last mixed case has seed 253000000 + 100000 = 253100000. Its family does not overlap the tight family starting at 253200001. Large case 2000 has remainder nine after subtracting one and dividing by ten. Its first rank is 5 times 9 plus 1. The five ranks are 46 through 50.
 - Opposed case 3 gives 1509 minus 1449 = 60 seconds. Changing the recall at step 2 gives 1578 minus 1525 = 53. Although uninterrupted driving increases from 27 to 38 seconds, the score falls. The change cannot become the parent. The 24-second full-feed wait in this example is a temporary failure of immediate access.
 - For candidate scores 10, 10, 8, 12, 11, 12, 13 starting at step zero, steps three and six are the only improvements. A tie never replaces the parent. For the four gaps 0, 1, 3, 9 the nearest-rank median is the second value and the 95th percentile is the last.
+
+## Findings recorded before changing the operating rules
+
+The first run used source `19e8f2d8d16ef1485cb9bf0383bede20cb4b75e7`. Two follow-ups changed only a unit check and the inactive CI command inventory. The initial exercise stopped at the first failing block, after 12200 cases including all 2000 large pilot cases. The retained checkout of `95a704d157992d2508c2a0203785d478b3898dfc` completed the other 189800 synthetic controls with exactly the same operating model. No new gate assessment was launched. The pre-change census SHA-256 is `a4a087f77b9b4b2bcbe4d03e43ae34a89ba12c1f5584f72c4222463639fcc6e3`. It covers each encoded receipt plus LF in the seven families' declared order. All ten original and reduced histories are retained in the [new fixture](../tests/fixtures/stress_reduced.json).
+
+| Mixed case | Observation before correction | Deletion attempts | Last single removals | Required terminal observation |
+|---|---|---:|---:|---|
+| 9070 | A1 failed with an active placement and an existing prefix | 22 | 10 | Keep the first physical carton, complete the return at 817 |
+| 16246 | The first placement on the large lane was cancelled | 21 | 13 | Sort the requested carton at 257 |
+| 22777 | An active placement was cancelled with E1 enabled | 37 | 13 | Sort at 235 |
+| 24559 | E1's unfinished route lost its last approach | 21 | 14 | Return to the dock at 144, with two measured steps |
+| 99652 | A1 never recovered and another lane inherited the stale work | 31 | 14 | Assign the return at 745 and complete it at 781 |
+
+Each of the four placement cases reached 86400 with the next event at 87600. The carton had already gone to a problem pallet. The open pallet continued to wait for it. Reopen processing of a still-pending request for the exact staged member when its Place action is cancelled. Keep completed placements, ordinary service and all other operations intact. See the [causal argument](progress_argument.md#interruption-at-an-outbound-arm).
+
+Case 24559 was a separate problem. At 133 the carrier's future schedule changed. At 134 it had a new return booking for 162. Its retained position reached the dock at 140, just as the closure was lifted. The old Python solver indexed an empty route. In MATLAB the 131 retries at seconds 140 through 270 included the forced reset. This observation is a prefix, without a claim that MATLAB ran it through the horizon. A proper final approach must clear the neighbor and anchor throughout both moves. The alternative is to retry. This [service convention](progress_argument.md#a-disrupted-visit-to-the-carriers-destination) needs review. It preserves all traffic and event checks and adds a four-second operation at an intermediate visit. The first four cases and the fifth are separate observations.
+
+The 64 terminal neighbors each failed to reproduce the associated issue on the original solver. These are deletion-minimal inputs under the listed operations. No global claim of minimality is made. All original and reduced cases passed the repaired MATLAB and Python checks on 821 events and 120 transport jobs. An independent audit checks the original cancellation time, feed, physical prefix, absence from subsequent decks, completion and terminal-approach occupancy. The closed four-second window [140,144] includes five sampled positions.
+
+### Additional synthetic controls
+
+Use `python -B tools/stress_witness.py --write out/autopilot/v53-timing.jsonl` once. In MATLAB run `addpath('tools')` and `folder=compare_witness('out/autopilot/v53-timing.jsonl')`. Retain the indexed file from folder under out/autopilot/v53-witness.jsonl. These stress controls are outside the main census. The 1000 inputs use four reduced templates, each 250 times, varying request time inside Place, failure time strictly after the request but before completion, and its duration. Use seed 268530000 plus trial number and the same shuffled list to disambiguate any duplicate input tuple. Never select a duration by feasibility after execution. Keep permanent loss and 601-second cases away from the protected heavy arm. A second set of 1000 reservation examples alternates terminals with serially generated holds and closed neighbors. Its seed is 268532000 plus trial number. The [decisions](decisions.md) record the discovery and both fixes before implementation.
+
+The old blocks remain at out/autopilot/v53-search/base and out/autopilot/v53-failures/pre-fix. The two inventories are disjoint. For reproduction on an earlier checkout, the original commands stop at the first failing group. To observe the remaining pre-change members, use the same stress_batch.task on every absent base block with its original name, index and key. Preserve all bad records using stress_batch.seal and do not count an attempted group twice. Keep all code and block hashes. The original large cases were completed before this diagnostic continuation. The local continuation log is in out/autopilot/v53-failures/census-b.log. Use the new commands above on the corrected source for an independent complete rerun.
+
+S9, S10 and S14 through S18 have new computation identities because of the shared routing and failure handlers. The previous reports refer to their original manifests. Nothing in these changes modifies S2 through S8, S11 to S13, the nine-file framework, frozen parameters, the floor, original results or earlier fixtures. No new evaluation or new release of any historical gate is implied.
 
 ## Acceptance
 
@@ -108,5 +134,6 @@ python -B tools/scan_release.py --compare
 python -B tools/reference_release.py
 python -B tools/release_report.py --compare
 python -B tools/reference_stress.py
+python -B tools/stress_witness.py --compare out/autopilot/v53-timing.jsonl out/autopilot/v53-witness.jsonl
 python -B tools/stress_report.py --compare
 ```

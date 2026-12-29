@@ -38,6 +38,23 @@ last = max([0 find(~clearance(dest,:))]);
 if last>limit
     return
 end
+if start==dest && last==0 && ~isempty(a.moves)
+    % A reset cut off the suffix after an intermediate visit to the goal.
+    % Arrival still requires a physical last step. The anchor is free for
+    % this horizon. Both directions and the entire excursion must be safe.
+    back = find(a.edges(start,:) & a.edges(:,start).');
+    for col = 1:limit-2*d+1
+        next = back(all(clearance(back,col:col+2*d-1),2));
+        if ~isempty(next)
+            q = next(1);
+            cells = union(a.cells(start,:),a.cells(q,:));
+            at = now+col-1;
+            path = [at a.positions(q,:) cells;at+d goal cells];
+            return
+        end
+    end
+    return
+end
 % Each state stores the fewest moves reaching its anchor at that second.
 % A wait occupies four cells for one second. A move occupies the union.
 safe = clearance(:,1:end-1) & clearance(:,2:end);

@@ -18,7 +18,7 @@ GROUP = 20
 SCHEMA = "stall-extended/1"
 PREFIX = search.ROOT/"out"/"autopilot"/"v46-input"/"pilot_tuning.json"
 FIXTURE = search.ROOT/"tests"/"fixtures"/"stress.json"
-OUTPUT = search.ROOT/"out"/"autopilot"/"v53-search"
+OUTPUT = search.ROOT/"out"/"autopilot"/"v53-repeat"
 
 
 def encode(x):

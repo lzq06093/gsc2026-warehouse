@@ -109,6 +109,29 @@ def route(start, dest, now, tracks, closed=frozenset()):
     return None
 
 
+def final_approach(anchor,now,tracks,closed):
+    """Earliest two-step handoff from a clear intermediate visit, including the return."""
+    span = min(grid.LIMIT,max([0]+[len(line)-1-now for line in tracks.values()])+STEP*len(NODES))
+    candidates = []
+    for via in NEXT[anchor]:
+        if anchor not in NEXT[via] or closed & (area(anchor)^area(via)):
+            continue
+        cells = area(via)|area(anchor)
+        clear = 0
+        for tick in range(now,now+span+1):
+            if any(grid.at(line,tick) in cells for line in tracks.values()):
+                clear = 0
+            else:
+                clear += 1
+            if clear==2*STEP+1:
+                candidates.append((tick,via))
+                break
+    if candidates:
+        end,via = min(candidates)
+        return [(end-2*STEP,via),(end-STEP,anchor)]
+    return None
+
+
 class Carrier:
     parking, arm, id, step = PARK, ARM, ID, STEP
 
@@ -172,7 +195,9 @@ class Carrier:
             closed = self.fault.closed
             tracks = {j:v for j,v in tracks.items() if j not in self.fault.retired}
         path = route(p,goal,now,tracks,closed)
-        if path is None:
+        if path==[] and self.track and p==goal:
+            path = final_approach(goal,now,tracks,closed)
+        if not path:
             if self.left is None:
                 self.left = now
             self.retries += 1

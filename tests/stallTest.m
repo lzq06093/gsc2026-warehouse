@@ -32,6 +32,9 @@ classdef stallTest < matlab.unittest.TestCase
 
         function reductions(tc)
             tc.verifyEqual(recover(tc.Reduced),50);
+            here = fileparts(mfilename('fullpath'));
+            z = jsondecode(fileread(fullfile(here,'fixtures','stress_reduced.json'),Encoding="UTF-8"));
+            tc.verifyEqual(regressed(z.cases),10);
             tc.verifyEqual(tc.W{1}.admitLog(:,1:3),[684 1 1;684 2 2;1287 1 2;1287 2 1;1287 1 1;1287 2 2]);
             tc.verifyEqual(size(tc.W{2}.admitLog,1),4);
             tc.verifyEqual(size(tc.W{10}.admitLog,1),4);
@@ -215,4 +218,50 @@ w.timeS = 3600;
 w.map = rmfield(w.map,'battery');
 w.jobs = w.jobs([]);
 w.paths = num2cell(w.map.robots(1:numel(w.paths),:),2).';
+end
+
+function total = regressed(rows)
+% Each original and the corresponding deletion-minimal case must finish.
+total = 0;
+for j = 1:numel(rows)
+    history = rows(j);
+    assert(history.before.index==history.original.index && history.reduced.index==history.original.index);
+    for key = ["original" "reduced"]
+        entry = history.(key);
+        [d,w] = rap.stallCase(entry);
+        assert(all(d.faultChecks) && ~any(d.progress.flags) && isempty(w.events) && ...
+            all(ismember([w.orders.state],["Shipped" "Cancelled" "Empty"])));
+        assert(numel(w.requests)==1 && w.requests.state=="Completed" && isfinite(w.requests.endedS));
+        item = w.requests.boxId;
+        assert(~any([w.log.boxId]==item & [w.log.kind]=="Place"));
+        if history.original.index==24559
+            route = w.cartTrace.moves;
+            a = w.map.express;
+            assert(isequal(route(end-2,2:3),a.dock) && isequal(route(end,2:3),a.dock));
+            assert(isequal(route(end-2:end,1).',140+[-1 0 1]*a.moveS));
+            assert(sum(abs(route(end-1,2:3)-a.dock))==1 && w.cartTrace.retries==0);
+            final = w.log([w.log.kind]=="CartBack");
+            assert(numel(final)==1 && final.timeS==140+2*a.moveS);
+        else
+            q = find(startsWith(string({entry.outages.unit}),"A"),1);
+            fail = entry.outages(q).startS;
+            scan = w.log([w.log.boxId]==item & [w.log.kind]=="Scan" & [w.log.outcome]=="stack");
+            assert(numel(scan)==1 && scan.timeS<w.requests.timeS && w.requests.timeS<fail && ...
+                fail<scan.timeS+w.map.time.placeS && scan.robotId==string(entry.outages(q).unit));
+            assert(~any(cellfun(@(x) any(x==find(w.ids==item,1)),w.sequence)));
+            changes = w.deckLog([w.deckLog.timeS]==fail & [w.deckLog.why]=="removed" & ...
+                [w.deckLog.palletId]==scan.palletId);
+            assert(numel(changes)==1 && ~any([changes.boxes.boxId]==item));
+            if history.original.index==9070
+                assert(changes.stacked==1 && numel(changes.boxes)==1 && changes.boxes.boxId=="O02-002");
+                assert(w.requests.endedS==817);
+            end
+            if history.original.index==99652
+                job = w.jobs([w.jobs.boxId]==item & [w.jobs.kind]=="Return");
+                assert(numel(job)==1 && job.assignedS==fail+w.map.time.rescueS && job.toPlace=="RET");
+            end
+        end
+        total = total+1;
+    end
+end
 end

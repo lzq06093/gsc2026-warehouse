@@ -175,6 +175,14 @@ switch code
         end
         [W,parts] = cancel(W,u,["Scan" "Place" "Return" "Recall" "Sort" "Fetch" "NewPallet"]);
         if any(job.mode==["Scan" "Place" "NewPallet"])
+            % A request accepted during Place protected that commitment.
+            % Cancellation leaves the carton at the feed. Let the next
+            % ordinary request pass remove it from the unbuilt suffix.
+            if job.mode=="Place" && job.i && W.processed(job.i) && ~W.returning(job.i) && ...
+                    W.request(job.i) && isnan(W.requests(W.request(job.i)).endedS) && ...
+                    W.boxes(job.i).state=="Staged"
+                W.processed(job.i) = false;
+            end
             W.arms(j).mode = "Idle";
         elseif job.mode~="Stand"
             parts = rap.sortEvents(parts);

@@ -1070,6 +1070,10 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
                 remaining = unschedule(lambda e:e[3] in ("Place","Scan","Sort","Fetch","NewPallet","Return","Recall")
                                        and e[4][0]==j)
                 if op in ("Scan","Place","NewPallet"):
+                    if op=="Place" and pending(b) and locations[b] in lane_sites[j] and b not in returning:
+                        # No physical placement survived the outage. The outstanding
+                        # removal must participate in the next plan update.
+                        processed.discard(b)
                     arms[j] = None
                 else:
                     fault.frozen[u] = [(e[0]-fault.start[j],e[3],e[4]) for e in remaining]

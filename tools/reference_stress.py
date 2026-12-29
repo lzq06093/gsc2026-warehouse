@@ -111,7 +111,9 @@ def panel(rows):
 
 
 def main():
+    from stress_witness import verify_examples
     require(fixture()==cases.FIXTURE.read_bytes(),"Small stress histories")
+    print("Verified",verify_examples(),"original and reduced pairs after repair.")
     print("Checked",len(EXAMPLES),"synthetic histories and the expanded design.")
     print("Base",sum(NUMBERS.values()),"directed",7*20*200,"panel",sum(STRATA.values())+200)
 
