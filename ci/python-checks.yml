@@ -101,6 +101,8 @@ jobs:
         run: "python -B tools/reference_stall.py"
       - name: "Check reference_statistics.py"
         run: "python -B tools/reference_statistics.py"
+      - name: "Check reference_stress.py"
+        run: "python -B tools/reference_stress.py"
       - name: "Check reference_supply.py"
         run: "python -B tools/reference_supply.py"
       - name: "Check reference_supply_small.py"
