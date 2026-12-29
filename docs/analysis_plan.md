@@ -1,0 +1,79 @@
+# How to read the paired comparisons
+
+**Pilot evidence.** The measurements come from tuning cases. They cannot estimate performance on an unseen evaluation sample. No final orders enter these tools. The [analysis contract](../config/analysis_plan.json) was saved in a2ae176f976ff0f56943ccc5e476a37c87dd87fc before calculating the new intervals. Earlier pilot observations had already been seen. No interval method is selected.
+
+## Three primary questions
+
+Each difference is the first method minus the second. Negative means lower cost or shorter time. Give every eligible paired unit equal weight. Never resample two methods independently.
+
+| Experiment | Difference, outcome and condition | Unit | Bootstrap seed |
+|---|---|---|---:|
+| E2 | M1R minus B1 planned ERC in moves at 3 percent, under the loose budget | Order | 20275002 |
+| E3 | Two-way minus fixed seconds from zero to the last seal in baseline design 5 | Warehouse mean | 20275003 |
+| E4 | Local minus rebuild automated recovery seconds for one lower-tier carton | Completed order pair | 20275004 |
+
+- E2 uses the existing loose rule. B1 can use B0 plus one pallet. The limit on M1R is the number B1 actually used for that order. A violation of that effective limit blocks the primary output. The sorted panel displays all pairs. The resampling input stays in rank order. Curves include the full set of choices, even when a requested budget was infeasible. Overruns in the table refer to effective limits.
+- E3 uses seven robots, a four-second maximum handling delay, six feed slots and through notice. For each warehouse average the three matched arrival draws first. Resample the warehouse means. The panels show the other conditions as exploratory. The base seed for arrival draw d of warehouse g is 2027470000 + 100 times (3 times (g - 1) + d). Plotted time is simulated time.
+- E4 requires both local and rebuild to finish the same request automatically. A partial path before handoff does not supply a completed time. Report eligible slots, availability, handoffs and total recorded work. Manual duration is unknown. For the exploratory three-policy bars require all three to finish so every bar within a tier uses the same cases. The primary comparison does not depend on restore. Completion is affected by treatment. These conditional times cannot support a conclusion about all requests.
+
+Other comparisons and the three-interval sensitivity display are descriptive. There is no adjustment for multiple comparisons and no policy selection from these tables. Preserve earlier gate decisions, including initial failures and the reuse of ranks in the second Gate 4 assessment.
+
+## Calculation
+
+Call `rap.pairedSummary(a,b,seed)` on two finite numeric vectors with the same length of at least two. The seed is a positive integer no greater than 4294944442. Count better, worse and tied by the sign of each exact difference. The worst increase is the largest positive difference, or zero when none is positive. Report the median and mean separately. All three intervals target the mean.
+
+Use the project word stream after 1000 warm-up steps. The 10000 paired resamples each have the original sample size. For two distinct values, the count of the larger value is binomial with probability equal to its empirical share. MATLAB centers the mass recurrence at the mode. Python compares raw integer words against exact cumulative probability thresholds. This uses one draw per replicate. Otherwise draw paired indices with replacement. A block holds at most ten million words. Continue at the next allowed seed if another block is needed. For a constant vector all replicates have the same value. Store its point and the constant flag. A constant observed sample can arise from a nonconstant population.
+
+Use linear interpolation between adjacent order statistics at zero-based position (m - 1) p for m ordered values.
+
+1. Percentile takes the 0.025 and 0.975 quantiles of the resampled means.
+2. BCa uses the fraction below the observed mean plus half the equal fraction. On the two-point path compare integer counts. For general vectors use a tie allowance of 32 n times the floating spacing at the maximum of one and the largest absolute difference. Clip the fraction to [0.5 / 10000, 1 - 0.5 / 10000] and take its normal quantile z0. For deviations d from the mean, acceleration is the sum of cubes divided by six times the sum of squares to the power 1.5. This is the jackknife acceleration for a mean. For each normal tail quantile z, use the normal CDF at z0 + (z0 + z) / (1 - acceleration times (z0 + z)). Reject a singular adjustment.
+3. Studentized uses the usual sample standard deviation divided by the square root of the sample size. Form each resampled mean minus the original mean, divided by the resampled standard error. Retain all replicates for the other two methods. Exclude zero-spread pivots only, record the usable count and refuse a nonconstant sample without any usable pivot. Subtract the upper and lower pivot quantiles times the original standard error from the original mean, in that order.
+
+The [synthetic coverage study](../results/p5_interval_study.md) reports lower and upper misses separately. Each of the four artificial shapes runs at 50, 200 and 500 observations with 2000 samples per cell. The mean of the skew85 distribution is 0.85 times -0.52 plus 0.15 times 1.83, or -0.1675. The two costs come from the rounded figures in [limitations](limitations.md). They do not reproduce an order distribution. No empirical gate difference is a study input. No method wins by construction or by a rule in the software.
+
+## Hand controls
+
+1. Differences -2, 0 and 2 sum to zero. The middle value is zero. One observation improves, one worsens and one ties. The largest increase is two.
+2. Pair 4 and 1 against 2 and 3. The differences are 2 and -2. Enumerating the four equally likely ordered pairs gives means 2, 0, 0 and -2. Only mixed pairs have positive spread. Both mixed pivots equal zero. Three copies of 4 against three copies of 7 instead give a constant -3 with no increase.
+3. Stack A, B, C from the bottom up with independent request probabilities 0.10, 0.20 and 0.05. With one request, move 2, 1 or 0 other cartons respectively. B contributes 0.80 times 0.10. C contributes 0.95 times (1 - 0.90 times 0.80). The total is 0.346. Adding all three lower-to-upper pairs yields 0.10 + 0.10 + 0.20, or 0.400. The shared blocker accounts for part of the difference.
+
+### Quantile sensitivity check
+
+The earlier discrete controls contain repeated order statistics. For the 11 pairs in statisticsTest with seed 20275046, the upper percentile rank on a zero-based scale is 9999 times 0.975, or 9749.025. Interpolate between sorted positions 9749 and 9750. The result is 17.4127727273. Losing one rank unit in the multiplier gives 17.3997727273. Both implementations test all six endpoints for this control.
+
+## Figures and tables
+
+From the checkout with the published local reports, run the following in MATLAB.
+
+```matlab
+addpath('tools')
+folder = make_figures()
+```
+
+The first complete set goes to `out/figures`. A repeat creates a fresh dated subfolder there. Each chart has a 3000 by 1900 PNG at 300 dpi, a 720 by 456 point SVG, a data CSV and a one-paragraph caption. The page uses shapes, line patterns, text and a colorblind-oriented palette. Negative and positive values carry explicit signs. Only the tradeoff panel truncates a strictly positive axis, and it shows the omitted range boundary. The palette encoder preserves the printed pixel grid. The archive size limit is checked on each image. Review the output visually after regeneration. See `paired.csv` for the prespecified contrasts and all interval endpoints.
+
+In Python use the first output by default.
+
+```text
+python -B tools/figure_report.py --compare
+python -B tools/make_tables.py
+python -B tools/make_tables.py --compare
+```
+
+For another complete run add `--figures <returned-folder>` on all three commands and use a new `--folder <table-folder>` on the last two. The tables and gallery are under `out/tables` by default. Existing changed files are never replaced. A partial render, for example `make_figures('pilot','results','out/detail',[5 7])`, is for inspection only. It cannot produce a complete index. Figure generation reads neither the original dataset nor any stage checkpoints.
+
+| Panels | Evidence and display rule |
+|---|---|
+| 1, 2 | Pull service points from the island, express, heavy and oversize maps. The scale is one metre per cell. Use exact request subsets for the three-carton control. |
+| 3 | E1 per-pallet independent formula, sampled mean, pair sum and excess. Within each rate show every pallet up to 160. For a larger panel sort by formula, order and pallet. Take consecutive groups of width ceil(pallet count / 160), including a short final group. Rank zero identifies a bin. Preserve its count and use weighted sums divided by order count for the right panel and tables. |
+| 4, 5 | E2 all four rates and budgets, then all ordered differences under the primary condition. |
+| 6, 7 | E3 varies fleet size, delay, feed and notice separately. E4 separates handoffs from automatic time and moves. |
+| 8, 9 | E5 compares each level to its own control. E8 retains the same target in all seven locations. An incomplete paired roster stops the display. |
+| 10 | E6 counts first-pass signatures once per source. Invalid proposals consume slots. Duration alerts can include waiting for recovery after the last departure. |
+| 11 | E7 total durations use the timing CSV. Some schedules have no gap below 100 mm. Get every closest gap from the receipt and check against all rows in the thresholded clearance CSV. The gaps are sampled. |
+| 12 | Gate 2 counts automated recalls and separately requires every lower case plus three clean audits. Gate 3 counts all six checks. Gate 4 counts the recorded per-case decisions on each attempt. |
+
+### Locked future input
+
+The formal option checks the undecided interval before opening any result. The user must decide between percentile, bca and studentized before seeing the reserved sample. Changing a different field fails the digest check. The future input contract is an authorized export directory with the same columns as the pilots, a formal label, an orderRank column in place of tuningRank for the 500 pallet observations, and a _formal.csv suffix replacing _pilot.csv. Keep the historical files for E6, E7 and the gates. The future command is `make_figures('formal',exportFolder)` with `--mode formal --source <export-folder>` on both Python tools. Selecting an interval never authorizes access, launches a simulation or changes any order guard. No final export was accessed or tested. Future review must revisit the format and layout if the export protocol changes.

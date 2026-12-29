@@ -6,7 +6,7 @@ P1 covers order selection, static 3D packing, stability checks, recall-risk scor
 
 ## P3 warehouse flow
 
-The [warehouse ledger](docs/warehouse_flow.md) tracks synthetic boxes through intake, storage, sorting, palletizing, loading and departure. The original S1 suite checks four complete examples, including all 1,039 events and 315 transport jobs. The optional [robot traffic model](docs/robot_traffic.md) adds assignment, collision avoidance, temporary stops and jam resolution. Its S1 suite checks five warehouses and twenty jams. Travel defaults to independent shortest distances. The arm uses a fixed duration per placement. With traffic enabled, [pre-load recall](docs/warehouse_recall.md) handles requests from order notice through loading. S1 exercises cases with synthetic inputs and the existing arm planner. The v29 S7 and S8 regressions retain the second evaluation's scenario selection. See the [current review guide](docs/review_v49.md) for inputs and read-only checks.
+The [warehouse ledger](docs/warehouse_flow.md) tracks synthetic boxes through intake, storage, sorting, palletizing, loading and departure. The original S1 suite checks four complete examples, including all 1,039 events and 315 transport jobs. The optional [robot traffic model](docs/robot_traffic.md) adds assignment, collision avoidance, temporary stops and jam resolution. Its S1 suite checks five warehouses and twenty jams. Travel defaults to independent shortest distances. The arm uses a fixed duration per placement. With traffic enabled, [pre-load recall](docs/warehouse_recall.md) handles requests from order notice through loading. S1 exercises cases with synthetic inputs and the existing arm planner. The v29 S7 and S8 regressions retain the second evaluation's scenario selection. See the [current review guide](docs/review_v50.md) for inputs and read-only checks.
 
 Set `options.traffic=true` and `options.twoArms=true` to enable [scanning before placement](docs/two_arms.md). Each lane has a packing arm and a separate problem pallet. Either arm can retrieve stacked boxes. Only one may handle a pallet recall at a time. The original behavior remains the default. Run `python -B tools/reference_two_arms.py` to reproduce the synthetic controls. The [overhead view](docs/warehouse_view.md) covers the default rows layout.
 
@@ -14,7 +14,7 @@ The v32 [rack islands](docs/rack_islands.md) layout adds two intake arms, eight 
 
 To render the synthetic island films, use MATLAB `addpath('tools')`, then `film_islands()` and `film_rack()`. The videos, PNG stills and read-back summaries stay under `out/film_v34`. The rack cutaway replays two transfers using the geometric model at double speed. Pass a fresh output folder to each function to retain previous renders.
 
-For the original rows overview, from the project root in MATLAB, run `addpath('tools')` and `folder = film_warehouse();` to render the synthetic overview. The tool writes a 1920 x 1080 MP4 and a still at model second 1338, then decodes every video frame. Use `python -B tools/reference_scene.py` for the independent check of 574 samples. The optional external comparison is documented in the [review guide](docs/review_v49.md).
+For the original rows overview, from the project root in MATLAB, run `addpath('tools')` and `folder = film_warehouse();` to render the synthetic overview. The tool writes a 1920 x 1080 MP4 and a still at model second 1338, then decodes every video frame. Use `python -B tools/reference_scene.py` for the independent check of 574 samples. The optional external comparison is documented in the [review guide](docs/review_v50.md).
 
 ## P2 recall station
 
@@ -158,7 +158,7 @@ To render the illustrative transfer with base MATLAB, use `addpath('tools')` and
 | `tools/` | Python reference calculations, release packaging and local checks |
 | `config/` | Frozen selection used by S1, S6, S7, S8, S9 and S10 |
 | `results/` | Anonymous gate records and provisional summaries |
-| `docs/` | [Current review guide](docs/review_v49.md), [computation versions](docs/computation_versions.md) and [work log](docs/genai/log.md) |
+| `docs/` | [Current review guide](docs/review_v50.md), [computation versions](docs/computation_versions.md) and [work log](docs/genai/log.md) |
 
 S1 checks the environment and runs the tests. S2 validates the dataset and groups. S4 measures runtime, S5 tunes and S6 compares. S7 runs the fixed recall gate. S8 checks the timing model. S9 runs the warehouse gate. S10 runs the [exception gate](docs/exception_gate.md) with 51 checkpoints. See the [options list](docs/options.md) for defaults and dependencies. S1 already includes the full MATLAB unit test suite, so there is no separate S3. Files `docs/review_v04.md` through `docs/review_v28.md` are historical records of earlier releases.
 
@@ -172,16 +172,24 @@ The [second local evaluation](results/p4_exceptions_repeat.md) qualified. B06 se
 
 ## Pallet experiments | pilot
 
-[The pilot protocol](docs/experiments_cell.md) covers exhaustive and sampled ERC (S11), four-rate capacity comparisons (S12) and matched repair policies (S13). Each stage has 50 tuning checkpoints. Use the authenticated launcher for the numeric input projection. The original approval file is absent. No pilot can choose the reserved group. All trial results are labeled pilot. See the [review guide](docs/review_v49.md) for scripts, limitations and evidence.
+[The pilot protocol](docs/experiments_cell.md) covers exhaustive and sampled ERC (S11), four-rate capacity comparisons (S12) and matched repair policies (S13). Each stage has 50 tuning checkpoints. Use the authenticated launcher for the numeric input projection. The original approval file is absent. No pilot can choose the reserved group. All trial results are labeled pilot. See the [review guide](docs/review_v50.md) for scripts, limitations and evidence.
 
 ## Warehouse experiments (v47, pilot)
 
-The [warehouse protocol](docs/experiments_flow.md) covers paired supply methods (S14), seven stressors (S15) and seven matched withdrawal locations (S16). Each stage uses the same 50 tuning orders. The primary E3 difference is measured at the last seal. The new handling-time and feed-width options are off by default. All experiments remain pilot-only. See the [review guide](docs/review_v49.md) for reproduction and remaining limitations.
+The [warehouse protocol](docs/experiments_flow.md) covers paired supply methods (S14), seven stressors (S15) and seven matched withdrawal locations (S16). Each stage uses the same 50 tuning orders. The primary E3 difference is measured at the last seal. The new handling-time and feed-width options are off by default. All experiments remain pilot-only. See the [review guide](docs/review_v50.md) for reproduction and remaining limitations.
 
 ## Timed warehouse replay
 
-[Warehouse execution (E7)](docs/warehouse_model.md) converts a completed schedule to a dependency graph and runs seven sampled vehicle drives and thirteen arm clocks in Simulink. S17 is opt-in. The four synthetic cases and three archived S9 examples use the same release order with and without a slow vehicle and arm. See the [review guide](docs/review_v49.md) for the comparison and movie. The model covers sampled vehicle clearance and transfer sequencing. It does not establish physical safety or predict actual plant throughput.
+[Warehouse execution (E7)](docs/warehouse_model.md) converts a completed schedule to a dependency graph and runs seven sampled vehicle drives and thirteen arm clocks in Simulink. S17 is opt-in. The four synthetic cases and three archived S9 examples use the same release order with and without a slow vehicle and arm. See the [review guide](docs/review_v50.md) for the comparison and movie. The model covers sampled vehicle clearance and transfer sequencing. It does not establish physical safety or predict actual plant throughput.
 
 ### Exploring failure cases offline
 
-[S18](docs/weak_spots.md) compares three fixed sources of synthetic warehouse scenarios. Each source has sixty attempts including rejected inputs. The [Codex hypotheses](docs/genai/weak_spots.md) were committed before trial. S18 is optional. AI has no runtime control. See the [current review guide](docs/review_v49.md) for local evidence checks.
+[S18](docs/weak_spots.md) compares three fixed sources of synthetic warehouse scenarios. Each source has sixty attempts including rejected inputs. The [Codex hypotheses](docs/genai/weak_spots.md) were committed before trial. S18 is optional. AI has no runtime control. See the [current review guide](docs/review_v50.md) for local evidence checks.
+
+## Paired estimates and figures | pilot
+
+Pilot E2 had 44 lower, 6 higher and 0 tied costs on 50 orders. The mean M1R minus B1 difference was -0.135 moves. Pilot E3 averaged -9.03 s for two-way minus fixed across 10 warehouse means. Pilot E4 had 22 lower-tier pairs that completed both policies. Local minus rebuild averaged -389.20 s in this subset. Manual completion time is unknown.
+
+These observations use tuning orders. The [analysis plan](docs/analysis_plan.md) specifies the paired comparisons, inclusion rules and limits. The [synthetic interval study](results/p5_interval_study.md) records coverage and misses on both sides. The interval choice is still open. Formal analysis is blocked.
+
+From the project root with the archived reports available, run `addpath('tools'); folder = make_figures();` in MATLAB. This produces all twelve figures and their CSVs, SVGs and English captions in `out/figures/` on the first run. Keep the returned folder for a subsequent run. Use `python -B tools/make_tables.py` for the tables and open `out/tables/index.md`. Verify the first set with `python -B tools/figure_report.py --compare` and `python -B tools/make_tables.py --compare`. The checks reconstruct the published numbers from the saved measurements.

@@ -1,0 +1,635 @@
+function description = drawFigure(p,k,D)
+%DRAWFIGURE Twelve charts with independent coordinates and publication-sized text.
+charts = {@layout,@cost,@sampling,@tradeoff,@delta,@supply,@repair,@stress,@withdraw,@discovery,@vehicle,@gates};
+description = charts{k}(p,D,D.F{k});
+end
+
+function description = layout(p,D,a)
+m = D.map;
+names = D.keys{1}{1,2};
+roles = D.keys{1}{2,2};
+arms = nnz(a(:,2)<=3);
+bots = nnz(a(:,2)==4);
+p.header(1,"System map","The warehouse and its transfer lanes", ...
+    compose("%d robotic arms    /    %d home positions    /    %d storage locations    /    One cell = 1 m", ...
+    arms,bots,numel(m.slots)));
+step = 16.1;
+left = 32;
+top = 112;
+X = @(u)left+(u-.5)*step;
+Y = @(v)top+(v-.5)*step;
+rows = max(m.cells(:,2));
+cols = max(m.cells(:,1));
+p.rect(left,top,step*cols,step*rows,p.light);
+for x = 1:cols-1
+    p.seg([1 1]*X(x+.5),[top top+rows*step],p.white,.55);
+end
+for y = 1:rows-1
+    p.seg([left left+cols*step],[1 1]*Y(y+.5),p.white,.55);
+end
+w = rap.oversizeMap();
+start = left+w.boundsMm(1)/m.cellMm*step;
+p.rect(start,top,diff(w.boundsMm(1:2))/m.cellMm*step,diff(w.boundsMm(3:4))/m.cellMm*step,"#E5F3EE");
+p.seg([start-7 start-7],[top top+step*diff(w.boundsMm(3:4))/m.cellMm],p.green,.9,"--");
+p.t(X(1),top-11,"ORDINARY FLOOR",8.5,p.muted,true);
+p.t(start+1,top-11,"SIDE AISLE",8.5,p.green,true);
+for q = a.'
+    tag = names(q(1));
+    role = roles(q(2));
+    x = X(q(3));
+    y = Y(q(4));
+    c = p.blue;
+    if q(5)
+        c = p.red;
+    end
+    switch role
+        case "rack"
+            p.rect(x-1.9*step,y-1.9*step,3.8*step,3.8*step,c);
+            for v = [-1.38 -1.02 1.02 1.38]
+                p.seg(x+step*[-1.42 1.42],y+v*step*[1 1],p.white,.9);
+            end
+            p.t(x,y,tag,12,p.white,true,"center");
+            if q(5)
+                p.poly(x+[19 30 30],y+[-30 -30 -19],p.white);
+            end
+        case "home"
+            p.rect(x-step*.46,y-step*.46,.92*step,.92*step,p.ink);
+            p.t(x,y,tag,8,p.white,true,"center");
+        case "intake"
+            p.rect(x-12,y-7,24,14,c);
+            p.t(x,y,tag,8.7,p.white,true,"center");
+            if q(5)
+                p.poly(x+[7 12 12],y+[-7 -7 -2],p.white);
+            end
+        case "outbound"
+            p.rect(x-2.9*step,y-7,5.8*step,14,c);
+            p.t(x,y,tag,9,p.white,true,"center");
+            if q(5)
+                p.poly(x+2.9*step+[-8 0 0],y+[-7 -7 1],p.white);
+            end
+        case "direction"
+            for distance = [-31 30]
+                endY = y+distance;
+                p.seg([x x],endY+q(6)*[-13 7],p.muted,1.35);
+                p.poly(x+[-3.6 3.6 0],endY+q(6)*[6 6 13],p.muted);
+            end
+        case "carrier"
+            p.rect(x-11,y-7,22,14,p.plum);
+            p.t(x,y,"E1",8.8,p.white,true,"center");
+        case "oversize"
+            p.mark(x-15,y,p.green,"d",4);
+            p.t(x-8,y,tag,8.3,p.green,true);
+    end
+end
+p.seg([left left+5*step],top+(rows+1.6)*step*[1 1],p.ink,1.8);
+for j = [0 5]
+    p.seg((left+j*step)*[1 1],top+step*(rows+[1.32 1.88]),p.ink,1.5);
+end
+p.t(left+5*step+9,top+(rows+1.6)*step,"5 m",9.3,p.ink,true);
+p.t(left+170,top+(rows+1.6)*step,compose("Grid    %d x %d cells",cols,rows),9.3,p.muted);
+p.t(480,116,"READING THE FLOOR",9.4,p.muted,true);
+legend = ["U    Inbound arms" "K    Rack islands" "A    Outbound arms" "R    Robot homes" ...
+    "Heavy-capable stations" "E1    Express carrier stops" "O    Oversize route"];
+for i = 1:numel(legend)
+    y = 143+29*(i-1);
+    c = [p.blue p.blue p.blue p.ink p.red p.plum p.green];
+    p.rect(481,y-5,10,10,c(i));
+    if i==5
+        p.poly([486 491 491],y+[-5 -5 0],p.white);
+    end
+    p.t(502,y,legend(i),10.7,p.ink,true);
+end
+p.seg([480 685],[337 337],p.lineColor);
+p.t(481,355,"Arrows mark one-way lanes.",9.8,p.muted);
+p.t(481,372,"The side aisle has a separate vehicle.",9.8,p.muted);
+p.footer("One island layout   /   fixed geometry   /   no seed or interval", ...
+    "Cells locate service points. Rack footprints, entry and exit stops and the side aisle are shown in plan view.");
+description = "Two intake arms sit above the eight rack islands. Three outbound arms run along the lower edge. U2, K8 and A3 share the heavy-station color.";
+end
+
+function description = cost(p,~,a)
+p.header(2,"Cost model","Which cartons block a recall?", ...
+    "ERC counts the expected number of other cartons moved to reach the requested ones.");
+p.t(38,115,"ONE PALLET",9.4,p.muted,true);
+p.t(261,115,"IF REQUESTED ALONE",9.4,p.muted,true);
+p.t(478,115,"BLOCKERS MOVED",9.4,p.muted,true);
+c = [p.blue p.green p.plum];
+for j = 1:3
+    y = 164+(3-j)*54;
+    label = extractBetween("ABC",j,j);
+    p.rect(39,y-25,178,50,c(j));
+    p.t(55,y,label,20,p.white,true);
+    p.t(201,y,compose("%d%% request",round(100*a(j,2))),10,p.white,true,"right");
+    p.t(262,y,"Recall "+label,13,p.ink,true);
+    p.t(461,y,compose("%d",a(j,3)),16,c(j),true,"right");
+    for k = 1:a(j,3)
+        p.rect(481+(k-1)*45,y-13,40,26,c(j+k));
+        p.t(501+(k-1)*45,y,extractBetween("ABC",j+k,j+k),11,p.white,true,"center");
+    end
+    if a(j,3)==0
+        p.t(481,y,"None",10,p.muted);
+    end
+    if j>1
+        p.seg([261 681],(y+27)*[1 1],p.lineColor,.7);
+    end
+end
+p.rect(32,301,192,6,p.ink);
+for x = [38 119 200]
+    p.rect(x,307,17,8,p.ink);
+end
+p.t(262,317,"Request A and B together and only C is an extra move.",10.4,p.muted);
+p.rect(31,339,658,53,p.light);
+p.t(47,364,"Expected moves",10.8,p.ink,true);
+p.t(196,364,compose("%.3f",sum(a(:,4))),18,p.blue,true);
+p.t(341,364,"Pairwise sum",10.8,p.ink,true);
+p.t(471,364,compose("%.3f",sum(a(:,5))),18,p.red,true);
+p.footer("One three-carton example   /   eight request subsets   /   no seed or interval", ...
+    "Independent requests. A shared blocker is charged once. The requested cartons themselves do not add to ERC.");
+description = "A request for A alone requires moving both B and C. A request for B alone requires moving C. The top carton has no blocker.";
+end
+
+function description = sampling(p,D,a)
+subtitle = "Each symbol represents one pallet at one recall rate. The dashed diagonal marks equality.";
+if any(a(:,2)==0)
+    subtitle = "Symbols are pallet means in groups sorted by formula within each rate. The dashed diagonal marks equality.";
+end
+p.header(3,"E1   /   Cost check","Expected moves and sampled moves",subtitle);
+cols = [p.blue p.green p.plum p.red];
+shape = ["s" "d" "^" "o"];
+m = max(4,4*ceil(max(a(:,4:5),[],'all')/4));
+X = @(z)58+244*z/m;
+Y = @(z)362-244*z/m;
+p.t(58,105,"Sample mean   /   moves per pallet",9.4,p.muted,true);
+for j = linspace(0,m,5)
+    p.seg(X([0 m]),Y([j j]),p.lineColor,.65);
+    p.seg(X([j j]),Y([0 m]),p.lineColor,.65);
+    p.t(48,Y(j),string(j),9,p.muted,false,"right");
+    p.t(X(j),377,string(j),9,p.muted,false,"center");
+end
+p.t(180,394,"Formula   /   moves per pallet",9.2,p.muted,true,"center");
+p.seg(X([0 m]),Y([0 m]),p.ink,1.25,"--");
+gaps = zeros(1,4);
+for j = 4:-1:1
+    v = a(a(:,1)==D.rates(j),:);
+    p.mark(X(v(:,4)),Y(v(:,5)),cols(j),shape(j),4.5,false);
+    count = v(1,9);
+    gaps(j) = sum(v(:,7).*v(:,8))/count;
+end
+p.t(355,117,"Excess from adding every pair",14,p.ink,true);
+p.t(355,140,"Pairwise sum minus ERC, mean moves per order",9.9,p.muted);
+p.t(356,173,"RATE",8.5,p.muted,true);
+p.t(684,173,"EXCESS",8.5,p.muted,true,"right");
+p.seg([355 684],[184 184],p.lineColor,.8);
+limit = max(.01,max(gaps));
+for j = 1:4
+    y = 205+(j-1)*43;
+    p.key(362,y,cols(j),shape(j),string(D.rates(j))+"%");
+    p.rect(420,y-5,191,10,p.light);
+    p.rect(420,y-5,191*gaps(j)/limit,10,cols(j));
+    p.t(683,y,compose("%+.3f",gaps(j)),11,cols(j),true,"right");
+end
+p.t(354,379,"Bars start at zero. All excess values use the same scale.",9.5,p.muted);
+p.footer(compose("%d orders   /   %d pallets per rate   /   100,000 draws per pallet   /   descriptive, no interval", ...
+    count,sum(v(:,8))),"Seed = 202746000 + 100 x order rank + pallet number. The rates reuse the same underlying draws.");
+description = "The left panel places the sampled mean against the formula. The right panel shows the excess cost of adding individual blocking pairs at each recall rate.";
+end
+
+function description = tradeoff(p,D,a)
+p.header(4,"E2   /   Capacity","Pallet count and expected moves", ...
+    "Each trace joins four budgets in order. Coincident choices share a point. The vertical scales differ by panel.");
+for k = 1:5
+    p.key(39+58*(k-1),108,p.palette(k),p.symbols(k),D.methods(k));
+end
+p.t(687,108,"Budget sequence    B0 - 1,   B0,   B0 + 1,   unlimited",9.4,p.muted,false,"right");
+lo = floor(10*min(a(:,5)))/10-.05;
+hi = ceil(10*max(a(:,5)))/10+.05;
+tick = max(.1,ceil((hi-lo)/.8)/10);
+for j = 1:4
+    mask = a(:,1)==D.rates(j);
+    values = a(mask,:);
+    peak = max(1,ceil(max(values(:,6))*1.05));
+    x = 61+341*mod(j-1,2);
+    y = 224+137*floor((j-1)/2);
+    X = @(v)x+275*(v-lo)/(hi-lo);
+    Y = @(v)y-79*v/peak;
+    p.t(x,y-92,compose("%d%% recall",D.rates(j)),10.7,p.ink,true);
+    p.t(x+275,y-92,"Mean ERC   /   moves per order",8.6,p.muted,false,"right");
+    for level = [0 peak/2 peak]
+        p.seg(X([lo hi]),Y([level level]),p.lineColor,.65);
+        p.t(x-9,Y(level),compose("%g",level),8.6,p.muted,false,"right");
+    end
+    for target = ceil(lo/tick)*tick:tick:hi
+        p.seg(X([target target]),Y([0 peak]),p.lineColor,.6);
+        p.t(X(target),y+12,compose("%.1f",target),8.6,p.muted,false,"center");
+    end
+    for k = 1:5
+        series = values(values(:,2)==k,:);
+        xx = X(series(:,5));
+        yy = Y(series(:,6));
+        p.seg(xx,yy,p.palette(k),1.3);
+        p.mark(xx,yy,p.palette(k),p.symbols(k),5,k==5 || k==1);
+    end
+end
+p.t(360,393,"Mean pallets per order",9.8,p.muted,true,"center");
+p.footer(compose("%d paired orders per budget   /   risk seed = 100000 + rank   /   descriptive, no interval",a(1,4)), ...
+    compose("Horizontal axes truncated to %.2f through %.2f pallets. The budget sequence includes choices that share a point.",lo,hi));
+description = "Each of four panels shows the mean pallet count and mean ERC for five methods as the allowed budget changes.";
+end
+
+function description = delta(p,D,a)
+s = D.pairs.E2;
+p.header(5,"E2   /   Paired costs","Which orders cost more under M1R?", ...
+    "M1R minus B1 at 3% mean recall risk. Negative values favor M1R. Each order uses its own selected B1 pallet limit.", ...
+    "primary comparison");
+p.t(55,109,"Difference in expected moves per order",9.4,p.muted,true);
+p.key(317,109,p.blue,"o","Lower");
+p.key(374,109,p.red,"^","Higher");
+p.key(435,109,p.muted,"s","Tied");
+n = size(a,1);
+lo = min(-1,floor(min(a(:,5))));
+hi = max(1,ceil(max(a(:,5))));
+x = @(v)60+(v-1)*400/(n-1);
+y = @(v)358-(v-lo)*226/(hi-lo);
+spacing = max(1,ceil((hi-lo)/8));
+for tick = unique([0 ceil(lo/spacing)*spacing:spacing:hi])
+    p.seg([56 465],y([tick tick]),p.lineColor,.65);
+    p.t(46,y(tick),string(tick),9,p.muted,false,"right");
+end
+p.seg([55 465],y([0 0]),p.ink,1.05);
+colors = [p.blue p.muted p.red];
+shapes = ["o" "s" "^"];
+for i = 1:n
+    style = 2+sign(a(i,5));
+    if n<=100
+        p.seg(x([i i]),y([0 a(i,5)]),colors(style),.85);
+    end
+end
+for j = 1:3
+    mask = sign(a(:,5))==j-2;
+    p.mark(x(a(mask,1)),y(a(mask,5)),colors(j),shapes(j),min(5.2,max(2.2,280/n)));
+end
+for tick = unique([1 round((1:5)*n/5)])
+    p.t(x(tick),374,string(tick),9,p.muted,false,"center");
+end
+p.t(260,393,"Order position, sorted by difference",9.4,p.muted,true,"center");
+p.rect(490,105,200,288,p.faint);
+p.t(506,126,"ORDER COUNTS",8.7,p.muted,true);
+labels = ["Lower" "Tied" "Higher"];
+counts = [s.better s.tied s.worse];
+for j = 1:3
+    yy = 152+24*(j-1);
+    p.t(506,yy,labels(j),10,colors(j),true);
+    p.t(674,yy,string(counts(j)),14,colors(j),true,"right");
+end
+p.seg([506 674],[220 220],p.lineColor);
+names = ["Mean" "Median" "Largest increase"];
+v = [s.mean s.median s.worst];
+for j = 1:3
+    yy = 237+19*(j-1);
+    p.t(506,yy,names(j),9.5,p.muted);
+    p.t(674,yy,compose("%+.3f",v(j)),10,p.ink,true,"right");
+end
+p.t(506,307,"95% INTERVALS",8.7,p.muted,true);
+ci = [s.percentile;s.bca;s.studentized];
+labels = ["Percentile" "BCa" "Studentized"];
+for j = 1:3
+    yy = 329+21*(j-1);
+    p.t(506,yy,labels(j),9.2,p.ink);
+    p.t(674,yy,string(sprintf('[%.3f, %.3f]',ci(j,:))),9.2,p.ink,false,"right");
+end
+p.footer(compose("%d paired orders   /   seed %d   /   10,000 resamples   /   interval choice %s",s.n,s.seed,p.interval), ...
+    "All three 95% intervals estimate the paired mean. The dot plot retains the full range of order-level differences.");
+description = compose("M1R has lower ERC on %d orders, higher ERC on %d and the same ERC on %d. The mean paired difference is %+.3f moves.", ...
+    s.better,s.worse,s.tied,s.mean);
+end
+
+function description = supply(p,D,a)
+p.header(6,"E3   /   Supply","Last pallet seal under four operating conditions", ...
+    "Differences are seconds relative to fixed supply. Left of zero means earlier sealing. The fixed column gives the original time.", ...
+    "two-way at baseline primary   /   others exploratory");
+p.key(39,108,p.muted,"s","Fixed");
+p.key(112,108,p.blue,"o","One-way");
+p.key(204,108,p.red,"d","Two-way");
+p.t(687,108,"Shaded rows share the same baseline design.",9.5,p.muted,false,"right");
+groups = {1:5,[6 5 7 8],[9 10 11 5],[5 12]};
+titles = ["Robots" "Delay cap" "Feed slots" "Notice"];
+low = min(-20,20*floor(min(a(:,10))/20));
+high = max(20,20*ceil(max(a(:,10))/20));
+for g = 1:4
+    x = 31+338*mod(g-1,2);
+    y = 138+143*floor((g-1)/2);
+    ids = groups{g};
+    X = @(z)x+111+193*(z-low)/(high-low);
+    p.t(x,y,titles(g),10.8,p.ink,true);
+    p.t(x+95,y,"Fixed (s)",8.8,p.muted,true,"right");
+    p.t(x+208,y,"Change from fixed (s)",8.8,p.muted,true,"center");
+    for i = 1:numel(ids)
+        if ids(i)==5
+            p.rect(x-2,y+19*i-8,317,16,p.light);
+        end
+    end
+    for v = [low 0 high]
+        p.seg(X([v v]),[y+10 y+numel(ids)*19+7],p.lineColor,.75);
+        p.t(X(v),y+numel(ids)*19+18,string(v),8.6,p.muted,false,"center");
+    end
+    for i = 1:numel(ids)
+        r = a(a(:,1)==ids(i),:);
+        yy = y+19*i;
+        if g==4
+            labels = ["Through" "Stock"];
+            tag = labels(r(1,5));
+        elseif g==2
+            tag = string(r(1,g+1))+" s";
+        else
+            tag = string(r(1,g+1));
+        end
+        p.t(x+4,yy,tag,9.3,p.ink,ids(i)==5);
+        p.t(x+94,yy,compose("%.1f",r(1,9)),9.1,p.ink,false,"right");
+        p.mark(X(0),yy,p.muted,"s",3.6);
+        for k = 2:3
+            levels = [p.muted p.blue p.red];
+            shapes = ["s" "o" "d"];
+            z = yy+(k-2.5)*7;
+            p.seg(X([0 r(k,10)]),[z z],levels(k),1.1);
+            p.mark(X(r(k,10)),z,levels(k),shapes(k),4.1);
+        end
+    end
+end
+p.t(374,367,"Baseline",9.3,p.muted,true);
+p.t(374,387,compose("Two-way minus fixed    %+.2f s",D.pairs.E3.mean),12,p.red,true);
+p.footer(compose("%d warehouses x 3 draws per design   /   %d trials per method and design   /   no intervals drawn", ...
+    D.pairs.E3.n,a(1,7)),"Seed base = 2027470000 + 100 x draw index. See the table for paired baseline intervals. Other comparisons are exploratory.");
+description = compose("The baseline change from fixed to two-way supply is %+.2f seconds. The four panels vary fleet size, maximum delay, feed capacity and notice.",D.pairs.E3.mean);
+end
+
+function description = repair(p,D,a)
+p.header(7,"E4   /   Recovery","Completed repairs and transfers to staff", ...
+    "The bars compare only requests completed by all three policies. The final column includes every available request.", ...
+    "exploratory   /   primary pair below");
+p.t(31,113,"TIER",8.8,p.muted,true);
+p.t(136,113,"POLICY",8.8,p.muted,true);
+p.t(230,113,"MEAN MOVES",8.8,p.muted,true);
+p.t(413,113,"MEAN TIME (s)",8.8,p.muted,true);
+p.t(684,113,"HANDOFFS",8.8,p.muted,true,"right");
+colors = [p.red p.plum p.blue];
+markers = ["^" "s" "o"];
+tiers = ["Lower" "Middle" "Upper"];
+labels = ["Rebuild" "Restore" "Local"];
+for j = 1:3
+    top = 126+91*(j-1);
+    r = a(a(:,1)==j,:);
+    p.seg([31 689],[top top],p.lineColor,.75);
+    p.t(32,top+20,tiers(j),12,p.ink,true);
+    p.t(32,top+41,compose("%d matched",r(1,6)),9.4,p.muted);
+    p.t(32,top+59,compose("%d available",r(1,4)),9.4,p.muted);
+    for i = 1:3
+        yy = top+19+23*(i-1);
+        p.key(140,yy,colors(i),markers(i),labels(i));
+        w = 117*r(i,7)/max(a(:,7));
+        t = 128*r(i,8)/max(a(:,8));
+        p.rect(230,yy-4,w,8,colors(i));
+        p.t(382,yy,compose("%.1f",r(i,7)),9.7,p.ink,true,"right");
+        p.rect(413,yy-4,t,8,colors(i));
+        p.t(580,yy,compose("%.1f",r(i,8)),9.7,p.ink,true,"right");
+        p.t(681,yy,compose("%d / %d",r(i,5),r(i,4)),9.7,colors(i),true,"right");
+    end
+end
+p.footer(compose("%d order slots per tier   /   seed = 202746500 + 100 x rank + tier code   /   no intervals drawn",a(1,3)), ...
+    compose("Bars start at zero. Manual time unknown. Primary lower tier, local minus rebuild    %+.2f s for %d complete pairs.",D.pairs.E4.mean,D.pairs.E4.n));
+description = compose("The lower, middle and upper comparisons include %d, %d and %d requests completed by all three methods. Handoffs are shown separately.", ...
+    a(1,6),a(4,6),a(7,6));
+end
+
+function description = stress(p,~,a)
+p.header(8,"E5   /   Stress","How disruptions change the last seal", ...
+    "Each setting is compared with its own control. Positive seconds mean a later seal. Staff calls sum across all four levels.");
+labels = ["Risk swaps" "Robot outage" "Rack outage" "Urgent orders" "Closures" "Charge" "Recall burst"];
+heads = ["Light" "Medium" "Heavy"];
+p.t(32,116,"FACTOR",9,p.muted,true);
+p.t(179,116,"Control (s)",9,p.muted,true,"right");
+p.t(685,116,"Calls",9,p.muted,true,"right");
+for j = 1:3
+    p.t(264+143*(j-1),116,heads(j)+"    /    change (s)",9,p.muted,true,"center");
+end
+for i = 1:7
+    v = a(a(:,1)==i,:);
+    y = 145+35*(i-1);
+    p.seg([31 688],[y-17 y-17],p.lineColor,.65);
+    p.t(32,y,labels(i),10.1,p.ink,true);
+    p.t(179,y,compose("%.1f",v(1,5)),9.7,p.muted,false,"right");
+    for j = 1:3
+        x = 197+143*(j-1);
+        d = v(j+1,6);
+        if d<0
+            col = p.green;
+            shade = "#E3F3EE";
+        elseif d>0
+            col = p.red;
+            shade = "#FBEFE6";
+        else
+            col = p.muted;
+            shade = p.light;
+        end
+        p.rect(x,y-12,133,24,shade);
+        value = v(j+1,3);
+        label = string(value);
+        if any(i==[1 6 7])
+            label = label+"%";
+        elseif value<0
+            label = "Permanent";
+        elseif any(i==[2 3 5])
+            label = label+" s";
+            if (i==5 && j==3) || (any(i==[2 3]) && j==2)
+                label = "2 x "+label;
+            end
+        end
+        p.t(x+7,y,label,9.1,p.muted);
+        p.t(x+126,y,compose("%+.1f",d),10.1,col,true,"right");
+    end
+    p.t(682,y,string(sum(v(:,8))),11,p.ink,true,"right");
+end
+p.t(32,390,compose("Recorded across all levels     %d stalls     /     %d losses     /     %d duplicates     /     %d collisions", ...
+    sum(a(:,10)),sum(a(:,11)),sum(a(:,12)),sum(a(:,13))),9.6,p.ink,true);
+p.footer(compose("%d warehouses per setting   /   %d runs   /   first draw per warehouse   /   descriptive, no interval", ...
+    a(1,4),sum(a(:,4))),"Base seed = 2027470000 + 100 x draw index. The charge control starts at 100%. A permanent outage removes one unit.");
+description = compose("The grid compares seven stressors with their own controls and shows %d calls to staff across %d runs.",sum(a(:,8)),sum(a(:,4)));
+end
+
+function description = withdraw(p,~,a)
+p.header(9,"E8   /   Withdrawal","The cost of recalling the same carton at different stages", ...
+    "Latency starts at the request. The move difference compares each run with its own warehouse without a request.");
+names = ["Before arrival" "Inbound" "On the rack" "On a robot" "On the feed" "Open pallet" "Sealed pallet"];
+p.t(32,115,"REQUEST LOCATION",8.8,p.muted,true);
+p.t(152,115,"MEAN LATENCY (s)",8.8,p.muted,true);
+p.t(437,115,"MEAN CHANGE IN MOVES",8.8,p.muted,true);
+hi = max(100,ceil(max(a(:,3))/100)*100);
+right = max(1,ceil(max(a(:,4))));
+left = min(-1,floor(min(a(:,4))));
+X = @(v)437+189*(v-left)/(right-left);
+for v = [0 hi/2 hi]
+    x = 152+185*v/hi;
+    p.seg([x x],[130 363],p.lineColor,.7);
+    p.t(x,377,string(v),8.8,p.muted,false,"center");
+end
+for v = [left 0 right]
+    p.seg(X([v v]),[130 363],p.lineColor,.9);
+    p.t(X(v),377,string(v),8.8,p.muted,false,"center");
+end
+for j = 1:7
+    y = 145+(j-1)*34;
+    p.t(32,y,names(j),10.5,p.ink,true);
+    p.rect(152,y-4.5,185*a(j,3)/hi,9,p.blue);
+    p.t(397,y,compose("%.1f",a(j,3)),10.4,p.ink,true,"right");
+    val = a(j,4);
+    c = p.red;
+    shape = "d";
+    if val<0
+        c = p.green;
+        shape = "s";
+    end
+    p.seg(X([0 val]),[y y],c,2.1);
+    p.mark(X(val),y,c,shape,6.2);
+    p.t(683,y,compose("%+.2f",val),10.4,c,true,"right");
+end
+p.footer(compose("%d cases per location   /   %d requests   /   seed = 2027470000 + 100 x draw index + 60 + slot   /   descriptive, no interval", ...
+    a(1,2),sum(a(:,2))),"Before-arrival latency includes waiting for the box. A positive difference counts additional transports relative to the matched run.");
+description = "The left bars compare request latency at seven locations. The right-hand markers show fewer or more transports than the corresponding run without a recall.";
+end
+
+function description = discovery(p,D,a)
+p.header(10,"E6   /   Scenario search","How many distinct alerts did each source find?", ...
+    "A repeated signature counts once per source. Rejected proposals still consume an attempt. The lines show the initial search.");
+colors = [p.blue p.green p.red];
+marks = ["s" "d" "o"];
+styles = ["-" ":" "--"];
+names = ["Random" "Fixed rules" "Codex"];
+peak = max(5,ceil(max(a(:,5))/5)*5);
+X = @(v)58+402*v/60;
+Y = @(v)358-222*v/peak;
+p.t(57,112,"Distinct signatures",10,p.muted,true);
+for y = 0:5:peak
+    p.seg(X([0 60]),Y([y y]),p.lineColor,.75);
+    p.t(46,Y(y),string(y),9,p.muted,false,"right");
+end
+for x = 0:10:60
+    p.t(X(x),374,string(x),9,p.muted,false,"center");
+end
+totals = zeros(1,3);
+for j = 1:3
+    v = a(a(:,1)==j,:);
+    x = [0;v(:,2)];
+    y = [0;v(:,5)];
+    xx = repelem(x,2);
+    yy = repelem(y,2);
+    p.seg(X(xx(2:end)),Y(yy(1:end-1)),colors(j),1.75,styles(j));
+    p.mark(X(x(11:10:end)),Y(y(11:10:end)),colors(j),marks(j),5.9);
+    totals(j) = y(end);
+end
+p.t(256,393,"Proposal number",9.6,p.muted,true,"center");
+p.rect(494,109,196,276,p.faint);
+p.t(508,129,"AFTER 60 ATTEMPTS",8.8,p.muted,true);
+for j = 1:3
+    z = 160+(j-1)*64;
+    p.key(515,z,colors(j),marks(j),names(j));
+    p.t(674,z,string(totals(j)),18,colors(j),true,"right");
+    v = a(a(:,1)==j,:);
+    p.t(509,z+21,compose("%d admitted    /    %d rejected",sum(v(:,3)),nnz(~v(:,3))),9.2,p.muted);
+    p.seg([508 674],[z+34 z+34],p.lineColor,.7);
+end
+p.t(509,351,compose("%d hits above level one.",nnz(a(:,4)>1)),9.4,p.ink,true);
+p.t(509,369,"Higher means more distinct alerts.",9,p.muted);
+p.footer(compose("%d attempts   /   %d sources   /   frozen proposal order   /   descriptive, no interval", ...
+    size(a,1),numel(D.panels)),"Seed bases    Random 2027490000    /    Rules 202749600    /    Codex 20274900. Each base adds the proposal number.");
+description = compose("At 60 attempts, random proposals show %d distinct alerts, fixed rules %d and Codex %d.",totals(1),totals(2),totals(3));
+end
+
+function description = vehicle(p,D,a)
+names = upper(D.keys{11}{1,2});
+p.header(11,"E7   /   Model timing","Schedule duration and closest vehicle spacing", ...
+    "Light and Simulink durations include the entire schedule. The impaired runs slow one vehicle and one arm.");
+p.t(33,114,"CASE",8.9,p.muted,true);
+p.t(153,114,"Light (s)",9.3,p.muted,true,"right");
+p.t(254,114,"Simulink (s)",9.3,p.muted,true,"right");
+p.t(354,114,"Impaired (s)",9.3,p.muted,true,"right");
+p.t(450,114,"Normal increase",9.3,p.muted,true,"center");
+p.t(616,105,"Minimum vehicle gap (mm)",9.2,p.muted,true,"center");
+p.t(605,121,"Normal",8.7,p.muted,false,"right");
+p.t(683,121,"Impaired",8.7,p.muted,false,"right");
+p.seg([32 688],[132 132],p.lineColor,.8);
+maximum = max(1,max(abs(a(:,5))));
+for j = 1:numel(names)
+    y = 153+31*(j-1);
+    v = a(a(:,1)==j,:);
+    if mod(j,2)==0
+        p.rect(31,y-14,658,28,p.faint);
+    end
+    c = p.blue;
+    if startsWith(names(j),"G")
+        c = p.plum;
+    end
+    p.t(34,y,names(j),10.6,c,true);
+    p.t(154,y,compose("%.0f",v(1,3)),10.4,p.ink,false,"right");
+    p.t(254,y,compose("%.2f",v(1,4)),10.4,p.ink,true,"right");
+    p.t(354,y,compose("%.2f",v(2,4)),10.4,p.ink,false,"right");
+    p.rect(379,y-3.6,82,7.2,p.light);
+    p.rect(379,y-3.6,82*abs(v(1,5))/maximum,7.2,p.blue);
+    p.t(517,y,compose("%+.1f%%",v(1,5)),9.5,p.ink,true,"right");
+    for k = 1:2
+        xpos = 605+78*(k-1);
+        small = v(k,6)<100;
+        if small
+            p.mark(xpos-44,y,p.red,"^",4.4);
+            c = p.red;
+        else
+            c = p.ink;
+        end
+        p.t(xpos,y,compose("%.2f",v(k,6)),9.8,c,small,"right");
+    end
+end
+p.seg([31 689],[361 361],p.lineColor,.7);
+p.t(32,383,"S    Synthetic        G    Archived Gate 3",9.6,p.muted,true);
+p.key(407,383,p.red,"^","Sampled minimum below 100 mm");
+p.footer(compose("%d schedules x 2 conditions   /   20 Hz sampling   /   seed = 20274800 + row number   /   no interval",numel(names)), ...
+    "Increase compares normal Simulink time with light time. Bars start at zero. Gap is the minimum across vehicle pairs and sampled instants.");
+description = compose("The table lists light, normal and impaired durations for seven schedules. The smallest displayed vehicle gap is %.2f mm.",min(a(:,6)));
+end
+
+function description = gates(p,~,a)
+p.header(12,"Local evaluations","Gate outcomes, including the first attempts", ...
+    "Counts are completed automatic recalls for Gate 2 and passing runs for Gates 3 and 4. The verdict follows the rules of each gate.");
+labels = ["Gate 2    First" "Gate 2    Repeat" "Gate 3    Single" "Gate 4    First" "Gate 4    Repeat"];
+p.t(32,113,"ASSESSMENT",8.9,p.muted,true);
+p.t(184,113,"AUTOMATIC OR PASSING",8.9,p.muted,true);
+p.t(489,113,"COUNT",8.9,p.muted,true,"right");
+p.t(679,113,"LOCAL VERDICT",8.9,p.muted,true,"right");
+for j = 1:5
+    y = 145+(j-1)*42;
+    p.seg([32 688],[y-21 y-21],p.lineColor,.7);
+    p.t(33,y,labels(j),10.8,p.ink,true);
+    span = 232/a(j,2);
+    for n = 1:a(j,2)
+        x = 184+(n-1)*span;
+        if n<=a(j,3)
+            p.rect(x,y-6,span-.8,12,p.blue);
+        else
+            p.rect(x,y-6,span-.8,12,p.red);
+            p.seg([x+.4 x+span-1.1],[y+5 y-5],p.white,.8);
+        end
+    end
+    p.t(489,y,compose("%d / %d",a(j,3),a(j,2)),11,p.ink,true,"right");
+    if a(j,7)
+        p.mark(572,y,p.green,"o",5.7);
+        p.t(678,y,"Qualified",10.9,p.green,true,"right");
+    else
+        p.mark(572,y,p.red,"^",6.5);
+        p.t(678,y,"Not qualified",10.9,p.red,true,"right");
+    end
+end
+p.rect(31,339,658,54,p.light);
+p.t(42,355,compose("Gate 2 required every lower-tier request to finish automatically. First %d/%d, repeat %d/%d.", ...
+    a(1,5),a(1,6),a(2,5),a(2,6)),10,p.ink,true);
+p.t(42,377,"Gate 2 used disjoint ranks. Gate 4 reused the same 80 ranks with new seeds and an oversize fallback.",9.5,p.ink);
+p.footer("Counts only   /   no interval   /   Gate 2 seed bases 20270120 and 20270220   /   Gate 3 arrival base 20270200", ...
+    "Gate 4 prefixes    202710 and 202711, then 202720 and 202721. Bars group outcomes by count. They do not show event order.");
+description = "The first attempts at Gates 2 and 4 did not qualify. Both repeats qualified locally. Gate 3 passed on its single assessment.";
+end

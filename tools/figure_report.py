@@ -1,0 +1,306 @@
+"""Read-only audit of CSV projections, image structure and documented measurements."""
+from __future__ import annotations
+
+import argparse
+from collections import Counter
+import math
+from fractions import Fraction
+from functools import lru_cache
+from pathlib import Path
+import re
+import struct
+import xml.etree.ElementTree as ET
+import zlib
+
+import reference_compare as p1
+import reference_figures as ref
+from freeze_p1 import require
+
+ROOT = ref.ROOT
+FIGURES = ROOT/"out"/"figures"
+NS = "{http://www.w3.org/2000/svg}"
+
+
+def png(raw):
+    require(raw[:8]==b"\x89PNG\r\n\x1a\n" and len(raw)<=131072,"PNG signature or size")
+    blocks = []
+    i = 8
+    while i<len(raw):
+        length = int.from_bytes(raw[i:i+4],"big")
+        tag = raw[i+4:i+8]
+        payload = raw[i+8:i+8+length]
+        checksum = raw[i+8+length:i+12+length]
+        require(len(payload)==length and len(checksum)==4 and
+                zlib.crc32(tag+payload)==int.from_bytes(checksum,"big"),"PNG block")
+        blocks.append((tag,payload))
+        i+=length+12
+    require([x[0] for x in blocks]==[b"IHDR",b"PLTE",b"pHYs",b"IDAT",b"IEND"] and blocks[-1][1]==b"",
+            "Raster blocks")
+    require(struct.unpack(">IIBBBBB",blocks[0][1])==(3000,1900,8,3,0,0,0),"PNG dimensions")
+    require(struct.unpack(">IIB",blocks[2][1])==(11811,11811,1),"PNG density")
+    palette = blocks[1][1]
+    require(len(palette)%3==0 and 48<=len(palette)<=768 and palette[:3]==b"\xff"*3,"Palette")
+    image = zlib.decompress(blocks[3][1])
+    require(len(image)==3001*1900 and not any(image[::3001]) and max(image)<len(palette)//3,"Raster decode")
+    blank = b"\x00"*3001
+    require(image[:12*3001]==image[-12*3001:]==blank*12 and
+            all(not any(image[3001*j:3001*j+12]+image[(j+1)*3001-12:(j+1)*3001]) for j in range(1900)),
+            "Clipped image border")
+    for start,stop in ((30,350),(440,1600),(1700,1870)):
+        area = image[start*3001:stop*3001]
+        require(10000<=len(area)-area.count(0)<len(area)*.7,"Blank or obscured panel")
+    return len(palette)//3
+
+
+def vector(raw,index,mode):
+    require(len(raw)<=131072 and raw.isascii(),"SVG size or text")
+    tree = ET.fromstring(raw)
+    require(tree.tag==NS+"svg" and tree.attrib==dict(width="720pt",height="456pt",viewBox="0 0 720 456"),
+            "SVG page")
+    labels = []
+    for e in tree.iter():
+        require(e.tag in {NS+k for k in ("svg","g","rect","text","polygon","polyline","circle")} and
+                not any(k.lower().startswith("on") or "href" in k.lower() or "url(" in v for k,v in e.attrib.items()),
+                "Unexpected SVG element")
+        if e.tag==NS+"text":
+            require(e.text and ref.number(e.attrib["font-size"])>=8 and
+                    2<=float(e.attrib["x"])<=718 and 5<=float(e.attrib["y"])<=454,"Clipped or small label")
+            labels.append(e.text)
+        elif e.tag in (NS+"polygon",NS+"polyline"):
+            for pt in e.attrib["points"].split():
+                x,y = map(float,pt.split(","))
+                require(0<=x<=720 and 0<=y<=456,"Clipped polyline")
+        elif e.tag==NS+"circle":
+            x,y,r = (float(e.attrib[k]) for k in ("cx","cy","r"))
+            require(0<r<=min(x,720-x,y,456-y),"Clipped marker")
+        elif e.tag==NS+"rect":
+            x,y = float(e.get("x","0")),float(e.get("y","0"))
+            require(0<=x<x+float(e.get("width"))<=720 and 0<=y<y+float(e.get("height"))<=456,"Clipped rectangle")
+    words = " ".join(labels)
+    require(len(labels)>=10 and labels[0].startswith(f"{index:02d} ") and mode.upper() in labels[1],"Figure identity")
+    require(index==5 or "exploratory" in labels[1],"Missing exploratory label")
+    require("seed" in words.lower() and "interval" in words.lower(),"Seed and interval legend")
+    require(index!=4 or "truncated" in words,"Pallet axis disclosure")
+    require(index!=5 or all(n in labels for n in ("95% INTERVALS","Percentile","BCa","Studentized")),"Missing mean interval")
+    return len(labels)
+
+
+def displayed(raw,caption,index,built):
+    """Check displayed claims independently of the sidecars and the render routine."""
+    tables,pairs = built
+    rows = tables[index-1]
+    tree = ET.fromstring(raw)
+    labels = [" ".join(e.text.split()) for e in tree.iter(NS+"text")]
+    words = " | ".join(labels)
+    expected = []
+    snippets = []
+    prose = []
+    if index==1:
+        expected.extend(q[0] for q in rows if q[1] not in ("direction","carrier"))
+        count = sum(q[1] in ("intake","rack","outbound") for q in rows)
+        snippets.extend([f"{count} robotic arms",f"{len(ref.island.HOMES)} home positions",
+                         f"{len(ref.island.SLOTS)} storage locations"])
+        prose.extend(q[0] for q in rows if q[4])
+    elif index==2:
+        expected.extend(str(q[2]) for q in rows)
+        expected.extend(f"{sum(q[i] for q in rows):.3f}" for i in (3,4))
+        expected.extend(f"{100*q[1]:g}% request" for q in rows)
+    elif index==3:
+        for pct in ref.RATES:
+            a = [q for q in rows if q[0]==pct]
+            excess = math.fsum(q[6]*q[7] for q in a)/a[0][8]
+            expected.extend([f"{pct}%",f"{excess:+.3f}"])
+            snippets.extend([f"{a[0][8]} orders",f"{sum(q[7] for q in a)} pallets per rate"])
+        snippets.append("202746000")
+    elif index==4:
+        expected.extend(f"{rate}% recall" for rate in ref.RATES)
+        lines = [e.get("points").split() for e in tree.iter(NS+"polyline") if len(e.get("points").split())==4]
+        require(len(lines)==len(ref.PACK)*len(ref.RATES),"Tradeoff traces")
+        limits = re.search(r"truncated to ([0-9.-]+) through ([0-9.-]+)",words)
+        require(limits is not None,"Tradeoff ticks")
+        lo,hi = map(float,limits.groups())
+        require(lo<min(x[4] for x in rows) and hi>max(x[4] for x in rows),"Truncated points")
+        for i,pct in enumerate(ref.RATES):
+            peak = max(1,math.ceil(1.05*max(x[5] for x in rows if x[0]==pct)))
+            for j,method in enumerate(ref.PACK):
+                actual = lines[len(ref.PACK)*i+j]
+                seq = [q for q in rows if q[:2]==[pct,method]]
+                for point,value in zip(actual,seq,strict=True):
+                    x,y = map(float,point.split(","))
+                    p = (x-61-341*(i%2))/275
+                    z = (224+137*(i//2)-y)/79
+                    require(abs(p-(value[4]-lo)/(hi-lo))<=.000003 and abs(z-value[5]/peak)<=.000008,
+                            "Projected tradeoff")
+        snippets.extend([f"{rows[0][3]} paired orders","100000 + rank"])
+    elif index==5:
+        r = pairs["E2"]
+        for k in ("better","worse","tied"):
+            expected.append(str(r[k]))
+            prose.append(str(r[k]))
+        expected.extend(f"{r[k]:+.3f}" for k in ("mean","median","worst"))
+        prose.append(f'{r["mean"]:+.3f}')
+        expected.extend(f'[{r[k][0]:.3f}, {r[k][1]:.3f}]' for k in ref.stats.METHODS)
+        snippets.extend([f'{r["n"]} paired orders',f'seed {r["seed"]}',ref.stats.plan()["interval"]])
+        if len(rows)<=100:
+            stems=[]
+            for e in tree.iter(NS+"polyline"):
+                segment=[tuple(map(float,z.split(","))) for z in e.get("points").split()]
+                if len(segment)==2 and 60<=segment[0][0]<=460 and segment[0][0]==segment[1][0]:
+                    stems.append(segment)
+            low = min(-1,math.floor(rows[0][4]))
+            high = max(1,math.ceil(rows[-1][4]))
+            for i,(line,v) in enumerate(zip(stems,rows,strict=True)):
+                x = 60+400*i/(len(rows)-1)
+                require(abs(line[0][0]-x)<.00051 and
+                        abs(line[0][1]-line[1][1]-226*v[4]/(high-low))<.00101,"Projected difference")
+    elif index==6:
+        r = pairs["E3"]
+        snippets.extend([f'{r["n"]} warehouses',f'Two-way minus fixed {r["mean"]:+.2f} s',"2027470000"])
+        prose.append(f'{r["mean"]:+.2f}')
+        for q in rows:
+            if q[5]=="fixed":
+                expected.extend([f"{q[8]:.1f}"]*(4 if q[0]==5 else 1))
+    elif index==7:
+        r = pairs["E4"]
+        snippets.extend([f'{r["mean"]:+.2f} s for {r["n"]} complete pairs',"202746500"])
+        for q in rows:
+            expected.extend([f"{q[6]:.1f}",f"{q[7]:.1f}",f"{q[4]} / {q[3]}"])
+            if q[1]=="rebuild":
+                expected.extend([f"{q[5]} matched",f"{q[3]} available"])
+                prose.append(str(q[5]))
+    elif index==8:
+        expected.extend(f"{q[5]:+.1f}" if q[1] else f"{q[4]:.1f}" for q in rows)
+        expected.extend(str(sum(q[7] for q in rows if q[0]==k)) for k in ref.STRESS)
+        snippets.extend(f"{sum(q[j] for q in rows)} {key}" for j,key in enumerate(
+            ("stalls","losses","duplicates","collisions"),9))
+        snippets.extend([f"{sum(q[3] for q in rows)} runs","2027470000"])
+        prose.append(f"{sum(q[7] for q in rows)} calls")
+    elif index==9:
+        snippets.extend([f"{rows[0][1]} cases per location",f"{sum(q[1] for q in rows)} requests","2027470000"])
+        for q in rows:
+            expected.extend([f"{q[2]:.1f}",f"{q[3]:+.2f}"])
+    elif index==10:
+        for source in ref.SOURCES:
+            v = [q for q in rows if q[0]==source]
+            n = sum(q[2] for q in v)
+            expected.extend([str(v[-1][4]),f"{n} admitted / {len(v)-n} rejected"])
+            prose.append(str(v[-1][4]))
+        snippets.extend([f"{sum(q[3]>1 for q in rows)} hits above level one","2027490000","202749600","20274900"])
+    elif index==11:
+        for q in rows:
+            expected.extend([f"{q[3]:.2f}",f"{q[5]:.2f}"])
+            if not q[1]:
+                expected.extend([q[0].upper(),f"{q[2]:.0f}",f"{q[4]:+.1f}%"])
+        snippets.append("20274800")
+        prose.append(f"{min(q[5] for q in rows):.2f} mm")
+    else:
+        outcomes = []
+        for q in rows:
+            outcomes.extend([f"{q[2]} / {q[1]}","Qualified" if q[6] else "Not qualified"])
+        require([s for s in labels if s in outcomes]==outcomes,"Ordered gate outcomes")
+        snippets.extend([f"First {rows[0][4]}/{rows[0][5]}, repeat {rows[1][4]}/{rows[1][5]}",
+                         "20270120","20270220","20270200","202710","202711","202720","202721"])
+        require([q[-1] for q in rows]==[0,1,1,0,1] and "did not qualify" in caption,"Gate caption")
+    missing = Counter(expected)-Counter(labels)
+    require(not missing,f"Displayed numbers {index}: {missing}")
+    require(all(x in words for x in snippets),f"Displayed receipt {index}")
+    require(all(x in caption for x in prose),f"Caption values {index}")
+    return len(expected)+len(snippets)+len(prose)
+
+
+def claims(built):
+    _,pairs = built
+    a,b,c = (pairs[k] for k in ("E2","E3","E4"))
+    return (f'Pilot E2 had {a["better"]} lower, {a["worse"]} higher and {a["tied"]} tied costs on {a["n"]} orders. '
+            f'The mean M1R minus B1 difference was {a["mean"]:+.3f} moves. '
+            f'Pilot E3 averaged {b["mean"]:+.2f} s for two-way minus fixed across {b["n"]} warehouse means. '
+            f'Pilot E4 had {c["n"]} lower-tier pairs that completed both policies. '
+            f'Local minus rebuild averaged {c["mean"]:+.2f} s in this subset. Manual completion time is unknown.')
+
+
+@lru_cache(maxsize=1)
+def legacy_claims():
+    # The anonymous Gate 1 CSV is the sole source of these estimates.
+    raw = ref.read(ROOT/"results","p1_gate_runs")
+    require(len(raw)==3400,"Gate 1 population")
+    table = [[(int(x["pallets"]),Fraction(x["erc"])) for x in raw[i:i+17]] for i in range(0,len(raw),17)]
+    choices = [dict(cols=range(i,i+4)) for i in (1,5,9,13)]
+    results = p1.decisions(table,(0,choices))
+    names = [("Loose","M1R"),("Loose","M1"),("Tight","M1R"),("Tight","M1")]
+    lines = []
+    for index,(label,group) in enumerate(zip(names,results,strict=True)):
+        x,y = [sum(row[r[k]][1] for row,r in zip(table,group))/len(table) for k in (0,1)]
+        good,bad = sum(z[3]<0 for z in group),sum(z[3]>0 for z in group)
+        percent = float((y-x)*100/x)
+        lines.append(f"| {label[0]} | {label[1]} | {float(x):.4f} | {float(y):.4f} | {percent:+.2f}% | {bad} |")
+        if index==0:
+            totals = [sum(r[a[i]][0] for a,r in zip(group,table)) for i in (1,0)]
+            lo,hi = p1.bootstrap([t[3] for t in group])
+            lines.extend([f"On {len(group)} distinct BED-BPP orders",f"{-percent:.1f}% lower mean planned ERC",
+                          f"lower ERC on {good} orders and higher ERC on {bad}",
+                          f"Loose M1R used {totals[0]} pallets overall, B1 used {totals[1]} and B0 used {sum(r[0][0] for r in table)}",
+                          f"[{float(lo):.3f}, {float(hi):.3f}]"])
+        if index==3:
+            lines.append(f"even though {bad} orders had higher cost")
+    return lines
+
+
+def check_readme(text,built):
+    text = text.replace("\u2212","-")
+    tables,_ = built
+    gate = tables[11]
+    first = ref.read(ROOT/"results","p2_recall_first")
+    second = next(x for x in ref.read(ROOT/"results","p4_exceptions_repeat_runs") if x["name"]=="b06")
+    nums = ("zero","one","two","three","four","five","six","seven","eight","nine","ten")
+    attempts = max(row[1] for row in tables[9])
+    spelling = {60:"sixty"}
+    keep = [*legacy_claims(),claims(built),
+            f'All {nums[gate[0][5]]} lower requests must end with automatic closure. {nums[gate[0][4]].capitalize()} did.',
+            f'uses {gate[2][1]} predeclared island scenarios',
+            f'B06 sent all {int(second["shipped"])} cartons, including the '
+            +nums[int(second["shipped"])-int(second["ordinarySent"])]+" verified aisle transfers",
+            f'Each stage has {len(tables[4])} tuning checkpoints',
+            f'each source has {spelling.get(attempts,str(attempts))} attempts',
+            f'The {nums[len([v for v in tables[10] if v[0].startswith("s")])//2]} synthetic cases and '
+            +nums[len([v for v in tables[10] if v[0].startswith("g")])//2]+" archived S9 examples"]
+    for key in keep:
+        require(key.lower() in text.lower(),"README differs from CSV: "+key)
+    require(all(not int(row[k]) for row in first for k in ("collisions","unstable","mismatches")) and
+            [int(x["index"]) for x in first if x["outcome"]!="done"]==[2,4] and
+            "Case 4 required a human handoff" in text and "Case 2 also required a handoff" in text,"Gate 2 cases")
+    return len(keep)+2
+
+
+def verify(folder,mode,built):
+    peak = ref.check(folder,built)
+    nr = details = 0
+    for j,name in enumerate(ref.NAMES,1):
+        pieces = [folder/(name+"."+suffix) for suffix in ("png","svg","csv","md")]
+        require(all(p.is_file() and p.resolve()==p and 0<p.stat().st_size<=131072 for p in pieces),"Sidecars")
+        colors = png(pieces[0].read_bytes())
+        n = vector(pieces[1].read_bytes(),j,mode)
+        nr+=n
+        caption = pieces[3].read_text(encoding="ascii")
+        require(caption.endswith(".\n") and 1==len(caption.splitlines()) and len(caption)>50,
+                "Caption "+name)
+        details+=displayed(pieces[1].read_bytes(),caption,j,built)
+        print(name,len(built[0][j-1]),"rows",colors,"colors",n,"text objects")
+    print(details,"visible number and caption checks matched.")
+    checked = check_readme((ROOT/"README.md").read_text(encoding="utf-8"),built) if mode=="pilot" else 0
+    print("Read back 12 PNGs and SVGs,",nr,"labels. README matches",checked,"CSV claims. Max numeric error",peak)
+    return peak
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--compare",required=True,action="store_true")
+    cli.add_argument("--mode",choices=("pilot","formal"),default="pilot")
+    cli.add_argument("--source",type=Path,default=ROOT/"results")
+    cli.add_argument("--figures",type=Path,default=FIGURES)
+    args=cli.parse_args()
+    built = ref.build(args.source.absolute(),args.mode)
+    verify(args.figures.absolute(),args.mode,built)
+
+
+if __name__=="__main__":
+    main()
