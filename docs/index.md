@@ -61,7 +61,9 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 - [Outbound station study](review_v54.md) records the previous local checks.
 - [Inbound station study](review_v55.md) records the previous local checks.
 - [Capacity sensitivity](review_v57.md) records the previous local checks.
-- [Current review](review_v58.md) lists the source, tests, commands and known limitations.
+- [Warehouse orbit](review_v58.md) records the previous local checks.
+- [Scene profiling](scene_profile.md) explains paired timings, archived projections and the hand traces.
+- [Current review](review_v59.md) lists the source, tests, commands and known limitations.
 - [History](history/index.md) indexes each earlier review in implementation order.
 - [Discovery report pointer](review_v49.md) preserves the original link from the frozen weak-spot report.
 - [Continuity report](handoff_v34_onward.md) records release outcomes, unresolved questions and the local evidence boundary.

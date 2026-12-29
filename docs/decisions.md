@@ -222,3 +222,7 @@
 - v58. Use MATLAB alone for 3D drawing, movement, encoding and full frame decoding. Independently verify camera timing, custody, routes and joint samples offline. Check 1040 old synthetic warehouses in addition to the full film.
 
 - v58. The first numeric drawing had 29 overlaps at two receiving belts because the display chose a berth on completion even if the arm had already lowered the next carton. Use the least recently occupied display berth and require it to be free at service start. Preserve the FIFO sequence and all events. Check all oriented carton pairs on every frame. The earlier preview remains as a negative control.
+
+- v59. Profile the synthetic 64-carton film history by phase, then time eight alternating unprofiled pairs per grid. Use the ratio of medians. Include simulation and audit once per pair in a separate combined statistic. Keep timings out of the pass conditions.
+- v59. Optimize the measured projection hot spot only. Use an exact shelf dictionary, small station membership sets and a call-local inventory reused only at unchanged event, deck and fetch cursors. Reevaluate time-dependent fields every sample. No dispatch, layout or scheduling choice changes. Keep historical gate identifiers and results intact.
+- v59. Compare full scene values and UTF-8 JSON bytes against the pinned archived reader. Draw clock and event neighborhoods with seed 2027590000 plus the one-based index across both synthetic banks. Reconstruct the archive at recorded clocks without running a gate. Use a fresh handler per simulated history.

@@ -101,6 +101,8 @@ jobs:
         run: "python -B tools/reference_scene.py"
       - name: "Check reference_small.py"
         run: "python -B tools/reference_small.py"
+      - name: "Check reference_speed.py"
+        run: "python -B tools/reference_speed.py"
       - name: "Check reference_stall.py"
         run: "python -B tools/reference_stall.py"
       - name: "Check reference_statistics.py"

@@ -95,7 +95,7 @@ class FaultChecks(unittest.TestCase):
 
     def test_scope(self):
         self.assertTrue({"tools/reference_faults.py","tools/verify_faults.py","tools/fault_model.py",
-                         "docs/faults.md","docs/review_v58.md","src/+rap/auditFaults.m",
+                         "docs/faults.md","docs/review_v59.md","src/+rap/auditFaults.m",
                          "tests/faultTest.m","tests/fixtures/faults.json"}<=set(pkg.FILES))
         self.assertIn("tools/compare_faults.m",pkg.MODEL_TOOLS)
         for name in ("auditFaults","auditFaultTime","auditDeckGeometry"):

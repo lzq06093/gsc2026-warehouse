@@ -259,7 +259,7 @@ Keep every live field except the common clock, logged separately.
 
 `S = warehouseScene(W,times)`
 
-Sample completed two-arm histories after all same-second decisions.
+Sample completed two-arm histories after all same-second decisions. The [island inventory optimization](../scene_profile.md) is local to a single call. Time-dependent fields are recomputed at every requested second.
 
 - **Inputs**  Completed history and desired display times.
 - **Outputs**  Post-decision scene snapshots in request order.

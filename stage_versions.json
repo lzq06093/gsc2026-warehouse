@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c732e11c466fabf17",
-      "sha256": "732e11c466fabf177713ca3a0fca34b897f6640805e8595a9b75d98638805975",
+      "computeVersion": "c932f7ada1e09e4e7",
+      "sha256": "932f7ada1e09e4e7a17b22bb15469881a5bf4950ba003d1eba8a7fa51ceae071",
       "files": [
         "START_HERE.m",
         "config/analysis_plan.json",
@@ -502,6 +502,7 @@
         "tests/fixtures/scene_film.json",
         "tests/fixtures/scene_more.json",
         "tests/fixtures/small_expected.json",
+        "tests/fixtures/speed.json",
         "tests/fixtures/split_cases.json",
         "tests/fixtures/stall.json",
         "tests/fixtures/stall_reduced.json",
@@ -547,6 +548,7 @@
         "tests/safetyTest.m",
         "tests/sceneTest.m",
         "tests/smallExactTest.m",
+        "tests/speedTest.m",
         "tests/stageRunTest.m",
         "tests/stallTest.m",
         "tests/statisticsTest.m",
@@ -1027,13 +1029,13 @@
         "src/+rap/warehouseReport.m",
         "src/+rap/warehouseScene.m"
       ],
-      "computeVersion": "c9b80e40a573bfb15",
-      "sha256": "9b80e40a573bfb155dbd599f918231c79db551494cca286736c001f72f96d1c4"
+      "computeVersion": "cf0cb773b28e97553",
+      "sha256": "f0cb773b28e97553f5812db72fcf8878f2f29f8ac4d46533f061955ab5d438a8"
     },
     "S10": {
       "revision": 1,
-      "computeVersion": "cc9c5588041602920",
-      "sha256": "c9c55880416029200c09b66382743ea4933ebfb8314f3be76b637b5d1e8e5d96",
+      "computeVersion": "cbd3559aa8dcd7e5c",
+      "sha256": "bd3559aa8dcd7e5c5998ec49d9dfd63a63e0fe6398c4b87c5ce2899f24940b57",
       "files": [
         "config/frozen_p1.json",
         "src/+rap/applyChange.m",
@@ -2161,8 +2163,8 @@
     },
     "S18": {
       "revision": 1,
-      "computeVersion": "c0541717b36ebc0f3",
-      "sha256": "0541717b36ebc0f3052dee702a79178144d5898d9a74deeb8e84b29efb233d01",
+      "computeVersion": "c6bdfbd2b646f928d",
+      "sha256": "6bdfbd2b646f928d14f7fd89edc5b32d359949b47ba4dda8b7f7c6db2af31e87",
       "files": [
         "config/frozen_p1.json",
         "docs/genai/ai_scenarios.json",

@@ -68,9 +68,13 @@ if island
     [doors,racks] = service(W.map,events,times);
     belts = num2cell(W.map.queueNames(:));
     [~,dest] = ismember([events.place],W.map.queueNames);
+    % Slot labels are constant for this replay. Avoid sorting the whole bank per sample.
+    slotLabels = [W.map.slots.slotId];
+    shelves = dictionary(slotLabels,1:numel(slotLabels));
 end
 for k = 1:numel(times)
     t = times(k);
+    prior = [event revision fetch];
     % Merge the three streams in the prescribed tie order, even for sparse queries.
     while true
         next = [Inf Inf Inf];
@@ -224,21 +228,34 @@ for k = 1:numel(times)
         S(k).faults = struct('calls',calls,'down',down,'gone',W.faultLog.retiredAt<=t, ...
             'cells',unique(cells,'rows'));
     end
-    live = where~="";
+    % A time sample alone cannot change carton locations, shipment flags or deck counts.
+    % Keep all time-dependent vehicle, failure, arm and request fields outside the cache.
+    if k==1 || ~island || any([event revision fetch]~=prior)
+        live = where~="";
+        onDeck = false(size(ids));
+        active = find(location~="");
+        pallets = cell(numel(active),3);
+        for m = 1:numel(active)
+            p = active(m);
+            mask = where==pids(p);
+            onDeck = onDeck | mask;
+            pallets(m,:) = {pids(p),location(p),nnz(mask)+held(p)};
+        end
+        loose = where(live & ~onDeck);
+        counts = [nnz(~live & ~shipped) nnz(startsWith(loose,"IN-")) ...
+            nnz(startsWith(loose,"S")) matchesAny(loose,names) nnz(startsWith(loose,"F")) ...
+            nnz(onDeck) nnz(startsWith(loose,"Q")) nnz(loose=="RET") nnz(loose=="HOLD") nnz(shipped)];
+        if island
+            counts = [counts(1:2) matchesAny(loose,W.map.belts) counts(4) ...
+                matchesAny(loose,W.map.rackIn) nnz(isKey(shelves,loose)) ...
+                matchesAny(loose,W.map.rackOut) counts(5:end)];
+        end
+        visible = [reshape(ids(live),[],1) reshape(where(live),[],1)];
+    end
     poses = zeros(numel(tracks),2);
     for r = 1:numel(tracks)
         poses(r,:) = tracks{r}(min(t+1,end),:);
     end
-    onDeck = false(size(ids));
-    active = find(location~="");
-    pallets = cell(numel(active),3);
-    for m = 1:numel(active)
-        p = active(m);
-        mask = where==pids(p);
-        onDeck = onDeck | mask;
-        pallets(m,:) = {pids(p),location(p),nnz(mask)+held(p)};
-    end
-    loose = where(live & ~onDeck);
     S(k).timeS = t;
     if isfield(W.map,'battery')
         value = energy(t+1,:);
@@ -254,10 +271,8 @@ for k = 1:numel(times)
     S(k).problem = [num2cell(current.') num2cell(qty.')];
     S(k).truck = truck;
     S(k).pending = reshape(requestIds(start<=t & (isnan(finish) | finish>t)),1,[]);
-    S(k).counts = [nnz(~live & ~shipped) nnz(startsWith(loose,"IN-")) ...
-        nnz(startsWith(loose,"S")) nnz(ismember(loose,names)) nnz(startsWith(loose,"F")) ...
-        nnz(onDeck) nnz(startsWith(loose,"Q")) nnz(loose=="RET") nnz(loose=="HOLD") nnz(shipped)];
-    S(k).boxes = [reshape(ids(live),[],1) reshape(where(live),[],1)];
+    S(k).counts = counts;
+    S(k).boxes = visible;
     if extra
         S(k).oversize = side(k);
         S(k).counts(end-1) = S(k).counts(end-1)-nnz(transferred & where=="HOLD");
@@ -274,12 +289,12 @@ for k = 1:numel(times)
         S(k).doors = doors(:,:,k);
         S(k).racks = racks(:,:,k);
         S(k).belts = belts;
-        a = S(k).counts;
-        S(k).counts = [a(1:2) nnz(ismember(loose,W.map.belts)) a(4) ...
-            nnz(ismember(loose,W.map.rackIn)) nnz(ismember(loose,[W.map.slots.slotId])) ...
-            nnz(ismember(loose,W.map.rackOut)) a(5:end)];
     end
 end
+end
+
+function count = matchesAny(values,group)
+count = nnz(any(reshape(values,[],1)==reshape(group,1,[]),2));
 end
 
 function [doors,racks] = service(map,log,times)
