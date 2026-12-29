@@ -25,7 +25,9 @@ FRAME = "fb74aeca1d133477c"
 ROOT = pkg.ROOT
 FIRST = "ced9bba4ef0606cf6"
 LOCK = {"before":("cd612b0236eac617a043d582c7ae9d66a0dca959a95d8b25f7316158b3e1983e",
-                  "9453fd2502387b92cd1dfb86be03cf7fbd103b1457e0bfc3ddc5589782d0ba0a")}
+                  "9453fd2502387b92cd1dfb86be03cf7fbd103b1457e0bfc3ddc5589782d0ba0a"),
+        "after":("cf84212f33b458d974500f842a61a37274ce805ac45aa992b0e4a2892e918837",
+                 "393d914cfe660017287dfb16f074ab9d1f3bcca43536d541831234b115984942")}
 VERSIONS = ("before","after")
 LEVELS = range(5)
 
