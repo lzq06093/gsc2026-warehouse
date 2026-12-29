@@ -223,11 +223,17 @@ def check_ticks(rows,side):
     return len(loaded)
 
 
+def check_time(actual,exact):
+    # The current tick determines physical custody. Its integer part has no tolerance.
+    require(type(actual) in (int,float) and abs(actual-float(exact))<1e-9,"Presentation time")
+    require(int(actual//1)==exact//1 and (exact.denominator!=1 or actual==exact),"Presentation tick")
+
+
 def frames(shot,model):
     n = 3600 if shot=="overview" else 720
     require(len(model)==n,"Frame count")
     for k,t in enumerate(model):
-        require(type(t) in (int,float) and abs(t-float(film_time(shot,k)[0]))<1e-9,"Presentation time")
+        check_time(t,film_time(shot,k)[0])
 
 
 def rack_transfer():
@@ -335,8 +341,8 @@ def auxiliary(folder,logs,count=1000):
                         index = (value-1)*(length//60)+i%10
                         row = pts[j*3+k]
                         t,chapter = film_time(shot,index)
-                        require(row[:2]==[j+1,index] and row[3]==chapter and abs(row[2]-float(t))<1e-9,
-                                "Shot sampling grid")
+                        require(row[:2]==[j+1,index] and row[3]==chapter,"Shot sampling grid")
+                        check_time(row[2],t)
                         require(row[5:]==custody(side,t),"Sampled physical owner")
                         delta = abs(center(side["legs"],float(t))-row[4])
                         require(delta<1e-7,"Carrier displacement")

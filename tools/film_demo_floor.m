@@ -52,10 +52,12 @@ fig.Position = [10 10 1920 1080];
 fig.PaperSize = [19.2 10.8];
 fig.PaperPosition = [0 0 19.2 10.8];
 fig.Color = [243 247 249]/255;
+vehicle = rap.demoTravel(w.oversize.legs,w.oversize.map.centerMm(w.oversize.map.in),t);
 ui = overlay(fig,"01     /     WAREHOUSE",t,chapter);
 draw = @update;
     function update(k)
         s = atTime(scenes,t(k));
+        s.oversize.centerMm = vehicle(k);
         h = rap.drawWarehouse(w.map,ids,s,h);
         note = sprintf('Ordinary boxes shipped    %d / %d       |       Oversize loads shipped    %d / %d', ...
             s.counts(end),numel(w.ids),s.oversize.sent,numel(w.oversize.items));
@@ -74,7 +76,6 @@ if fraction>0
     assert(all(sum(abs(u-v),2)<=1),'film:Path','Nonadjacent fleet samples.');
     s.robots(:,1:2) = num2cell(u+fraction*(v-u));
     s.cart.anchor = s.cart.anchor+fraction*(b.cart.anchor-s.cart.anchor);
-    s.oversize.centerMm = s.oversize.centerMm+fraction*(b.oversize.centerMm-s.oversize.centerMm);
 end
 end
 

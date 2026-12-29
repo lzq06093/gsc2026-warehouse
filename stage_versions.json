@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "ce22c09dcaaf8c2f3",
-      "sha256": "e22c09dcaaf8c2f3909992c4caa67586c60f882677fba38e3bdddbc97722b050",
+      "computeVersion": "c8e94010f9d972f7d",
+      "sha256": "8e94010f9d972f7d29c024628aebbdf8088438140320ae2ca4dc0c78c32ea72d",
       "files": [
         "START_HERE.m",
         "config/analysis_plan.json",

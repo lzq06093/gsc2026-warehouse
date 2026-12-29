@@ -19,7 +19,14 @@ switch scene
 end
 assert(isa(frame,'double') && isreal(frame) && isvector(frame) && ~isempty(frame) && ...
     all(frame>=0 & frame<30*(cut(end)+1) & frame==fix(frame)),'demo:Clock','Frame outside this shot.');
-at = min(frame/30,cut(end));
-seconds = interp1(cut,time,at,'linear');
-chapter = interp1(cut,1:numel(cut),at,'previous');
+% Keep both cut selection and the time numerator integral. Converting a
+% frame to floating seconds first can select the tick just before a handoff.
+starts = 30*cut;
+at = min(frame(:).',starts(end));
+chapter = sum(at>=starts.',1);
+k = min(chapter,numel(starts)-1);
+width = starts(k+1)-starts(k);
+numerator = time(k).*width + (at-starts(k)).*(time(k+1)-time(k));
+seconds = reshape(numerator./width,size(frame));
+chapter = reshape(chapter,size(frame));
 end

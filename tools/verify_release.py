@@ -148,6 +148,13 @@ class ReleaseChecks(unittest.TestCase):
         self.assertEqual(ref.film_time("aisle",225),(108.5,3))
         self.assertEqual(ref.film_time("cart",300),(212,6))
         self.assertEqual(ref.film_time("overview",3599),(3600,27))
+        for label,frame,second in (("overview",1085,213),("aisle",582,187)):
+            expected,_ = ref.film_time(label,frame)
+            self.assertEqual(expected,second)
+            ref.check_time(second,expected)
+            for changed in (second-2**-45,second+2**-45):
+                with self.assertRaisesRegex(ValueError,"Presentation tick"):
+                    ref.check_time(changed,expected)
         for key in ("cart","aisle","overview"):
             n = media.FRAMES[key]
             for k in (-1,.5,n,True):

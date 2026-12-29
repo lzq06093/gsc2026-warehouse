@@ -96,6 +96,10 @@ classdef releaseTest < matlab.unittest.TestCase
             tc.verifyEqual(b,[1 2 3 3 4 5 6 7 8 9 10 10]);
             tc.verifyEqual(rap.demoClock("overview",[0 1080 1410 3570 3599]),[0 212 272 3600 3600]);
             tc.verifyEqual(rap.demoClock("cart",[240 300 360 450 510 660]),[200 212 224 242 272 306]);
+            tc.verifyEqual(rap.demoClock("overview",[36 1084 1085 1086 1125 1906 2643 2673 3190 3363]), ...
+                [7 212.8 213 213.2 221 381 634 654 1380 1920]);
+            tc.verifyEqual(rap.demoClock("aisle",[486 507 582 627 636 685].'),[170 177 187 202 205 228].');
+            tc.verifyEqual(floor(rap.demoClock("aisle",581:583)),[186 187 187]);
         end
 
         function invalidFrame(tc)

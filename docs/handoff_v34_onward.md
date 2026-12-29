@@ -88,7 +88,7 @@ The middle column gives all lines marked REVIEW in [the decision record](decisio
 | v49 | REVIEW, 138, 139, 140, 147, 148 | Only 32 alerts delayed an ordinary shipment. Thirteen had identical last departures and four had none. Review the earlier physical withdrawals, the duration clock and deletion controls. AI has no runtime role. |
 | v50 | REVIEW, 151, 152, 159 | Resolve the prespecified interval before seeing reserved orders. E2 uses the loose realized B1 limit, E3 ten warehouse means, E4 only 22 lower-tier pairs with automated completion. Twenty-seven partial rebuilds do not measure staff time. |
 | v51 | REVIEW, 161, 162, 164, 165 | Keep both missing URLs and all deployments blocked. Review six commits with private mail metadata, a separate alias, rights to the E7 projections, action tags, public eligibility, disk and estimated 127 MB of artifacts. No Linux run. |
-| v52 | REVIEW, 170, 171 | Retain the original dependency hashes. Check the historical oversize overlay against Pick and Drop events. The new presentation corrects vehicle custody on 265 of 3601 model seconds for the rehearsal. |
+| v52 | REVIEW, 170, 171, 183 | Retain the original dependency hashes. Check the historical oversize overlay against Pick and Drop events. The new presentation corrects vehicle custody on 265 of 3601 model seconds for the rehearsal. |
 
 ## Limitations and owner decisions
 
