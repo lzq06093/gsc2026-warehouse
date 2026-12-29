@@ -16,6 +16,8 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 
 ## From intake to departure
 
+- [Outbound station study](outbound_station_study.md) compares reachable points, timing assumptions and physical limits.
+
 - [Ledger and processes](warehouse_flow.md) follows boxes, vehicles and pallets through the event queue.
 - [Flow drawing](warehouse_flow.svg) gives a compact schematic of the material path.
 - [Traffic](robot_traffic.md) explains reservations, robot assignments and the conditions for breaking a queue.
@@ -52,7 +54,8 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 - [Gate 4 repeat](../results/p4_exceptions_repeat.md) reports the changed handling route on previously observed ranks.
 - [Decision log](decisions.md) identifies implementation choices and points for independent review.
 - [Release walkthrough review](review_v52.md) records checks of the four demos, source materials and video clocks.
-- [Current review](review_v53.md) lists the source, tests, commands and known limitations.
+- [Expanded stall search](review_v53.md) records the previous local checks.
+- [Current review](review_v54.md) lists the source, tests, commands and known limitations.
 - [History](history/index.md) indexes each earlier review in implementation order.
 - [Discovery report pointer](review_v49.md) preserves the original link from the frozen weak-spot report.
 - [Continuity report](handoff_v34_onward.md) records release outcomes, unresolved questions and the local evidence boundary.

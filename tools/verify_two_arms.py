@@ -113,7 +113,7 @@ class TwoArmChecks(unittest.TestCase):
         for name, stage in m["stages"].items():
             if name not in ("S1", "S9", "S10", "S14", "S15", "S16", "S17", "S18"):
                 self.assertTrue(bound.isdisjoint(stage["files"]))
-        self.assertTrue(bound | {"docs/two_arms.md", "docs/review_v53.md", "tools/reference_two_arms.py",
+        self.assertTrue(bound | {"docs/two_arms.md", "docs/review_v54.md", "tools/reference_two_arms.py",
                                  "tools/verify_two_arms.py"} <= set(pkg.FILES))
         for path in code | {"tools/reference_two_arms.py"}:
             self.assertNotRegex(pkg.read_member(path).decode(),

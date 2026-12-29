@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="960" role="img" viewBox="0 0 1600 960">
+<title>Outbound transfer options</title>
+<desc>Six feeds on one lane, opposing short belts to two central pick points, and two side pallets.</desc>
+<rect x="0" y="0" width="1600" height="960" rx="0" fill="#f7fafb" stroke="none" stroke-width="2"/>
+<rect x="0" y="0" width="1600" height="113" rx="0" fill="#102c43" stroke="none" stroke-width="2"/>
+<rect x="0" y="0" width="10" height="113" rx="0" fill="#51dbca" stroke="none" stroke-width="2"/>
+<text x="46" y="37" font-family="Arial, sans-serif" font-size="17" fill="#51dbca" text-anchor="start" font-weight="bold">WAREHOUSE    /    STATION STUDY     01</text>
+<text x="46" y="85" font-family="Arial, sans-serif" font-size="36" fill="white" text-anchor="start" font-weight="bold">Six feeds, two handoff points</text>
+<text x="1552" y="78" font-family="Arial, sans-serif" font-size="19" fill="#e7f3f5" text-anchor="end" font-weight="normal">UR20   /   OUTBOUND     V54</text>
+<rect x="39" y="140" width="1044" height="742" rx="10" fill="white" stroke="#cbd9df" stroke-width="2"/>
+<rect x="1107" y="140" width="455" height="742" rx="10" fill="#eef4f6" stroke="#dce7eb" stroke-width="2"/>
+<line x1="54" y1="212" x2="54" y2="815" stroke="#eff4f6" stroke-width="1"/>
+<line x1="138" y1="212" x2="138" y2="815" stroke="#eff4f6" stroke-width="1"/>
+<line x1="222" y1="212" x2="222" y2="815" stroke="#eff4f6" stroke-width="1"/>
+<line x1="306" y1="212" x2="306" y2="815" stroke="#eff4f6" stroke-width="1"/>
+<line x1="390" y1="212" x2="390" y2="815" stroke="#eff4f6" stroke-width="1"/>
+<line x1="474" y1="212" x2="474" y2="815" stroke="#eff4f6" stroke-width="1"/>
+<line x1="558" y1="212" x2="558" y2="815" stroke="#eff4f6" stroke-width="1"/>
+<line x1="642" y1="212" x2="642" y2="815" stroke="#eff4f6" stroke-width="1"/>
+<line x1="726" y1="212" x2="726" y2="815" stroke="#eff4f6" stroke-width="1"/>
+<line x1="810" y1="212" x2="810" y2="815" stroke="#eff4f6" stroke-width="1"/>
+<line x1="894" y1="212" x2="894" y2="815" stroke="#eff4f6" stroke-width="1"/>
+<line x1="978" y1="212" x2="978" y2="815" stroke="#eff4f6" stroke-width="1"/>
+<line x1="1062" y1="212" x2="1062" y2="815" stroke="#eff4f6" stroke-width="1"/>
+<line x1="54" y1="180" x2="1062" y2="180" stroke="#eff4f6" stroke-width="1"/>
+<line x1="54" y1="264" x2="1062" y2="264" stroke="#eff4f6" stroke-width="1"/>
+<line x1="54" y1="348" x2="1062" y2="348" stroke="#eff4f6" stroke-width="1"/>
+<line x1="54" y1="432" x2="1062" y2="432" stroke="#eff4f6" stroke-width="1"/>
+<line x1="54" y1="516" x2="1062" y2="516" stroke="#eff4f6" stroke-width="1"/>
+<line x1="54" y1="600" x2="1062" y2="600" stroke="#eff4f6" stroke-width="1"/>
+<line x1="54" y1="684" x2="1062" y2="684" stroke="#eff4f6" stroke-width="1"/>
+<line x1="54" y1="768" x2="1062" y2="768" stroke="#eff4f6" stroke-width="1"/>
+<circle cx="558" cy="457.2" r="294" fill="none" stroke="#718b9d" stroke-width="2" stroke-dasharray="10 8"/>
+<circle cx="558" cy="457.2" r="245.25" fill="none" stroke="#067b71" stroke-width="2" stroke-dasharray="4 6"/>
+<text x="68" y="180" font-family="Arial, sans-serif" font-size="18" fill="#136288" text-anchor="start" font-weight="bold">B    /    SPLIT BELTS</text>
+<text x="68" y="208" font-family="Arial, sans-serif" font-size="17" fill="#486476" text-anchor="start" font-weight="normal">Top view   /   one lane</text>
+<text x="72" y="274" font-family="Arial, sans-serif" font-size="17" fill="#486476" text-anchor="start" font-weight="normal">1.75 m nominal</text>
+<line x1="207" y1="268" x2="331.5" y2="268" stroke="#486476" stroke-width="1.5"/>
+<text x="72" y="328" font-family="Arial, sans-serif" font-size="17" fill="#067b71" text-anchor="start" font-weight="normal">1.460 m at 100 mm</text>
+<line x1="236" y1="323" x2="352" y2="323" stroke="#067b71" stroke-width="1.5"/>
+<text x="790" y="180" font-family="Arial, sans-serif" font-size="16" fill="#102c43" text-anchor="start" font-weight="bold">+Y   /   REAR</text>
+<line x1="1018" y1="224" x2="1018" y2="172" stroke="#102c43" stroke-width="3"/>
+<path fill="#102c43" d="M1018 166 l-7.000000000000001 14 l14 8.572527594031472e-16 Z"/>
+<rect x="339.6" y="356.4" width="134.4" height="201.6" rx="3" fill="#e4f3ee" stroke="#067b71" stroke-width="2"/>
+<line x1="344.6" y1="366.4" x2="469" y2="366.4" stroke="#067b71" stroke-width="1"/>
+<line x1="344.6" y1="548" x2="469" y2="548" stroke="#067b71" stroke-width="1"/>
+<circle cx="406.8" cy="457.2" r="5" fill="#067b71" stroke="none" stroke-width="1"/>
+<text x="406.8" y="436.2" font-family="Arial, sans-serif" font-size="16" fill="#067b71" text-anchor="middle" font-weight="bold">ORDER</text>
+<rect x="642" y="356.4" width="134.4" height="201.6" rx="3" fill="#fcf1e3" stroke="#a54c13" stroke-width="2"/>
+<line x1="647" y1="366.4" x2="771.4000000000001" y2="366.4" stroke="#a54c13" stroke-width="1"/>
+<line x1="647" y1="548" x2="771.4000000000001" y2="548" stroke="#a54c13" stroke-width="1"/>
+<circle cx="709.2" cy="457.2" r="5" fill="#a54c13" stroke="none" stroke-width="1"/>
+<text x="709.2" y="436.2" font-family="Arial, sans-serif" font-size="16" fill="#a54c13" text-anchor="middle" font-weight="bold">ISSUE</text>
+<line x1="558" y1="457.2" x2="474" y2="625.2" stroke="#4c9caa" stroke-width="3" stroke-dasharray="8 5"/>
+<text x="406.8" y="491.2" font-family="Arial, sans-serif" font-size="16" fill="#102c43" text-anchor="middle" font-weight="normal">-0.90 m</text>
+<rect x="118" y="603.2" width="376" height="44" rx="5" fill="#d9e9ef" stroke="#7294a9" stroke-width="2"/>
+<line x1="558" y1="457.2" x2="642" y2="625.2" stroke="#4c9caa" stroke-width="3" stroke-dasharray="8 5"/>
+<text x="709.2" y="491.2" font-family="Arial, sans-serif" font-size="16" fill="#102c43" text-anchor="middle" font-weight="normal">+0.90 m</text>
+<rect x="622" y="603.2" width="376" height="44" rx="5" fill="#d9e9ef" stroke="#7294a9" stroke-width="2"/>
+<circle cx="558" cy="457.2" r="40" fill="#102c43" stroke="none" stroke-width="1"/>
+<text x="558" y="463.2" font-family="Arial, sans-serif" font-size="17" fill="white" text-anchor="middle" font-weight="bold">UR20</text>
+<text x="558" y="396.2" font-family="Arial, sans-serif" font-size="15" fill="#486476" text-anchor="middle" font-weight="bold">BASE</text>
+<rect x="80" y="736" width="116" height="64" rx="6" fill="#fff1e3" stroke="#cc6a30" stroke-width="2"/>
+<text x="138" y="774" font-family="Arial, sans-serif" font-size="21" fill="#a54c13" text-anchor="middle" font-weight="bold">F1</text>
+<line x1="138" y1="732" x2="138" y2="659.2" stroke="#136288" stroke-width="4"/>
+<path fill="#136288" d="M138 653.2 l-7.000000000000001 14 l14 8.572527594031472e-16 Z"/>
+<rect x="248" y="736" width="116" height="64" rx="6" fill="#fff1e3" stroke="#cc6a30" stroke-width="2"/>
+<text x="306" y="774" font-family="Arial, sans-serif" font-size="21" fill="#a54c13" text-anchor="middle" font-weight="bold">F2</text>
+<line x1="306" y1="732" x2="306" y2="659.2" stroke="#136288" stroke-width="4"/>
+<path fill="#136288" d="M306 653.2 l-7.000000000000001 14 l14 8.572527594031472e-16 Z"/>
+<rect x="416" y="736" width="116" height="64" rx="6" fill="#fff1e3" stroke="#cc6a30" stroke-width="2"/>
+<text x="474" y="774" font-family="Arial, sans-serif" font-size="21" fill="#a54c13" text-anchor="middle" font-weight="bold">F3</text>
+<line x1="474" y1="732" x2="474" y2="659.2" stroke="#136288" stroke-width="4"/>
+<path fill="#136288" d="M474 653.2 l-7.000000000000001 14 l14 8.572527594031472e-16 Z"/>
+<rect x="584" y="736" width="116" height="64" rx="6" fill="#fff1e3" stroke="#cc6a30" stroke-width="2"/>
+<text x="642" y="774" font-family="Arial, sans-serif" font-size="21" fill="#a54c13" text-anchor="middle" font-weight="bold">F4</text>
+<line x1="642" y1="732" x2="642" y2="659.2" stroke="#136288" stroke-width="4"/>
+<path fill="#136288" d="M642 653.2 l-7.000000000000001 14 l14 8.572527594031472e-16 Z"/>
+<rect x="752" y="736" width="116" height="64" rx="6" fill="#fff1e3" stroke="#cc6a30" stroke-width="2"/>
+<text x="810" y="774" font-family="Arial, sans-serif" font-size="21" fill="#a54c13" text-anchor="middle" font-weight="bold">F5</text>
+<line x1="810" y1="732" x2="810" y2="659.2" stroke="#136288" stroke-width="4"/>
+<path fill="#136288" d="M810 653.2 l-7.000000000000001 14 l14 8.572527594031472e-16 Z"/>
+<rect x="920" y="736" width="116" height="64" rx="6" fill="#fff1e3" stroke="#cc6a30" stroke-width="2"/>
+<text x="978" y="774" font-family="Arial, sans-serif" font-size="21" fill="#a54c13" text-anchor="middle" font-weight="bold">F6</text>
+<line x1="978" y1="732" x2="978" y2="659.2" stroke="#136288" stroke-width="4"/>
+<path fill="#136288" d="M978 653.2 l-7.000000000000001 14 l14 8.572527594031472e-16 Z"/>
+<line x1="142" y1="625.2" x2="442" y2="625.2" stroke="#136288" stroke-width="4"/>
+<path fill="#136288" d="M448 625.2 l-14 -7 l0 14 Z"/>
+<line x1="974" y1="625.2" x2="674" y2="625.2" stroke="#136288" stroke-width="4"/>
+<path fill="#136288" d="M668 625.2 l14 6.999999999999998 l-1.7145055188062944e-15 -14 Z"/>
+<circle cx="474" cy="625.2" r="25" fill="#067b71" stroke="white" stroke-width="3"/>
+<text x="474" y="631.2" font-family="Arial, sans-serif" font-size="17" fill="white" text-anchor="middle" font-weight="bold">H-</text>
+<circle cx="642" cy="625.2" r="25" fill="#067b71" stroke="white" stroke-width="3"/>
+<text x="642" y="631.2" font-family="Arial, sans-serif" font-size="17" fill="white" text-anchor="middle" font-weight="bold">H+</text>
+<line x1="1050" y1="625.2" x2="1050" y2="768" stroke="#486476" stroke-width="1.5"/>
+<line x1="1041" y1="625.2" x2="1059" y2="625.2" stroke="#486476" stroke-width="2"/>
+<line x1="1041" y1="768" x2="1059" y2="768" stroke="#486476" stroke-width="2"/>
+<line x1="1041" y1="457.2" x2="1059" y2="457.2" stroke="#486476" stroke-width="2"/>
+<line x1="1050" y1="457.2" x2="1050" y2="625.2" stroke="#486476" stroke-width="1.5"/>
+<text x="952" y="697" font-family="Arial, sans-serif" font-size="14" fill="#102c43" text-anchor="end" font-weight="bold">0.85 m</text>
+<text x="1024" y="540" font-family="Arial, sans-serif" font-size="14" fill="#102c43" text-anchor="end" font-weight="bold">1.00 m</text>
+<line x1="138" y1="836" x2="978" y2="836" stroke="#486476" stroke-width="1.5"/>
+<line x1="138" y1="826" x2="138" y2="846" stroke="#486476" stroke-width="2"/>
+<line x1="978" y1="826" x2="978" y2="846" stroke="#486476" stroke-width="2"/>
+<rect x="398" y="818" width="320" height="35" rx="0" fill="white" stroke="none" stroke-width="2"/>
+<text x="558" y="842" font-family="Arial, sans-serif" font-size="18" fill="#102c43" text-anchor="middle" font-weight="bold">5.00 m between end centers</text>
+<text x="1137" y="183" font-family="Arial, sans-serif" font-size="16" fill="#136288" text-anchor="start" font-weight="bold">WHAT CHANGES</text>
+<text x="1137" y="222" font-family="Arial, sans-serif" font-size="26" fill="#102c43" text-anchor="start" font-weight="bold">Bring the carton inward</text>
+<text x="1137" y="259" font-family="Arial, sans-serif" font-size="18" fill="#486476" text-anchor="start" font-weight="normal">Six addresses stay available. Only the</text>
+<text x="1137" y="286" font-family="Arial, sans-serif" font-size="18" fill="#486476" text-anchor="start" font-weight="normal">selected carton moves to a pick point.</text>
+<line x1="1137" y1="316" x2="1530" y2="316" stroke="#c5d6dc" stroke-width="2"/>
+<text x="1137" y="354" font-family="Arial, sans-serif" font-size="16" fill="#136288" text-anchor="start" font-weight="bold">EXTRA SECONDS PER CARTON</text>
+<text x="1137" y="421" font-family="Arial, sans-serif" font-size="18" fill="#102c43" text-anchor="start" font-weight="bold">A   One point</text>
+<text x="1421" y="421" font-family="Arial, sans-serif" font-size="18" fill="#102c43" text-anchor="end" font-weight="bold">6.20</text>
+<text x="1528" y="421" font-family="Arial, sans-serif" font-size="18" fill="#102c43" text-anchor="end" font-weight="bold">8.20</text>
+<rect x="1137" y="436" width="352.59999999999997" height="10" rx="3" fill="#b8cdd6" stroke="none" stroke-width="2"/>
+<rect x="1137" y="436" width="266.6" height="10" rx="3" fill="#136288" stroke="none" stroke-width="2"/>
+<rect x="1123" y="482" width="421" height="75" rx="7" fill="#dbefeb" stroke="none" stroke-width="2"/>
+<text x="1137" y="515" font-family="Arial, sans-serif" font-size="18" fill="#067b71" text-anchor="start" font-weight="bold">B   Two points</text>
+<text x="1421" y="515" font-family="Arial, sans-serif" font-size="18" fill="#102c43" text-anchor="end" font-weight="bold">5.03</text>
+<text x="1528" y="515" font-family="Arial, sans-serif" font-size="18" fill="#102c43" text-anchor="end" font-weight="bold">7.20</text>
+<rect x="1137" y="530" width="309.6" height="10" rx="3" fill="#b8cdd6" stroke="none" stroke-width="2"/>
+<rect x="1137" y="530" width="216.29000000000002" height="10" rx="3" fill="#067b71" stroke="none" stroke-width="2"/>
+<text x="1137" y="609" font-family="Arial, sans-serif" font-size="18" fill="#102c43" text-anchor="start" font-weight="bold">C   Three points</text>
+<text x="1421" y="609" font-family="Arial, sans-serif" font-size="18" fill="#102c43" text-anchor="end" font-weight="bold">4.87</text>
+<text x="1528" y="609" font-family="Arial, sans-serif" font-size="18" fill="#102c43" text-anchor="end" font-weight="bold">6.20</text>
+<rect x="1137" y="624" width="266.6" height="10" rx="3" fill="#b8cdd6" stroke="none" stroke-width="2"/>
+<rect x="1137" y="624" width="209.41" height="10" rx="3" fill="#136288" stroke="none" stroke-width="2"/>
+<text x="1421" y="386" font-family="Arial, sans-serif" font-size="14" fill="#486476" text-anchor="end" font-weight="bold">MEAN</text>
+<text x="1528" y="386" font-family="Arial, sans-serif" font-size="14" fill="#486476" text-anchor="end" font-weight="bold">MAX</text>
+<text x="1137" y="679" font-family="Arial, sans-serif" font-size="17" fill="#486476" text-anchor="start" font-weight="normal">0.50 m/s    /    equal feed use</text>
+<line x1="1137" y1="703" x2="1530" y2="703" stroke="#c5d6dc" stroke-width="2"/>
+<text x="1137" y="743" font-family="Arial, sans-serif" font-size="16" fill="#136288" text-anchor="start" font-weight="bold">REVIEW BEFORE SELECTION</text>
+<text x="1137" y="782" font-family="Arial, sans-serif" font-size="18" fill="#102c43" text-anchor="start" font-weight="normal">The rear footprint, belt alignment,</text>
+<text x="1137" y="810" font-family="Arial, sans-serif" font-size="18" fill="#102c43" text-anchor="start" font-weight="normal">arm sweeps and guarding still need</text>
+<text x="1137" y="838" font-family="Arial, sans-serif" font-size="18" fill="#102c43" text-anchor="start" font-weight="normal">a separate physical design.</text>
+<line x1="42" y1="906" x2="1558" y2="906" stroke="#b5cad2" stroke-width="1"/>
+<text x="44" y="938" font-family="Arial, sans-serif" font-size="17" fill="#486476" text-anchor="start" font-weight="normal">Rings show horizontal reach screens. The inner limit assumes a 100 mm top and a 250 mm tool.</text>
+<text x="1558" y="938" font-family="Arial, sans-serif" font-size="16" fill="#136288" text-anchor="end" font-weight="bold">LOCAL STUDY    /    SIMULATION ONLY</text>
+</svg>
