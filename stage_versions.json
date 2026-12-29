@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "ce523272e2ed181b6",
-      "sha256": "e523272e2ed181b622c50d7ccf3885203696bbe9d24b44ba173889fbe410dc4e",
+      "computeVersion": "c049d1e39bfe1459c",
+      "sha256": "049d1e39bfe1459c730bc6c0c70062b3dfb7615e3afc173ea35155078677273a",
       "files": [
         "START_HERE.m",
         "config/analysis_plan.json",
@@ -84,6 +84,8 @@
         "src/+rap/buildCell.m",
         "src/+rap/buildWarehouseModel.m",
         "src/+rap/candidates.m",
+        "src/+rap/capacityDesign.m",
+        "src/+rap/capacityTrial.m",
         "src/+rap/cartBook.m",
         "src/+rap/cartComplete.m",
         "src/+rap/cartReport.m",
@@ -429,6 +431,7 @@
         "src/+rap/writeFigureData.m",
         "tests/armTest.m",
         "tests/batteryTest.m",
+        "tests/capacityTest.m",
         "tests/cellTest.m",
         "tests/ciTest.m",
         "tests/compareTest.m",
@@ -444,6 +447,8 @@
         "tests/fixtures/arm_expected.json",
         "tests/fixtures/audit_expected.json",
         "tests/fixtures/battery.json",
+        "tests/fixtures/capacity.json",
+        "tests/fixtures/capacity_trace.json",
         "tests/fixtures/cell_expected.json",
         "tests/fixtures/ci.json",
         "tests/fixtures/compare_expected.json",

@@ -6,7 +6,7 @@ Use [the API index](api/index.md) for the inputs, outputs, units, error identifi
 
 The framework has nine files. The fixed framework and established stage manifests constrain which source headers can be expanded in place. The governing condition for this release is membership in S1 only. Even there, the individual historical pins on armInverse, smallExact, compareSmall and the two final-approval files are retained. probeS1 has only the necessary test registration. The two generated label files are produced by the package builder.
 
-There are 401 source files including classes. Every one has original MATLAB help and a companion entry. MATLAB read all 401 entries and all native headers. The 67 eligible source files have inline contract headings as well. For an individual lookup try `rap_help("auditWarehouse")`. This lookup never calls the named function.
+At v52 there were 401 source files including classes. Every one has original MATLAB help and a companion entry. MATLAB read all 401 entries and all native headers. The 67 eligible source files have inline contract headings as well. For an individual lookup try `rap_help("auditWarehouse")`. This lookup never calls the named function.
 
 ## Shorter functions
 

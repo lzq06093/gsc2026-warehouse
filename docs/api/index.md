@@ -5,7 +5,7 @@ Start in the repository root. After adding the examples directory, use
 type `help rap.packOrder` for the original MATLAB header. The declarations
 below follow the actual source. Classes list their constructor.
 
-Entries cover all 401 package files. All 67 eligible files have matching
+Entries cover all 403 package files. All 69 eligible files have matching
 inline instructions. Other source headers are retained byte for byte
 where an earlier calculation, framework or historical fingerprint depends
 on them, apart from the release labels and test registration.
@@ -20,7 +20,7 @@ indices start at one unless the entry specifies a frame or tick origin.
 ## By package name
 
 - [A to B](ab.md) covers 53 source files.
-- [C to D](cd.md) covers 55 source files.
+- [C to D](cd.md) covers 57 source files.
 - [E to H](efgh.md) covers 84 source files.
 - [I to P](ijklmnop.md) covers 79 source files.
 - [Q to S](qrs.md) covers 95 source files.

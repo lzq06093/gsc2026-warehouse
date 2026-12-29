@@ -13,6 +13,28 @@ Enumerate top-down, area-feasible placements. No stability test here.
 - **Units**  mm, degrees and kg.
 - **Errors**  Local identifiers include rap:PlacementInput.
 
+## rap.capacityDesign
+
+`spec = capacityDesign(group,index)`
+
+Select one setting without reading any order data.
+
+- **Inputs**  String scalar synthetic or tuning, then a one-based trial number.
+- **Outputs**  Pilot label, group, index, flow control vector and rack duration.
+- **Units**  Counts and seconds.
+- **Errors**  rap:Capacity rejects unknown panels and out-of-range indices.
+
+## rap.capacityTrial
+
+`row = capacityTrial(group,index)`
+
+Simulate one isolated fixed-supply setting. Tuning requires the authenticated pilot input.
+
+- **Inputs**  Same arguments as capacityDesign.
+- **Outputs**  Control, digest, status, trace and metrics where available. See [the pilot](../capacity_pilot.md).
+- **Units**  Durations and warehouse times in seconds, counts and plan positions in mm.
+- **Errors**  rap:Capacity for inconsistent completion. rap:WarehouseStalled is captured as stalled. rap:PilotInput can propagate when no authenticated export exists.
+
 ## rap.cartBook
 
 `W = cartBook(W)`

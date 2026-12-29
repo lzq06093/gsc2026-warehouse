@@ -358,6 +358,10 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
         from supply_model import Supply
         supply = Supply(data["supply"])
     fleet = Fleet(robots, case["stops"])
+    rack_seconds = data.get("pilotRackS",RACK)
+    if "pilotRackS" in data and (supply or type(rack_seconds) is not int or
+                                 rack_seconds not in (30,36,RACK,48,54,60)):
+        raise ValueError("rap:WarehouseInput")
     lane_limit = data.get("feedLimit",FEED_COUNT)
     if type(lane_limit) is not int or not 2<=lane_limit<=FEED_COUNT:
         raise ValueError("rap:WarehouseInput")
@@ -933,8 +937,8 @@ def simulate(data, *, planner=None, extractor=None, zone_factory=None, service=N
             else:
                 continue
             worker[actor] = (action, b)
-            racks[k]["busyS"] += RACK
-            push(now+RACK, action, (actor, b, out))
+            racks[k]["busyS"] += rack_seconds
+            push(now+rack_seconds, action, (actor, b, out))
 
     def transport(ready):
         front = {queues[s][0] for s in (*DOORS, *RACK_OUT.values()) if queues[s]}

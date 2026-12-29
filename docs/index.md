@@ -58,7 +58,8 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 - [Release walkthrough review](review_v52.md) records checks of the four demos, source materials and video clocks.
 - [Expanded stall search](review_v53.md) records the previous local checks.
 - [Outbound station study](review_v54.md) records the previous local checks.
-- [Current review](review_v55.md) lists the source, tests, commands and known limitations.
+- [Inbound station study](review_v55.md) records the previous local checks.
+- [Current review](review_v57.md) lists the source, tests, commands and known limitations.
 - [History](history/index.md) indexes each earlier review in implementation order.
 - [Discovery report pointer](review_v49.md) preserves the original link from the frozen weak-spot report.
 - [Continuity report](handoff_v34_onward.md) records release outcomes, unresolved questions and the local evidence boundary.
@@ -78,6 +79,7 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 - [Supply trial](../results/p4_supply.md) gives the matched sequence and timing checks.
 - [Stall search](../results/p4_stall.md) records observed stalls and the scope of the search.
 - [Expanded search](../results/p4_stall_extended.md) gives the two new failure mechanisms, full repeat and limits of the control panel.
+- [Capacity pilot](capacity_pilot.md) compares active vehicles, usable feeds and rack service durations on matched tuning groups.
 - [Interval study](../results/p5_interval_study.md) compares coverage under constructed populations.
 - [Discovery trial](../results/p5_weak_spots.md) reports the findings under equal proposal budgets.
 
@@ -88,5 +90,5 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 - [Versioning and recovery](computation_versions.md) explains checkpoint identity and safe resume behavior.
 - [Inactive workflows](ci_plan.md) describes local rehearsal, expected storage and the public verification prerequisites.
 - [External materials](third_party.md) lists the data, publications, equipment assumptions, tools and unresolved rights.
-- [AI work log](genai/log.md) records requests, decisions and verification work.
+- [AI work log](genai/log.md) and [continuation](genai/log_2.md) record requests, decisions and verification work.
 - [Proposal record](genai/weak_spots.md) explains the specific offline scenario contributions.
