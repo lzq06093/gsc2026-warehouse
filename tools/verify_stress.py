@@ -524,7 +524,7 @@ class StressChecks(unittest.TestCase):
         self.assertIn("tools/compare_witness.m",pkg.MODEL_TOOLS)
         self.assertTrue({"tools/stress_cases.py","tools/stress_batch.py","tools/reference_stress.py",
                          "tools/stress_report.py","tools/verify_stress.py","tools/compare_stress.m",
-                         "tests/stressTest.m","tests/fixtures/stress.json","docs/review_v57.md"}<=set(pkg.FILES))
+                         "tests/stressTest.m","tests/fixtures/stress.json","docs/review_v58.md"}<=set(pkg.FILES))
         self.assertIn("tools/compare_stress.m",pkg.MODEL_TOOLS)
         self.assertEqual(sha256(s.FIXTURE.read_bytes()).hexdigest(),
                          "b27e4b022d6717a52a0cb88f6a7116233d3cb59f48659eef38014967b603a222")

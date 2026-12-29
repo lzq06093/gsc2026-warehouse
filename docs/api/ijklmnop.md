@@ -310,6 +310,50 @@ A separate two-robot probe at the two active feed strips.
 - **Units**  grid cells for positions and model seconds for times.
 - **Errors**  Local identifiers include test:Stall.
 
+## rap.orbitClock
+
+`c = orbitClock(index)`
+
+Set the presentation and observation times on the synthetic movie grid.
+
+- **Inputs**  One zero-based integer from 0 to 1079.
+- **Outputs**  Frame, fps, tick, fraction and view angles.
+- **Units**  Seconds and degrees.
+- **Errors**  film:OrbitFrame for a missing or invalid index.
+
+## rap.orbitFleet
+
+`fleet = orbitFleet(map,from,to,u)`
+
+Interpolate the two-dimensional centres of vehicles on consecutive ticks.
+
+- **Inputs**  Island map, two consecutive ledger scenes and a fraction in [0,1).
+- **Outputs**  Centre x and y, loaded flag and stopped flag per robot.
+- **Units**  Millimetres and flags.
+- **Errors**  film:OrbitStep for invalid ticks, fractions or locations.
+
+## rap.orbitFrame
+
+`f = orbitFrame(plan,index)`
+
+Sample articulated work and vehicle handoffs on the presentation grid.
+
+- **Inputs**  Compiled synthetic history and zero-based frame index.
+- **Outputs**  Clock, fleet, boxes, counts, pending items, joint rows and ownership.
+- **Units**  Millimetres, seconds, counts and degrees.
+- **Errors**  film:OrbitPlan for inconsistent visits, reach or projected custody.
+
+## rap.orbitPlan
+
+`plan = orbitPlan(W)`
+
+Prepare the specific four-order synthetic film for the orbital camera.
+
+- **Inputs**  Completed and audited synthetic island run.
+- **Outputs**  Station visits, screen locations, discrete ledger and rack paths.
+- **Units**  Millimetres, model seconds and joint angles in degrees.
+- **Errors**  film:OrbitPlan for an incompatible input or discontinuous transfer.
+
 ## rap.oversizeCase
 
 `[result,items] = oversizeCase(control)`

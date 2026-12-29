@@ -62,6 +62,7 @@ from verify_ci import CiChecks
 from verify_release import ReleaseChecks
 from verify_stress import StressChecks
 from verify_capacity import CapacityChecks
+from verify_orbit import OrbitChecks
 from verify_recall import RecallChecks, boundary_code
 import run_local
 import windows_job
@@ -273,7 +274,7 @@ class LocalReview(unittest.TestCase):
             self.assertIn(token, checks)
         self.assertNotIn("probeArray", checks)
         for name in ("contractsTest", "recoveryTest", "dataTest", "packingTest", "ercTest", "methodsTest",
-                     "smallExactTest", "compareTest", "stageRunTest", "gateRunTest", "recallTest", "safetyTest", "armTest", "moveTest", "runTest", "recallGateTest", "newPalletTest", "cellTest", "warehouseTest", "trafficTest", "recallFlowTest", "twoArmTest", "sceneTest", "islandTest", "rackTest", "islandSceneTest", "flowGateTest", "heavyTest", "oversizeTest", "priorityTest", "expressCartTest", "orderChangeTest", "faultTest", "batteryTest", "supplyTest", "stallTest", "gate4Test", "finalLockTest", "ercExperimentTest", "repairTest", "jitterTest", "flowExperimentTest", "executionOrderTest", "warehouseSmokeTest", "weakSpotTest", "statisticsTest", "ciTest", "releaseTest", "stressTest", "capacityTest"):
+                     "smallExactTest", "compareTest", "stageRunTest", "gateRunTest", "recallTest", "safetyTest", "armTest", "moveTest", "runTest", "recallGateTest", "newPalletTest", "cellTest", "warehouseTest", "trafficTest", "recallFlowTest", "twoArmTest", "sceneTest", "islandTest", "rackTest", "islandSceneTest", "flowGateTest", "heavyTest", "oversizeTest", "priorityTest", "expressCartTest", "orderChangeTest", "faultTest", "batteryTest", "supplyTest", "stallTest", "gate4Test", "finalLockTest", "ercExperimentTest", "repairTest", "jitterTest", "flowExperimentTest", "executionOrderTest", "warehouseSmokeTest", "weakSpotTest", "statisticsTest", "ciTest", "releaseTest", "stressTest", "capacityTest", "orbitTest"):
             self.assertIn(f"'{name}.m'", checks)
             variable = "methodsSuite" if name == "methodsTest" else "runSuite" if name == "runTest" else name.removesuffix("Test")
             if name == "cellTest":
@@ -286,7 +287,7 @@ class LocalReview(unittest.TestCase):
         for filename in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
                          "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
                          "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m",
-                         "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m", "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m", "tests/warehouseTest.m", "tests/trafficTest.m", "tests/recallFlowTest.m", "tests/twoArmTest.m", "tests/sceneTest.m", "tests/islandTest.m", "tests/rackTest.m", "tests/islandSceneTest.m", "tests/flowGateTest.m", "tests/heavyTest.m", "tests/oversizeTest.m", "tests/priorityTest.m", "tests/expressCartTest.m", "tests/orderChangeTest.m", "tests/faultTest.m", "tests/batteryTest.m", "tests/supplyTest.m", "tests/stallTest.m", "tests/gate4Test.m", "tests/finalLockTest.m", "tests/ercExperimentTest.m", "tests/repairTest.m", "tests/jitterTest.m", "tests/flowExperimentTest.m", "tests/executionOrderTest.m", "tests/warehouseSmokeTest.m", "tests/weakSpotTest.m", "tests/statisticsTest.m", "tests/ciTest.m", "tests/releaseTest.m", "tests/stressTest.m", "tests/capacityTest.m"):
+                         "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m", "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m", "tests/warehouseTest.m", "tests/trafficTest.m", "tests/recallFlowTest.m", "tests/twoArmTest.m", "tests/sceneTest.m", "tests/islandTest.m", "tests/rackTest.m", "tests/islandSceneTest.m", "tests/flowGateTest.m", "tests/heavyTest.m", "tests/oversizeTest.m", "tests/priorityTest.m", "tests/expressCartTest.m", "tests/orderChangeTest.m", "tests/faultTest.m", "tests/batteryTest.m", "tests/supplyTest.m", "tests/stallTest.m", "tests/gate4Test.m", "tests/finalLockTest.m", "tests/ercExperimentTest.m", "tests/repairTest.m", "tests/jitterTest.m", "tests/flowExperimentTest.m", "tests/executionOrderTest.m", "tests/warehouseSmokeTest.m", "tests/weakSpotTest.m", "tests/statisticsTest.m", "tests/ciTest.m", "tests/releaseTest.m", "tests/stressTest.m", "tests/capacityTest.m", "tests/orbitTest.m"):
             code = read(filename)
             names = check_methods(code, filename)
             self.assertTrue(names)
@@ -365,6 +366,8 @@ class LocalReview(unittest.TestCase):
         self.assertGreaterEqual(counts[48], 10)
         self.assertEqual(sum(counts[:49]), 624)
         self.assertGreaterEqual(counts[49], 8)
+        self.assertEqual(sum(counts[:50]), 632)
+        self.assertGreaterEqual(counts[50], 9)
         self.assertEqual(sum(counts), run_local.expected_tests())
 
     def test_empty_or_commented_assertions_rejected(self):
@@ -397,7 +400,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v57.md", FILES)
+        self.assertIn("docs/review_v58.md", FILES)
+        self.assertNotIn("docs/review_v57.md", FILES)
         self.assertNotIn("docs/review_v55.md", FILES)
         self.assertNotIn("docs/review_v54.md", FILES)
         self.assertTrue({"docs/inbound_station_study.md","docs/media/inbound_station.svg",
@@ -553,8 +557,8 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v57")
-            self.assertEqual(ZIP_TIME[RELEASE], (2027, 2, 11, 12, 0, 0))
+            self.assertEqual(RELEASE, "v58")
+            self.assertEqual(ZIP_TIME[RELEASE], (2027, 2, 12, 12, 0, 0))
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v31"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v30"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v29"])
@@ -1058,7 +1062,7 @@ class PlanChecks(unittest.TestCase):
             "src/+rap/candidates.m": "f204b0fe881a2f3fa6d35209d3a0e47ac846ef4d747601878909857b7d0b0797",
             "src/+rap/supportPolygon.m": "fdc913b4fa404704a4c51244e17cc76ec4aa70092ccf49dcb8a69fac7ff9195a",
             "tests/fixtures/packing_expected.json": "effbcf78305ee479ce041a282a8097dc7b8e84590b35f3b40c021bc8ed11c738",
-            "src/+rap/probeS1.m": "b3628b0e7c4d67d3386ce9958c426e7c398bfcbc0534acf196b782be9695d2b4",
+            "src/+rap/probeS1.m": "68b41bce0394b8b0be75b7c0b15d735163f8f1f90cf6a9bca0a61e75a41ce8b8",
             "src/+rap/tuningOrders.m": "478c49e4c40588756d5bd52de1b3b464af38274f31ccaba5f55a9032a312a360",
             "src/+rap/gateSettings.m": "546069c408c5c09c68a78ff6f63bba0b7e69ae49c88eef9f51a29699066dc64c",
             "src/+rap/pickPlan.m": "75edef238c9d09f87dd3ed1f39f730c5c18f703b9b1795e9fa1e374b0aadf510",

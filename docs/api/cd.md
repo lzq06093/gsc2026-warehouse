@@ -574,6 +574,17 @@ Update the same vector artists for every observed second.
 - **Units**  cells, pixels and model seconds.
 - **Errors**  MATLAB validation or assertion failures can occur.
 
+## rap.drawOrbit
+
+`h = drawOrbit(p,f,h)`
+
+Create or update the 3D warehouse view and measured projection envelope.
+
+- **Inputs**  Orbit plan, frame and optional previous graphics handles.
+- **Outputs**  Handles for the invisible figure and a six-value camera check.
+- **Units**  Millimetres, degrees and pixels.
+- **Errors**  film:OrbitMesh for a degenerate mesh.
+
 ## rap.drawOversize
 
 `h = drawOversize(h,s)`

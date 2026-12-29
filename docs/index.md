@@ -27,6 +27,7 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 - [Scan before placement](two_arms.md) describes retries, issue pallets and arm ownership.
 - [Island layout](rack_islands.md) defines the rack, belt, station and right-hand traffic geometry.
 - [Rack reach](rack_arm.md) documents reachability, side pickup and clearance checks.
+- [Warehouse in 3D](warehouse_orbit.md) follows a synthetic transfer sequence through one camera turn.
 - [Overhead replay](warehouse_view.md) describes how to infer a view from completed history.
 - [Warehouse model](warehouse_model.md) compares event times with discrete vehicle and station motion.
 - [Floor scenarios](flow_gate.md) explains the six Gate 3 checks and fixed scenario selection.
@@ -59,7 +60,8 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 - [Expanded stall search](review_v53.md) records the previous local checks.
 - [Outbound station study](review_v54.md) records the previous local checks.
 - [Inbound station study](review_v55.md) records the previous local checks.
-- [Current review](review_v57.md) lists the source, tests, commands and known limitations.
+- [Capacity sensitivity](review_v57.md) records the previous local checks.
+- [Current review](review_v58.md) lists the source, tests, commands and known limitations.
 - [History](history/index.md) indexes each earlier review in implementation order.
 - [Discovery report pointer](review_v49.md) preserves the original link from the frozen weak-spot report.
 - [Continuity report](handoff_v34_onward.md) records release outcomes, unresolved questions and the local evidence boundary.

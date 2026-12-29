@@ -81,7 +81,7 @@ class PriorityChecks(unittest.TestCase):
     def test_scope(self):
         self.assertTrue({"docs/priority.md","tests/fixtures/priority.json","tests/priorityTest.m",
                          "tools/priority_report.py","tools/verify_priority.py","tools/reference_priority.py",
-                         "docs/review_v57.md"}<=set(pkg.FILES))
+                         "docs/review_v58.md"}<=set(pkg.FILES))
         self.assertTrue({"tools/compare_priority.m","tools/check_priority.m"}<=set(pkg.MODEL_TOOLS))
         check = pkg.read_member("tools/check_priority.m").decode()
         self.assertIn("rap.tuningOrders(50)",check)

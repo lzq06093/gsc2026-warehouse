@@ -67,6 +67,8 @@ jobs:
         run: "python -B tools/reference_methods.py"
       - name: "Check reference_move.py"
         run: "python -B tools/reference_move.py"
+      - name: "Check reference_orbit.py"
+        run: "python -B tools/reference_orbit.py"
       - name: "Check reference_orders.py"
         run: "python -B tools/reference_orders.py"
       - name: "Check reference_oversize.py"

@@ -1,7 +1,7 @@
 function [value,versions,framework] = codeVersion()
 %CODEVERSION Release and computation labels only. Keep all logic in hashed files.
-value = "v57";
-versions.S1 = "c049d1e39bfe1459c";
+value = "v58";
+versions.S1 = "c732e11c466fabf17";
 versions.S2 = "c9c8fe0401de9e053";
 versions.S4 = "c5e9d1b5c89c3b5f4";
 versions.S5 = "ce242df384a857d65";
