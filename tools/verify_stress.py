@@ -306,6 +306,218 @@ class StressChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"Unverified repair"):
                 report.compare_before(old,dict(now,problem="limit"))
 
+    def test_projection(self):
+        import reference_packing as geometry
+        from reference_orders import seeded_order
+
+        def inputs():
+            yield from geometry.candidate_inputs()
+            for i in range(1,1001):
+                seq = iter(seeded_order(512,268533000+i))
+                def pull(n):
+                    return next(seq)%n
+                used = []
+                depth = 1+pull(4)
+                for pos in seeded_order(24,268535000+i)[:1+pull(16)]:
+                    x,y = divmod(pos-1,4)
+                    u,v,h = 112+pull(81),67+pull(133),57+pull(33)
+                    z = 0
+                    for _ in range(1+(pull(depth) if i%15==0 else 0)):
+                        used.append((x*200,y*200,z,u,v,h))
+                        z += h
+                size = (50+pull(390),60+pull(240),70+pull(290))
+                angles = [(0,90),(90,0),(90,),(0,)][pull(4)]
+                yield tuple(used),size,angles,10+pull(161)+.125,5.25
+            for y in (0,1):
+                for k in range(799,802):
+                    stack = ((0,0,0,k,400,200),(k,0,0,1100-k,400,200-y))
+                    yield stack,(1000,400,150),(0,90),995.0,5.0
+            for load in (994.999,995.0,995.001):
+                for h in (1499,1500,1501):
+                    yield (), (200,200,h),(0,90),load,5.0
+
+        total = 0
+        signature = sha256()
+        for n,args in enumerate(inputs(),1):
+            expected = geometry.candidates(*args)
+            actual = batch.integer_drops(*args,geometry)
+            self.assertEqual(s.encode(expected),s.encode(actual))
+            signature.update(s.encode([args,expected])+b"\n")
+            total += len(actual)
+        self.assertEqual((n,total),(1041,286180))
+        self.assertEqual(signature.hexdigest(),"8688732ecd426d01749f5f1dce774502a9f9ea83690ae538de19ebeb4b34b0af")
+
+    def test_exact_store(self):
+        import reference_packing as g
+        import reference_two_arms as pairing
+        import reference_run as retrieval
+        self.assertIs(pairing.geometry,g)
+        self.assertIs(retrieval.grid,g)
+        with patch.object(pairing,"geometry",g),patch.object(retrieval,"grid",g):
+            saved = batch.enable_candidate_cache()
+            get = pairing.geometry.candidates
+            args = ([],(120,100,150),(0,90),0,10)
+            initial = get(*args)
+            initial.clear()
+            self.assertEqual(get(*args),g.candidates(*args))
+            args[0].append((0,0,0,200,180,100))
+            self.assertEqual(get(*args),g.candidates(*args))
+            self.assertEqual(get(*args[:3],991,10),[])
+            self.assertEqual(get(*args[:3],990.0,10),g.candidates(*args[:3],990.0,10))
+            self.assertEqual(get(*args[:2],(90,0),0,10),g.candidates(*args[:2],(90,0),0,10))
+            self.assertEqual(get(args[0],(180,100,150),*args[2:]),g.candidates(args[0],(180,100,150),*args[2:]))
+            self.assertEqual((saved.cache_info().hits,saved.cache_info().misses),(1,6))
+            before = saved.cache_info()
+            for sample in [((),[200,110,140],(0,90),0,3), ((),(1.0,1.0,2.0),(0,),0,1),
+                           ((),(210,190,250),[0,90],0,3),([[0,0,0,160,140,150]],(200,205,50),(0,),0,4)]:
+                self.assertEqual(get(*sample),g.candidates(*sample))
+            self.assertEqual(saved.cache_info(),before)
+            exact = retrieval.grid.support
+            base = ((0,0,0,200,200,150),)
+            polygon = [g.rectangle(base[0])]
+            upper = (0,0,150,200,200,100)
+            self.assertEqual(exact(base,polygon,upper),g.support(base,polygon,upper))
+            polygon[0] = ((0,0),(20,0),(20,20),(0,20))
+            self.assertEqual(exact(base,polygon,upper),g.support(base,polygon,upper))
+            self.assertFalse(exact(base,polygon,upper)[2])
+        self.assertIs(pairing.geometry,g)
+        self.assertIs(retrieval.grid,g)
+
+    def test_projection_guard(self):
+        import reference_packing as g
+        import reference_two_arms as pairing
+        import reference_run as retrieval
+        with patch.object(pairing,"geometry",g),patch.object(retrieval,"grid",g):
+            batch.enable_candidate_cache()
+            with patch.object(batch,"integer_drops",return_value=()):
+                with self.assertRaisesRegex(ValueError,"Candidate projection changed"):
+                    retrieval.grid.candidates((),(130,130,210),(0,90),0,1)
+        with patch.object(pairing,"geometry",g),patch.object(retrieval,"grid",g):
+            batch.enable_candidate_cache()
+            lookup = retrieval.grid.candidates
+            for i in range(127):
+                lookup((),(130,130,210),(0,90),i,1)
+            with patch.object(batch,"integer_drops",return_value=()):
+                with self.assertRaisesRegex(ValueError,"Candidate projection changed"):
+                    lookup((),(130,130,210),(0,90),127,1)
+        examples = [(q,k) for q in list(s.SIZES)[:-1] for k in (1,4,7)]
+        old = [s.attempt(s.make(q,k)) for q,k in examples]
+        with patch.object(pairing,"geometry",g),patch.object(retrieval,"grid",g):
+            batch.enable_candidate_cache()
+            self.assertEqual(old,[s.attempt(s.make(q,k)) for q,k in examples])
+
+    def test_distance_inputs(self):
+        import reference_move as m
+        q = m.posture(m.HOME,0)
+        other = (*q[:-1],q[-1]+1)
+        obstacles = list(m.FIXED)
+        value = (100,115,75)
+        pile = obstacles+[(0,0,0,230,175,300)]
+        cases = [(q,(),obstacles,False),(q,value,obstacles,False),(q,value,pile,False),
+                 (q,value,pile,True),(other,value,pile,True),(other,value,pile[::-1],True)]
+        oracles = [m.gaps(*args) for args in cases]
+        with patch.object(m,"gaps",m.gaps):
+            diag = batch.retain_distances()
+            for _ in range(2):
+                self.assertEqual([m.gaps(*v) for v in cases],oracles)
+            self.assertEqual(diag,dict(stored=6,reused=6,checked=1))
+            pile[-1] = (1,0,0,230,175,300)
+            m.gaps(*cases[3])
+            self.assertEqual(diag["stored"],7)
+
+    def test_distance_rechecks(self):
+        import reference_move as m
+        args = (m.posture(m.HOME,0),(),list(m.FIXED),False)
+        with patch.object(m,"gaps",side_effect=[(1,2,3,4),(1,2,3,4),(4,3,2,1)]):
+            diag = batch.retain_distances()
+            for _ in range(1022):
+                self.assertEqual(m.gaps(*args),(1,2,3,4))
+            self.assertEqual(diag,dict(stored=1,reused=1021,checked=1))
+            with self.assertRaisesRegex(ValueError,"Distance projection changed"):
+                m.gaps(*args)
+
+    def test_motion_repeated(self):
+        import reference_run as r
+        example = list(r.cases())[2]
+        original = r.Recall
+
+        def observe():
+            steps = []
+            final = {}
+            samples = []
+            direct = r.motion.Trial.check
+            def record(trial,q,load,obstacles,joint):
+                value = direct(trial,q,load,obstacles,joint)
+                samples.append((q,load,tuple(obstacles),joint,value,trial.near,trial.link,trial.held))
+                return value
+            with patch.object(r.motion,"plan",wraps=r.motion.plan) as moves, patch.object(r,"audit",wraps=r.audit) as audits:
+                with patch.object(r.motion.Trial,"check",record):
+                    result = r.run(*example,trace=steps,snapshot=final)
+                self.assertEqual(len(samples),2721)
+                self.assertEqual(sum(sample[3] for sample in samples),2511)
+                return result,steps,final,samples,moves.call_count,audits.call_count
+
+        plain = observe()
+        self.assertEqual(plain[-2:],(6,9))
+        with patch.object(r,"Recall",original),patch.object(r.motion,"gaps",r.motion.gaps):
+            proposals = batch.retain_proposals()
+            calls = batch.retain_distances()
+            self.assertEqual(observe(),plain)
+            self.assertEqual(len(proposals),1)
+            first = calls["stored"]+calls["reused"]
+            before = calls["reused"]
+            # A hit must still do the six physical checks and nine stock audits.
+            with patch.object(original,"arrange",side_effect=AssertionError):
+                self.assertEqual(observe(),plain)
+            self.assertEqual(len(proposals),1)
+            # Only the four hypothetical grasp queries inside the proposal
+            # disappear. The full 2721-sample physical trace is compared above.
+            self.assertEqual((first,calls["stored"]+calls["reused"]-first),(2731,2727))
+            self.assertGreater(calls["reused"],before)
+
+    def test_proposal_identity(self):
+        import reference_run as r
+        example = list(r.cases())[1]
+        old = r.Recall
+
+        def source(box,blocked):
+            box.near = True
+            box.fill = True
+            return [("PlaceBack",5,(0,0,0,100,110,120),0)]
+
+        with patch.object(r,"Recall",old),patch.object(old,"arrange",source):
+            proposals = batch.retain_proposals()
+            value = r.Recall(*example)
+            first = value.arrange(set())
+            first.clear()
+            again = r.Recall(*example)
+            second = again.arrange(set())
+            self.assertEqual(len(second),1)
+            second.clear()
+            self.assertEqual(len(r.Recall(*example).arrange(set())),1)
+            self.assertTrue(again.near and again.fill)
+            self.assertEqual(len(proposals),1)
+            r.Recall(*example).arrange({1})
+            variant = r.Recall(*example)
+            variant.excluded.add((4,(0,0,0,100,110,120)))
+            variant.arrange(set())
+            order = r.Recall(*example)
+            order.deck[1] = order.deck.pop(1)
+            order.arrange(set())
+            self.assertEqual(len(proposals),4)
+            for i in range(129):
+                r.Recall(*example).arrange({5,i})
+            self.assertEqual(len(proposals),128)
+
+        def bad(box,blocked):
+            box.store.clear()
+            box.retries += 1
+            return []
+        with patch.object(r,"Recall",old),patch.object(old,"arrange",bad):
+            batch.retain_proposals()
+            with self.assertRaisesRegex(ValueError,"Unexpected proposal side effect"):
+                r.Recall(*example).arrange(set())
+
     def test_scope(self):
         self.assertTrue({"tools/compare_witness.m","tools/stress_witness.py",
                          "tests/fixtures/stress_reduced.json"}<=set(pkg.FILES))
