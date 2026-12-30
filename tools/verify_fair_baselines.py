@@ -90,6 +90,32 @@ class FairBaselineChecks(unittest.TestCase):
             if not r["manual"]:
                 self.assertEqual(r["moves"],2*len(x["rows"])-len(x["ids"]))
 
+    def test_square_turns_survive_extraction(self):
+        # Seeded case 155 has equal side lengths and an explicit 90 degree pose.
+        q = ample.example(155)
+        self.assertEqual((q["ids"],q["rows"][-1]),([5],[200,0,724,262,262,181,5,90]))
+        for policy in q["expected"].values():
+            step = policy["trace"][0]
+            self.assertEqual(step[:7],[4,5,1,1369,-581,0,90])
+        damaged = deepcopy(q["expected"]["rebuildAmple"]["trace"])
+        damaged[0][6] = 0
+        with self.assertRaisesRegex(ValueError,"Extraction angle"):
+            ample.repair.check_trace(q["rows"],q["ids"],damaged,"rebuildAmple",0)
+
+    def test_storage_uses_current_turn_and_retains_original(self):
+        q = ample.repair.episode.Recall([[0,0,0,262,262,181,5,90]],[1])
+        initial = q.deck[1]
+        table = (*ample.repair.episode.TABLES[0],262,262,181)
+        q.preview(("Buffer",1,table,0))
+        self.assertEqual(q.original[1],(initial,90))
+        with patch.object(q,"attempt",side_effect=lambda a:(a,"")):
+            self.assertEqual(q.extract(1)[-1],0)
+            q.preview(("Shift",1,table,90))
+            self.assertEqual(q.extract(1)[-1],90)
+            q.preview(("PlaceBack",1,initial,0))
+            self.assertEqual(q.extract(1)[-1],0)
+        self.assertEqual(q.original[1],(initial,90))
+
     def test_no_invisible_obstacles(self):
         # A port is physically empty before the next deposit. The exact
         # previous pose must be presented when the carton is fetched.

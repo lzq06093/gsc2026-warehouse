@@ -66,7 +66,8 @@ class Recall:
     def __init__(self, rows, requests):
         self.deck = {j: tuple(row[:6]) for j, row in enumerate(rows, 1)}
         self.size = {j: b[3:] for j, b in self.deck.items()}
-        # The optional eighth value records an initial quarter-turn on the deck.
+        # Equal side lengths do not identify a quarter-turn. Retain the explicit pose.
+        self.rotation = {j: b[7] if len(b) == 8 else 0 for j, b in enumerate(rows, 1)}
         for j, b in enumerate(rows, 1):
             if len(b) == 8 and b[7] == 90:
                 self.size[j] = (b[4], b[3], b[5])
@@ -128,7 +129,7 @@ class Recall:
         kind, i, dest, angle = action
         if kind in ("Buffer", "MakeRoom"):
             b = self.deck.pop(i)
-            self.original.setdefault(i, (b, 0 if b[3:] == self.size[i] else 90))
+            self.original.setdefault(i, (b, self.rotation[i]))
             self.store[i] = dest
         elif kind == "PlaceBack":
             self.store.pop(i)
@@ -140,11 +141,12 @@ class Recall:
             self.wanted.remove(i)
             if i in self.deck:
                 b = self.deck.pop(i)
-                self.original.setdefault(i, (b, 0 if b[3:] == self.size[i] else 90))
+                self.original.setdefault(i, (b, self.rotation[i]))
             else:
                 self.store.pop(i)
         else:
             raise AssertionError(kind)
+        self.rotation[i] = angle
 
     def sequence(self, blocked, policy, prefer):
         view = deepcopy(self)
@@ -238,7 +240,7 @@ class Recall:
         b = (self.deck | self.store)[i]
         x, y, z = motion.RETURN
         dest = (x-b[3]/2, y-b[4]/2, z, *b[3:])
-        return self.attempt(("Extract", i, dest, 0 if b[3:] == self.size[i] else 90))[0]
+        return self.attempt(("Extract", i, dest, self.rotation[i]))[0]
 
     def end(self, reason):
         self.finish = reason

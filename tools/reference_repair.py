@@ -117,6 +117,7 @@ def check_trace(rows,ids,log,role,failed):
     unloading = list(range(1,n+1))
     where = [1]*n
     state = [tuple(r[:6]) for r in rows]
+    turns = [r[7] for r in rows]
     clearance = margin(state)
     returned = set()
     sequence = list(range(n))
@@ -157,6 +158,7 @@ def check_trace(rows,ids,log,role,failed):
         if kind==4:
             require(b in ids and point[:3]==[motion.RETURN[0]-state[i][3]/2,
                     motion.RETURN[1]-state[i][4]/2,motion.RETURN[2]],"Unrequested return")
+            require(point[3]==turns[i],"Extraction angle")
             returned.add(b)
             continue
         require(point[3] in (0,90) and all(z==int(z) for z in point[:3]),"Pose")
@@ -178,6 +180,7 @@ def check_trace(rows,ids,log,role,failed):
             target,origin = (-b if ample else -1-table[0]),episode.TABLES[table[0]]
         where[i] = target
         state[i] = pose
+        turns[i] = point[3]
         sequence.append(i)
         occupied = [k for k in sequence if where[k]==target]
         require(sum(rows[k][6] for k in occupied)<=geom.WEIGHT,"Overweight surface")
