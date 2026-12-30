@@ -303,10 +303,10 @@ for j = 1:2
     p.t(left-14,339,"97.5% INTERVALS",8.7,p.muted,true);
     p.t(left+287,339,"Paired mean",8.7,p.muted,false,"right");
     bounds = [s.percentile;s.bca;s.studentized];
-    methods = ["Percentile" "BCa" "Studentized"];
+    intervalNames = ["Percentile" "BCa" "Studentized"];
     for k = 1:3
         y0 = 339+16*k;
-        p.t(left-14,y0,methods(k),8.9,p.ink);
+        p.t(left-14,y0,intervalNames(k),8.9,p.ink);
         p.t(left+287,y0,string(sprintf('[%.3f, %.3f]',bounds(k,:))),9,p.ink,false,"right");
     end
 end
