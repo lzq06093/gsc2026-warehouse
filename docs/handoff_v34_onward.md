@@ -1,5 +1,27 @@
 # Warehouse simulation handoff
 
+## December supplements | local checkpoint through v62
+
+The project owner reported independent acceptance through v60. The two supplements below are ready for independent review. These are local development results. Dates and times use JST (UTC+9).
+
+| Release and branch | What changed | Verified locally | S1 tests and total time |
+|---|---|---|---|
+| [v61](review_v61.md) on `p6-cart-scan` | Scan at U2 before express collection. Send rejected cartons to returns and keep the rest of the shipment moving. | 1000 new, 1000 historical and 144 boundary trials. 1040 legacy cases and 120 archived histories matched. All 73 commands returned zero. | 676 in 913.856 s |
+| [v62](review_v62.md) on `p5-fair-baselines` | Add the second E3 primary contrast and an optimistic full rebuild in E4. Both amendments followed pilot observations. | 1000 synthetic repair inputs, 1000 warehouse means, 1040 prior cases and 100 independently recomputed pilot comparisons. All 75 commands and 56 clean steps returned zero. | 688 in 929.806 s |
+
+Use v61 evidence commit `6704f9c91d73f87d99827c85597140950d39df8b`. For v62 the computation package comes from `4159db49b84d7d864a7ae738d29349afe9956124` and the checked reporting revision from `0aa7f9d12f8395842a5988a978fbd0d73888f199`. The private progress ledger records the final evidence commits. Both versions passed local checks and retained S1 ERROR because normcdf was missing. The first v62 attempt did not reach the Simulink probe. The repeat did, with the same ZIP and limits.
+
+Read the [trial results](pilot_checks.md) with the [analysis plan](analysis_plan.md). The six and three slot contrasts against fixed were -9.03 and -123.77 s. The secondary contrasts against one-way were +6.10 and -58.20 s. In the 49 lower-tier requests, local had zero handoffs. Ample had 25, giving 24 automatic pairs at -353.50 s. The two-table policy had 27, giving 22 pairs at -389.20 s. Staff time is unknown. The new CSV and figures are pilot evidence. No S14 or final evaluation was run.
+
+### Review these decisions
+
+- REVIEW v61. The original 600 s emergency rule remains active. Recovery on the boundary resumes completed reads. A longer outage can route a light rejected carton via the other inlet, with the same custody rule as an existing withdrawal. A terminal manual hold fails the intake audit.
+- REVIEW v62. The two thread counts produced 19 binary differences among 2357 force residuals. Separate replays matched both archives exactly. The removal decisions, movements and original CSV agreed. Retain the [force receipts](experiments_cell.md) with the private sample. No interval method has been selected for the final study.
+
+The approved next task is v63. The reserved 500 orders remain outside scope. All earlier project history below describes the v60 checkpoint.
+
+## Previous checkpoint through v60
+
 Local checkpoint on 2026-12-30 before the 11:00 JST cutoff. All times use JST (UTC+9). The v33 starting point, all 19 planned releases v34 through v52, and seven of eight candidate studies were completed locally. **v56 was skipped** because the specified dimensions were unavailable. No remote run, release, registration or final cohort analysis took place.
 
 | Priority | Where to start |
@@ -10,7 +32,7 @@ Local checkpoint on 2026-12-30 before the 11:00 JST cutoff. All times use JST (U
 | Keep the holdout intact | The reserved 500 orders were left untouched. Review the interval choice and the accounting and physical assumptions before any separately authorized evaluation. |
 | Resolve the remaining hardware study | Supply the specified M-710iC dimension record before analyzing the 55 paths on Island 8. No other arm was used as a substitute. |
 
-The tables below link each implementation to its evidence. The [decision record](decisions.md) supplies the reasoning behind the review flags. The current handoff covers local tests only. Independent review and official verification are still pending.
+The tables below link each implementation to its evidence. The [decision record](decisions.md) supplies the reasoning behind the review flags. The historical handoff covered local tests only. At that checkpoint independent review and official verification were pending.
 
 ## Start with the evidence
 
