@@ -50,7 +50,8 @@ All CSVs have a pilot label, anonymized rank and MATLAB computation seconds. Eac
 - `p5_e2_XX_pilot.csv` gives baseline fill and group. Each method and cap contains the one-based frozen column, pallet count, ERC, B0 fallback, requested and effective caps, corresponding miss flags and individual fills. The frontier contains method index (B0, B1, B2, M1, M1R), count, lowest ERC and a representative column.
 - `p5_e2_pool_XX_pilot.csv` retains those fields and adds M1RB and B1B2 at each cap. The last fields hold M1RSeconds, M1RBSeconds and firstTimed. The overall computeSeconds measures the longer checkpoint. The original frontier remains a description of the five earlier families.
 - `p5_e4_pilot.csv` records all three policies for the six recall types. Requests give pallet then one-based member indices. Records contain moves, automated seconds, extra decks, manual handoffs, minimum margin and restore failure code. Discrepancies give the pallet, local index, order index, lift obstruction, safety result, equilibrium result and residual.
-- `p5_e4_ample_pilot.csv` adds a rebuildAmple record per class, using the same fields. The final columns count available cases, paired completions of local with each rebuild and both rebuilds together, then handoffs of each policy per order. The new computation time belongs to the four-policy S13 run. Reproduce the older fields against the original archive before writing the new file.
+- `p5_e4_ample_pilot.csv` adds a rebuildAmple record per class, using the same fields. The final columns count available cases, paired completions of local with each rebuild and both rebuilds together, then handoffs of each policy per order. Its computation time belongs to the v62 four-policy S13 run. Reproduce the older fields against the original archive before writing the new file.
+- `p5_e4_free_pilot.csv` preserves the old measurement columns and carries the v64 probe time. It adds flexible trials in summary form, all five policies' terminal stages and reasons, the original and requested counts, bound, charge, difference and coverage. See [the current pilot](#v64-tuning-results--pilot).
 - `p5_cell_pilot.json` reports timing, projection, sampling coverage, capacity tradeoffs by fill, handoffs and receipt digests. S11 and S12 already evaluate four rates. Multiply measured probe work by ten for a linear 500-order projection. For E4 also show a conservative four-independent-run scenario. No final orders are needed for an estimate.
 
 The extra independent coupling comparison, separate effective overrun, preflight reason codes and lift-obstruction flag are project design decisions. Any changes made after trials are recorded in the review. The three pilot filesets are local development evidence only.
@@ -93,11 +94,11 @@ The two means use the B0 budget. The three stratum differences use M1R minus B1 
 
 297 of 300 request slots were available. The counts for lower, middle, upper, pair, triple and product were 49, 49, 49, 50, 50, 50. Strict restore needed local fallback 238 times (232 for stability, 6 for access). Fallback can still finish automatically. Totals below include work before handoff and omit unknown manual effort. Fewer measured moves in an unfinished repair do not imply a better completed repair.
 
-| Policy | Paired with local | Handoffs | Automatic | Moves | Modeled seconds | Extra decks | Minimum margin, mm |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| rebuild | 73 | 224 | 73 | 4607 | 69670.79 | 2 | 5.000 |
-| restore | 297 | 0 | 297 | 4212 | 73009.34 | 27 | 5.000 |
-| local | 297 | 0 | 297 | 4212 | 73009.34 | 27 | 5.000 |
+| Policy | Paired with local | Handoffs | Automatic | Moves | Modeled seconds | Extra decks | Minimum margin, mm | Stop phase and reason (v64 replay) |
+|---|---:|---:|---:|---:|---:|---:|---:| --- |
+| rebuild | 73 | 224 | 73 | 4607 | 69670.79 | 2 | 5.000 | refill/buffer=1 + refill/pick=5 + refill/place=7 + unload/buffer=71 + unload/pick=140 |
+| restore | 297 | 0 | 297 | 4212 | 73009.34 | 27 | 5.000 | none |
+| local | 297 | 0 | 297 | 4212 | 73009.34 | 27 | 5.000 | none |
 
 Of 2357 individual deletions, 73 gave different geometric and static decisions. The [per-order file](../results/p5_e4_pilot.csv) names each discrepant position using anonymous indices. Initial verification used the two prespecified panels of 100. Supplemental checks after the singleton issue used the remaining 197 paired repairs and 2257 deletions. The original panel and method rules stayed fixed.
 
@@ -121,7 +122,7 @@ Nine post-pilot synthetic bridges checked strict restoration away from the tunin
 
 ## E4 amendment after the pilot | v62 history
 
-The original two tables forced 224 handoffs in 297 available cases. Only 73 could be compared automatically against local across the six classes. That selection favors cases requiring less space. The v62 primary contrast compared local with rebuildAmple on a single lower-tier request and counts both forms of handoff. The original two-table contrast remains visible as a reference. No final order informed this change.
+The two-table policy handed 224 of 297 available cases to staff. Only 73 could be compared automatically against local across the six classes. Failures include both obstructed grasps and finite storage. The v62 primary contrast compared local with rebuildAmple on a single lower-tier request and counted handoffs for both methods. The original two-table contrast remains visible as a reference. No final order informed this change.
 
 The v62 S13 launcher staged only 50 authenticated tuning ranks. It enabled rebuildAmple explicitly. The earlier three-policy API is retained when the optional logical argument is omitted. Use `rap.repairExample(rows,ids,true)` for a synthetic comparison. Python independently prepares the same 100 cases with seed 20274681 before reading the new outcomes. It recomputes all four policies for the sample and checks custody and timing across the full panel. Every original method, initial deck, request and removal result is compared against the v46 archive. The former CSV remains unchanged.
 
@@ -137,15 +138,15 @@ For n cartons and r requests, any complete ample run must have n unloads and n -
 
 The [four-policy CSV](../results/p5_e4_ample_pilot.csv) retains every available trial and the original [three-policy file](../results/p5_e4_pilot.csv) remains intact. Three of 300 request slots were unavailable. Each staff column counts handoffs on all available requests. A pair requires both named policies to finish automatically. The shared column requires all four policies to finish. The last four columns compare the transport counts of the two rebuilds on their own shared set.
 
-| Request | Available | Local staff | Ample staff | Rebuild staff | Restore staff | Local and ample | Local and rebuild | Shared | Both rebuilds | Ample fewer | Equal | Ample more |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Lower | 49 | 0 | 25 | 27 | 0 | 24 | 22 | 18 | 18 | 8 | 10 | 0 |
-| Middle | 49 | 0 | 30 | 43 | 0 | 19 | 6 | 5 | 5 | 3 | 2 | 0 |
-| Upper | 49 | 0 | 25 | 35 | 0 | 24 | 14 | 10 | 10 | 3 | 7 | 0 |
-| Pair | 50 | 0 | 29 | 40 | 0 | 21 | 10 | 8 | 8 | 1 | 7 | 0 |
-| Triple | 50 | 0 | 30 | 41 | 0 | 20 | 9 | 8 | 8 | 0 | 8 | 0 |
-| Batch | 50 | 0 | 29 | 38 | 0 | 21 | 12 | 11 | 11 | 1 | 10 | 0 |
-| All | 297 | 0 | 168 | 224 | 0 | 129 | 73 | 60 | 60 | 16 | 44 | 0 |
+| Request | Available | Local staff | Ample staff | Rebuild staff | Restore staff | Local and ample | Local and rebuild | Shared | Both rebuilds | Ample fewer | Equal | Ample more | Ample stops (v64 replay) | Rebuild stops (v64 replay) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:| --- | --- |
+| Lower | 49 | 0 | 25 | 27 | 0 | 24 | 22 | 18 | 18 | 8 | 10 | 0 | refill/approach=4 + refill/place=2 + unload/pick=19 | refill/place=2 + unload/buffer=6 + unload/pick=19 |
+| Middle | 49 | 0 | 30 | 43 | 0 | 19 | 6 | 5 | 5 | 3 | 2 | 0 | refill/approach=1 + refill/place=3 + unload/pick=26 | refill/pick=2 + refill/place=1 + unload/buffer=14 + unload/pick=26 |
+| Upper | 49 | 0 | 25 | 35 | 0 | 24 | 14 | 10 | 10 | 3 | 7 | 0 | refill/approach=4 + refill/place=3 + unload/pick=18 | refill/buffer=1 + refill/pick=2 + refill/place=2 + unload/buffer=12 + unload/pick=18 |
+| Pair | 50 | 0 | 29 | 40 | 0 | 21 | 10 | 8 | 8 | 1 | 7 | 0 | refill/approach=2 + refill/place=1 + unload/pick=26 | refill/place=1 + unload/buffer=13 + unload/pick=26 |
+| Triple | 50 | 0 | 30 | 41 | 0 | 20 | 9 | 8 | 8 | 0 | 8 | 0 | refill/approach=1 + refill/place=3 + unload/pick=26 | refill/place=1 + unload/buffer=14 + unload/pick=26 |
+| Batch | 50 | 0 | 29 | 38 | 0 | 21 | 12 | 11 | 11 | 1 | 10 | 0 | refill/approach=1 + refill/place=3 + unload/pick=25 | refill/pick=1 + unload/buffer=12 + unload/pick=25 |
+| All | 297 | 0 | 168 | 224 | 0 | 129 | 73 | 60 | 60 | 16 | 44 | 0 | refill/approach=13 + refill/place=15 + unload/pick=140 | refill/buffer=1 + refill/pick=5 + refill/place=7 + unload/buffer=71 + unload/pick=140 |
 
 Across the 60 automatically completed rebuild pairs the ample policy never made more transports. The comparison excludes any handoff by either rebuild. Neither the counts nor the time observations include staff completion time. The stored movements before a handoff are preserved. The 16 cases with fewer moves saved 39 transports in total.
 
@@ -155,10 +156,10 @@ The completed sets overlap only partly. Across all request types the ample polic
 
 Local minus the named baseline, in seconds. A negative value favors local. Faster, tied and slower refer to the observed automated times of local. Each interval uses 10,000 paired resamples at nominal 95% coverage. The interval method remains open. The two-table row is a descriptive reference.
 
-| Baseline | Available | Paired | Local staff | Baseline staff | Mean | Median | Faster | Tied | Slower | Percentile | BCa | Studentized |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|
-| rebuildAmple (v62 primary) | 49 | 24 | 0 | 25 | -353.50 | -386.67 | 24 | 0 | 0 | [-392.45, -311.84] | [-390.32, -308.94] | [-392.66, -302.56] |
-| rebuild (reference) | 49 | 22 | 0 | 27 | -389.20 | -431.13 | 22 | 0 | 0 | [-442.32, -329.75] | [-439.02, -325.16] | [-444.67, -318.27] |
+| Baseline | Available | Paired | Local staff | Baseline staff | Mean | Median | Faster | Tied | Slower | Percentile | BCa | Studentized | Local stops | Baseline stops (v64 replay) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---| --- | --- |
+| rebuildAmple (v62 primary) | 49 | 24 | 0 | 25 | -353.50 | -386.67 | 24 | 0 | 0 | [-392.45, -311.84] | [-390.32, -308.94] | [-392.66, -302.56] | none | refill/approach=4 + refill/place=2 + unload/pick=19 |
+| rebuild (reference) | 49 | 22 | 0 | 27 | -389.20 | -431.13 | 22 | 0 | 0 | [-442.32, -329.75] | [-439.02, -325.16] | [-444.67, -318.27] | none | refill/place=2 + unload/buffer=6 + unload/pick=19 |
 
 The [analysis plan](analysis_plan.md) defines the populations separately. The v62 Figure 07 used 18 lower-tier requests for its four-policy bars. Its two lower-tier annotations used 24 and 22 pairs respectively. The additional storage service has no modeled delay or physical cost. Neither completed subset establishes a time advantage across failures or unseen orders.
 
@@ -301,3 +302,55 @@ Each free trial row records the next action index, phase (1 unload or 2 refill),
 For a failed pass the stop field names the last rejection, without discarding earlier attempts. For the old fixed-order methods reconstruct the active wrist and occupants from the accepted actions and test the terminal refusal only. No archived ample experiment is run again. The new `p5_e4_free_pilot.csv` keeps the older fields with the current probe time. It adds the free metrics, n, r, bound, charged local work, signed difference and each policy's stage and reason. A completed policy uses none in both fields. Missing requests keep an unavailable marker. The summary columns count local/free pairs and free handoffs. See `e4_comparisons.csv` for all denominators and stops.
 
 Generate independent tuning-only witnesses once with `python -B tools/reference_free.py --export out/autopilot/v64-free-reference`. Use the existing v62 and v64 S13 receipts and run `python -B tools/free_report.py --compare out/autopilot/v64-free-reference`. The one-time write option requires an absent output. A clean pilot uses eight computation threads as in v62 to preserve the residual vector. The comparator requires exact equality for the old three plans and the full removal study.
+
+### v64 tuning results | pilot
+
+The [new E4 file](../results/p5_e4_free_pilot.csv) contains 50 tuning orders and 297 requests. Three single-carton classes were unavailable. The local count was 4,212 moves against 15,484 for the full-rebuild lower bound. There were 296 lower counts, one tie and no higher count. The tie was the triple request on order 38. With 30 original cartons and three requested, 2 times 30 minus 3 gives 57. Local also used 57. The total difference was 11,272 moves across all requests. This comparison gives no time guarantee.
+
+The flexible method completed 165 requests. It retained every success of either fixed-order rebuild and added 23 completions outside their union. All 165 completed exactly at the movement bound. All 132 handoffs were placement refusals during refill. There were no handoffs during unloading. B0 selects poses without testing arm access. These failures reflect the target layout in addition to the repair policy. See the [limitations](limitations.md#post-pilot-controls-for-e3-and-e4).
+
+Each difference below subtracts the named comparator from local. Seconds use each comparator's automatic pairs. Moves use all available requests, with zero staff attributed to the mathematical bound. Staff counts and causes use the entire available set, including the cases omitted from a time pair. Stop codes give phase, reason and count. The first two rows for the lower tier are primary. The next two are references. The other classes and pooled totals are exploratory.
+
+| Request | Against | Unit | Available | Paired | Local staff | Other staff | Local stops | Other stops | Mean | Median | Lower | Tied | Higher |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| lower | rebuildFree | seconds | 49 | 32 | 0 | 17 | none | refill/place=17 | -325.902334 | -338.643980 | 32 | 0 | 0 |
+| lower | fullRebuildBound | moves | 49 | 49 | 0 | 0 | none | none | -29.306122 | -30.000000 | 49 | 0 | 0 |
+| lower | rebuildAmple | seconds | 49 | 24 | 0 | 25 | none | refill/approach=4 + refill/place=2 + unload/pick=19 | -353.503175 | -386.669712 | 24 | 0 | 0 |
+| lower | rebuild | seconds | 49 | 22 | 0 | 27 | none | refill/place=2 + unload/buffer=6 + unload/pick=19 | -389.201281 | -431.129440 | 22 | 0 | 0 |
+| middle | rebuildFree | seconds | 49 | 24 | 0 | 25 | none | refill/place=25 | -567.910707 | -539.227277 | 24 | 0 | 0 |
+| middle | fullRebuildBound | moves | 49 | 49 | 0 | 0 | none | none | -48.571429 | -48.000000 | 49 | 0 | 0 |
+| middle | rebuildAmple | seconds | 49 | 19 | 0 | 30 | none | refill/approach=1 + refill/place=3 + unload/pick=26 | -553.830125 | -528.783803 | 19 | 0 | 0 |
+| middle | rebuild | seconds | 49 | 6 | 0 | 43 | none | refill/pick=2 + refill/place=1 + unload/buffer=14 + unload/pick=26 | -548.519402 | -578.627608 | 6 | 0 | 0 |
+| upper | rebuildFree | seconds | 49 | 32 | 0 | 17 | none | refill/place=17 | -590.005313 | -608.290921 | 32 | 0 | 0 |
+| upper | fullRebuildBound | moves | 49 | 49 | 0 | 0 | none | none | -46.448980 | -46.000000 | 49 | 0 | 0 |
+| upper | rebuildAmple | seconds | 49 | 24 | 0 | 25 | none | refill/approach=4 + refill/place=3 + unload/pick=18 | -592.477928 | -615.247854 | 24 | 0 | 0 |
+| upper | rebuild | seconds | 49 | 14 | 0 | 35 | none | refill/buffer=1 + refill/pick=2 + refill/place=2 + unload/buffer=12 + unload/pick=18 | -494.712996 | -502.022228 | 14 | 0 | 0 |
+| pair | rebuildFree | seconds | 50 | 26 | 0 | 24 | none | refill/place=24 | -386.874311 | -387.750870 | 26 | 0 | 0 |
+| pair | fullRebuildBound | moves | 50 | 50 | 0 | 0 | none | none | -37.240000 | -38.000000 | 50 | 0 | 0 |
+| pair | rebuildAmple | seconds | 50 | 21 | 0 | 29 | none | refill/approach=2 + refill/place=1 + unload/pick=26 | -369.714149 | -374.241262 | 21 | 0 | 0 |
+| pair | rebuild | seconds | 50 | 10 | 0 | 40 | none | refill/place=1 + unload/buffer=13 + unload/pick=26 | -407.334854 | -415.914311 | 10 | 0 | 0 |
+| triple | rebuildFree | seconds | 50 | 24 | 0 | 26 | none | refill/place=26 | -336.381628 | -353.261517 | 24 | 0 | 0 |
+| triple | fullRebuildBound | moves | 50 | 50 | 0 | 0 | none | none | -29.000000 | -29.000000 | 49 | 1 | 0 |
+| triple | rebuildAmple | seconds | 50 | 20 | 0 | 30 | none | refill/approach=1 + refill/place=3 + unload/pick=26 | -323.026831 | -337.192701 | 20 | 0 | 0 |
+| triple | rebuild | seconds | 50 | 9 | 0 | 41 | none | refill/place=1 + unload/buffer=14 + unload/pick=26 | -380.689975 | -404.524332 | 9 | 0 | 0 |
+| batch | rebuildFree | seconds | 50 | 27 | 0 | 23 | none | refill/place=23 | -424.380488 | -439.814733 | 27 | 0 | 0 |
+| batch | fullRebuildBound | moves | 50 | 50 | 0 | 0 | none | none | -37.360000 | -34.000000 | 50 | 0 | 0 |
+| batch | rebuildAmple | seconds | 50 | 21 | 0 | 29 | none | refill/approach=1 + refill/place=3 + unload/pick=25 | -398.022138 | -399.598494 | 21 | 0 | 0 |
+| batch | rebuild | seconds | 50 | 12 | 0 | 38 | none | refill/pick=1 + unload/buffer=12 + unload/pick=25 | -420.202457 | -470.806359 | 12 | 0 | 0 |
+| all | rebuildFree | seconds | 297 | 165 | 0 | 132 | none | refill/place=132 | -439.570097 | -424.852226 | 165 | 0 | 0 |
+| all | fullRebuildBound | moves | 297 | 297 | 0 | 0 | none | none | -37.952862 | -36.000000 | 296 | 1 | 0 |
+| all | rebuildAmple | seconds | 297 | 129 | 0 | 168 | none | refill/approach=13 + refill/place=15 + unload/pick=140 | -432.630368 | -419.892066 | 129 | 0 | 0 |
+| all | rebuild | seconds | 297 | 73 | 0 | 224 | none | refill/buffer=1 + refill/pick=5 + refill/place=7 + unload/buffer=71 + unload/pick=140 | -429.061840 | -459.835446 | 73 | 0 | 0 |
+
+The paired intervals below use the lower-tier requests, with seed 20275004 and 10,000 replicates. In order, the comparators are rebuildFree, the full rebuild bound, rebuildAmple and rebuild. The two primary estimates target nominal 95% family coverage. The choice of method remains open.
+
+| ID | Unit | Role | Nominal | Available | Paired | Local staff | Other staff | Local stops | Other stops | Percentile | BCa | Studentized |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| E4 | seconds | primary | 97.5% | 49 | 32 | 0 | 17 | none | refill/place=17 | [-368.5778, -281.5833] | [-366.8960, -278.6820] | [-368.7359, -273.0426] |
+| E4Moves | moves | primary | 97.5% | 49 | 49 | 0 | 0 | none | none | [-32.8163, -25.9184] | [-33.0204, -26.1224] | [-33.0801, -25.9991] |
+| E4Ample | seconds | reference | 95% | 49 | 24 | 0 | 25 | none | refill/approach=4 + refill/place=2 + unload/pick=19 | [-392.4483, -311.8351] | [-390.3225, -308.9396] | [-392.6593, -302.5618] |
+| E4TwoTables | seconds | reference | 95% | 49 | 22 | 0 | 27 | none | refill/place=2 + unload/buffer=6 + unload/pick=19 | [-442.3157, -329.7507] | [-439.0227, -325.1598] | [-444.6683, -318.2661] |
+
+Figure 07 uses 22 lower, 6 middle and 14 upper requests completed by all four active methods for its bars. The primary time and movement contrasts have different denominators. Keep the refusal counts in view when reading these estimates.
+
+The single v64 S13 run took 3674.081 s including startup and export. Its 50 probes used 3651.812 s. The independent motion reference checked 18,608 trial records, including 4,133 refusals. The 891 earlier plan records and all 2,357 survey entries match v62 exactly. The archived ample pilot was not repeated.

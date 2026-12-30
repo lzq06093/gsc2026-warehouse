@@ -270,6 +270,15 @@ def displayed(raw,caption,index,built):
     return len(expected)+len(snippets)+len(prose)
 
 
+def movement_claim(row):
+    """Keep counts of requests separate from the mean number of moves per request."""
+    require(row[0]=="all" and row[2:4]==["fullRebuildBound","moves"] and
+            row[4]==row[5]==sum(row[12:15]),"Incomplete E4 movement population")
+    return (f'Across all {row[4]} available requests, the charged local move count was below the full rebuild '
+            f'bound in {row[12]} cases, equal in {row[13]} and above in {row[14]}. '
+            f'The exploratory mean difference was {row[10]:+.6f} moves per request.')
+
+
 def claims(built):
     _,pairs = built
     a,b,c = (pairs[k] for k in ("E2","E3","E4"))
@@ -281,9 +290,9 @@ def claims(built):
             f'The mean M1R minus B1 difference was {a["mean"]:+.3f} moves. '
             f'M1RB minus B1B2 averaged {pooled["mean"]:+.6f} moves with {pooled["better"]} lower, '
             f'{pooled["tied"]} tied and {pooled["worse"]} higher. Both primary intervals use 97.5%. '
-            f'The descriptive M1RB minus B1 mean was {guarded["mean"]:+.6f} moves, lower in {guarded["better"]} orders. '
+            f'The descriptive M1RB minus B1 mean was {guarded["mean"]:+.6f} moves, lower in {guarded["better"]} orders.\n\n'
             f'Pilot E3 used {b["n"]} warehouse means. Two-way minus fixed averaged {b["mean"]:+.2f} s with six slots '
-            f'and {x["mean"]:+.2f} s with three. Two-way minus one-way averaged {y["mean"]:+.2f} s and {z["mean"]:+.2f} s. '
+            f'and {x["mean"]:+.2f} s with three. Two-way minus one-way averaged {y["mean"]:+.2f} s and {z["mean"]:+.2f} s.\n\n'
             f'Pilot E4 had {c["available"]} lower-tier requests. Local minus rebuildFree averaged {c["mean"]:+.2f} s '
             f'for {c["n"]} completed pairs, with {c["first_handoffs"]} local and {c["second_handoffs"]} free handoffs '
             f'({c["second_stops"]}). Local minus the full rebuild bound averaged {moves["mean"]:+.6f} moves '
@@ -291,9 +300,8 @@ def claims(built):
             f'Local minus rebuildAmple averaged {ample["mean"]:+.2f} s for {ample["n"]} completed pairs, with '
             f'{ample["first_handoffs"]} local and {ample["second_handoffs"]} ample handoffs ({ample["second_stops"]}). '
             f'Local minus rebuild averaged {q["mean"]:+.2f} s for {q["n"]} completed pairs, with '
-            f'{q["first_handoffs"]} local and {q["second_handoffs"]} rebuild handoffs ({q["second_stops"]}). '
-            f'The exploratory comparison covered {all_moves[4]} requests, with {all_moves[12]} fewer moves, '
-            f'{all_moves[13]} tied and {all_moves[14]} more. Free had {all_time[7]} handoffs ({all_time[9]}). '
+            f'{q["first_handoffs"]} local and {q["second_handoffs"]} rebuild handoffs ({q["second_stops"]}).\n\n'
+            f'{movement_claim(all_moves)} RebuildFree had {all_time[7]} handoffs ({all_time[9]}). '
             'Manual completion time is unknown.')
 
 

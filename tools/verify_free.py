@@ -193,6 +193,14 @@ class FreeChecks(unittest.TestCase):
         self.assertEqual(records[1][4:10],[6,6,1,0,"refill/place=1","none"])
         self.assertEqual(records[1][10:],[-4.,-5.,5,0,1])
         self.assertEqual(records[25][4:8],[36,36,6,0])
+        text = figure_report.movement_claim(records[25])
+        self.assertIn("36 available requests",text)
+        self.assertIn("in 30 cases, equal in 0 and above in 6",text)
+        self.assertIn("moves per request",text)
+        incomplete = records[25].copy()
+        incomplete[5] -= 1
+        with self.assertRaisesRegex(ValueError,"Incomplete E4 movement population"):
+            figure_report.movement_claim(incomplete)
         self.assertEqual(pairs["E4Moves"][0],[10,4,4,4,4,4])
         self.assertEqual(pairs["E4Moves"][1],[9]*6)
         self.assertEqual(figure_report.repair_label(82.55),"82.6")
