@@ -107,14 +107,28 @@ end
 if isfield(W,'twoArms')
     require(numel(W.arms)==map.armCount && ...
         nnz(ismember([W.arms.mode],["Stand" "Fetch" "Recall"]))<=1,'station occupancy');
+    diverted = false(size(ids));
     for q = W.problems
         i = find(ids==q.boxId,1);
         b = W.boxes(i);
+        if q.palletId==""
+            require(isfield(W,'cart') && W.cart.rejectRank(i)>0 && ~diverted(i) && ...
+                W.labels(i)==q.reason && q.reason~="" && W.cart.scans(i)==map.time.scanTries && ...
+                W.returning(i) && ~W.cart.collected(i) && isequal(q,W.qPlan(i)) && ...
+                q.timeS<=W.timeS && (b.place==map.names(map.bigDoor) || b.place==map.belts(map.bigDoor) || ...
+                redirected(W,i,q.timeS) || ...
+                ~ismissing(b.robotId) || b.place=="RET"),'express label custody');
+            diverted(i) = true;
+            continue
+        end
         member(i) = member(i)+1;
         require(b.state=="Returned" && b.positionFrame=="Pallet" && ...
             b.place==q.palletId && b.palletId==q.palletId && isequal(b.positionMm,q.xyzMm) && ...
             b.rotationDeg==q.rotationDeg && q.timeS<=W.timeS && ...
             isequal(rmfield(q,'timeS'),rmfield(W.qPlan(i),'timeS')),'problem pallet');
+    end
+    if isfield(W,'cart')
+        require(isequal(diverted,W.cart.rejectRank>0),'express problem inventory');
     end
 end
 for i = 1:n
@@ -180,7 +194,7 @@ for i = 1:n
                 (flow && job.kind=="Return") || (isfield(W,'twoArms') && job.kind=="Supply")),'staging state');
         elseif flow && b.place=="RET"
             require(b.state=="Returned" && ((b.recallState=="Completed" && W.request(i)>0) || ...
-                (isfield(W,'edit') && W.edit.removed(i))) && ...
+                (isfield(W,'edit') && W.edit.removed(i)) || (isfield(W,'cart') && diverted(i))) && ...
                 ~W.assigned(i) && b.handoff=="",'returned box');
         else
             require(b.state=="Received" && (b.place~="HOLD" || ...
@@ -193,6 +207,23 @@ if isfield(W,'islands')
     rap.islandCheck(W,shelf,feed);
 else
     require(isequal(shelf,W.shelf) && isequal(feed,W.feed),'stock and reservations');
+end
+end
+
+function yes = redirected(W,i,stamp)
+% Only an observed alarm can transfer a waiting light parcel to another port.
+yes = false;
+if ~isfield(W,'fault')
+    return
+end
+for row = W.faultLog.handling
+    f = split(row,"|");
+    j = find(W.map.names(1:numel(W.map.belts))==f(4),1);
+    if ~isempty(j) && f(3)==W.ids(i) && str2double(f(1))>stamp && ...
+            any(W.boxes(i).place==[f(4) W.map.belts(j)])
+        yes = true;
+        return
+    end
 end
 end
 

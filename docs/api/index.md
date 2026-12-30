@@ -5,7 +5,7 @@ Start in the repository root. After adding the examples directory, use
 type `help rap.packOrder` for the original MATLAB header. The declarations
 below follow the actual source. Classes list their constructor.
 
-Entries cover all 409 package files. All 75 eligible files have matching
+Entries cover all 409 package files. All 76 eligible files have matching
 inline instructions. Other source headers are retained byte for byte
 where an earlier calculation, framework or historical fingerprint depends
 on them, apart from the release labels and test registration.

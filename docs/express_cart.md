@@ -8,7 +8,17 @@ An urgent label routes potentially eligible arrivals to IN-2. Release to the veh
 
 Both doors scan before moving each item. U2 can place an eligible parcel on E1 even when the ordinary belt is full. Take the earliest available parcel with a legal position, using the first stable candidate and the order deck height and weight limits. If every available candidate fails, close and transport the full deck and continue after the empty return. If no candidate has arrived yet, wait. While the vehicle is away U2 can unload other orders and requested parcels. An order with no collected boxes needs no trip.
 
-A request before a lift routes the box via B2 and an ordinary return. A lift already in progress finishes on the cart. A loaded return waits for handoff and uses the existing station extraction. No outbound label fault acts at intake. Since the express transfer bypasses the normal outbound scanners, a configured bad label at that handoff sends its entire pallet to manual holding. The negative control retains all three boxes there. This does not count as a successful automated delivery.
+A request before a lift routes the box via B2 and an ordinary return. An already committed good lift finishes on the cart. A loaded return waits for handoff and uses the existing station extraction.
+
+## Intake label decisions
+
+U2 checks the label only after selecting the first feasible parcel. A good parcel keeps its single Collect completion after scanS + handleS. Each failed read uses scanS and produces a Scan at IN-2. A retry reports again. After scanTries failed reads, record unreadable or mismatch immediately. This completes that parcel's part of the order. Give it the same queue position as a request received at that instant, without opening a request. Other feasible collections still have priority. Unload to B2 takes the usual scanS + handleS. A vehicle delivers the carton to RET. No issue pallet is occupied. The order can ship its other cartons or close without an empty run.
+
+A request arriving during an attempt is applied at that attempt's completion, with outcome recall. A withdrawal that keeps the parcel in stock finishes the attempt with kept. A request arriving at a completion observes that completion first. After rejection the request stage is problem. The public receipt ends at delivery or at the request time if delivery already occurred. It causes no second trip or order count. An interrupted attempt is restarted in full. Earlier completed attempts survive. The existing [alarm policy](faults.md) still applies when rescue takes over.
+
+The original v39 instruction deferred a bad label to handoff. The v61 correction replaces only control 14's expected outcome in expressCartTest using the [new controls](../tests/fixtures/cart_scan.json). The historical input, original fixture and other expectations are preserved. Convey treats a bad label on E1 as an invariant violation. Ordinary orders retain the outbound scanner.
+
+The express scan counter credits completed attempts, collections, retained lifts and ordinary unloads. Busy time retains the time booked for an interrupted service. An intake problem row has an empty pallet ID and zero pose placeholders. Read its location from the event history. The [audit](api/ab.md#rapauditcart) checks the label, scan chain, return, and optional request receipts separately from the transfer replay.
 
 ## Movement and handoff
 
@@ -39,6 +49,14 @@ For one known urgent order with three 300 by 200 by 150 mm parcels, at 3 kg each
 | 1800 | Depart | All three boxes shipped |
 
 A second example uses eight 655 by 475 by 420 mm parcels. The 1200 by 800 deck admits two per layer with one turned. Three layers reach 1260 mm, a fourth would reach 1680 mm. Six lifts after second 10 fill the first deck at 130. With a 94 second cycle and two more lifts, the last two leave at 264. Both pallets share the same truck. If a lone box is requested at 10 before arrival at 40, there is no loaded trip. The parcel follows the ordinary return path instead.
+
+## Three intake checks by hand
+
+1. In control 1 use the same three arrivals at 10, 20 and 30. The first label is unreadable. Three reads of two seconds end at 12, 14 and 16. At 16 no other box is ready, so the unload finishes at 16 + 2 + 18 = 36. R7 travels three cells and picks for eight seconds to finish at 47. The 28-cell trip and eight-second drop end at RET at 83. In parallel two 20-second collections end at 56 and 76. The loaded trip ends at 106, exchange at 136, empty return at 170 and conveyance at 196. The truck opens at 1200, loads at 1260 and departs at 1800 with two cartons. One problem, zero recalls and zero manual holds remain.
+2. In control 3 only the first carton arrives. A request at 13 is inside read two. That attempt ends at 14, the unload at 34, pickup at 45 and return at 81. There is one actual recall, zero problems and no pallet.
+3. In control 4 the same single carton has no request. U2 stops at 13 for 17 seconds. The first read is retained. Attempts two and three end at 32 and 34. The unload ends at 54. Pickup at 65 and delivery at 101 complete the only move. E1 makes no trip.
+
+Control 24 instead has arrivals at 10, 11 and 12. Two waiting good cartons go first after the failed decision at 16. Their collections end at 36 and 56. The task to return the first carton becomes available at 76.
 
 ## Geometry and limits
 

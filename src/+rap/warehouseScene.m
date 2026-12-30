@@ -304,6 +304,13 @@ shelves = find(ismember([log.kind],["Shelve" "ManualStore"]));
 duration = map.time.handleS;
 if isfield(map,'express')
     duration = duration+map.time.scanS;
+    for j = find([log.kind]=="Scan" & [log.robotId]=="U"+string(map.bigDoor))
+        e = log(j);
+        active = times>=e.timeS-map.time.scanS & times<e.timeS;
+        if any(active)
+            doors(map.bigDoor,:,active) = repmat(["scan" e.boxId],1,1,nnz(active));
+        end
+    end
 end
 for j = find(ismember([log.kind],["Unload" "Shelve" "Retrieve" "Collect" "CartStay"]))
     e = log(j);

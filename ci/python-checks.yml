@@ -35,6 +35,8 @@ jobs:
         run: "python -B tools/reference_capacity.py"
       - name: "Check reference_cart.py"
         run: "python -B tools/reference_cart.py"
+      - name: "Check reference_cart_scan.py"
+        run: "python -B tools/reference_cart_scan.py"
       - name: "Check reference_cell.py"
         run: "python -B tools/reference_cell.py"
       - name: "Check reference_changes.py"

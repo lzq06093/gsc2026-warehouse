@@ -19,6 +19,8 @@ end
 c.selected = false(size(in));
 c.complete = false(size(in));
 c.collected = false(size(W.boxes));
+c.scans = zeros(size(W.boxes));
+c.rejectRank = zeros(size(W.boxes));
 c.awaiting = strings(1,0);
 c.m = 0;
 c.p = 0;

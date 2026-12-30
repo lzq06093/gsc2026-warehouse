@@ -229,7 +229,7 @@ if isfield(W,'power')
 end
 W.robotJobs(robot) = numel(W.jobs);
 W.assigned(i) = numel(W.jobs);
-if kind=="Return"
+if kind=="Return" && W.request(i)
     W = rap.flowState(W,i,"InProgress");
 end
 W = rap.warehouseEvent(W,at,"Pick",W.ids(i),"","R"+string(robot));

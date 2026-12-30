@@ -24,7 +24,7 @@ while true
     end
     m = W.cart.m;
     g = W.members{m};
-    pending = g(~W.cart.collected(g) & ~W.request(g) & [W.boxes(g).handoff]=="");
+    pending = g(~W.cart.collected(g) & ~W.request(g) & ~W.cart.rejectRank(g) & [W.boxes(g).handoff]=="");
     if isfield(W,'edit')
         pending = pending(~W.edit.kept(pending));
     end
@@ -64,8 +64,15 @@ while true
                 W.cart.next = list(1,:);
                 W.cart.lift = i;
                 W.unloading(door) = i;
-                W.doorStats(door).busyS = W.doorStats(door).busyS+t.scanS+t.handleS;
-                W = rap.warehouseEvent(W,W.timeS+t.scanS+t.handleS,"Collect",W.ids(i),pid,W.map.express.id);
+                % Only the first feasible parcel reaches the scanner.
+                if W.labels(i)==""
+                    duration = t.scanS+t.handleS;
+                    W = rap.warehouseEvent(W,W.timeS+duration,"Collect",W.ids(i),pid,W.map.express.id);
+                else
+                    duration = t.scanS;
+                    W = rap.warehouseEvent(W,W.timeS+duration,"Scan",W.ids(i),"","U"+string(door));
+                end
+                W.doorStats(door).busyS = W.doorStats(door).busyS+duration;
                 return
             end
         end

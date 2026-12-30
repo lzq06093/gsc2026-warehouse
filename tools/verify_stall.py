@@ -157,7 +157,7 @@ class StallChecks(unittest.TestCase):
         self.assertTrue({"tools/stall_search.py","tools/stall_hunt.py","tools/stall_panel.py",
                          "tools/reference_stall.py","tools/audit_stall.py","tools/reduce_stall.py",
                          "tools/stall_cases.py","tools/stall_report.py","tools/verify_stall.py",
-                         "docs/progress_argument.md","docs/review_v60.md","src/+rap/progressReport.m",
+                         "docs/progress_argument.md","docs/review_v61.md","src/+rap/progressReport.m",
                          "tests/stallTest.m","tests/fixtures/stall.json","tests/fixtures/stall_reduced.json"}
                         <=set(pkg.FILES))
         self.assertIn("tools/compare_stall.m",pkg.MODEL_TOOLS)

@@ -8,6 +8,17 @@ states = d.states;
 sent = states=="Shipped";
 ret = states=="Returned" & d.where=="RET";
 issue = states=="Returned" & ismember(d.ids,d.problemIds) & startsWith(d.where,"Q");
+% A failed intake read has a physical return but no station pallet.
+atDoor = false(size(ret));
+if isfield(r,'expressCart') && any(ret & ismember(d.ids,d.problemIds))
+    for row = d.events(contains(d.events,"|Scan|U"))
+        f = split(row,"|");
+        if any(f(9)==["mismatch" "unreadable"])
+            atDoor(d.ids==f(5)) = true;
+        end
+    end
+    atDoor = atDoor & ret & ismember(d.ids,d.problemIds);
+end
 held = rejected & d.where=="HOLD";
 changed = isfield(r,'changes');
 kept = false(size(sent));
@@ -18,13 +29,14 @@ pass = false(1,6);
 ok = true;
 for j = 1:numel(r.orders)
     order = r.orders(j);
-    asked = nnz(startsWith(string({d.requests.boxId}),order.orderId+"-"));
+    accounted = [string({d.requests.boxId}) d.ids(atDoor)];
+    asked = nnz(startsWith(unique(accounted),order.orderId+"-"));
     ok = ok && (order.state=="Shipped" || (order.state=="Empty" && asked==order.boxes) || ...
         (changed && order.state=="Cancelled" && order.shipped==0 && ismember(order.orderId,r.changes.cancelled)));
 end
 pass(1) = c.queueEmpty && ok && c.events==numel(d.events) && c.ticks==numel(unique(eventTimes(d.events)));
 pass(2) = c.lost==0 && c.duplicate==0 && numel(unique(d.ids))==n && ...
-    all(sent+ret+issue+held+kept==1) && nnz(issue)==numel(d.problemIds) && ...
+    all(sent+ret+issue+held+kept==1) && nnz(issue | atDoor)==numel(d.problemIds) && ...
     numel(unique(d.problemIds))==numel(d.problemIds) && sum([r.orders.boxes])==n;
 pass(3) = isempty(c.traffic) && isempty(c.island) && isempty(c.issues) && c.replayed==numel(d.calls) && ...
     c.collisions==0 && c.unstable==0 && c.mismatches==0 && all(cellfun(@(x) isempty(x.issues) && x.same,d.calls));

@@ -211,7 +211,11 @@ end
 
 function W = cancelLift(W)
 if W.cart.lift
-    W = cancel(W,W.map.express.id,"Collect");
+    if W.labels(W.cart.lift)==""
+        W = cancel(W,W.map.express.id,"Collect");
+    else
+        W = cancel(W,"U"+string(W.map.bigDoor),"Scan");
+    end
     W.cart.lift = 0;
     W.unloading(W.map.bigDoor) = 0;
 end

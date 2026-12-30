@@ -11,6 +11,11 @@ classdef expressCartTest < matlab.unittest.TestCase
             here = fileparts(mfilename('fullpath'));
             tc.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(fileparts(here),'src')));
             raw = jsondecode(fileread(fullfile(here,'fixtures','express_cart.json'),Encoding="UTF-8"));
+            update = jsondecode(fileread(fullfile(here,'fixtures','cart_scan.json'),Encoding="UTF-8"));
+            % Only the superseded whole-deck hold in control 14 changes.
+            assert(isequal(raw.cases(14).orders,update.cases(14).orders));
+            assert(isequal(raw.cases(14).reference.labels,update.cases(14).reference.labels));
+            raw.cases(14).reference = update.cases(14).reference;
             [tc.Rows,tc.Runs,tc.Inputs,tc.Options] = examples(raw.cases);
         end
     end
@@ -118,11 +123,13 @@ classdef expressCartTest < matlab.unittest.TestCase
 
         function outboundFault(tc)
             d = tc.Rows{14};
-            tc.verifyEqual(d.conditions,[false false true false true true]);
-            tc.verifyEqual(d.report.expressCart.collected,3);
-            tc.verifyEqual(d.report.orders.withHuman,3);
-            tc.verifyEqual(d.where,repmat("HOLD",1,3));
-            tc.verifyFalse(any([tc.Runs{14}.log.kind]=="Load"));
+            tc.verifyEqual(d.conditions,true(1,6));
+            tc.verifyEqual(d.report.expressCart.collected,2);
+            tc.verifyEqual(d.report.orders.withHuman,0);
+            tc.verifyEqual(d.where,["RET" "O01-P01" "O01-P01"]);
+            tc.verifyEqual(d.report.problems.mismatch,1);
+            tc.verifyEqual(d.report.orders.shipped,2);
+            tc.verifyEqual(nnz([tc.Runs{14}.log.kind]=="Load"),1);
         end
 
         function evidence(tc)
@@ -145,7 +152,7 @@ end
 function [d,w,in,o] = examples(rows)
 for k = 1:numel(rows)
     [d{k},w{k},in{k},o{k}] = rap.cartSynthetic(rows(k));
-    assert(all(d{k}.conditions) || k==14);
+    assert(all(d{k}.conditions));
     assert(d{k}.checks.lost==0 && d{k}.checks.duplicate==0 && isempty(d{k}.checks.traffic) && ...
         isempty(d{k}.checks.island) && isempty(d{k}.checks.issues));
 end

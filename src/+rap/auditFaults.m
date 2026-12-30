@@ -16,6 +16,7 @@ removed = false(size(ids));
 retained = false(size(ids));
 rejected = false(size(ids));
 bad = false(size(ids));
+diverted = false(size(ids));
 sent = false(size(ids));
 manual = false(size(ids));
 queue = repmat({zeros(1,0)},size(map.queueNames));
@@ -149,39 +150,41 @@ for n = 1:numel(log)
                     if ismember(e.place,map.rackIn)
                         put(b,e.place);
                     elseif e.place=="RET"
-                        need(asked(b) || removed(b),'return authorization');
+                        need(asked(b) || removed(b) || diverted(b),'return authorization');
                     else
                         need(ismember(e.place,map.feedList) && ~any(where==e.place),'feed conflict');
                     end
                     where(b) = e.place;
                 case {"Scan","Place","Sort"}
-                    arm = str2double(extractAfter(unit,1));
-                    need(any(where(b)==map.feedNames(arm,:)),'wrong feed');
-                    if e.kind=="Scan"
-                        bad(b) = ismember(e.outcome,["mismatch" "unreadable"]);
-                        if bad(b)
-                            need(any(string({labels.boxId})==e.boxId),'unknown bad label');
-                        end
-                    elseif e.kind=="Place"
-                        need(~isempty(p) && e.place==pids(p) && ~frozen(p) && ~bad(b) && ...
-                            any([layouts{p}.boxId]==e.boxId),'placement identity');
-                        where(b) = e.place;
+                    if isfield(map,'express') && e.kind=="Scan" && unit=="U"+string(map.bigDoor)
+                        need(where(b)==map.names(map.bigDoor) && where(b)==e.place && ...
+                            (~retained(b) || asked(b) || e.outcome=="kept") && ...
+                            (e.outcome~="kept" || retained(b)),'express scan custody');
+                        diverted(b) = ismember(e.outcome,["mismatch" "unreadable"]);
+                        bad(b) = diverted(b);
                     else
-                        need(startsWith(e.place,"Q") && (bad(b) || removed(b) || asked(b)),'sort reason');
-                        where(b) = e.place;
+                        arm = str2double(extractAfter(unit,1));
+                        need(any(where(b)==map.feedNames(arm,:)),'wrong feed');
+                        if e.kind=="Scan"
+                            bad(b) = ismember(e.outcome,["mismatch" "unreadable"]);
+                            if bad(b)
+                                need(any(string({labels.boxId})==e.boxId),'unknown bad label');
+                            end
+                        elseif e.kind=="Place"
+                            need(~isempty(p) && e.place==pids(p) && ~frozen(p) && ~bad(b) && ...
+                                any([layouts{p}.boxId]==e.boxId),'placement identity');
+                            where(b) = e.place;
+                        else
+                            need(startsWith(e.place,"Q") && (bad(b) || removed(b) || asked(b)),'sort reason');
+                            where(b) = e.place;
+                        end
                     end
                 case "Return"
                     need(where(b)==pids(p) && (asked(b) || removed(b)) && startsWith(e.place,"Q"),'arm removal');
                     where(b) = e.place;
                 case "Convey"
-                    need(~isempty(p) && ~aboard(p),'conveyor');
-                    if e.outcome=="handedToHuman"
-                        held = where==pids(p);
-                        where(held) = "HOLD";
-                        manual(held) = true;
-                    else
-                        out(p) = true;
-                    end
+                    need(~isempty(p) && ~aboard(p) && e.outcome=="done" && e.place=="OUT",'conveyor');
+                    out(p) = true;
                 case "Fetch"
                     need(out(p) && any(where==pids(p) & (asked | removed)),'fetch');
                     out(p) = false;

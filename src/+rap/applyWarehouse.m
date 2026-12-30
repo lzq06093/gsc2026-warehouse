@@ -210,7 +210,12 @@ switch e.type
                     W.boxes(i) = advance(W.boxes(i),"Staged","box");
                 elseif job.kind=="Return"
                     W.boxes(i) = advance(W.boxes(i),"Returned","box");
-                    W = rap.flowState(W,i,"Completed");
+                    if W.request(i)
+                        W = rap.flowState(W,i,"Completed");
+                    else
+                        assert(isfield(W,'cart') && W.cart.rejectRank(i)>0, ...
+                            'rap:WarehouseInput','Missing return authority.');
+                    end
                 elseif job.kind == "Store"
                     if islands
                         q = find(W.map.queueNames==job.toPlace,1);
@@ -224,7 +229,11 @@ switch e.type
                 end
             case "Scan"
                 entry.place = W.boxes(i).place;
-                [W,entry.outcome] = scan(W,station,i);
+                if isfield(W,'cart') && a.robotId=="U"+string(W.map.bigDoor)
+                    [W,entry.outcome] = intakeScan(W,i);
+                else
+                    [W,entry.outcome] = scan(W,station,i);
+                end
             case "Sort"
                 W.feed(W.feed==i) = 0;
                 W.arms(station).mode = "Idle";
@@ -298,25 +307,12 @@ switch e.type
                 end
             case "Convey"
                 if isfield(W,'cart') && a.robotId==W.map.express.id
+                    assert(all(W.labels(W.sequence{p})==""),'rap:WarehouseInput','Bad label on express deck.');
                     W.cart.awaiting(W.cart.awaiting==a.palletId) = [];
                 end
                 W.outbound(p) = true;
                 entry.place = "OUT";
-                if isfield(W,'cart') && a.robotId==W.map.express.id && any(W.labels(W.sequence{p})~="")
-                    % An express deck bypasses all ordinary scan positions.
-                    % Keep a known outbound label fault off the truck.
-                    W.outbound(p) = false;
-                    W.pallets(p).needsHuman = true;
-                    W.pallets(p).state = "Open";
-                    for parcel = W.sequence{p}
-                        W.boxes(parcel).place = "HOLD";
-                        if W.request(parcel) && isnan(W.requests(W.request(parcel)).endedS)
-                            W = rap.flowState(W,parcel,"HandedToHuman");
-                        end
-                    end
-                    entry.place = "HOLD";
-                    entry.outcome = "handedToHuman";
-                elseif dual && W.reworked(p) && isempty(rap.flowPending(W,p))
+                if dual && W.reworked(p) && isempty(rap.flowPending(W,p))
                     W = joinTruck(W,p);
                 end
             case "TruckReady"
@@ -576,6 +572,34 @@ if n==0
     outcome = "empty";
 else
     [W,outcome] = rap.flowSeal(W,p,jArm);
+end
+end
+
+function [W,why] = intakeScan(W,i)
+j = W.map.bigDoor;
+assert(W.unloading(j)==i && W.cart.lift==i && W.boxes(i).place==W.map.names(j) && ...
+    W.labels(i)~="" && W.cart.scans(i)<W.map.time.scanTries,'rap:WarehouseInput','Invalid intake scan.');
+W.unloading(j) = 0;
+W.cart.lift = 0;
+W.cart.scans(i) = W.cart.scans(i)+1;
+if W.request(i)
+    why = "recall";
+elseif isfield(W,'edit') && W.edit.kept(i)
+    why = "kept";
+elseif W.cart.scans(i)<W.map.time.scanTries
+    why = "again";
+else
+    why = W.labels(i);
+    % Record the exception now. The physical trip uses the same queue as a
+    % recall, between the last existing ticket and the next external one.
+    q = W.qPlan(i);
+    q.boxId = W.ids(i);
+    q.reason = why;
+    q.timeS = W.timeS;
+    W.qPlan(i) = q;
+    W.problems(end+1) = q;
+    W.returning(i) = true;
+    W.cart.rejectRank(i) = numel(W.requests)+numel(W.problems)/(numel(W.ids)+1);
 end
 end
 

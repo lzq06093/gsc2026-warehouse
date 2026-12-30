@@ -141,6 +141,8 @@ class Carrier:
         self.selected = set()
         self.current = self.pid = self.lift = None
         self.collected = set()
+        self.rejects = set()
+        self.reads = {}
         self.retained = set()
         self.aborted = 0
         self.deck = grid.Deck()
@@ -250,7 +252,7 @@ class Carrier:
         return self.pid
 
     def choose(self,now,priority,known,released,requests,locations,reason,worker,plans,sealed,closed,
-               doors,tracks,push,queues):
+               doors,tracks,push,queues,labels):
         if self.mode=="route":
             self.book(now,tracks,push)
         if self.mode!="dock" or self.lift or self.fault and ARM in self.fault.stopped:
@@ -265,7 +267,7 @@ class Carrier:
                 self.claims.append(f"{now}|{self.current}")
             k = self.current
             rest = {b for b in self.ids[k] if b not in self.collected and b not in requests and b not in self.retained
-                    and not (b in locations and reason[b])}
+                    and b not in self.rejects and not (b in locations and reason[b])}
             if not rest:
                 self.complete.add(k)
                 released.setdefault(k,now)
@@ -277,9 +279,21 @@ class Carrier:
                 if not candidates or ARM in worker:
                     return
                 for b in candidates:
+                    mass = self.deck.mass
                     pos = self.deck.put(self.rows[b])
                     if pos is None:
                         continue
+                    if b in labels:
+                        # The first fitting item owns the scanner. Release the
+                        # trial geometry without allocating a pallet number.
+                        self.deck.mass = mass
+                        self.deck.stock.pop()
+                        self.deck.hulls.pop()
+                        self.lift = b, None
+                        worker[ARM] = ("Scan", b)
+                        doors[grid.DOORS[-1]]["busyS"] += grid.SCAN
+                        push(now+grid.SCAN, "Scan", (ARM, "", b))
+                        return
                     if not self.pid:
                         number = 1+sum(x.rsplit("-P",1)[0]==k for x in plans)
                         self.pid = f"{k}-P{number:02d}"
@@ -297,7 +311,21 @@ class Carrier:
             self.book(now,tracks,push)
             return
 
+    def read(self, b, error, recalled):
+        if self.lift != (b, None) or b in self.rejects:
+            raise ValueError("Unscheduled intake scan")
+        self.lift = None
+        self.reads[b] = self.reads.get(b, 0) + 1
+        if recalled:
+            return "recall"
+        if b in self.retained:
+            return "kept"
+        if self.reads[b] < grid.TRIES:
+            return "again"
+        self.rejects.add(b)
+        return error
+
     def report(self,doors):
         return dict(claims=self.claims, cycles=self.cycles, moves=[f"{t}|{x}|{y}" for t,(x,y) in self.track],
                     retries=self.retries, forced=self.resets, collected=len(self.collected),
-                    scanS=grid.SCAN*(self.aborted+len(self.collected)+sum(d["unloaded"] for d in doors.values())))
+                    scanS=grid.SCAN*(sum(self.reads.values())+self.aborted+len(self.collected)+sum(d["unloaded"] for d in doors.values())))

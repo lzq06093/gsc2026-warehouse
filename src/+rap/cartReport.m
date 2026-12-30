@@ -15,7 +15,7 @@ for i = 1:numel(moves)
     moves(i) = join(string(tr.moves(i,1:3)),"|");
 end
 n = nnz(W.cart.collected);
-attempts = n;
+attempts = n+sum(W.cart.scans);
 if isfield(W,'edit')
     attempts = attempts+W.edit.aborted;
 end

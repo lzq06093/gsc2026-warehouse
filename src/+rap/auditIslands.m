@@ -13,6 +13,11 @@ try
         trail = W.priorityTrace;
         promotions = W.promotions;
     end
+    cart = [];
+    if isfield(map,'express')
+        need(isfield(W,'cartTrace'),'missing cart trace');
+        cart = rap.auditCart(map,inbound,W.log,W.deckLog,W.cartTrace,labels,W.problems);
+    end
     if isfield(map,'outages')
         rap.auditFaults(map,inbound,recalls,labels,W.log,W.jobs,W.deckLog,W.faultLog,admissions);
         return
@@ -21,11 +26,6 @@ try
     if isfield(map,'changes')
         history = W.changeTrace;
         history.actions = W.changeLog;
-    end
-    cart = [];
-    if isfield(map,'express')
-        need(isfield(W,'cartTrace'),'missing cart trace');
-        cart = rap.auditCart(map,inbound,W.log,W.deckLog,W.cartTrace);
     end
     replay(map,inbound,recalls,labels,W.log,W.jobs,W.deckLog,W.armCalls,W.problems,admissions,trail,promotions,cart,history);
 catch ex
@@ -122,7 +122,12 @@ station = 0;
 table = 0;
 rankAsked = zeros(1,n);
 fetch = find([log.kind]=="Fetch");
-scans = find([log.kind]=="Scan");
+intakeReads = false(size(log));
+if carrier
+    intakeReads = [log.kind]=="Scan" & [log.robotId]=="U"+string(map.bigDoor);
+end
+diverted = false(1,n);
+scans = find([log.kind]=="Scan" & ~intakeReads);
 started = false(size(log));
 used = false(size(calls));
 back = zeros(1,n);
@@ -264,7 +269,7 @@ need(all(~asked | recalled | handed),'unfinished request');
 need(all(retained | where=="RET" | problem | where=="HOLD" | ismember(where,pids(mode=="sent"))),'lost inventory');
 need(all(returnedBy(back>0)>0),'return without extraction');
 need(isequal((where=="RET" | problem) & asked,recalled) && ...
-    all(where~="RET" | asked),'unrequested return');
+    all(where~="RET" | asked | diverted),'unrequested return');
 need(all(where(bad~="")=="HOLD"),'missing rejection');
 need(all(used) && ~exclusive && ~any(lastScan) && problemCursor==numel(problems)+1,'unfinished arm');
 for arm = 1:map.armCount
@@ -661,7 +666,7 @@ end
                     asked(i) = true;
                     requestAt(i) = clock;
                     rankAsked(i) = nnz(asked);
-                    recalled(i) = problem(i);
+                    recalled(i) = problem(i) && (~diverted(i) || where(i)=="RET");
                     j = find(pids==place,1);
                     if bad(i)~="" || place=="HOLD" || (~isempty(j) && ismember(mode(j),["loaded" "sent"]))
                         expected = "handedToHuman";
@@ -681,6 +686,22 @@ end
             case "TaskCompletion"
                 if ~isempty(i)
                     need(bad(i)=="",'rejected box handled');
+                end
+                if intakeReads(eventIndex)
+                    need(where(i)==map.names(map.bigDoor) && e.place==where(i),'intake scan custody');
+                    if any(e.outcome==["unreadable" "mismatch"])
+                        need(problemCursor<=numel(problems) && problems(problemCursor).boxId==ids(i) && ...
+                            cart.scrap(i) && ~asked(i) && ~keep(i),'express problem sequence');
+                        problemCursor = problemCursor+1;
+                        problem(i) = true;
+                        diverted(i) = true;
+                        reason(i) = e.outcome;
+                    elseif keep(i) && ~asked(i)
+                        need(e.outcome=="kept",'express withdrawal timing');
+                    else
+                        need(e.outcome~="kept",'express withdrawal timing');
+                    end
+                    return
                 end
                 if any(e.kind==["Scan" "Sort" "Place" "Return" "Fetch" "Recall" "NewPallet"])
                     station = armNumber(e);
@@ -818,13 +839,8 @@ end
                         mode(p) = "out";
                         place = "OUT";
                         m = belongs(p);
-                        if carrier && e.robotId==map.express.id && any(label(where==pids(p))~="")
-                            mask = where==pids(p);
-                            handed(asked & mask) = true;
-                            mode(p) = "manual";
-                            where(mask) = "HOLD";
-                            expected = "handedToHuman";
-                            place = "HOLD";
+                        if carrier && e.robotId==map.express.id
+                            need(all(label(where==pids(p))==""),'bad label collected');
                         end
                         if rework(p) && clock<depart && ~any(asked & where==pids(p)) && ...
                                 (~carrier || ~cart.chosen(m) || cart.release(m)<clock) && ...
@@ -935,8 +951,8 @@ end
                 isequal(job.toCell,map.stops(map.names==dest,:)),'drop cell or time');
             switch job.kind
                 case "Return"
-                    need(asked(i) && ~handed(i) && ~recalled(i) && dest=="RET",'unrequested return');
-                    recalled(i) = true;
+                    need((asked(i) || diverted(i)) && ~handed(i) && ~recalled(i) && dest=="RET",'unrequested return');
+                    recalled(i) = asked(i);
                 case "Store"
                     k = find(map.rackIn==dest,1);
                     need(~isempty(k) && any(job.fromPlace==map.belts),'rack destination');

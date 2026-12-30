@@ -66,7 +66,8 @@ if isfield(W,'requests')
         for key = ["recall" "unreadable" "mismatch"]
             r.problems.(key) = nnz(reasons==key);
         end
-        r.problems.pallets = numel(unique(string({W.problems.palletId})));
+        physical = string({W.problems.palletId});
+        r.problems.pallets = numel(unique(physical(physical~="")));
         r.arms = W.armStats;
         if isfield(W,'islands')
             r.doorArms = W.doorStats;

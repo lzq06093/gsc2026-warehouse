@@ -23,7 +23,7 @@ class CartChecks(unittest.TestCase):
         self.assertNotIn((16,9),road.NEXT[16,8])
 
     def test_clock(self):
-        self.assertEqual(ref.fixture(),ref.FIXTURE.read_bytes())
+        self.assertEqual(ref.fixture(),ref.approved())
         example = ref.controls()[0]["reference"]
         self.assertEqual([int(e.split("|")[1]) for e in example["events"]],
                          [0,10,20,30,30,50,70,100,130,164,190,1200,1260,1800])
@@ -59,7 +59,10 @@ class CartChecks(unittest.TestCase):
         self.assertEqual(report[9]["claims"],["0|O01","164|O02"])
         self.assertEqual(rows[10]["requests"][0]["endedS"],268)
         self.assertEqual(rows[11]["requests"][0]["endedS"],117)
-        self.assertEqual(rows[13]["report"]["orders"][0]["withHuman"],3)
+        self.assertEqual(rows[13]["report"]["orders"][0]["withHuman"],0)
+        self.assertEqual(rows[13]["report"]["orders"][0]["shipped"],2)
+        self.assertEqual(rows[13]["report"]["problems"]["mismatch"],1)
+        self.assertEqual(report[13]["collected"],2)
 
     def test_pilot(self):
         source = {i:((255,155,125,3),)*40 for i in range(1,6)}
@@ -75,7 +78,7 @@ class CartChecks(unittest.TestCase):
 
     def test_evidence_scope(self):
         self.assertTrue({"tools/cart_report.py","tools/reference_cart.py","tools/express_route.py",
-                         "tools/verify_cart.py","docs/express_cart.md","docs/review_v60.md",
+                         "tools/verify_cart.py","docs/express_cart.md","docs/review_v61.md",
                          "tests/expressCartTest.m","tests/fixtures/express_cart.json"}<=set(pkg.FILES))
         self.assertTrue({"tools/check_cart.m","tools/compare_cart.m"}<=set(pkg.MODEL_TOOLS))
         control = pkg.read_member("tools/check_cart.m").decode()

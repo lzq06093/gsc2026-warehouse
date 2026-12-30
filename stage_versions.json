@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c098112ea3e645c30",
-      "sha256": "098112ea3e645c3049da638c431ce9dccf1f5da36bc30c5a5a3d7fcd3b5dfd21",
+      "computeVersion": "c88d06ed167fa9331",
+      "sha256": "88d06ed167fa9331e9a2a02483bbfa10e0bf21b72441a636f445b329f6d947bb",
       "files": [
         "START_HERE.m",
         "config/analysis_plan.json",
@@ -438,6 +438,7 @@
         "tests/armTest.m",
         "tests/batteryTest.m",
         "tests/capacityTest.m",
+        "tests/cartScanTest.m",
         "tests/cellTest.m",
         "tests/ciTest.m",
         "tests/compareTest.m",
@@ -455,6 +456,7 @@
         "tests/fixtures/battery.json",
         "tests/fixtures/capacity.json",
         "tests/fixtures/capacity_trace.json",
+        "tests/fixtures/cart_scan.json",
         "tests/fixtures/cell_expected.json",
         "tests/fixtures/ci.json",
         "tests/fixtures/compare_expected.json",
@@ -1033,13 +1035,13 @@
         "src/+rap/warehouseReport.m",
         "src/+rap/warehouseScene.m"
       ],
-      "computeVersion": "cf0cb773b28e97553",
-      "sha256": "f0cb773b28e97553f5812db72fcf8878f2f29f8ac4d46533f061955ab5d438a8"
+      "computeVersion": "c39294f09231ea3c0",
+      "sha256": "39294f09231ea3c0b5980f9f88252f253aa4f391159b812d29918253212eaf46"
     },
     "S10": {
       "revision": 1,
-      "computeVersion": "cbd3559aa8dcd7e5c",
-      "sha256": "bd3559aa8dcd7e5c5998ec49d9dfd63a63e0fe6398c4b87c5ce2899f24940b57",
+      "computeVersion": "c75eb30c619e69717",
+      "sha256": "75eb30c619e6971788f2a589ad028c7ed1424e467aadd559c0fbecc0f14438bd",
       "files": [
         "config/frozen_p1.json",
         "src/+rap/applyChange.m",
@@ -1402,8 +1404,8 @@
     },
     "S14": {
       "revision": 1,
-      "computeVersion": "c7e56ce3c2f4c6994",
-      "sha256": "7e56ce3c2f4c6994e2e54c113a23d8bfddc5bf65101b7e1a28c09a21e65b1fe1",
+      "computeVersion": "c22dbd16a3608a333",
+      "sha256": "22dbd16a3608a3338519055cdc6efbab8b9d3211eecd09020035f1da5348d20d",
       "files": [
         "config/frozen_p1.json",
         "src/+rap/applyChange.m",
@@ -1596,8 +1598,8 @@
     },
     "S15": {
       "revision": 1,
-      "computeVersion": "c6bace50715c694c0",
-      "sha256": "6bace50715c694c001c93419445a264cd61fe0e25f31be849f4dea0cd93ae42c",
+      "computeVersion": "c35ea6086b1b4ce0d",
+      "sha256": "35ea6086b1b4ce0ddce4dc70cd2ef2a3c0748fd28c4340f97224c8976821036d",
       "files": [
         "config/frozen_p1.json",
         "src/+rap/applyChange.m",
@@ -1790,8 +1792,8 @@
     },
     "S16": {
       "revision": 1,
-      "computeVersion": "cec8f6d1dedff2db9",
-      "sha256": "ec8f6d1dedff2db99c1ff8dc0086098f1d1fc843dbc1b11aeb4f2dd677194b11",
+      "computeVersion": "cee46ad332d26453a",
+      "sha256": "ee46ad332d26453a3313981ab236fa1550f93160f89314aa180107176e9ac416",
       "files": [
         "config/frozen_p1.json",
         "src/+rap/applyChange.m",
@@ -1984,8 +1986,8 @@
     },
     "S17": {
       "revision": 1,
-      "computeVersion": "c9bcedda7e9815481",
-      "sha256": "9bcedda7e98154810ecafec36d04d36232426680cf1252649a27d582e1ab4d73",
+      "computeVersion": "ce7365f420b43378c",
+      "sha256": "e7365f420b43378c1bbe1d6d0cbded40783391ac3c02f0365538c810f04f4677",
       "files": [
         "config/frozen_p1.json",
         "src/+rap/applyChange.m",
@@ -2167,8 +2169,8 @@
     },
     "S18": {
       "revision": 1,
-      "computeVersion": "c6bdfbd2b646f928d",
-      "sha256": "6bdfbd2b646f928d14f7fd89edc5b32d359949b47ba4dda8b7f7c6db2af31e87",
+      "computeVersion": "c275d835464173045",
+      "sha256": "275d83546417304538504deb70fab2028f0e036b92590d690febb153b32180e6",
       "files": [
         "config/frozen_p1.json",
         "docs/genai/ai_scenarios.json",

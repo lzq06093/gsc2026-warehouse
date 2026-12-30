@@ -180,12 +180,12 @@ Reconstruct choices, volume and the frontier from the 68 observations.
 
 ## rap.auditCart
 
-`proof = auditCart(map,in,log,edits,tr)`
+`proof = auditCart(map,in,log,edits,tr,labels,problems,receipts)`
 
 Replay ownership, eligibility, admission, collection and transfers.
 
-- **Inputs**  Warehouse map, input manifest, events, edits and cart trace.
-- **Outputs**  Evidence of eligibility and transfer ownership.
+- **Inputs**  Warehouse map, input manifest, events, deck edits, cart trace, original label faults, problem ledger and optional public request receipts. The five-argument form assumes no faults on the labels.
+- **Outputs**  Evidence of eligibility and transfer ownership plus a per-carton mask of intake problems. In outages the separate disruption audit owns the movement replay and this function returns the mask.
 - **Units**  grid cells for positions and model seconds for times.
 - **Errors**  Local identifiers include rap:FlowAudit.
 

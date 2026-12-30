@@ -56,8 +56,13 @@ for p = active
         dest(i) = pos;
     end
 end
-returned = find(W.returning & W.request>0);
-[~,order] = sort(W.request(returned));
+rank = W.request;
+if isfield(W,'cart')
+    rejected = W.cart.rejectRank>0;
+    rank(rejected) = W.cart.rejectRank(rejected);
+end
+returned = find(W.returning & rank>0);
+[~,order] = sort(rank(returned));
 returned = returned(order);
 head = zeros(size(W.belt));
 for q = 1:numel(W.belt)
@@ -78,7 +83,7 @@ for d = find(~W.unloading)
         at = W.arrivalOrder([W.boxes(W.arrivalOrder).place]==map.names(d));
         duration = map.time.handleS;
         if isfield(W,'cart')
-            canUnload = W.owner(at)~=W.cart.m | W.request(at)>0;
+            canUnload = W.owner(at)~=W.cart.m | rank(at)>0;
             if isfield(W,'edit')
                 canUnload = canUnload | W.edit.kept(at);
             end

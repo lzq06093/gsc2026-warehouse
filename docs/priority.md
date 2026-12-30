@@ -33,4 +33,4 @@ Use the first 50 tuning orders in ten consecutive groups of five. Each group run
 
 The [pilot report](../results/p4_priority.md) counts both gains and losses. Each rank occurs in both modes. Dividing the signed decrease in shipment time by the truck period gives the number of earlier trucks. A negative value represents a delay. These paired examples are development checks only.
 
-The [optional carrier](express_cart.md) can claim explicitly urgent orders at intake. A timed promotion retains the normal outbound path. A partial trip cannot release its order for truck loading.
+The [optional carrier](express_cart.md) can claim explicitly urgent orders at intake. A timed promotion retains the normal outbound path. A partial trip cannot release its order for truck loading. Eligibility and the first fitting position are decided without reading labels. A terminal U2 label failure counts toward collection completion. The box joins the normal return queue at that instant and keeps its place even if a later request acknowledges it. A ready E1 lift still takes priority over a belt unload. No empty trip is scheduled when the order has no collected boxes.

@@ -1,6 +1,7 @@
 """Independent mixed express-cart scenarios and evidence comparison."""
 import argparse
 from concurrent.futures import ProcessPoolExecutor
+import hashlib
 import json
 from pathlib import Path
 
@@ -89,6 +90,21 @@ def fixture():
     return road.grid.json_bytes(dict(schema="express-cart/1",cases=controls()))
 
 
+def approved():
+    """Keep every historical input and all unaffected observations byte-for-byte."""
+    old = FIXTURE.read_bytes()
+    flow.require(hashlib.sha256(old).hexdigest()=="e5eb0546f8459be1c4d0f3a155236cfc04077ed4c1a43dab3211358dd0af7b08",
+                 "Changed legacy cart fixture")
+    rows = json.loads(old)
+    replacement = json.loads(FIXTURE.with_name("cart_scan.json").read_bytes())["cases"][13]
+    previous = rows["cases"][13]
+    flow.require(replacement["orders"]==previous["orders"] and replacement["index"]==previous["index"]==14,
+                 "Changed cart input")
+    for key in ("events", "jobs", "tracks", "decks", "report"):
+        previous["reference"][key] = replacement["reference"][key]
+    return road.grid.json_bytes(rows)
+
+
 def compare(file,logs):
     rows = {r["index"]:r["reference"] for r in map(json.loads,file.read_bytes().splitlines())}
     flow.require(set(rows)==set(range(1,1001)),"Cart sample count")
@@ -120,7 +136,7 @@ def main():
     elif args.compare:
         compare(args.compare[0],args.compare[1:])
     else:
-        flow.require(fixture()==FIXTURE.read_bytes(),"Cart control mismatch")
+        flow.require(fixture()==approved(),"Cart control mismatch")
         print("Express controls matched. Loaded and empty minima and corner radius",road.coverage())
 
 

@@ -92,7 +92,7 @@ class SceneChecks(unittest.TestCase):
         self.assertTrue(files <= set(m["stages"]["S1"]["files"]))
         self.assertTrue(tools <= set(pkg.MODEL_TOOLS))
         self.assertTrue((files | tools | {"tools/verify_scene.py", "tools/reference_scene.py",
-                                         "docs/warehouse_view.md", "docs/review_v60.md"}) <= set(pkg.FILES))
+                                         "docs/warehouse_view.md", "docs/review_v61.md"}) <= set(pkg.FILES))
         for key, stage in m["stages"].items():
             self.assertTrue(tools.isdisjoint(stage["files"]))
             if key not in ("S1", "S9", "S10", "S14", "S15", "S16", "S17", "S18"):
@@ -109,6 +109,11 @@ class SceneChecks(unittest.TestCase):
 
     def test_queue_fix(self):
         after = pkg.read_member("src/+rap/decideWarehouse.m").decode()
+        guarded = 'if kind=="Return" && W.request(i)\n    W = rap.flowState(W,i,"InProgress");'
+        self.assertEqual(after.count(guarded), 1)
+        after = after.replace(guarded, guarded.replace(" && W.request(i)", ""))
+        self.assertEqual(hashlib.sha256(after.encode()).hexdigest(),
+                         "c44518c88f183968aff817959b8792874cda31bad92a25ca0cfdfe008caed5ae")
         self.assertEqual(after.count("    if isfield(W,'jitter')\n        if W.failed(r)\n            W.jitter.padding(r) = 0;\n        end\n        dwell = dwell+W.jitter.padding(r);\n    end\n    if ~W.failed(r) && due>t && due-dwell<=t"),1)
         after = after.replace("    if isfield(W,'jitter')\n        if W.failed(r)\n            W.jitter.padding(r) = 0;\n        end\n        dwell = dwell+W.jitter.padding(r);\n    end\n    if ~W.failed(r) && due>t && due-dwell<=t","    if ~W.failed(r) && due>t && due-dwell<=t")
         self.assertEqual(after.count("            (isfinite(job.pickedS) && W.dropDue(r)-W.map.time.dropS<=W.timeS) || ...\n            (isfield(W,'jitter') && W.jitter.padding(r)>0 && isfinite(job.pickedS))"),1)

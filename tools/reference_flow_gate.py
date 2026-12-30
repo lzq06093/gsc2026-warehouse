@@ -422,17 +422,17 @@ def check_requests(d):
 
 def problem_end(events,box,stamp,returned):
     """A label mismatch can finish sorting before an external request."""
-    require(box in returned and returned[box][0].startswith("Q"),"problem destination")
+    require(box in returned and (returned[box][0].startswith("Q") or returned[box][0]=="RET"),"problem destination")
     target,done = returned[box]
     marked = False
     sorted_box = False
     for line in events:
-        _,when,kind,_,member,_,_,place,outcome = line.split("|")
+        _,when,kind,actor,member,_,_,place,outcome = line.split("|")
         if member!=box:
             continue
         if kind=="Scan" and outcome in ("unreadable","mismatch") and int(when)<=stamp:
-            marked = True
-        if kind=="Sort" and int(when)==done and place==target and marked:
+            marked = actor.startswith("U") if target=="RET" else actor.startswith("A")
+        if kind==("Drop" if target=="RET" else "Sort") and int(when)==done and place==target and marked:
             sorted_box = True
     require(sorted_box,"missing label evidence")
     return max(stamp,done)
@@ -473,8 +473,12 @@ def replay(d, *, fixed=False, prior_withdrawals=False):
         check_requests(d)
     incoming, outbound, returned, times, loads, placed = {}, {}, {}, set(), set(), {}
     bad, queue, deliveries = set(), [], []
+    door = set()
     for line in d["events"]:
-        serial, clock, kind, _, box, pid, _, place, result = line.split("|")
+        serial, clock, kind, actor, box, pid, _, place, result = line.split("|")
+        if kind=="Scan" and actor.startswith("U") and result in ("unreadable","mismatch"):
+            require("expressCart" in r and box not in door and box not in placed, "unexpected intake exception")
+            door.add(box)
         t = int(clock)
         times.add(t)
         if kind == "BoxArrival":
@@ -519,7 +523,8 @@ def replay(d, *, fixed=False, prior_withdrawals=False):
             require(req["boxId"] in returned and returned[req["boxId"]][1] == req["endedS"], "return timing")
     require([o["state"] for o in r["orders"]] == d["orderStates"], "order state")
     require(len(d["choices"]) == len(d["plan"]["desired"]), "missing request")
-    require(set(d["problemIds"]) == bad, "problem pallet inventory")
+    require(all(b not in placed and b in returned and returned[b][0]=="RET" for b in door), "express problem return")
+    require(set(d["problemIds"]) == bad | door, "problem pallet inventory")
     for i, (b, state, p) in enumerate(zip(ids, d["states"], d["where"], strict=True)):
         if state == "Shipped":
             require(outbound.get(b) == p, f"unsubstantiated shipment {b}")
@@ -566,10 +571,12 @@ def conditions(d, matched):
             delivered.add(b)
     changes = r.get("changes",{})
     kept = {b for b,state in zip(ids,d["states"]) if state=="Stored" and b in changes.get("kept",[])}
+    accounted = requested | {b for b,p in zip(ids,d["where"],strict=True)
+                             if "expressCart" in r and p=="RET" and b in d["problemIds"]}
     complete = c["queueEmpty"] and all(o["state"] == "Shipped" or
         (o["state"]=="Cancelled" and not o["shipped"] and o["orderId"] in changes.get("cancelled",[]))
         or o["state"] == "Empty"
-        and sum(b.startswith(o["orderId"]+"-") for b in requested) == o["boxes"] for o in r["orders"])
+        and sum(b.startswith(o["orderId"]+"-") for b in accounted) == o["boxes"] for o in r["orders"])
     unique = (c["lost"] == c["duplicate"] == 0 and len(ids) == sum(o["boxes"] for o in r["orders"])
               == len(set(ids)) == len(shipped | held | delivered | kept) == len(shipped)+len(held)+len(delivered)+len(kept)
               and len(kept)==changes.get("keptCount",0) and shipped.isdisjoint(changes.get("dropped",[]))

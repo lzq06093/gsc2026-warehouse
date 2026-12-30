@@ -1,5 +1,10 @@
-function proof = auditCart(map,in,log,edits,tr)
-%AUDITCART Replay ownership, eligibility, admission, collection and transfers.
+function proof = auditCart(map,in,log,edits,tr,labels,problems,receipts)
+%AUDITCART Reconcile an intake decision with the original labels and receipts.
+%   Inputs - Configured map, inbound orders, log, deck edits, cart trace,
+%   labels and problem ledger. Optionally supply the public request ledger.
+%   Outputs - Diverted boxes, claim and release times, or scan proof under outages.
+%   Units - Model seconds and millimetres.
+%   Errors - rap:FlowAudit identifies the first inconsistency.
 % No access to the scheduler, its reservations or its remaining-work state.
 a = map.express;
 t = map.time;
@@ -10,6 +15,30 @@ parts = arrayfun(@(q) reshape(q.boxes,1,[]),items,'UniformOutput',false);
 boxes = [parts{:}];
 ids = [boxes.boxId];
 [~,owner] = ismember([boxes.orderId],keys);
+if nargin==5
+    labels = struct('boxId',{},'problem',{});
+    problems = struct('boxId',{},'palletId',{});
+end
+if nargin<8
+    receipts = [];
+end
+label = strings(size(ids));
+for row = labels
+    label(ids==row.boxId) = row.problem;
+end
+unit = "U"+string(map.bigDoor);
+read = [log.kind]=="Scan" & [log.robotId]==unit;
+bad = ids(label~="");
+need(~any(ismember(string({log([log.kind]=="Collect").boxId}),bad)),'bad label collected');
+for row = edits(string({edits.why})=="collect")
+    need(~any(ismember(string({row.boxes.boxId}),bad)),'bad label collected');
+end
+scrap = checkLabels(map,ids,owner,log,read,label,problems,receipts,tr,nargin==8);
+if isfield(map,'outages')
+    % Disrupted transfers and resource clocks are replayed by auditFaults.
+    proof = struct('scrap',scrap);
+    return
+end
 [~,ordinal] = sort(keys);
 rank(ordinal) = 1:numel(keys);
 [~,queue] = sortrows([[in.dueS].' rank.']);
@@ -27,9 +56,12 @@ rejected = false(size(ids));
 known = false(size(keys));
 intake = zeros(1,0);
 door = map.bigDoor;
-activity = find(ismember([log.kind],["Collect" "CartStay"]) | ([log.kind]=="Unload" & [log.robotId]=="U"+string(door)));
-starts = [log(activity).timeS]-duration;
-need(all(starts>=0) && all(diff(starts)>=duration) && all(ismember(starts,[log.timeS])),'intake scan time');
+activity = find(read | ismember([log.kind],["Collect" "CartStay"]) | ...
+    ([log.kind]=="Unload" & [log.robotId]==unit));
+ends = [log(activity).timeS];
+starts = ends-duration+t.handleS*read(activity);
+need(all(starts>=0) && all(starts(2:end)>=ends(1:end-1)) && ...
+    all(ismember(starts,[log.timeS])),'intake scan time');
 done = 0;
 belt = 0;
 actor = 0;
@@ -104,6 +136,14 @@ for i = 1:numel(log)
             end
     end
     switch e.kind
+        case "Scan"
+            if read(i)
+                need(hand==b && actor==i && trip=="dock" && group==owner(b),'express scan identity');
+                if any(e.outcome==["unreadable" "mismatch"])
+                    rejected(b) = true;
+                end
+                hand = 0;
+            end
         case "CartStay"
             need(hand==b && actor==i && held(b) && trip=="dock" && e.robotId==a.id,'cart retained lift');
             hand = 0;
@@ -236,7 +276,7 @@ for i = 1:numel(log)
         end
     end
     if now>=done
-        available = intake(owner(intake)~=group | asked(intake) | held(intake));
+        available = intake(owner(intake)~=group | asked(intake) | held(intake) | rejected(intake));
         needCollect = hand>0;
         needUnload = ~needCollect && ~isempty(available) && belt<map.beltCount;
         scheduled = issued<=numel(starts) && starts(issued)==now;
@@ -245,14 +285,18 @@ for i = 1:numel(log)
             actor = activity(issued);
             job = log(actor);
             if needCollect
-                need(any(job.kind==["Collect" "CartStay"]) && job.boxId==ids(hand),'cart collection priority');
+                if label(hand)==""
+                    need(any(job.kind==["Collect" "CartStay"]) && job.boxId==ids(hand),'cart collection priority');
+                else
+                    need(read(actor) && job.boxId==ids(hand),'express scan priority');
+                end
             else
                 need(job.kind=="Unload" && job.boxId==ids(available(1)),'cart unloading priority');
                 g = owner(available(1));
                 started(g) = min(started(g),now);
             end
             issued = issued+1;
-            done = now+duration;
+            done = ends(issued-1);
         end
     end
 end
@@ -261,7 +305,7 @@ need(issued==numel(activity)+1 && pickup==numel(memo) && trip=="dock" && group==
     claims==size(tr.claims,1) && all(isfinite(release(chosen))),'unfinished cart work');
 need(retries==tr.retries && isequal(forced,tr.forced),'cart escalation');
 need(all(~chosen(owner) | accounted | asked | rejected | held),'uncollected express cargo');
-proof = struct('divert',divert,'began',started,'chosen',chosen,'release',release);
+proof = struct('divert',divert,'began',started,'chosen',chosen,'release',release,'scrap',scrap);
 
     function checkLeg(start,finish,target)
         ix = find(tr.moves(:,1)<finish,1,'last');
@@ -270,6 +314,79 @@ proof = struct('divert',divert,'began',started,'chosen',chosen,'release',release
         cursor = ix+1;
         retry = 0;
     end
+end
+
+function scrap = checkLabels(map,ids,owner,log,read,label,problems,receipts,tr,withReceipts)
+% Verify the per-parcel chain separately from normal and disrupted dispatch.
+scrap = false(size(ids));
+port = map.names(map.bigDoor);
+belt = map.belts(map.bigDoor);
+q = problems(string({problems.palletId})=="");
+members = [log.boxId];
+kinds = [log.kind];
+types = [log.type];
+t = [log.timeS];
+need(all(ismember(members(read),ids(label~=""))),'unexpected express scan');
+for b = find(label~="")
+    own = members==ids(b);
+    trials = find(own & read);
+    rec = find(own & types=="RecallRequest");
+    fail = find(own & read & ismember([log.outcome],["unreadable" "mismatch"]));
+    rows = q(string({q.boxId})==ids(b));
+    if isempty(trials) && isempty(rows)
+        continue
+    end
+    need(numel(trials)<=map.time.scanTries,'express scan count');
+    for j = 1:numel(trials)
+        ix = trials(j);
+        e = log(ix);
+        start = e.timeS-map.time.scanS;
+        need(e.type=="TaskCompletion" && e.place==port && e.palletId=="" && e.orderId=="" && ...
+            any(tr.claims(:,2)==owner(b) & tr.claims(:,1)<=start) && ...
+            any(own & types=="BoxArrival" & t<=start & [log.place]==port) && ...
+            any(t==start) && (j==1 || start>=t(trials(j-1))),'express scan source or clock');
+        need(e.outcome~="recall" || any(rec<ix),'express problem recorded as recall');
+        if any(rec<ix)
+            need(e.outcome=="recall" && j==numel(trials) && t(rec(1))>start,'express recall timing');
+        elseif e.outcome=="kept"
+            need(isfield(map,'changes') && any(types=="OrderChange" & t>start & t<=e.timeS) && ...
+                j==numel(trials),'express withdrawal timing');
+        elseif j<map.time.scanTries
+            need(e.outcome=="again",'express scan count');
+        else
+            need(e.outcome==label(b),'express scan reason');
+        end
+    end
+    if isempty(fail) && isempty(rows)
+        % A request, a withdrawal or a rescue may preempt the next attempt.
+        need(~isempty(rec) || any([log(trials).outcome]=="kept") || ...
+            any(types=="OrderChange" & t>=t(trials(end))) || ...
+            any(kinds=="Rescue" & ismember([log.robotId],[map.express.id "U"+string(map.bigDoor)])), ...
+            'express scan count');
+        continue
+    end
+    need(numel(fail)==1 && numel(trials)==map.time.scanTries && fail==trials(end),'express scan count');
+    need(isscalar(rows),'express problem inventory');
+    need(rows.reason~="recall" && ~any(rec<fail),'express problem recorded as recall');
+    need(rows.timeS==t(fail) && rows.reason==label(b) && isequal(rows.xyzMm,zeros(1,3)) && ...
+        rows.rotationDeg==0,'express problem record');
+    path = find(own & ismember(kinds,["Unload" "Pick" "Drop"]));
+    need(numel(path)==3 && isequal(kinds(path),["Unload" "Pick" "Drop"]),'express problem return');
+    regular = log(path(1)).place==belt && log(path(1)).robotId=="U"+string(map.bigDoor);
+    redirected = isfield(map,'outages') && any(kinds=="Rescue" & ...
+        [log.robotId]=="U"+string(map.bigDoor) & t>t(fail) & t<t(path(1)));
+    need(path(1)>fail && (regular || redirected) && log(path(2)).robotId==log(path(3)).robotId && ...
+        log(path(3)).place=="RET" && ~any(own & ([log.place]=="HOLD" | [log.outcome]=="handedToHuman")), ...
+        'express problem return');
+    if withReceipts
+        ticket = receipts(string({receipts.boxId})==ids(b));
+        need(numel(ticket)==double(~isempty(rec)) && (isempty(ticket) || ...
+            (ticket.stage=="problem" && ticket.timeS==t(rec(1)) && ticket.state=="Completed" && ...
+            ticket.endedS==max(t(rec(1)),t(path(3))))),'express problem recorded as recall');
+    end
+    scrap(b) = true;
+end
+need(nnz(scrap)==numel(q),'express problem inventory');
 end
 
 function need(ok,reason)
