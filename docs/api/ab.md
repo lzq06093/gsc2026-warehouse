@@ -255,6 +255,17 @@ Reconstruct unavailable intervals directly from the script.
 - **Units**  grid cells for positions and model seconds for times.
 - **Errors**  Local identifiers include rap:FlowAudit.
 
+## rap.auditFree
+
+`summary = auditFree(s,boxes,ids,p)`
+
+Replay exposed unloads, candidate order and the support dependencies of fixed refill targets.
+
+- **Inputs**  Station, cartons in load order, requested indices and the recorded free rebuild.
+- **Outputs**  Reconstructed counts and clock after custody and attempt checks.
+- **Units**  mm, degrees, seconds and moves.
+- **Errors**  rap:FreeCovered, rap:FreeSupport, rap:FreeTrials, rap:FreeLayout, rap:FreeStop, rap:FreeCount.
+
 ## rap.auditIslands
 
 `issues = auditIslands(map,inbound,recalls,labels,W)`

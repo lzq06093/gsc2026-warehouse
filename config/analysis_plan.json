@@ -1,5 +1,5 @@
 {
-  "schema": "rap-analysis/3",
+  "schema": "rap-analysis/4",
   "interval": "undecided",
   "confidence": 0.95,
   "draws": 10000,
@@ -60,13 +60,25 @@
     },
     "E4": {
       "first": "local",
-      "second": "rebuildAmple",
+      "second": "rebuildFree",
       "metric": "seconds",
       "tier": "lower",
       "requested": 1,
       "unit": "order",
       "censoring": "report-availability-and-handoffs-use-complete-pairs-only",
-      "seed": 20275004
+      "seed": 20275004,
+      "confidence": 0.975
+    },
+    "E4Moves": {
+      "first": "local",
+      "second": "fullRebuildBound",
+      "metric": "moves",
+      "tier": "lower",
+      "requested": 1,
+      "unit": "order",
+      "censoring": "keep-all-add-bound-to-sunk-moves-on-local-handoff",
+      "seed": 20275004,
+      "confidence": 0.975
     }
   },
   "study": {
@@ -141,6 +153,16 @@
       "unit": "order",
       "censoring": "report-availability-and-handoffs-use-complete-pairs-only",
       "seed": 20275004
+    },
+    "E4Ample": {
+      "first": "local",
+      "second": "rebuildAmple",
+      "metric": "seconds",
+      "tier": "lower",
+      "requested": 1,
+      "unit": "order",
+      "censoring": "report-availability-and-handoffs-use-complete-pairs-only",
+      "seed": 20275004
     }
   },
   "amendment": {
@@ -204,5 +226,37 @@
     "otherConditions": "exploratory",
     "boundInterpretation": "size-and-interval-only",
     "gateInterpretation": "exploratory"
+  },
+  "rebuildAmendment": {
+    "number": 3,
+    "version": "v64",
+    "timing": "after-ample-pilot-before-final",
+    "priorSha256": "f92cf13078f7e92fc7a799e5d75a36bbb05477812a023109ae054cef7b36db1b",
+    "seenTuningOrders": 50,
+    "seenRequests": 297,
+    "seenAmpleHandoffs": 168,
+    "finalOrdersExamined": 0,
+    "e4Family": {
+      "method": "Bonferroni",
+      "contrasts": [
+        "E4",
+        "E4Moves"
+      ],
+      "confidence": 0.95
+    },
+    "references": [
+      "E4Ample",
+      "E4TwoTables"
+    ],
+    "otherConditions": "exploratory",
+    "bound": "2*n-r",
+    "transportCountOnly": true,
+    "pairedTime": "both-automatic-within-each-comparison",
+    "roles": [
+      "rebuild",
+      "restore",
+      "local",
+      "rebuildFree"
+    ]
   }
 }

@@ -7,9 +7,10 @@ assert(~isempty(A) && size(A,2)==8 && all(isfinite(A),'all') && size(segments,2)
     && all(isfinite(segments),'all') && all(segments(:,1)>=1 & segments(:,1)<=size(A,1)) ...
     && issorted(segments(:,1)) && all(segments(:,1)==fix(segments(:,1))),'rap:RepairTrace','Action list.');
 ample = role=="rebuildAmple";
-whole = role=="rebuild" || ample;
+remote = ample || role=="rebuildFree";
+whole = role=="rebuild" || remote;
 next = n;
-assert(ismember(role,["local" "restore" "rebuild" "rebuildAmple"]) && ismember(failed,[0 1 2]) && ...
+assert(ismember(role,["local" "restore" "rebuild" "rebuildAmple" "rebuildFree"]) && ismember(failed,[0 1 2]) && ...
     (role=="restore" || failed==0),'rap:RepairTrace','Policy.');
 where = ones(1,n);
 order = 1:n;
@@ -118,7 +119,7 @@ for k = 1:size(A,1)
         assert(isscalar(table),'rap:RepairTrace','Outside buffer.');
         base = s.bufferOriginMm(table,:);
         where(i) = -table;
-        if ample
+        if remote
             % A private negative location preserves custody and keeps each
             % transferred carton alone on its verified support surface.
             where(i) = -i;

@@ -49,7 +49,8 @@ class StatisticsChecks(unittest.TestCase):
                           (c["E2"],c["E3"],plan["reference"]["E4TwoTables"])],
                          [("M1R","B1","ERC",20275002),("twoway","fixed","sealS",20275003),
                           ("local","rebuild","seconds",20275004)])
-        self.assertEqual(c["E4"],dict(plan["reference"]["E4TwoTables"],second="rebuildAmple"))
+        self.assertEqual(plan["reference"]["E4Ample"],dict(plan["reference"]["E4TwoTables"],second="rebuildAmple"))
+        self.assertEqual(c["E4"],dict(plan["reference"]["E4TwoTables"],second="rebuildFree",confidence=.975))
         self.assertEqual(c["E3Feed3"],dict(c["E3"],design=10,feedLimit=3))
         self.assertEqual(c["E3"]["confidence"],.975)
         self.assertEqual((c["E2"]["cap"],c["E2"]["pairedLimit"],c["E2"]["rate"]),("plus1","B1_actual",.03))

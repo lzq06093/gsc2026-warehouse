@@ -145,6 +145,17 @@ Read UTF-8 bytes without adding or removing line endings.
 - **Units**  UTF-8 text.
 - **Errors**  Local identifiers include rap:MemoryRead.
 
+## rap.rebuildFree
+
+`p = rebuildFree(ledger)`
+
+Take the first feasible exposed carton, then fill ready targets on each B0 pallet.
+
+- **Inputs**  Fresh active ledger with at least one request.
+- **Outputs**  Audited actions, clock, trials, refill targets, handoff phase and reason.
+- **Units**  mm, degrees, kg, moves and seconds.
+- **Errors**  rap:FreeInput, rap:FreeLayout. The replay can also reject inconsistent records.
+
 ## rap.recallCounts
 
 `counts = recallCounts(ledger)`
@@ -255,6 +266,17 @@ Keep physical and in-flight poses, then split overflow in order.
 - **Units**  grid cells for positions and model seconds for times.
 - **Errors**  No named project error is declared here.
 
+## rap.repairBound
+
+`value = repairBound(n,r,moves,manual)`
+
+Compare local work to one complete unload and one placement per survivor.
+
+- **Inputs**  Original carton count, requested count, local moves before completion or handoff and handoff flag.
+- **Outputs**  Counts, minimum full rebuild moves, charged local moves and signed difference.
+- **Units**  Cartons and moves.
+- **Errors**  rap:RepairBound.
+
 ## rap.repairExample
 
 `[result,L,survey] = repairExample(rows,requests,includeAmple)`
@@ -268,14 +290,14 @@ A complete synthetic one-deck comparison.
 
 ## rap.repairExperiment
 
-`result = repairExperiment(order,rank,includeAmple)`
+`result = repairExperiment(order,rank,includeAmple,includeFree)`
 
 One common layout per pilot order, and one draw per available class.
 
-- **Inputs**  Tuning order and anonymous rank. Optional logical true adds the ample control used in the new S13 run.
-- **Outputs**  Matched repair outcomes for available removal classes.
-- **Units**  counts and seconds.
-- **Errors**  No named project error is declared here.
+- **Inputs**  Tuning order and anonymous rank. Choose at most one optional flag. Both default to false. S13 enables only includeFree.
+- **Outputs**  Matched repair outcomes for available removal classes. The free option adds the movement comparison and local stop reason.
+- **Units**  Counts and seconds.
+- **Errors**  rap:RepairInput.
 
 ## rap.repairLedger
 
@@ -298,6 +320,17 @@ Signed center clearance to an inherited support boundary in mm.
 - **Outputs**  Signed stability margin to inherited support boundary.
 - **Units**  mm.
 - **Errors**  No named project error is declared here.
+
+## rap.repairPanel
+
+`E = repairPanel(t,plan)`
+
+Summarize four active policies, the archived ample reference and the transport lower bound.
+
+- **Inputs**  Order-level E4 table and analysis contract.
+- **Outputs**  Chart data, paired samples, stop counts and differences for each class and the pooled requests.
+- **Units**  Moves or seconds, by contrast.
+- **Errors**  rap:FigureInput.
 
 ## rap.repairPlans
 

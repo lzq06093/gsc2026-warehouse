@@ -43,7 +43,8 @@ class PoolChecks(unittest.TestCase):
         self.assertIn("tools/compare_pools.m",pkg.MODEL_TOOLS)
         self.assertTrue({"tests/fixtures/pool_choices.json","tests/poolChoiceTest.m","tools/reference_pools.py",
                          "tools/pool_report.py","tools/verify_pools.py"}<=set(pkg.FILES))
-        self.assertEqual(stages["S13"]["computeVersion"],pallet_report.AMPLE_STAMP)
+        self.assertEqual(stages["S13"]["computeVersion"],pallet_report.FREE_STAMP)
+        self.assertEqual(pallet_report.AMPLE_STAMP,"cf54d53ee36e4a3eb")
         self.assertEqual(stages["S11"]["computeVersion"],pallet_report.STAMPS["S11"])
 
     def test_historical_timers(self):
@@ -149,7 +150,7 @@ class PoolChecks(unittest.TestCase):
 
     def test_metadata(self):
         x = stats.plan()
-        self.assertEqual(x["schema"],"rap-analysis/3")
+        self.assertEqual(x["schema"],"rap-analysis/4")
         a = x["primary"]["E2"]
         self.assertEqual((a["first"],a["second"],a["rate"],a["cap"],a["seed"],a["confidence"]),
                          ("M1R","B1",.03,"plus1",20275002,.975))

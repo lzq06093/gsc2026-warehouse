@@ -12,7 +12,7 @@ from figure_report import check_readme,FIGURES
 from freeze_p1 import require
 
 ROOT = ref.ROOT
-TABLES = ROOT/"out"/"tables-v63"
+TABLES = ROOT/"out"/"tables-v64"
 
 
 def cell(q):
@@ -34,7 +34,8 @@ def num(x):
 
 
 def project(folder,stem,columns):
-    return [[x[f] if f in ("tier","policy","method","budget","mode","source","case","location","assessment","factor")
+    return [[x[f] if f in ("tier","policy","method","budget","mode","source","case","location","assessment","factor",
+                            "policy_stops","local_stops","other_stops","unit","condition","scope","comparator")
              else num(x[f]) for f in columns] for x in ref.read(folder,stem)]
 
 
@@ -47,8 +48,9 @@ def pair_tables(folder,mode):
             "The extra comparison with B1 records a selection bound only. "
             "E3 averages three arrivals per warehouse before resampling. The six-slot primary stays first. "
             "The three-slot primary and the ample E4 baseline were added after the pilot. "
-            "Both E4 contrasts require the same lower-tier request to finish automatically under both policies. "
-            "Handoffs are counted on each side before exclusions. Staff time is unmeasured."]
+            "E4 time differences use automatic pairs separately for each baseline. The second E4 primary compares "
+            "charged local moves with 2n - r on every available lower-tier request. A local handoff adds the "
+            "full bound to transports already made. The count gives no time guarantee. Staff time is unmeasured."]
     effects, intervals = [], []
     for q in rows:
         label = q["id"]
@@ -58,7 +60,8 @@ def pair_tables(folder,mode):
             pair += " ("+q["feed_slots"]+" slots)"
         coverage = [q[k] for k in ("available","n")]
         coverage.append(q["first_handoffs"]+" / "+q["second_handoffs"] if label.startswith("E4") else "-")
-        effects.append([label,q["scope"],pair,"moves" if label.startswith("E2") else "s",*coverage,
+        coverage.append(q["first_stops"]+" / "+q["second_stops"] if label.startswith("E4") else "-")
+        effects.append([label,q["scope"],pair,"moves" if label.startswith("E2") or label=="E4Moves" else "s",*coverage,
                         *(num(q[f]) if label!="E2Bound" or f in ("mean","better") else "-"
                           for f in ("mean","median","better","tied","worse","worst"))])
         values = [label,q["scope"],f'{100*num(q["confidence"]):g}%',*coverage,
@@ -66,13 +69,13 @@ def pair_tables(folder,mode):
         for name in ref.stats.METHODS:
             values.append(f'[{num(q[name+"Lo"]):.4f}, {num(q[name+"Hi"]):.4f}]')
         intervals.append(values)
-    receipt = ["Available","Paired","Handoffs (first / second)"]
+    receipt = ["Available","Paired","Handoffs (first / second)","Stage and reason (first / second)"]
     body.append(table(["ID","Role","Contrast","Unit",*receipt,"Mean","Median","Better","Tied","Worse","Worst increase"],
                       effects))
     body.extend(["## Paired mean intervals",
-                 f'Interval choice **{config["interval"]}**. The two E2 primaries and the two E3 primaries each use 97.5% intervals for a '
-                 "nominal 95% family per experiment by Bonferroni. The one-way comparisons are secondary. The two-table "
-                 "repair contrast is a reference. Those intervals are descriptive. All three methods are shown "
+                 f'Interval choice **{config["interval"]}**. The two primary contrasts in each of E2, E3 and E4 use 97.5% intervals for a '
+                 "nominal 95% family per experiment by Bonferroni. The one-way comparisons are secondary. Both earlier "
+                 "rebuilds are references. Those intervals are descriptive. All three methods are shown "
                  "for sensitivity. The usable count excludes zero-spread pivots only.",
                  table(["ID","Role","Coverage",*receipt,"Seed","Draws","Usable","Point","Percentile","BCa","Studentized"],
                        intervals)])
@@ -141,14 +144,27 @@ def pallet_tables(f):
                    "M1RB ERC","B1B2 ERC","Pool difference","M1RB pallets","B1B2 pallets","M1RB minus B1"],
                   project(f,ref.NAMES[4],ref.HEADERS[4].split(","))),
             "## E4 | Recovery and custody",
-            "Mean work uses the intersection completed by all four policies. The last three columns instead "
-            "pair each policy directly with local. The final difference subtracts the policy from local. "
+            "Mean work uses the intersection completed by all four policies. The pair counts separately compare each "
+            "policy with local. The difference subtracts the policy from local. "
             "Handoffs use all available requests. Total work includes motion before handoff, excluding staff time. "
             "The slot count includes unavailable requests.",
             table(["Tier","Policy","Slots","Available","Handoffs","All-four pairs","Mean moves","Mean s","All moves","All s",
-                   "Local pairs","Local handoffs","Local minus policy (s)"],
+                   "Local pairs","Local handoffs","Local minus policy (s)","Policy stops","Local stops"],
                   project(f,ref.NAMES[6],ref.HEADERS[6].split(",")))]
     return body
+
+
+def repair_tables(f):
+    rows = project(f,"e4_comparisons",ref.E4_HEADER)
+    return ["## E4 | All requests and matched times",
+            "Each entry subtracts the named comparator from local. Only the first two lower-tier rows are "
+            "primary, with 97.5% intervals reported in [paired](paired.md). Each time comparison uses its "
+            "own automatic pairs. The full rebuild bound of 2n - r moves uses all available requests. "
+            "A local handoff adds 2n - r to work already performed. The bound has no staff or time measure. "
+            "The total pools requests within orders and is descriptive. Stop counts refer to the last refusal "
+            "in an exhausted pass, or the recorded local reason. Staff completion times remain unknown.",
+            table(["Class","Role","Comparator","Unit","Available","Paired","Local handoffs","Other handoffs",
+                   "Local stops","Other stops","Mean","Median","Lower","Tied","Higher"],rows)]
 
 
 def flow_tables(f):
@@ -200,7 +216,7 @@ def documents(source,figures,folder,mode):
     if mode=="pilot":
         print("README and linked pilot claims matched",check_readme((ROOT/"README.md").read_text(encoding="utf-8"),built))
     panels = {"paired":pair_tables(figures,mode),"pallets":pallet_tables(figures),
-              "pool_comparisons":pool_tables(source,figures,mode),
+              "pool_comparisons":pool_tables(source,figures,mode),"repair_comparisons":repair_tables(figures),
               "flow":flow_tables(figures),"discovery_and_gates":other_tables(figures)}
     gallery = ["## Measurement tables","\n".join("- ["+k.replace("_"," ").title()+"]("+k+".md)" for k in panels),
                "## Figures"]

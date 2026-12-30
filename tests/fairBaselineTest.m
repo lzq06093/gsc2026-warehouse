@@ -89,7 +89,8 @@ classdef fairBaselineTest < matlab.unittest.TestCase
 
         function population(tc)
             plan = rap.analysisPlan();
-            a = plan.primary.E4;
+            a = plan.reference.E4Ample;
+            tc.verifyEqual(string(plan.primary.E4.second),"rebuildFree");
             b = plan.reference.E4TwoTables;
             tc.verifyEqual([string(a.second) string(b.second)],["rebuildAmple" "rebuild"]);
             tc.verifyEqual(rmfield(a,'second'),rmfield(b,'second'));

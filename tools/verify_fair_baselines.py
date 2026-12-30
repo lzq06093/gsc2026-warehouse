@@ -23,7 +23,9 @@ class FairBaselineChecks(unittest.TestCase):
 
     def test_archive_boundary(self):
         stamp = pkg.load_manifest()["stages"]["S13"]["computeVersion"]
-        self.assertEqual(stamp,report.earlier.AMPLE_STAMP)
+        self.assertEqual(stamp,report.earlier.FREE_STAMP)
+        self.assertEqual(report.earlier.pilot_identity("S13",True,False),("v62","cf54d53ee36e4a3eb"))
+        self.assertNotEqual(stamp,report.earlier.AMPLE_STAMP)
         self.assertNotEqual(stamp,report.earlier.STAMPS["S13"])
         plan = ci_workflows.benchmarks()["stages"]["s13"]
         self.assertEqual((plan["source"],plan["calculation"]),("v46",report.earlier.STAMPS["S13"]))
@@ -41,6 +43,12 @@ class FairBaselineChecks(unittest.TestCase):
         self.assertEqual(cfg["amendment"]["timing"],"after-pilot-before-final")
         self.assertEqual(cfg["amendment"]["pilotWarehouses"],10)
         original = deepcopy(cfg)
+        v63 = original.pop("rebuildAmendment")["priorSha256"]
+        original["schema"] = "rap-analysis/3"
+        original["primary"]["E4"] = original["reference"].pop("E4Ample")
+        original["primary"].pop("E4Moves")
+        self.assertEqual(v63,"f92cf13078f7e92fc7a799e5d75a36bbb05477812a023109ae054cef7b36db1b")
+        self.assertEqual(sha256((json.dumps(original,indent=2)+"\n").encode("ascii")).hexdigest(),v63)
         v62 = original.pop("poolAmendment")["priorSha256"]
         original["schema"] = "rap-analysis/2"
         original["primary"].pop("E2Pool")
@@ -67,7 +75,8 @@ class FairBaselineChecks(unittest.TestCase):
             sec = dict(cfg,second="oneway")
             del sec["confidence"]
             self.assertEqual(plan["secondary"][name+"Oneway"],sec)
-        self.assertEqual(plan["primary"]["E4"]["second"],"rebuildAmple")
+        self.assertEqual(plan["reference"]["E4Ample"]["second"],"rebuildAmple")
+        self.assertEqual(plan["primary"]["E4"]["second"],"rebuildFree")
         self.assertEqual(plan["reference"]["E4TwoTables"]["second"],"rebuild")
         self.assertEqual(stats.plan()["interval"],"undecided")
 

@@ -21,7 +21,7 @@ D.methods = ["B0" "B1" "B2" "M1" "M1R" "M1RB" "B1B2"];
 D.caps = ["minus1" "base" "plus1" "free"];
 D.policies = ["fixed" "oneway" "twoway"];
 D.tiers = ["lower" "middle" "upper"];
-D.repairs = ["rebuild" "rebuildAmple" "restore" "local"];
+D.repairs = ["rebuild" "rebuildFree" "restore" "local"];
 D.stress = ["risk" "robot" "rack" "urgent" "closure" "energy" "burst"];
 D.locations = ["expected" "inbound" "rack" "robot" "feed" "deck" "sealed"];
 D.panels = ["random" "rule" "ai"];
@@ -34,8 +34,23 @@ D.keys{2} = {1,["A" "B" "C"]};
 D.keys{4} = {2,D.methods;3,D.caps};
 [D.F{6},D.pairs] = supplyPanel(folder,D);
 D.keys{6} = {5,["through" "stock"];6,D.policies};
-[D.F{7},D.pairs] = repairPanel(folder,D);
-D.keys{7} = {1,D.tiers;2,D.repairs};
+t = tagged(folder,"e4_free",mode);
+if mode=="pilot"
+    for suffix = ["e4" "e4_ample"]
+        old = tagged(folder,suffix,mode);
+        for name = string(old.Properties.VariableNames)
+            if name~="computeSeconds"
+                need(isequaln(old.(name),t.(name)),"Changed historical repair fields");
+            end
+        end
+    end
+end
+D.e4 = rap.repairPanel(t,p);
+D.F{7} = D.e4.bars;
+for key = D.e4.ids
+    D.pairs.(key) = D.e4.pairs.(key);
+end
+D.keys{7} = {1,D.tiers;2,D.repairs;14,D.e4.labels;15,D.e4.labels};
 [D.F{8},D.F{9}] = stressPanels(folder,D);
 D.keys{8} = {1,D.stress};
 D.keys{9} = {1,D.locations};
@@ -180,56 +195,6 @@ for j = 1:size(settings,1)
         other = key+"Oneway";
         pairs.(other) = rap.pairedSummary(clusters(:,3),clusters(:,2), ...
             D.plan.secondary.(other).seed,D.plan.confidence);
-    end
-end
-end
-
-function [v,pairs] = repairPanel(folder,D)
-t = tagged(folder,"e4_ample",D.mode);
-if D.mode=="pilot"
-    prior = tagged(folder,"e4",D.mode);
-    for name = string(prior.Properties.VariableNames)
-        if name~="computeSeconds"
-            need(isequaln(t.(name),prior.(name)),"Changed historical repair fields");
-        end
-    end
-end
-pairs = D.pairs;
-v = zeros(numel(D.tiers)*numel(D.repairs),13);
-local = find(D.repairs=="local");
-for j = 1:numel(D.tiers)
-    tier = D.tiers(j)+"_";
-    request = t.(tier+"request");
-    good = request~="unavailable";
-    r = t(good,:);
-    m = zeros(height(r),numel(D.repairs));
-    seconds = m;
-    handoff = m;
-    for k = 1:numel(D.repairs)
-        key = tier+D.repairs(k);
-        need(isequal(good,t.(key)~="unavailable"),"Missing repair receipt");
-        for i = 1:height(r)
-            a = fieldsOf(r.(key)(i));
-            need(numel(a)==6 && numel(fieldsOf(r.(tier+"request")(i)))==2 && ...
-                ismember(a(4),[0 1]) && all(a(1:2)>=0),"Repair record");
-            m(i,k) = a(1);
-            seconds(i,k) = a(2);
-            handoff(i,k) = a(4);
-        end
-    end
-    allDone = ~any(handoff,2);
-    need(any(allDone),"No complete four-policy repair");
-    for k = 1:numel(D.repairs)
-        both = ~any(handoff(:,[k local]),2);
-        v((j-1)*numel(D.repairs)+k,:) = [j k height(t) height(r) sum(handoff(:,k)) nnz(allDone) ...
-            mean(m(allDone,k)) mean(seconds(allDone,k)) sum(m(:,k)) sum(seconds(:,k)) ...
-            nnz(both) sum(handoff(:,local)) mean(seconds(both,local)-seconds(both,k))];
-        if tier=="lower_" && D.repairs(k)=="rebuildAmple"
-            pairs.E4 = rap.pairedSummary(seconds(both,local),seconds(both,k),D.plan.primary.E4.seed);
-        elseif tier=="lower_" && D.repairs(k)=="rebuild"
-            pairs.E4TwoTables = rap.pairedSummary(seconds(both,local),seconds(both,k), ...
-                D.plan.reference.E4TwoTables.seed);
-        end
     end
 end
 end

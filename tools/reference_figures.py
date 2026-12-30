@@ -35,7 +35,7 @@ HEADERS = (
     "rate_pct,method,budget,n,mean_pallets,mean_erc,over_effective",
     "position,order,m1r_erc,b1_erc,delta_moves,m1r_pallets,b1_pallets,m1rb_erc,b1b2_erc,pool_delta_moves,m1rb_pallets,b1b2_pallets,bound_delta_moves",
     "design,robots,max_delay_s,feed_slots,mode,method,n_runs,n_warehouses,mean_seal_s,vs_fixed_s",
-    "tier,policy,slots,available,manual,matched,mean_moves,mean_seconds,total_recorded_moves,total_recorded_seconds,local_pairs,local_handoffs,local_minus_policy_s",
+    "tier,policy,slots,available,manual,matched,mean_moves,mean_seconds,total_recorded_moves,total_recorded_seconds,local_pairs,local_handoffs,local_minus_policy_s,policy_stops,local_stops",
     "factor,level,setting,groups,mean_seal_s,mean_change_s,mean_late_s,human_calls,mean_extra_pallets,stalls,lost,duplicates,collisions",
     "location,n,mean_latency_s,mean_extra_moves,mean_other_late_s,mean_pallet_delta",
     "source,attempt,admitted,level,distinct",
@@ -43,7 +43,7 @@ HEADERS = (
     "assessment,runs,passed,failed,lower_pass,lower_n,qualified")
 PAIR_FIELDS = ("id","n","seed","draws","mean","median","better","worse","tied","worst","constant","usable",
                "bias","acceleration","percentileLo","percentileHi","bcaLo","bcaHi","studentizedLo","studentizedHi",
-               "scope","confidence","design","feed_slots","available","first_handoffs","second_handoffs")
+               "scope","confidence","design","feed_slots","available","first_handoffs","second_handoffs","first_stops","second_stops")
 FIXTURE = ROOT/"tests"/"fixtures"/"figure_numbers.json"
 
 
@@ -260,6 +260,106 @@ def experiments4(folder,mode,*,expanded=False):
     return rows,completed("rebuild")
 
 
+FREE_ROLES = ("rebuild","rebuildFree","restore","local")
+E4_CLASSES = (*TIERS,"pair","triple","batch","all")
+E4_AGAINST = ("rebuildFree","fullRebuildBound","rebuildAmple","rebuild")
+E4_IDS = ("E4","E4Moves","E4Ample","E4TwoTables")
+E4_HEADER = ("condition","scope","comparator","unit","available","paired","local_handoffs","other_handoffs",
+             "local_stops","other_stops","mean","median","lower","tied","higher")
+
+
+def repair_entries(data):
+    """Trace one case to its n, r, charged moves and diagnoses, including local handoffs."""
+    import audit_free
+    by_type = {t:[] for t in E4_CLASSES}
+    methods = (*FREE_ROLES,"rebuildAmple")
+    extra = ["n","r","bound","charged","difference",*(k+s for k in methods for s in ("_stage","_reason"))]
+    for entry in data:
+        events = []
+        for name in E4_CLASSES[:-1]:
+            key = name+"_"
+            selected = entry[key+"request"]
+            if selected=="unavailable":
+                require(all(entry[key+k]=="unavailable" for k in (*methods,*extra)),"Missing repair marker")
+                continue
+            request = block(selected)
+            counts = [int(entry[key+k]) for k in extra[:5]]
+            n,r,lb,total,delta = counts
+            require(len(request)==r+1 and len(set(request[1:]))==r and
+                    all(x==int(x) and 1<=x<=n for x in request[1:]) and request[0].is_integer() and
+                    1<=request[0]<=int(entry["pallets"]) and
+                    ((name=="batch" and r>=2) or r==dict(lower=1,middle=1,upper=1,pair=2,triple=3).get(name)),
+                    "E4 requested set")
+            case = {"charged":total,"bound":lb}
+            for role in methods:
+                q = block(entry[key+role])
+                require(len(q)==6 and q[3] in (0,1) and min(q[:3])>=0 and q[0]==int(q[0]),"Repair fields")
+                stage,why = (entry[key+role+"_"+f] for f in ("stage","reason"))
+                if q[3]:
+                    require(stage in ("unload","refill","exchange","close","local") and
+                            why in (*audit_free.NAMES[1:],"gate","access","arrange","attempts","home"),"Handoff marker")
+                else:
+                    require(stage==why=="none","Automatic stop marker")
+                case[role] = (int(q[0]),q[1],int(q[3]),stage+"/"+why)
+            audit_free.comparison(dict(zip(extra[:5],counts,strict=True)),n,r,case["local"][0],case["local"][2])
+            if not case["rebuildFree"][2]:
+                require(case["rebuildFree"][0]==lb,"Free move count")
+            elif not (case["rebuildAmple"][2] and case["rebuild"][2]):
+                raise ValueError("Lost rebuild completion")
+            by_type[name].append(case)
+            by_type["all"].append(case)
+            events.append(case)
+        require(len(events)==int(entry["available"]) and
+                int(entry["localFreePairs"])==sum(not (q["local"][2] or q["rebuildFree"][2]) for q in events)
+                and all(int(entry[role+"Handoffs"])==sum(q[role][2] for q in events) for role in methods),
+                "E4 order totals")
+    return by_type
+
+
+def stop_summary(group,role):
+    counted = Counter(q[role][3] for q in group if q[role][2])
+    return sum(counted.values())," + ".join(f"{k}={v}" for k,v in sorted(counted.items())) or "none"
+
+
+def free_repairs(folder,mode):
+    from statistics import median
+    data = tagged(folder,"e4_free",mode)
+    if mode=="pilot":
+        for a,b,c in zip(tagged(folder,"e4",mode),tagged(folder,"e4_ample",mode),data,strict=True):
+            require(all(a[k]==b[k] for k in a if k!="computeSeconds") and
+                    all(b[k]==c[k] for k in b if k!="computeSeconds"),"Changed historical E4 receipt")
+    by_type = repair_entries(data)
+    bars,records,pairs = [],[],{}
+    for t,group in by_type.items():
+        lh,ls = stop_summary(group,"local")
+        if t in TIERS:
+            shared = [q for q in group if all(not q[k][2] for k in FREE_ROLES)]
+            require(shared,"No complete shared E4 comparison")
+            for k in FREE_ROLES:
+                both = [q for q in group if not (q["local"][2] or q[k][2])]
+                hand,stops = stop_summary(group,k)
+                bars.append([t,k,len(data),len(group),hand,len(shared),fmean(q[k][0] for q in shared),
+                             fmean(q[k][1] for q in shared),sum(q[k][0] for q in group),math.fsum(q[k][1] for q in group),
+                             len(both),lh,fmean(q["local"][1]-q[k][1] for q in both),stops,ls])
+        for index,(key,base) in enumerate(zip(E4_IDS,E4_AGAINST,strict=True)):
+            if key=="E4Moves":
+                a,b = [q["charged"] for q in group],[q["bound"] for q in group]
+                hand,stops,unit = 0,"none","moves"
+            else:
+                hand,stops = stop_summary(group,base)
+                both = [q for q in group if not (q["local"][2] or q[base][2])]
+                a,b = [q["local"][1] for q in both],[q[base][1] for q in both]
+                unit = "seconds"
+            scope = ("primary" if index<2 else "reference") if t=="lower" else "exploratory"
+            diff = [x-y for x,y in zip(a,b,strict=True)]
+            require(diff,"No observed E4 pair")
+            records.append([t,scope,base,unit,len(group),len(diff),lh,hand,ls,stops,fmean(diff),median(diff),
+                            sum(x<0 for x in diff),diff.count(0),sum(x>0 for x in diff)])
+            if t=="lower":
+                pairs[key] = a,b
+    return bars,pairs,records
+
+
 def experiments58(folder,mode):
     data = tagged(folder,"e5",mode)
     stress = []
@@ -381,13 +481,13 @@ def build(folder=ROOT/"results",mode="pilot"):
     require(folder.resolve()==folder and folder.is_dir(),"Results folder")
     samples,trade,difference,erc = experiments12(folder,mode,expanded=True)
     supply,seal = experiments3(folder,mode,expanded=True)
-    layers,repair = experiments4(folder,mode,expanded=True)
+    layers,repair,e4 = free_repairs(folder,mode)
     stress,recall = experiments58(folder,mode)
     tables = [*geometry(),samples,trade,difference,supply,layers,stress,recall,
               discovery(folder),timing(folder),gates(folder)]
     contrasts = {}
     vectors = {**erc, **seal, **repair}
-    for k in ("E2","E2Pool","E2Bound","E3","E3Feed3","E3Oneway","E3Feed3Oneway","E4","E4TwoTables"):
+    for k in ("E2","E2Pool","E2Bound","E3","E3Feed3","E3Oneway","E3Feed3Oneway",*E4_IDS):
         a,b = vectors[k]
         scope, = [name for name in ("primary","secondary","reference","descriptive") if k in config[name]]
         spec = config[scope][k]
@@ -395,14 +495,16 @@ def build(folder=ROOT/"results",mode="pilot"):
         result = stats.paired(a,b,spec["seed"],level)
         stats.audit(a,b,result)
         available,manual_a,manual_b = len(a),0,0
+        first_stop = second_stop = "none"
         if k.startswith("E4"):
-            layer = {r[1]:r for r in layers if r[0]=="lower"}
-            first,last = layer[spec["first"]],layer[spec["second"]]
-            require(last[10]==len(a) and abs(result["mean"]-last[12])<=1e-9, "E4 conditional population")
-            available,manual_a,manual_b = last[3],first[4],last[4]
+            row = e4[E4_IDS.index(k)]
+            require(row[:4]==["lower",scope,spec["second"],spec["metric"]] and row[5]==len(a) and
+                    abs(result["mean"]-row[10])<=1e-9,"E4 comparison population")
+            available,manual_a,manual_b,first_stop,second_stop = row[4],*row[6:10]
         contrasts[k] = dict(result,scope=scope,confidence=level,design=spec.get("design",0),
                             feed_slots=spec.get("feedLimit",0),available=available,
-                            first_handoffs=manual_a,second_handoffs=manual_b)
+                            first_handoffs=manual_a,second_handoffs=manual_b,first_stops=first_stop,second_stops=second_stop)
+    contrasts["E4"]["conditions"] = e4
     return tables,contrasts
 
 
@@ -452,7 +554,7 @@ def check(folder,built):
               for name,cols,data in zip(NAMES,HEADERS,tables,strict=True))
     gap = max(gap,verify_csv(folder/"paired.csv",list(PAIR_FIELDS),
                             [primary_row(k,v) for k,v in contrasts.items()]))
-    return gap
+    return max(gap,verify_csv(folder/"e4_comparisons.csv",list(E4_HEADER),contrasts["E4"]["conditions"]))
 
 
 def fixture():

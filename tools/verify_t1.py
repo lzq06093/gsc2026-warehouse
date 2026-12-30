@@ -68,6 +68,7 @@ from verify_properties import PropertyChecks
 from verify_cart_scan import CartScanChecks
 from verify_fair_baselines import FairBaselineChecks
 from verify_pools import PoolChecks
+from verify_free import FreeChecks
 from verify_recall import RecallChecks, boundary_code
 import run_local
 import windows_job
@@ -279,7 +280,7 @@ class LocalReview(unittest.TestCase):
             self.assertIn(token, checks)
         self.assertNotIn("probeArray", checks)
         for name in ("contractsTest", "recoveryTest", "dataTest", "packingTest", "ercTest", "methodsTest",
-                     "smallExactTest", "compareTest", "stageRunTest", "gateRunTest", "recallTest", "safetyTest", "armTest", "moveTest", "runTest", "recallGateTest", "newPalletTest", "cellTest", "warehouseTest", "trafficTest", "recallFlowTest", "twoArmTest", "sceneTest", "islandTest", "rackTest", "islandSceneTest", "flowGateTest", "heavyTest", "oversizeTest", "priorityTest", "expressCartTest", "orderChangeTest", "faultTest", "batteryTest", "supplyTest", "stallTest", "gate4Test", "finalLockTest", "ercExperimentTest", "repairTest", "jitterTest", "flowExperimentTest", "executionOrderTest", "warehouseSmokeTest", "weakSpotTest", "statisticsTest", "ciTest", "releaseTest", "stressTest", "capacityTest", "orbitTest", "speedTest", "propertyTest", "cartScanTest", "fairBaselineTest", "poolChoiceTest"):
+                     "smallExactTest", "compareTest", "stageRunTest", "gateRunTest", "recallTest", "safetyTest", "armTest", "moveTest", "runTest", "recallGateTest", "newPalletTest", "cellTest", "warehouseTest", "trafficTest", "recallFlowTest", "twoArmTest", "sceneTest", "islandTest", "rackTest", "islandSceneTest", "flowGateTest", "heavyTest", "oversizeTest", "priorityTest", "expressCartTest", "orderChangeTest", "faultTest", "batteryTest", "supplyTest", "stallTest", "gate4Test", "finalLockTest", "ercExperimentTest", "repairTest", "jitterTest", "flowExperimentTest", "executionOrderTest", "warehouseSmokeTest", "weakSpotTest", "statisticsTest", "ciTest", "releaseTest", "stressTest", "capacityTest", "orbitTest", "speedTest", "propertyTest", "cartScanTest", "fairBaselineTest", "poolChoiceTest", "freeRebuildTest"):
             self.assertIn(f"'{name}.m'", checks)
             variable = "methodsSuite" if name == "methodsTest" else "runSuite" if name == "runTest" else name.removesuffix("Test")
             if name == "cellTest":
@@ -292,7 +293,7 @@ class LocalReview(unittest.TestCase):
         for filename in ("tests/contractsTest.m", "tests/recoveryTest.m", "tests/dataTest.m",
                          "tests/packingTest.m", "tests/ercTest.m", "tests/methodsTest.m",
                          "tests/smallExactTest.m", "tests/compareTest.m", "tests/stageRunTest.m",
-                         "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m", "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m", "tests/warehouseTest.m", "tests/trafficTest.m", "tests/recallFlowTest.m", "tests/twoArmTest.m", "tests/sceneTest.m", "tests/islandTest.m", "tests/rackTest.m", "tests/islandSceneTest.m", "tests/flowGateTest.m", "tests/heavyTest.m", "tests/oversizeTest.m", "tests/priorityTest.m", "tests/expressCartTest.m", "tests/orderChangeTest.m", "tests/faultTest.m", "tests/batteryTest.m", "tests/supplyTest.m", "tests/stallTest.m", "tests/gate4Test.m", "tests/finalLockTest.m", "tests/ercExperimentTest.m", "tests/repairTest.m", "tests/jitterTest.m", "tests/flowExperimentTest.m", "tests/executionOrderTest.m", "tests/warehouseSmokeTest.m", "tests/weakSpotTest.m", "tests/statisticsTest.m", "tests/ciTest.m", "tests/releaseTest.m", "tests/stressTest.m", "tests/capacityTest.m", "tests/orbitTest.m", "tests/speedTest.m", "tests/propertyTest.m", "tests/cartScanTest.m", "tests/fairBaselineTest.m", "tests/poolChoiceTest.m"):
+                         "tests/gateRunTest.m", "tests/recallTest.m", "tests/safetyTest.m", "tests/armTest.m", "tests/moveTest.m", "tests/runTest.m", "tests/recallGateTest.m", "tests/newPalletTest.m", "tests/cellTest.m", "tests/warehouseTest.m", "tests/trafficTest.m", "tests/recallFlowTest.m", "tests/twoArmTest.m", "tests/sceneTest.m", "tests/islandTest.m", "tests/rackTest.m", "tests/islandSceneTest.m", "tests/flowGateTest.m", "tests/heavyTest.m", "tests/oversizeTest.m", "tests/priorityTest.m", "tests/expressCartTest.m", "tests/orderChangeTest.m", "tests/faultTest.m", "tests/batteryTest.m", "tests/supplyTest.m", "tests/stallTest.m", "tests/gate4Test.m", "tests/finalLockTest.m", "tests/ercExperimentTest.m", "tests/repairTest.m", "tests/jitterTest.m", "tests/flowExperimentTest.m", "tests/executionOrderTest.m", "tests/warehouseSmokeTest.m", "tests/weakSpotTest.m", "tests/statisticsTest.m", "tests/ciTest.m", "tests/releaseTest.m", "tests/stressTest.m", "tests/capacityTest.m", "tests/orbitTest.m", "tests/speedTest.m", "tests/propertyTest.m", "tests/cartScanTest.m", "tests/fairBaselineTest.m", "tests/poolChoiceTest.m", "tests/freeRebuildTest.m"):
             code = read(filename)
             names = check_methods(code, filename)
             self.assertTrue(names)
@@ -383,6 +384,8 @@ class LocalReview(unittest.TestCase):
         self.assertGreaterEqual(counts[54], 12)
         self.assertEqual(sum(counts[:55]), 688)
         self.assertGreaterEqual(counts[55], 17)
+        self.assertEqual(sum(counts[:56]), 705)
+        self.assertGreaterEqual(counts[56], 20)
         self.assertEqual(sum(counts), run_local.expected_tests())
 
     def test_empty_or_commented_assertions_rejected(self):
@@ -415,7 +418,8 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v63.md", FILES)
+        self.assertIn("docs/review_v64.md", FILES)
+        self.assertNotIn("docs/review_v63.md", FILES)
         self.assertNotIn("docs/review_v62.md", FILES)
         self.assertNotIn("docs/review_v61.md", FILES)
         self.assertNotIn("docs/review_v60.md", FILES)
@@ -577,8 +581,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v63")
-            self.assertEqual(ZIP_TIME[RELEASE], (2027, 2, 17, 12, 0, 0))
+            self.assertEqual(RELEASE, "v64")
+            self.assertEqual(ZIP_TIME[RELEASE], (2027, 2, 18, 12, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v63"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v31"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v30"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v29"])

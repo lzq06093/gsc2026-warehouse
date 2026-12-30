@@ -381,42 +381,57 @@ description = compose("Two-way minus fixed is %+.2f s at six slots and %+.2f s a
 end
 
 function description = repair(p,D,a)
-p.header(7,"E4   /   Recovery","Completed repairs and transfers to staff", ...
-    "Bars use cases completed by all four policies. Ample clears each buffer after deposit. Handoffs cover every available case.", ...
-    "exploratory   /   primary pair below");
-p.t(31,113,"TIER",8.8,p.muted,true);
-p.t(136,113,"POLICY",8.8,p.muted,true);
-p.t(230,113,"MEAN MOVES",8.8,p.muted,true);
-p.t(413,113,"MEAN TIME (s)",8.8,p.muted,true);
-p.t(684,113,"HANDOFFS",8.8,p.muted,true,"right");
+p.header(7,"E4   /   Recovery","Repair work and transfers to staff", ...
+    "Bars use the same completed cases. Free can change the move order. Handoffs include every available request.", ...
+    "exploratory   /   lower-tier primaries below");
+p.t(31,106,"TIER",8.8,p.muted,true);
+p.t(135,106,"POLICY",8.8,p.muted,true);
+p.t(225,106,"MEAN MOVES",8.8,p.muted,true);
+p.t(408,106,"MEAN TIME (s)",8.8,p.muted,true);
+p.t(684,106,"HANDOFFS",8.8,p.muted,true,"right");
 colors = [p.red p.green p.plum p.blue];
 markers = ["^" "d" "s" "o"];
 tiers = ["Lower" "Middle" "Upper"];
-labels = ["Rebuild" "Ample" "Restore" "Local"];
+labels = ["Rebuild" "Free" "Restore" "Local"];
 for j = 1:3
-    top = 126+91*(j-1);
+    top = 118+80*(j-1);
     r = a(a(:,1)==j,:);
     p.seg([31 689],[top top],p.lineColor,.75);
-    p.t(32,top+20,tiers(j),12,p.ink,true);
-    p.t(32,top+41,compose("%d matched",r(1,6)),9.4,p.muted);
-    p.t(32,top+59,compose("%d available",r(1,4)),9.4,p.muted);
+    p.t(32,top+16,tiers(j),12,p.ink,true);
+    p.t(32,top+38,compose("%d matched",r(1,6)),9.4,p.muted);
+    p.t(32,top+56,compose("%d available",r(1,4)),9.4,p.muted);
     for i = 1:numel(labels)
-        yy = top+15+19*(i-1);
-        p.key(140,yy,colors(i),markers(i),labels(i));
-        w = 117*r(i,7)/max(a(:,7));
-        t = 128*r(i,8)/max(a(:,8));
-        p.rect(230,yy-4,w,8,colors(i));
-        p.t(382,yy,compose("%.1f",r(i,7)),9.7,p.ink,true,"right");
-        p.rect(413,yy-4,t,8,colors(i));
-        p.t(580,yy,compose("%.1f",r(i,8)),9.7,p.ink,true,"right");
+        yy = top+14+17*(i-1);
+        p.key(138,yy,colors(i),markers(i),labels(i));
+        w = 118*r(i,7)/max(1,max(a(:,7)));
+        t = 126*r(i,8)/max(1,max(a(:,8)));
+        p.rect(225,yy-4,w,8,colors(i));
+        p.t(382,yy,compose("%.1f",round(round(r(i,7),10),1)),9.7,p.ink,true,"right");
+        p.rect(408,yy-4,t,8,colors(i));
+        p.t(580,yy,compose("%.1f",round(round(r(i,8),10),1)),9.7,p.ink,true,"right");
         p.t(681,yy,compose("%d / %d",r(i,5),r(i,4)),9.7,colors(i),true,"right");
     end
 end
-p.footer(compose("%d order slots per tier   /   seed = 202746500 + 100 x rank + tier code   /   no intervals drawn",a(1,3)), ...
-    compose("Lower tier, local minus ample    %+.2f s for %d complete pairs. Two-table reference    %+.2f s for %d pairs. Staff time unknown.", ...
-    D.pairs.E4.mean,D.pairs.E4.n,D.pairs.E4TwoTables.mean,D.pairs.E4TwoTables.n));
-description = compose("All four methods completed %d lower, %d middle and %d upper cases in common. Ample is rebuildAmple, the optimistic control added after the pilot. The lower-tier primary and two-table reference use their own paired samples.", ...
-    a(1,6),a(5,6),a(9,6));
+q = D.e4.summary(end-2,:);
+tally = D.e4.summary(end-3,:);
+p.rect(30,358,660,42,p.light);
+p.rect(30,358,4,42,p.blue);
+p.t(44,371,compose("ALL %d REQUESTS",q(5)),9.3,p.ink,true);
+p.t(44,387,"Local vs. 2n - r",9.5,p.muted);
+if q(11)<=0
+    p.t(185,372,compose("%.2f fewer moves",abs(q(11))),12,p.blue,true);
+else
+    p.t(185,372,compose("%.2f more moves",q(11)),12,p.red,true);
+end
+p.t(185,388,"Mean per request",9,p.muted);
+p.t(408,372,compose("%d fewer     %d tied     %d more",q(13),q(14),q(15)),11.2,p.ink,true);
+p.t(408,388,"The move bound gives no time guarantee.",9,p.muted);
+p.footer(compose("Lower tier    Local minus Free    %+.2f s for %d complete pairs.    Local minus bound    %+.2f moves for all %d.", ...
+    D.pairs.E4.mean,D.pairs.E4.n,D.pairs.E4Moves.mean,D.pairs.E4Moves.n), ...
+    "Request seed = 202746500 + 100 x rank + class.    Two 97.5% intervals in the tables.    Staff completion time unknown.");
+description = compose("All four methods completed %d lower, %d middle and %d upper cases in common. Free denotes rebuildFree. Across %d requests Free had %d handoffs (%s). The exploratory difference against the transport bound was %+.2f moves. The lower-tier time references were %+.2f s for %d ample pairs and %+.2f s for %d two-table pairs.", ...
+    a(1,6),a(5,6),a(9,6),q(5),tally(8),D.e4.labels(tally(10)),q(11), ...
+    D.pairs.E4Ample.mean,D.pairs.E4Ample.n,D.pairs.E4TwoTables.mean,D.pairs.E4TwoTables.n);
 end
 
 function description = stress(p,~,a)

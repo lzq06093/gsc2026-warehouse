@@ -68,7 +68,8 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 - [Paired property checks](review_v60.md) records the previous local checks.
 - [Express intake checks](review_v61.md) records the v61 correction and regression evidence.
 - [Revised supply and recovery trials](review_v62.md) covers the v62 analysis and replay.
-- [Current review](review_v63.md) lists the v63 source, matched candidate controls and verification commands.
+- [Matched candidate counts](review_v63.md) covers the v63 selection rules and the restricted historical replay.
+- [Current review](review_v64.md) covers the flexible rebuild, the movement bound and the v64 verification commands.
 - [History](history/index.md) indexes each earlier review in implementation order.
 - [Discovery report pointer](review_v49.md) preserves the original link from the frozen weak-spot report.
 - [Continuity report](handoff_v34_onward.md) records release outcomes, unresolved questions and the local evidence boundary.

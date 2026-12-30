@@ -19,7 +19,7 @@ import reference_pallet as stream
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT/"config"/"analysis_plan.json"
-SHA = "f92cf13078f7e92fc7a799e5d75a36bbb05477812a023109ae054cef7b36db1b"
+SHA = "ba9dc2016294f21a2f31731569c160bf487fa4ba83ef6baf8bafa37b10cf272c"
 FIXTURE = ROOT/"tests"/"fixtures"/"statistics.json"
 DRAWS = 10000
 WORD = 4294967088
@@ -45,9 +45,9 @@ def plan(mode="pilot",source=PLAN):
     require(method in (*METHODS,"undecided"),"Unknown interval")
     canonical = data.replace(f'"interval": "{method}"'.encode("ascii"),b'"interval": "undecided"')
     require(sha256(canonical).hexdigest()==SHA,"Unapproved analysis plan")
-    require(a["schema"]=="rap-analysis/3" and a["draws"]==DRAWS and
-            list(a["primary"])==["E2","E2Pool","E3","E3Feed3","E4"] and a["confidence"]==.95
-            and list(a["secondary"])==["E3Oneway","E3Feed3Oneway"] and list(a["reference"])==["E4TwoTables"],
+    require(a["schema"]=="rap-analysis/4" and a["draws"]==DRAWS and
+            list(a["primary"])==["E2","E2Pool","E3","E3Feed3","E4","E4Moves"] and a["confidence"]==.95
+            and list(a["secondary"])==["E3Oneway","E3Feed3Oneway"] and list(a["reference"])==["E4TwoTables","E4Ample"],
             "Unexpected contrasts")
     pair = a["amendment"]["e3Family"]
     require(pair["contrasts"]==["E3","E3Feed3"] and pair["method"]=="Bonferroni" and
@@ -61,6 +61,16 @@ def plan(mode="pilot",source=PLAN):
             a["descriptive"]=={"E2Bound":dict(a["primary"]["E2"],first="M1RB",confidence=.95)} and
             amendment["candidatesPerSide"]==9 and amendment["otherConditions"]=="exploratory",
             "E2 family coverage or descriptive contrast")
+    revision = a["rebuildAmendment"]
+    pair = revision["e4Family"]
+    base = a["reference"]["E4TwoTables"]
+    require(pair==dict(method="Bonferroni",contrasts=["E4","E4Moves"],confidence=.95) and
+            all(a["primary"][k]["confidence"]==1-(1-pair["confidence"])/2 for k in pair["contrasts"]) and
+            a["primary"]["E4"]==dict(base,second="rebuildFree",confidence=.975) and
+            a["primary"]["E4Moves"]==dict(base,metric="moves",second="fullRebuildBound",confidence=.975,
+                 censoring="keep-all-add-bound-to-sunk-moves-on-local-handoff") and
+            a["reference"]["E4Ample"]==dict(base,second="rebuildAmple") and revision["bound"]=="2*n-r" and
+            revision["transportCountOnly"] is True and revision["number"]==3,"E4 family coverage")
     return a
 
 

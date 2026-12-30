@@ -113,7 +113,8 @@ def check_trace(rows,ids,log,role,failed):
     """Reconstruct custody from opening geometry and the serialized action list only."""
     n = len(rows)
     ample = role=="rebuildAmple"
-    complete_unload = ample or role=="rebuild"
+    remote = ample or role=="rebuildFree"
+    complete_unload = remote or role=="rebuild"
     unloading = list(range(1,n+1))
     where = [1]*n
     state = [tuple(r[:6]) for r in rows]
@@ -127,10 +128,14 @@ def check_trace(rows,ids,log,role,failed):
     for index,x in enumerate(log):
         kind,b,p,*point = x
         require(1<=kind<=9 and type(kind) is int and len(x)==8 and x[7]>=0,"Invalid action")
-        if ample:
+        if remote:
             require(kind not in (2,3),"Access move in ample storage")
             if unloading and kind!=9:
-                require(b==unloading.pop() and kind==(4 if b in ids else 1),"Ample unload order")
+                if ample:
+                    require(b==unloading.pop() and kind==(4 if b in ids else 1),"Ample unload order")
+                else:
+                    require(b in unloading and kind==(4 if b in ids else 1),"Free unload identity")
+                    unloading.remove(b)
             else:
                 require(kind>=5,"Repeated ample transfer")
             require(p==1+extra+int(kind==7) and (kind!=8 or index==len(log)-1),"Ample deck order")
@@ -177,7 +182,7 @@ def check_trace(rows,ids,log,role,failed):
             require(not complete_unload or not cleared or kind==3,"Unload after rebuild")
             table = [j for j,base in enumerate(episode.TABLES) if episode.inside(pose,base)]
             require(len(table)==1,"Unknown side table")
-            target,origin = (-b if ample else -1-table[0]),episode.TABLES[table[0]]
+            target,origin = (-b if remote else -1-table[0]),episode.TABLES[table[0]]
         where[i] = target
         state[i] = pose
         turns[i] = point[3]
@@ -188,7 +193,7 @@ def check_trace(rows,ids,log,role,failed):
     require(log and log[-1][0] in (8,9),"Terminal state missing")
     if not manual:
         require(returned==set(ids) and all(k>=0 for k in where),"Incomplete automatic return")
-        if ample:
+        if remote:
             require(not unloading and moves==2*n-len(ids),"Ample transport count")
     require(len(sequence)+len(returned)==n,"Conservation")
     return dict(moves=moves,seconds=sum(x[7] for x in log),added=extra,manual=manual,

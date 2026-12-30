@@ -17,7 +17,7 @@ import reference_figures as ref
 from freeze_p1 import require
 
 ROOT = ref.ROOT
-FIGURES = ROOT/"out"/"figures-v63"
+FIGURES = ROOT/"out"/"figures-v64"
 NS = "{http://www.w3.org/2000/svg}"
 
 
@@ -83,6 +83,13 @@ def vector(raw,index,mode):
     require(index!=4 or "truncated" in words,"Pallet axis disclosure")
     require(index!=5 or all(n in labels for n in ("97.5% INTERVALS","Percentile","BCa","Studentized")),"Missing mean interval")
     return len(labels)
+
+
+def repair_label(value):
+    """Match explicit two-step decimal rounding for the one-place repair bars only."""
+    from decimal import Decimal,ROUND_HALF_UP
+    clean = Decimal(str(value)).quantize(Decimal("0.0000000001"),rounding=ROUND_HALF_UP)
+    return str(clean.quantize(Decimal("0.1"),rounding=ROUND_HALF_UP))
 
 
 def displayed(raw,caption,index,built):
@@ -193,17 +200,36 @@ def displayed(raw,caption,index,built):
             if q[5]=="fixed":
                 expected.extend([f"{q[8]:.1f}"]*(4 if q[0]==5 else 1))
     elif index==7:
-        r = pairs["E4"]
+        main = pairs["E4"]
+        bound = pairs["E4Moves"]
+        ample = pairs["E4Ample"]
         legacy = pairs["E4TwoTables"]
-        snippets.extend([f'{r["mean"]:+.2f} s for {r["n"]} complete pairs',"202746500",
-                         f'{legacy["mean"]:+.2f} s for {legacy["n"]} pairs'])
-        expected.extend(["Rebuild","Ample","Restore","Local"]*len(ref.TIERS))
-        prose.append("rebuildAmple")
+        all_time,all_work = main["conditions"][-4:-2]
+        snippets.extend([f'{main["mean"]:+.2f} s for {main["n"]} complete pairs',"202746500",
+                         f'{bound["mean"]:+.2f} moves for all {bound["n"]}',"97.5% intervals",
+                         "The move bound gives no time guarantee."])
+        expected.extend(["Rebuild","Free","Restore","Local"]*len(ref.TIERS))
+        expected.extend([f"ALL {all_work[4]} REQUESTS","Local vs. 2n - r",
+                         f'{abs(all_work[10]):.2f} {"fewer" if all_work[10]<=0 else "more"} moves',
+                         f"{all_work[12]} fewer {all_work[13]} tied {all_work[14]} more"])
+        prose.extend(["rebuildFree",f'{all_time[7]} handoffs ({all_time[9]})',
+                      f'{ample["mean"]:+.2f} s for {ample["n"]} ample pairs',
+                      f'{legacy["mean"]:+.2f} s for {legacy["n"]} two-table pairs',
+                      f"{all_work[10]:+.2f} moves"])
+        bars = [e for e in tree.iter(NS+"rect") if e.get("x") in ("225.000","408.000") and e.get("height")=="8.000"]
         for q in rows:
-            expected.extend([f"{q[6]:.1f}",f"{q[7]:.1f}",f"{q[4]} / {q[3]}"])
+            expected.extend([repair_label(q[6]),repair_label(q[7]),f"{q[4]} / {q[3]}"])
             if q[1]=="rebuild":
                 expected.extend([f"{q[5]} matched",f"{q[3]} available"])
                 prose.append(str(q[5]))
+            y = 128+80*ref.TIERS.index(q[0])+17*ref.FREE_ROLES.index(q[1])
+            for x,width,k in ((225,118,6),(408,126,7)):
+                target = width*q[k]/max(1,max(v[k] for v in rows))
+                if target:
+                    bar, = [v for v in bars if float(v.get('x'))==x and float(v.get('y'))==y]
+                    require(abs(float(bar.get('width'))-target)<.00051,"Repair bar scale")
+                    bars.remove(bar)
+        require(not bars,"Unexpected repair bar")
     elif index==8:
         expected.extend(f"{q[5]:+.1f}" if q[1] else f"{q[4]:.1f}" for q in rows)
         expected.extend(str(sum(q[7] for q in rows if q[0]==k)) for k in ref.STRESS)
@@ -249,6 +275,8 @@ def claims(built):
     a,b,c = (pairs[k] for k in ("E2","E3","E4"))
     x,y,z,q = (pairs[k] for k in ("E3Feed3","E3Oneway","E3Feed3Oneway","E4TwoTables"))
     pooled,guarded = pairs["E2Pool"],pairs["E2Bound"]
+    moves,ample = pairs["E4Moves"],pairs["E4Ample"]
+    all_time,all_moves = c["conditions"][-4:-2]
     return (f'Pilot E2 had {a["better"]} lower, {a["worse"]} higher and {a["tied"]} tied costs on {a["n"]} orders. '
             f'The mean M1R minus B1 difference was {a["mean"]:+.3f} moves. '
             f'M1RB minus B1B2 averaged {pooled["mean"]:+.6f} moves with {pooled["better"]} lower, '
@@ -256,10 +284,17 @@ def claims(built):
             f'The descriptive M1RB minus B1 mean was {guarded["mean"]:+.6f} moves, lower in {guarded["better"]} orders. '
             f'Pilot E3 used {b["n"]} warehouse means. Two-way minus fixed averaged {b["mean"]:+.2f} s with six slots '
             f'and {x["mean"]:+.2f} s with three. Two-way minus one-way averaged {y["mean"]:+.2f} s and {z["mean"]:+.2f} s. '
-            f'Pilot E4 had {c["available"]} lower-tier requests. Local minus rebuildAmple averaged {c["mean"]:+.2f} s '
-            f'for {c["n"]} completed pairs, with {c["first_handoffs"]} local and {c["second_handoffs"]} ample handoffs. '
+            f'Pilot E4 had {c["available"]} lower-tier requests. Local minus rebuildFree averaged {c["mean"]:+.2f} s '
+            f'for {c["n"]} completed pairs, with {c["first_handoffs"]} local and {c["second_handoffs"]} free handoffs '
+            f'({c["second_stops"]}). Local minus the full rebuild bound averaged {moves["mean"]:+.6f} moves '
+            f'for all {moves["n"]} requests. Both primary intervals use 97.5%. '
+            f'Local minus rebuildAmple averaged {ample["mean"]:+.2f} s for {ample["n"]} completed pairs, with '
+            f'{ample["first_handoffs"]} local and {ample["second_handoffs"]} ample handoffs ({ample["second_stops"]}). '
             f'Local minus rebuild averaged {q["mean"]:+.2f} s for {q["n"]} completed pairs, with '
-            f'{q["first_handoffs"]} local and {q["second_handoffs"]} rebuild handoffs. Manual completion time is unknown.')
+            f'{q["first_handoffs"]} local and {q["second_handoffs"]} rebuild handoffs ({q["second_stops"]}). '
+            f'The exploratory comparison covered {all_moves[4]} requests, with {all_moves[12]} fewer moves, '
+            f'{all_moves[13]} tied and {all_moves[14]} more. Free had {all_time[7]} handoffs ({all_time[9]}). '
+            'Manual completion time is unknown.')
 
 
 @lru_cache(maxsize=1)
@@ -276,7 +311,8 @@ def design_claim(built):
     a,b = pairs["E3"],pairs["E3Feed3"]
     return (f'Figure 06 compares designs {a["design"]} and {b["design"]} at {a["feed_slots"]} and {b["feed_slots"]} '
             f'feed slots per lane. Each primary comparison uses a {100*a["confidence"]:g}% interval. '
-            f'Figure 07 compares {len({r[1] for r in tables[6]})} repair policies and shows handoffs separately.')
+            f'Figure 07 compares {len({r[1] for r in tables[6]})} repair policies and shows handoffs separately. '
+            'The second E4 primary counts every available lower-tier request against the full rebuild bound.')
 
 
 @lru_cache(maxsize=1)

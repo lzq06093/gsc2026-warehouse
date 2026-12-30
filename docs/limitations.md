@@ -132,7 +132,11 @@ Total time increased by 21.76% to 61.60% across the three archived schedules in 
 
 Both changes were proposed after seeing tuning results. The six-position comparison remains first. The ten E3 pilot warehouses supply ten paired units despite 30 arrival patterns per condition. The Bonferroni split covers the two fixed-policy contrasts only, subject to the underlying intervals achieving their nominal coverage. It cannot undo condition selection on the same pilot. The one-way comparisons are secondary. Direct reach at three positions is a geometric motivation.
 
-RebuildAmple gives its staging service unlimited capacity and immediate removal and retrieval at zero cost. It retains all motion and load checks at the active port. This optimistic assumption omits the hardware needed to provide that storage. A handoff ends observation of automated time. Excluding incomplete pairs makes the comparison conditional on successful automation under both methods. The two E4 contrasts may cover different orders. The four-policy bars use a third, shared subset. No final-evaluation observation is used.
+RebuildAmple gives its staging service unlimited capacity and immediate removal and retrieval at zero cost. It retains all motion and load checks at the active port. This optimistic assumption omits the hardware needed to provide that storage. A handoff ends observation of automated time. Excluding incomplete pairs makes the comparison conditional on successful automation under both methods. The E4 time comparisons can cover different orders. The four-policy bars use their own shared subset. No final-evaluation observation is used.
+
+RebuildFree varies the order but retains the same ideal store and B0 targets. B0 packs cartons without checking whether the arm can reach a destination along a valid path. Some refill failures reflect the chosen layout. They cannot all be credited to local repair. An exhausted pass records the last refusal. This greedy search cannot establish that no sequence or alternative layout would work.
+
+The full-rebuild lower bound counts carton transports only. Equal counts can have different durations. The fastest observed move is no physical lower limit. The charge for a local handoff adds a complete ideal rebuild to work already done. It retains the request without estimating human labor. The pilot informed both changes. The [analysis plan](analysis_plan.md) keeps the time and movement questions separate.
 
 ## Equal candidate counts after Gate 1
 

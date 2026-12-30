@@ -59,6 +59,8 @@ jobs:
         run: "python -B tools/reference_flow_experiments.py"
       - name: "Check reference_flow_gate.py"
         run: "python -B tools/reference_flow_gate.py"
+      - name: "Check reference_free.py"
+        run: "python -B tools/reference_free.py"
       - name: "Check reference_gate4.py"
         run: "python -B tools/reference_gate4.py"
       - name: "Check reference_heavy.py"

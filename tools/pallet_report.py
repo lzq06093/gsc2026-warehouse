@@ -27,6 +27,8 @@ POOL_RELEASE = "v63"
 POOL_STAMP = "c2d4430e25a0e26f3"
 AMPLE_RELEASE = "v62"
 AMPLE_STAMP = "cf54d53ee36e4a3eb"
+FREE_RELEASE = "v64"
+FREE_STAMP = "c1807284214e44904"
 mean = statistics.fmean
 
 
@@ -67,8 +69,11 @@ def validate(summary,stage,stamp,counts,version):
             else:
                 audit.budget(r,counts[k-1])
         else:
-            require(stamp in (STAMPS["S13"], AMPLE_STAMP), "Unknown E4 computation")
+            require(stamp in (STAMPS["S13"], AMPLE_STAMP, FREE_STAMP), "Unknown E4 computation")
             roles = repair.EXPANDED if stamp==AMPLE_STAMP else repair.ROLES
+            if stamp==FREE_STAMP:
+                import audit_free
+                roles = audit_free.ROLES
             require(set(r)=={"column","pallets","skipped","cases","survey","disagree"}
                     and len(audit.survey(r))==counts[k-1],"E4 removal coverage")
             seen = set()
@@ -77,13 +82,19 @@ def validate(summary,stage,stamp,counts,version):
                 require(code in range(1,7) and code not in seen and 1<=case["deck"]<=r["pallets"]
                         and set(case["plans"])==set(roles),"E4 repair evidence")
                 seen.add(code)
+                if stamp==FREE_STAMP:
+                    size = sum(row[0]==case["deck"] for row in r["survey"])
+                    audit_free.header(case,size)
                 for z in case["plans"].values():
                     audit.timing(audit.table(z["trace"],8),audit.table(z["segments"],4))
         result.append(r)
     return result
 
 
-def pilot_identity(stage,ample,pooled):
+def pilot_identity(stage,ample,pooled,free=False):
+    if free:
+        require(stage=="S13" and not ample and not pooled,"Unexpected flexible rebuild stage")
+        return FREE_RELEASE,FREE_STAMP
     require(not ample or stage=="S13", "Unexpected ample stage")
     require(not pooled or stage=="S12", "Unexpected pool stage")
     if pooled:
@@ -91,8 +102,8 @@ def pilot_identity(stage,ample,pooled):
     return (AMPLE_RELEASE,AMPLE_STAMP) if ample else (RELEASE,STAMPS[stage])
 
 
-def verify_source(stage,code,*,ample=False,pooled=False):
-    _,expected = pilot_identity(stage,ample,pooled)
+def verify_source(stage,code,*,ample=False,pooled=False,free=False):
+    _,expected = pilot_identity(stage,ample,pooled,free)
     require(code.resolve()==code and code.is_file(),"Missing original pilot code")
     with ZipFile(code) as z:
         require(z.testzip() is None and len(set(z.namelist()))==len(z.namelist()),"Corrupt code archive")
@@ -114,12 +125,12 @@ def verify_source(stage,code,*,ample=False,pooled=False):
         require(not any("final_run.json" in k or local.DATA_NAME in k for k in z.namelist()),"Approval or data found")
 
 
-def archived(stage,counts,*,ample=False,pooled=False):
-    release,stamp = pilot_identity(stage,ample,pooled)
+def archived(stage,counts,*,ample=False,pooled=False,free=False):
+    release,stamp = pilot_identity(stage,ample,pooled,free)
     bundle = ROOT/"dist"/f"T2_{release}_{stage}_local_results.zip"
     code = bundle.with_name(f"p1_code_{release}.zip")
     require(bundle.resolve()==bundle and bundle.is_file(),"Missing pilot archive")
-    verify_source(stage,code,ample=ample,pooled=pooled)
+    verify_source(stage,code,ample=ample,pooled=pooled,free=free)
     with ZipFile(bundle) as z:
         names = members(z)
         require("SHA256SUMS.txt" in names and len(names)==4,"Unexpected bundle members")
