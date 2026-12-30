@@ -2,7 +2,7 @@
 
 ## Scope and inputs
 
-S11, S12 and S13 each use exactly 50 tuning checkpoints. All numeric results, files and timing extrapolations are pilot observations. These experiments do not supply a final estimate or a claim of superiority. No plot is generated here. The [original record](history/review_v46.md) covers the three-policy pilot. The [v62 review](review_v62.md) covers the four-policy rerun.
+S11, S12 and S13 each use exactly 50 tuning checkpoints. All numeric results, files and timing extrapolations are pilot observations. These experiments do not supply a final estimate or a claim of superiority. No plot is generated here. The [original record](history/review_v46.md) covers the three-policy pilot. The [v62 review](review_v62.md) covers the four-policy rerun. The [v63 review](review_v63.md) covers the E2 extension. Its separate Gate 1 calculations are exploratory.
 
 Use the frozen settings from v16 without adjusting the methods. The launcher authenticates the v16 S5 archive and its ordered tuning keys with the frozen digests. It checks the original file checksum, decodes the objects under those 50 keys only and passes the MATLAB pilots an independently pinned numeric manifest. Carton sequence, dimensions, mass and equality of product labels are preserved. The actual identifiers are not included. No experiment stage receives the source file or a gate or final-group reader.
 
@@ -47,6 +47,7 @@ All CSVs have a pilot label, anonymized rank and MATLAB computation seconds. Eac
 
 - `p5_e1_XX_pilot.csv` gives column ID, exhaustive count, order ERC, pair cost and batch mean. Per-pallet fields are pallet, percent, cartons, products, subset count, ERC, full enumeration (-1 if too large), pair cost, excess, independent sum, sum of squares, mean, lower and upper limits, covered, matched-marginal ERC, coupled sum, sum of squares, mean, lower and upper limits, then both differences.
 - `p5_e2_XX_pilot.csv` gives baseline fill and group. Each method and cap contains the one-based frozen column, pallet count, ERC, B0 fallback, requested and effective caps, corresponding miss flags and individual fills. The frontier contains method index (B0, B1, B2, M1, M1R), count, lowest ERC and a representative column.
+- `p5_e2_pool_XX_pilot.csv` retains those fields and adds M1RB and B1B2 at each cap. The last fields hold M1RSeconds, M1RBSeconds and firstTimed. The overall computeSeconds measures the longer checkpoint. The original frontier remains a description of the five earlier families.
 - `p5_e4_pilot.csv` records all three policies for the six recall types. Requests give pallet then one-based member indices. Records contain moves, automated seconds, extra decks, manual handoffs, minimum margin and restore failure code. Discrepancies give the pallet, local index, order index, lift obstruction, safety result, equilibrium result and residual.
 - `p5_e4_ample_pilot.csv` adds a rebuildAmple record per class, using the same fields. The final columns count available cases, paired completions of local with each rebuild and both rebuilds together, then handoffs of each policy per order. The new computation time belongs to the four-policy S13 run. Reproduce the older fields against the original archive before writing the new file.
 - `p5_cell_pilot.json` reports timing, projection, sampling coverage, capacity tradeoffs by fill, handoffs and receipt digests. S11 and S12 already evaluate four rates. Multiply measured probe work by ten for a linear 500-order projection. For E4 also show a conservative four-independent-run scenario. No final orders are needed for an estimate.
@@ -173,3 +174,48 @@ Use the archived v62 computation source for S1 and S13 and the subsequent v62 re
 1. On fresh output, run `python -B tools/reference_ample.py --export out/autopilot/v62-ample-reference` for the tuning-only controls. Reuse those files when available.
 2. To reproduce the two private force receipts, use two isolated v62 copies of the reporting revision. Include the authenticated tuning manifest as `out/pilot_tuning.json` in each copy, from the S13 working directory. Supply the full v62 source and the frozen settings. Run `addpath('tools'), compare_ample('balance')` in each copy with the observed 16 and eight computation threads. The function checks the tuning digest and prints the thread count. Keep each resulting `balance.csv` in the sibling folder `out/autopilot/v62-ample-reference-balance` as `v46.csv` and `v62.csv` respectively. The independent receipts are required for this pair of archives.
 3. Use `python -B tools/ample_report.py --compare out/autopilot/v62-ample-reference` to compare the saved CSV. The one-time `--write` option requires an absent destination. It never replaces a measured file.
+
+## E2 extension after the original pilot
+
+The owner approved two more selection rules on 2026-12-30 JST, after observing Gate 1 and the tuning pilot. Only E2 changes. Use `rap.budgetExperiment(order,rank,true)` for a synthetic comparison. The default two-argument form still returns the original record. S12 opts in explicitly. The complete table of 17 measured plans, selections for the original five rules, individual fill values, strata and original frontier remain in their prior fields.
+
+The frozen catalog has B0 in column 1, four B1 entries in 2 through 5, B2 in 6 through 9, M1 in 10 through 13 and M1R in 14 through 17. M1RB uses columns 1 through 5 and 14 through 17, in order. B1B2 uses 1 through 9 in order. The three finite requests are B0, B0 plus one and B0 minus one. Find B1 using that request, then use its actual count as the shared limit. The unlimited pilot uses the carton count as a nonbinding upper limit.
+
+The portfolio union contains both five-column families and shares their B0. At the effective limit, its minimum is the smaller eligible family minimum. Within 1e-9 of that minimum, prefer fewer pallets then the earlier column. A legacy minimum-pallet fallback over the limit is ineligible. Both new menus can always attain the selected B1 count, even if the requested budget itself was infeasible. The independent audit separately records requested and effective misses.
+
+### Hand checks for selection
+
+Use these three fabricated cost rows to isolate precedence and capacity. Their scores are abstract test values.
+
+1. Give every layout two pallets and cost 9 except columns 2, 6 and 14 with costs 1, 0.5 and 2. At the loose request of three pallets, B1 uses two. The new risk portfolio chooses column 2 and the simple portfolio chooses 6. M1R alone chooses 14.
+2. The common request permits three pallets. Column 2 fits on one pallet for 4. Columns 6 and 14 each need two at costs 1 and 0.25. All other plans need two at cost 9. The effective limit is one. Both new portfolios use column 2. The old M1R fallback misses this limit. Without a limit columns 14 and 6 win.
+3. At a three-pallet request columns 2 and 3 use three with zero cost. Column 14 uses two at exactly 1e-9. All others cost 9. B1 uses column 2. The fewer pallets give column 14 the M1RB tie and B1B2 keeps column 2. Increasing the small cost by 1e-15 breaks the tie. These are cost-table controls, independent of physical layout generation.
+
+### Hand checks from actual synthetic cartons
+
+All cartons weigh 5 kg. At 3 percent and the loose cap, use these three synthetic order ranks. For rank 1 the only carton measures 300 by 240 by 100 mm. One pallet, no blocker and zero ERC make B0 first in both pools. Rank 2 has two 900 by 700 by 800 mm cartons. They cannot fit side by side on 1200 by 800 mm and their stacked height exceeds 1500 mm. Both portfolios use two pallets at zero ERC and select B0.
+
+For rank 3 reduce both heights to 150 mm. The first carton has probability 2/35 and the second 1/350. With the first underneath, B0 incurs (2/35)(349/350) = 0.056979591837. Reverse the stack to pay (1/350)(33/35) = 0.002693877551. Both pools choose column 2 on one pallet. Column 14 has the same cost as column 2 but occurs later in the M1RB list.
+
+### Historical comparison | exploratory
+
+Reconstruct the four budgets directly from the 3400 rows of [Gate 1](../results/p1_gate_runs.csv). Its only recorded risk is 3 percent. No placement is recomputed. The largest count on each row group represents a nonbinding limit when comparing without a cap. The following differences are ERC per order on all 200 historical orders.
+
+| Budget | Contrast | Mean | Lower | Tied | Higher |
+|---|---|---:|---:|---:|---:|
+| Loose | M1R minus B1 | -0.193939314872 | 172 | 0 | 28 |
+| Loose | M1RB minus B1 | -0.450270022652 | 172 | 28 | 0 |
+| Loose | B1B2 minus B1 | -0.000087219159 | 1 | 199 | 0 |
+| Loose | M1RB minus B1B2 | -0.450182803493 | 172 | 28 | 0 |
+| Tight | M1R minus B1 | -0.339314226821 | 129 | 44 | 27 |
+| Tight | M1RB minus B1 | -0.682929999534 | 129 | 71 | 0 |
+| Tight | B1B2 minus B1 | -0.751136203246 | 66 | 134 | 0 |
+| Tight | M1RB minus B1B2 | +0.068206203712 | 129 | 26 | 45 |
+
+The loose totals for B1, M1R, M1RB and B1B2 were 500, 481, 486 and 500 pallets. The tight totals were 404, 403, 403 and 404. The pooled simple rules had the lower mean under the tight request. See the [limitations](limitations.md) and [interval plan](analysis_plan.md) before interpreting these observations.
+
+### Independent clocks and controls
+
+The timer starts after assigning the rate and its unchanged risk classes. Independently run all five M1R candidates and all nine M1RB candidates without reusing geometry between groups. The five include B0. The nine additionally include B1. The group order alternates by rank and rate index. The data retain all 14 timed computations for each rate and check each against the full candidate table. The timers exclude selection and the shared preparation of the order. A standalone deployment of M1R would also need to establish the B1 limit.
+
+Use `python -B tools/reference_pools.py --export out/autopilot/v63-pool-reference` in a fresh private location to reproduce the 50 independent references. The [review](review_v63.md) lists the command to compare both archives, reconstruct the original CSVs with their original clocks, and read back the four new files. Use the existing recorded S12 run. The one-time write option refuses an existing file.

@@ -17,7 +17,7 @@ import reference_figures as ref
 from freeze_p1 import require
 
 ROOT = ref.ROOT
-FIGURES = ROOT/"out"/"figures-v62"
+FIGURES = ROOT/"out"/"figures-v63"
 NS = "{http://www.w3.org/2000/svg}"
 
 
@@ -81,7 +81,7 @@ def vector(raw,index,mode):
     require(index==5 or "exploratory" in labels[1],"Missing exploratory label")
     require("seed" in words.lower() and "interval" in words.lower(),"Seed and interval legend")
     require(index!=4 or "truncated" in words,"Pallet axis disclosure")
-    require(index!=5 or all(n in labels for n in ("95% INTERVALS","Percentile","BCa","Studentized")),"Missing mean interval")
+    require(index!=5 or all(n in labels for n in ("97.5% INTERVALS","Percentile","BCa","Studentized")),"Missing mean interval")
     return len(labels)
 
 
@@ -127,16 +127,18 @@ def displayed(raw,caption,index,built):
         snippets.append("202746000")
     elif index==4:
         expected.extend(f"{rate}% recall" for rate in ref.RATES)
+        expected.extend(ref.ALL_PACK)
+        prose.extend(("M1RB","B1B2"))
         lines = [e.get("points").split() for e in tree.iter(NS+"polyline") if len(e.get("points").split())==4]
-        require(len(lines)==len(ref.PACK)*len(ref.RATES),"Tradeoff traces")
+        require(len(lines)==len(ref.ALL_PACK)*len(ref.RATES),"Tradeoff traces")
         limits = re.search(r"truncated to ([0-9.-]+) through ([0-9.-]+)",words)
         require(limits is not None,"Tradeoff ticks")
         lo,hi = map(float,limits.groups())
         require(lo<min(x[4] for x in rows) and hi>max(x[4] for x in rows),"Truncated points")
         for i,pct in enumerate(ref.RATES):
             peak = max(1,math.ceil(1.05*max(x[5] for x in rows if x[0]==pct)))
-            for j,method in enumerate(ref.PACK):
-                actual = lines[len(ref.PACK)*i+j]
+            for j,method in enumerate(ref.ALL_PACK):
+                actual = lines[len(ref.ALL_PACK)*i+j]
                 seq = [q for q in rows if q[:2]==[pct,method]]
                 for point,value in zip(actual,seq,strict=True):
                     x,y = map(float,point.split(","))
@@ -146,26 +148,36 @@ def displayed(raw,caption,index,built):
                             "Projected tradeoff")
         snippets.extend([f"{rows[0][3]} paired orders","100000 + rank"])
     elif index==5:
-        r = pairs["E2"]
-        for k in ("better","worse","tied"):
-            expected.append(str(r[k]))
-            prose.append(str(r[k]))
-        expected.extend(f"{r[k]:+.3f}" for k in ("mean","median","worst"))
-        prose.append(f'{r["mean"]:+.3f}')
-        expected.extend(f'[{r[k][0]:.3f}, {r[k][1]:.3f}]' for k in ref.stats.METHODS)
-        snippets.extend([f'{r["n"]} paired orders',f'seed {r["seed"]}',ref.stats.plan()["interval"]])
+        snippets.extend(["M1R minus B1","M1RB minus B1B2","Nine choices per side","same range",
+                         "95% Bonferroni family",ref.stats.plan()["interval"]])
+        for key in ("E2","E2Pool"):
+            r = pairs[key]
+            require(r["confidence"]==.975,"Primary level")
+            for k in ("better","worse","tied"):
+                expected.append(str(r[k]))
+                prose.append(str(r[k]))
+            expected.extend(f"{r[k]:+.3f}" for k in ("mean","median","worst"))
+            prose.append(f'{r["mean"]:+.3f}')
+            expected.extend(f'[{r[k][0]:.3f}, {r[k][1]:.3f}]' for k in ref.stats.METHODS)
+            snippets.extend([f'{r["n"]} paired orders',f'seed {r["seed"]}'])
+        require(labels.count("97.5% INTERVALS")==2,"Both primary intervals")
         if len(rows)<=100:
             stems=[]
             for e in tree.iter(NS+"polyline"):
                 segment=[tuple(map(float,z.split(","))) for z in e.get("points").split()]
-                if len(segment)==2 and 60<=segment[0][0]<=460 and segment[0][0]==segment[1][0]:
+                if len(segment)==2 and segment[0][0]==segment[1][0]:
                     stems.append(segment)
-            low = min(-1,math.floor(rows[0][4]))
-            high = max(1,math.ceil(rows[-1][4]))
-            for i,(line,v) in enumerate(zip(stems,rows,strict=True)):
-                x = 60+400*i/(len(rows)-1)
-                require(abs(line[0][0]-x)<.00051 and
-                        abs(line[0][1]-line[1][1]-226*v[4]/(high-low))<.00101,"Projected difference")
+            low = min(-1,math.floor(min(q[j] for q in rows for j in (4,9))))
+            high = max(1,math.ceil(max(q[j] for q in rows for j in (4,9))))
+            require(len(stems)==2*len(rows),"Both order panels")
+            for panel,col in enumerate((4,9)):
+                for i,row in enumerate(rows):
+                    line = stems[panel*len(rows)+i]
+                    x = 54+341*panel+290*i/(len(rows)-1)
+                    y0 = 261+130*low/(high-low)
+                    require(abs(line[0][0]-x)<.00051 and abs(line[0][1]-y0)<.00051 and
+                            abs(line[1][1]-(y0-130*row[col]/(high-low)))<.00051,
+                            "Common scale and paired order")
     elif index==6:
         r = pairs["E3"]
         snippets.extend([f'{r["n"]} warehouses',f'Two-way minus fixed {r["mean"]:+.2f} s',"2027470000"])
@@ -236,14 +248,27 @@ def claims(built):
     _,pairs = built
     a,b,c = (pairs[k] for k in ("E2","E3","E4"))
     x,y,z,q = (pairs[k] for k in ("E3Feed3","E3Oneway","E3Feed3Oneway","E4TwoTables"))
+    pooled,guarded = pairs["E2Pool"],pairs["E2Bound"]
     return (f'Pilot E2 had {a["better"]} lower, {a["worse"]} higher and {a["tied"]} tied costs on {a["n"]} orders. '
             f'The mean M1R minus B1 difference was {a["mean"]:+.3f} moves. '
+            f'M1RB minus B1B2 averaged {pooled["mean"]:+.6f} moves with {pooled["better"]} lower, '
+            f'{pooled["tied"]} tied and {pooled["worse"]} higher. Both primary intervals use 97.5%. '
+            f'The descriptive M1RB minus B1 mean was {guarded["mean"]:+.6f} moves, lower in {guarded["better"]} orders. '
             f'Pilot E3 used {b["n"]} warehouse means. Two-way minus fixed averaged {b["mean"]:+.2f} s with six slots '
             f'and {x["mean"]:+.2f} s with three. Two-way minus one-way averaged {y["mean"]:+.2f} s and {z["mean"]:+.2f} s. '
             f'Pilot E4 had {c["available"]} lower-tier requests. Local minus rebuildAmple averaged {c["mean"]:+.2f} s '
             f'for {c["n"]} completed pairs, with {c["first_handoffs"]} local and {c["second_handoffs"]} ample handoffs. '
             f'Local minus rebuild averaged {q["mean"]:+.2f} s for {q["n"]} completed pairs, with '
             f'{q["first_handoffs"]} local and {q["second_handoffs"]} rebuild handoffs. Manual completion time is unknown.')
+
+
+@lru_cache(maxsize=1)
+def exploratory_claim():
+    import reference_pools as pools
+    tight,loose = (r["comparisons"][3] for r in pools.gate_controls(list(pools.gate()))[:2])
+    return (f'In the exploratory Gate 1 comparison, M1RB minus B1B2 averaged {loose["mean"]:+.6f} moves per order '
+            f'with the loose limit and {tight["mean"]:+.6f} with the tight limit. '
+            f'At the tight limit M1RB had {tight["better"]} lower, {tight["tied"]} tied and {tight["worse"]} higher costs.')
 
 
 def design_claim(built):
@@ -290,7 +315,7 @@ def check_readme(text,built):
     nums = ("zero","one","two","three","four","five","six","seven","eight","nine","ten")
     attempts = max(row[1] for row in tables[9])
     spelling = {60:"sixty"}
-    keep = [*legacy_claims(),design_claim(built),
+    keep = [*legacy_claims(),design_claim(built),exploratory_claim(),
             f'All {nums[gate[0][5]]} lower requests must end with automatic closure. {nums[gate[0][4]].capitalize()} did.',
             f'uses {gate[2][1]} predeclared island scenarios',
             f'B06 sent all {int(second["shipped"])} cartons, including the '
@@ -303,6 +328,8 @@ def check_readme(text,built):
             +nums[len([v for v in tables[10] if v[0].startswith("g")])//2]+" archived S9 examples"]
     require("(docs/pilot_checks.md)" in text,"README pilot evidence link")
     pilot = (ROOT/"docs"/"pilot_checks.md").read_text(encoding="utf-8")
+    require(exploratory_claim() in (ROOT/"docs"/"limitations.md").read_text(encoding="utf-8"),
+            "Missing adverse Gate 1 comparison")
     for key in trial:
         require(key.lower() in pilot.lower(),"Pilot text differs from CSV: "+key)
         require(key.lower() not in text.lower(),"Keep tuning numbers outside README")
@@ -311,11 +338,11 @@ def check_readme(text,built):
     require(all(not int(row[k]) for row in first for k in ("collisions","unstable","mismatches")) and
             [int(x["index"]) for x in first if x["outcome"]!="done"]==[2,4] and
             "Case 4 required a human handoff" in text and "Case 2 also required a handoff" in text,"Gate 2 cases")
-    return len(keep)+len(trial)+2
+    return len(keep)+len(trial)+3
 
 
-def verify(folder,mode,built):
-    peak = ref.check(folder,built)
+def verify(folder,mode,built,source=ROOT/'results'):
+    peak = max(ref.check(folder,built),ref.check_e2(folder,source,mode))
     nr = details = 0
     for j,name in enumerate(ref.NAMES,1):
         pieces = [folder/(name+"."+suffix) for suffix in ("png","svg","csv","md")]
@@ -342,7 +369,7 @@ def main():
     cli.add_argument("--figures",type=Path,default=FIGURES)
     args=cli.parse_args()
     built = ref.build(args.source.absolute(),args.mode)
-    verify(args.figures.absolute(),args.mode,built)
+    verify(args.figures.absolute(),args.mode,built,args.source.absolute())
 
 
 if __name__=="__main__":

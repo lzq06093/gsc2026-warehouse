@@ -18,6 +18,7 @@ ROOT = stats.ROOT
 RATES = (1,3,5,10)
 BUDGETS = ("minus1","base","plus1","free")
 PACK = ("B0","B1","B2","M1","M1R")
+ALL_PACK = (*PACK,"M1RB","B1B2")
 SUPPLY = ("fixed","oneway","twoway")
 REPAIR = ("rebuild","restore","local")
 ALL_REPAIRS = ("rebuild","rebuildAmple","restore","local")
@@ -32,7 +33,7 @@ HEADERS = (
     "box,p_request,moves_alone,erc_contribution,pair_contribution",
     "rate_pct,order_rank_or_zero,pallet_or_bin,formula_moves,sample_moves,pair_moves,pair_excess,members,orders",
     "rate_pct,method,budget,n,mean_pallets,mean_erc,over_effective",
-    "position,order,m1r_erc,b1_erc,delta_moves,m1r_pallets,b1_pallets",
+    "position,order,m1r_erc,b1_erc,delta_moves,m1r_pallets,b1_pallets,m1rb_erc,b1b2_erc,pool_delta_moves,m1rb_pallets,b1b2_pallets,bound_delta_moves",
     "design,robots,max_delay_s,feed_slots,mode,method,n_runs,n_warehouses,mean_seal_s,vs_fixed_s",
     "tier,policy,slots,available,manual,matched,mean_moves,mean_seconds,total_recorded_moves,total_recorded_seconds,local_pairs,local_handoffs,local_minus_policy_s",
     "factor,level,setting,groups,mean_seal_s,mean_change_s,mean_late_s,human_calls,mean_extra_pallets,stalls,lost,duplicates,collisions",
@@ -127,7 +128,7 @@ def samples(rows):
     return result
 
 
-def experiments12(folder,mode):
+def experiments12(folder,mode,*,expanded=False):
     sampling,trade,points = [],[],[]
     for pct in RATES:
         orders = tagged(folder,f"e1_{pct:02d}",mode)
@@ -140,8 +141,11 @@ def experiments12(folder,mode):
                 pallets.append([pct,rank,index,v[5],v[11],v[7],v[8]])
             require(abs(math.fsum(v[5] for v in details)-number(row["independentErc"]))<1e-8,"Formula total")
         sampling.extend(samples(pallets))
-        data = tagged(folder,f"e2_{pct:02d}",mode)
-        for method in PACK:
+        if expanded:
+            data = pool_data(folder,pct,mode)
+        else:
+            data = tagged(folder,f"e2_{pct:02d}",mode)
+        for method in (ALL_PACK if expanded else PACK):
             for limit in BUDGETS:
                 v = [block(r[f"{method}_{limit}"]) for r in data]
                 require(all(a[1]>=1 and len(a)==8+a[1] and a[7]==int(a[1]>a[5]) for a in v),"Budget record")
@@ -150,10 +154,37 @@ def experiments12(folder,mode):
             for i,d in enumerate(data,1):
                 a,b = block(d["M1R_plus1"]),block(d["B1_plus1"])
                 require(a[5]==b[1] and a[1]<=b[1] and a[7]==0 and b[4]==block(d["B0_base"])[1]+1,"B1 cap")
-                points.append([i,a[2],b[2],a[2]-b[2],a[1],b[1]])
+                line = [i,a[2],b[2],a[2]-b[2],a[1],b[1]]
+                if expanded:
+                    x,y = block(d["M1RB_plus1"]),block(d["B1B2_plus1"])
+                    line += [x[2],y[2],x[2]-y[2],x[1],y[1],x[2]-b[2]]
+                points.append(line)
     points.sort(key=lambda a:(a[3],a[0]))
-    pair = tuple([x[j] for x in sorted(points)] for j in (1,2))
-    return sampling,trade,[[i,*v] for i,v in enumerate(points,1)],pair
+    def pair(first,last):
+        return tuple([x[j] for x in sorted(points)] for j in (first,last))
+    vectors = pair(1,2)
+    if expanded:
+        vectors = dict(E2=vectors,E2Pool=pair(6,7),E2Bound=pair(6,2))
+    return sampling,trade,[[i,*v] for i,v in enumerate(points,1)],vectors
+
+
+def pool_data(folder,pct,mode):
+    data = tagged(folder,f"e2_pool_{pct:02d}",mode)
+    if mode=="pilot":
+        old = tagged(folder,f"e2_{pct:02d}",mode)
+        for i,(a,b) in enumerate(zip(old,data,strict=True),1):
+            require(all(a[k]==b[k] for k in a if k!="computeSeconds"),"Historical E2 fields changed")
+            require(number(b["M1RSeconds"])>0 and number(b["M1RBSeconds"])>0,"Timing observation")
+            require(b["firstTimed"]==("M1R","M1RB")[(i+1+RATES.index(pct))%2],"Timing order")
+    for d in data:
+        for limit in BUDGETS:
+            b,r,x,y = (block(d[k+"_"+limit]) for k in ("B1","M1R","M1RB","B1B2"))
+            bound = b[4] if limit=="free" else b[1]
+            require(all(k[5]==bound for k in (r,x,y)) and max(x[1],y[1])<=bound and x[7]==y[7]==0,"Pool limit")
+            require(x[0] in (1,2,3,4,5,14,15,16,17) and y[0] in range(1,10),"Pool candidate")
+            best = b[2] if r[7] else min(b[2],r[2])
+            require(abs(x[2]-best)<=1e-9,"Pool portfolio bound")
+    return data
 
 
 def experiments3(folder,mode,*,expanded=False):
@@ -348,17 +379,17 @@ def primary_row(key,r):
 def build(folder=ROOT/"results",mode="pilot"):
     config = stats.plan(mode)
     require(folder.resolve()==folder and folder.is_dir(),"Results folder")
-    samples,trade,difference,erc = experiments12(folder,mode)
+    samples,trade,difference,erc = experiments12(folder,mode,expanded=True)
     supply,seal = experiments3(folder,mode,expanded=True)
     layers,repair = experiments4(folder,mode,expanded=True)
     stress,recall = experiments58(folder,mode)
     tables = [*geometry(),samples,trade,difference,supply,layers,stress,recall,
               discovery(folder),timing(folder),gates(folder)]
     contrasts = {}
-    vectors = {"E2":erc, **seal, **repair}
-    for k in ("E2","E3","E3Feed3","E3Oneway","E3Feed3Oneway","E4","E4TwoTables"):
+    vectors = {**erc, **seal, **repair}
+    for k in ("E2","E2Pool","E2Bound","E3","E3Feed3","E3Oneway","E3Feed3Oneway","E4","E4TwoTables"):
         a,b = vectors[k]
-        scope, = [name for name in ("primary","secondary","reference") if k in config[name]]
+        scope, = [name for name in ("primary","secondary","reference","descriptive") if k in config[name]]
         spec = config[scope][k]
         level = spec.get("confidence",config["confidence"])
         result = stats.paired(a,b,spec["seed"],level)
@@ -391,6 +422,28 @@ def verify_csv(path,header,expected):
                     require(gap<=1e-9,f"Number {path.name} {field} row {i} difference {gap}")
                     delta = max(gap,delta)
     return delta
+
+
+def check_e2(folder,source,mode):
+    """Reconstruct all 48 condition-specific means, counts and intervals from the pilot rows."""
+    plan = stats.plan(mode)
+    values = []
+    for pct in RATES:
+        rows = pool_data(source,pct,mode)
+        for limit in BUDGETS:
+            loose = pct==3 and limit=="plus1"
+            for key in ("E2","E2Pool","E2Bound"):
+                home = "descriptive" if key=="E2Bound" else "primary"
+                cfg = plan[home][key]
+                role = home if loose else "exploratory"
+                level = cfg["confidence"] if loose else plan["confidence"]
+                parts = [[block(q[cfg[k]+"_"+limit])[2] for q in rows] for k in ("first","second")]
+                estimate = stats.paired(*parts,cfg["seed"],level)
+                stats.audit(*parts,estimate)
+                values.append([pct,limit,key,role,len(rows),estimate["mean"],estimate["better"],level,cfg["seed"],
+                               *(v for method in stats.METHODS for v in estimate[method])])
+    cols = ["rate_pct","budget","id","scope","n","mean","better","confidence","seed",*PAIR_FIELDS[14:20]]
+    return verify_csv(folder/"e2_conditions.csv",cols,values)
 
 
 def check(folder,built):

@@ -41,6 +41,13 @@ class FairBaselineChecks(unittest.TestCase):
         self.assertEqual(cfg["amendment"]["timing"],"after-pilot-before-final")
         self.assertEqual(cfg["amendment"]["pilotWarehouses"],10)
         original = deepcopy(cfg)
+        v62 = original.pop("poolAmendment")["priorSha256"]
+        original["schema"] = "rap-analysis/2"
+        original["primary"].pop("E2Pool")
+        original["primary"]["E2"].pop("confidence")
+        original.pop("descriptive")
+        self.assertEqual(v62,"634e1f28095677142233a1b5b278f58978dd34b9cee9c21942a36f405c19467f")
+        self.assertEqual(sha256((json.dumps(original,indent=2)+"\n").encode("ascii")).hexdigest(),v62)
         previous = original.pop("amendment")["priorSha256"]
         original["schema"] = "rap-analysis/1"
         original["primary"]["E4"] = original.pop("reference")["E4TwoTables"]

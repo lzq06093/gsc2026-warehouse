@@ -607,6 +607,17 @@ Replace one suffix of absolute [column row] tracks, or return [].
 - **Units**  grid cells for positions and model seconds for times.
 - **Errors**  No named project error is declared here.
 
+## rap.poolChoices
+
+`result = poolChoices(count,cost,free)`
+
+Select two portfolios from already computed frozen layouts at four capacities.
+
+- **Inputs**  Two rows of 17 counts and costs, then a nonbinding pallet limit.
+- **Outputs**  Both nine-column lists, legacy selections and eight new decision rows.
+- **Units**  Pallet counts and expected moves per order.
+- **Errors**  Local identifier rap:PoolInputs.
+
 ## rap.poseGap
 
 `gap = poseGap(station,qDeg,loadMm,obstacles)`
@@ -746,7 +757,7 @@ Record the complete E1 pilot observation or preserve its failure.
 Record the complete E2 pilot observation or preserve its failure.
 
 - **Inputs**  Job key and checkpoint directory.
-- **Outputs**  Budget comparison receipt including negative results.
+- **Outputs**  Budget comparison with the original five portfolios, two added portfolios and measured group times.
 - **Units**  carton or pallet counts and expected moves for cost.
 - **Errors**  Inspect the recorded status. No named project error is declared here.
 

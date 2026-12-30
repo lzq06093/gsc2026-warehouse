@@ -1,5 +1,9 @@
-function out = budgetExperiment(order,rank)
+function out = budgetExperiment(order,rank,includePools)
 %BUDGETEXPERIMENT Evaluate every frozen candidate and full capacity frontier.
+if nargin<3
+    includePools = false;
+end
+assert(islogical(includePools) && isscalar(includePools),'rap:PoolOption','Use a scalar logical pool option.');
 [~,cfg] = rap.frozenSettings();
 params = rap.config();
 capacity = prod(params.palletSizeMm)*params.maxHeightMm;
@@ -11,6 +15,7 @@ fills = zeros(0,4);
 selection = zeros(0,11);
 front = zeros(0,5);
 unchanged = cell(1,numel(cfg));
+pools = struct('rate',{},'choices',{},'timing',{},'runs',{});
 for rate = [1 3 5 10]
     [probs,flags] = rap.assignRecall(numel(b),rate/100,100000+rank);
     assert(isequal(flags(:),[b.isHighRisk].'));
@@ -40,6 +45,11 @@ for rate = [1 3 5 10]
             fills(end+1,:) = [rate j k sum(volume(at))/capacity];
         end
     end
+    if includePools
+        record = rap.poolChoices(count,costs,numel(b));
+        [timing,runs] = measure(order,cfg,mod(rank+numel(pools)+1,2));
+        pools(end+1) = struct('rate',rate,'choices',record,'timing',timing,'runs',runs);
+    end
     caps = [count(1) count(1)+1 count(1)-1 numel(b)];
     for k = 1:numel(caps)
         simple = rap.pickPlan(count(1:5),costs(1:5),caps(k));
@@ -68,4 +78,31 @@ end
 density = sum(volume)/(capacity*raw(1,3));
 out = struct('density',density,'stratum',rap.pilotStratum(density),'raw',raw,'fill',fills, ...
     'selection',selection,'front',front);
+if includePools
+    out.pools = pools;
+end
+end
+
+function [timing,runs] = measure(order,cfg,reverse)
+% A fresh evaluation of each group. Neither shares cached plans or earlier rates.
+groups = {[1 14:17],[1:5 14:17]};
+sequence = [1 2];
+if reverse
+    sequence = [2 1];
+end
+timing = zeros(2,4);
+runs = zeros(14,4);
+offset = 0;
+for turn = 1:2
+    group = sequence(turn);
+    ids = groups{group};
+    start = tic;
+    for j = ids
+        [~,r] = rap.runConfig(order,cfg(j));
+        assert(r.issueCount==0,'rap:PilotPlan','Invalid timed candidate.');
+        offset = offset+1;
+        runs(offset,:) = [4+group j r.palletCount r.erc];
+    end
+    timing(turn,:) = [turn 4+group numel(ids) toc(start)];
+end
 end

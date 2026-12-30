@@ -19,7 +19,7 @@ import reference_pallet as stream
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT/"config"/"analysis_plan.json"
-SHA = "634e1f28095677142233a1b5b278f58978dd34b9cee9c21942a36f405c19467f"
+SHA = "f92cf13078f7e92fc7a799e5d75a36bbb05477812a023109ae054cef7b36db1b"
 FIXTURE = ROOT/"tests"/"fixtures"/"statistics.json"
 DRAWS = 10000
 WORD = 4294967088
@@ -45,14 +45,22 @@ def plan(mode="pilot",source=PLAN):
     require(method in (*METHODS,"undecided"),"Unknown interval")
     canonical = data.replace(f'"interval": "{method}"'.encode("ascii"),b'"interval": "undecided"')
     require(sha256(canonical).hexdigest()==SHA,"Unapproved analysis plan")
-    require(a["schema"]=="rap-analysis/2" and a["draws"]==DRAWS and
-            list(a["primary"])==["E2","E3","E3Feed3","E4"] and a["confidence"]==.95
+    require(a["schema"]=="rap-analysis/3" and a["draws"]==DRAWS and
+            list(a["primary"])==["E2","E2Pool","E3","E3Feed3","E4"] and a["confidence"]==.95
             and list(a["secondary"])==["E3Oneway","E3Feed3Oneway"] and list(a["reference"])==["E4TwoTables"],
             "Unexpected contrasts")
     pair = a["amendment"]["e3Family"]
     require(pair["contrasts"]==["E3","E3Feed3"] and pair["method"]=="Bonferroni" and
             all(a["primary"][k]["confidence"]==1-(1-pair["confidence"])/len(pair["contrasts"])
                 for k in pair["contrasts"]), "E3 family coverage")
+    amendment = a["poolAmendment"]
+    pair = amendment["e2Family"]
+    require(pair["contrasts"]==["E2","E2Pool"] and pair["method"]=="Bonferroni" and
+            all(a["primary"][k]["confidence"]==1-(1-pair["confidence"])/2 for k in pair["contrasts"]) and
+            a["primary"]["E2Pool"]==dict(a["primary"]["E2"],first="M1RB",second="B1B2") and
+            a["descriptive"]=={"E2Bound":dict(a["primary"]["E2"],first="M1RB",confidence=.95)} and
+            amendment["candidatesPerSide"]==9 and amendment["otherConditions"]=="exploratory",
+            "E2 family coverage or descriptive contrast")
     return a
 
 

@@ -299,6 +299,28 @@ Verify the separate aisle using manifests and recorded history.
 - **Units**  mm, kg and model seconds.
 - **Errors**  Local identifiers include rap:OversizeAudit.
 
+## rap.auditPoolBudget
+
+`auditPoolBudget(b,rank,n)`
+
+Check the original portfolios, candidate runs and time records for an expanded E2 order.
+
+- **Inputs**  Combined order receipt, order rank and carton count.
+- **Outputs**  No value on successful audit.
+- **Units**  Pallets, expected moves and seconds.
+- **Errors**  Local identifiers include rap:PoolEvidence and rap:PoolTiming.
+
+## rap.auditPools
+
+`auditPools(count,cost,free,out)`
+
+Independently recover the admissible plans, choice order and minimum at each limit.
+
+- **Inputs**  Seventeen pallet counts and costs, the unbounded sentinel and recorded choices.
+- **Outputs**  No value on successful replay.
+- **Units**  Pallets and expected moves per order.
+- **Errors**  Local identifiers include rap:PoolInputs, rap:PoolCandidates, rap:PoolBasis, rap:PoolLimit, rap:PoolTie, rap:PoolChoice and rap:PoolProperty.
+
 ## rap.auditRack
 
 `report = auditRack(heights)`
@@ -554,14 +576,14 @@ Stable postponement of the first high-risk boxes in footprint order.
 
 ## rap.budgetExperiment
 
-`out = budgetExperiment(order,rank)`
+`out = budgetExperiment(order,rank,includePools)`
 
 Evaluate every frozen candidate and full capacity frontier.
 
-- **Inputs**  One trial order and its tuning rank.
-- **Outputs**  Cost, volume, budget and frontier records for the frozen methods.
-- **Units**  carton or pallet counts and expected moves for cost.
-- **Errors**  Local identifiers include rap:PilotPlan.
+- **Inputs**  One trial order, its tuning rank and an optional logical flag, default false.
+- **Outputs**  Cost, volume, budget and frontier records. The option adds two pools and independent candidate clocks.
+- **Units**  Cartons, pallets, expected moves and seconds.
+- **Errors**  Local identifiers include rap:PilotPlan and rap:PoolOption.
 
 ## rap.buildCell
 

@@ -5,13 +5,14 @@ import argparse
 from collections import defaultdict
 import os
 from pathlib import Path
+from statistics import fmean,median
 
 import reference_figures as ref
 from figure_report import check_readme,FIGURES
 from freeze_p1 import require
 
 ROOT = ref.ROOT
-TABLES = ROOT/"out"/"tables-v62"
+TABLES = ROOT/"out"/"tables-v63"
 
 
 def cell(q):
@@ -42,6 +43,8 @@ def pair_tables(folder,mode):
     config = ref.stats.plan(mode)
     body = ["## Matched comparisons",
             "Each difference is first minus second. Negative values favor the first method. "
+            "E2 adds the two nine-choice portfolios after observing Gate 1 and the tuning pilot. "
+            "The extra comparison with B1 records a selection bound only. "
             "E3 averages three arrivals per warehouse before resampling. The six-slot primary stays first. "
             "The three-slot primary and the ample E4 baseline were added after the pilot. "
             "Both E4 contrasts require the same lower-tier request to finish automatically under both policies. "
@@ -55,8 +58,9 @@ def pair_tables(folder,mode):
             pair += " ("+q["feed_slots"]+" slots)"
         coverage = [q[k] for k in ("available","n")]
         coverage.append(q["first_handoffs"]+" / "+q["second_handoffs"] if label.startswith("E4") else "-")
-        effects.append([label,q["scope"],pair,"moves" if label=="E2" else "s",*coverage,
-                        *(num(q[f]) for f in ("mean","median","better","tied","worse","worst"))])
+        effects.append([label,q["scope"],pair,"moves" if label.startswith("E2") else "s",*coverage,
+                        *(num(q[f]) if label!="E2Bound" or f in ("mean","better") else "-"
+                          for f in ("mean","median","better","tied","worse","worst"))])
         values = [label,q["scope"],f'{100*num(q["confidence"]):g}%',*coverage,
                   q["seed"],q["draws"],q["usable"],q["constant"]]
         for name in ref.stats.METHODS:
@@ -66,12 +70,51 @@ def pair_tables(folder,mode):
     body.append(table(["ID","Role","Contrast","Unit",*receipt,"Mean","Median","Better","Tied","Worse","Worst increase"],
                       effects))
     body.extend(["## Paired mean intervals",
-                 f'Interval choice **{config["interval"]}**. Both E3 primaries use 97.5% marginal intervals for a '
-                 "nominal 95% family by Bonferroni. The one-way comparisons are secondary. The two-table "
+                 f'Interval choice **{config["interval"]}**. The two E2 primaries and the two E3 primaries each use 97.5% intervals for a '
+                 "nominal 95% family per experiment by Bonferroni. The one-way comparisons are secondary. The two-table "
                  "repair contrast is a reference. Those intervals are descriptive. All three methods are shown "
                  "for sensitivity. The usable count excludes zero-spread pivots only.",
                  table(["ID","Role","Coverage",*receipt,"Seed","Draws","Usable","Point","Percentile","BCa","Studentized"],
                        intervals)])
+    return body
+
+
+def pool_tables(source,folder,mode):
+    rows = ref.read(folder,"e2_conditions")
+    plan = ref.stats.plan(mode)
+    results = []
+    for row in sorted(rows,key=lambda r:(r["scope"]=="exploratory",r["id"]=="E2Bound")):
+        spec = plan["descriptive" if row["id"]=="E2Bound" else "primary"][row["id"]]
+        fields = [row["rate_pct"],row["budget"],row["scope"],spec["first"]+" minus "+spec["second"],
+                  row["n"],num(row["mean"]),row["better"],f'{100*num(row["confidence"]):g}%']
+        for method in ref.stats.METHODS:
+            fields.append(f'[{num(row[method+"Lo"]):.4f}, {num(row[method+"Hi"]):.4f}]')
+        results.append(fields)
+    body = ["## E2 | Two primary comparisons and the remaining conditions",
+            "The first two rows use 97.5% intervals for a nominal 95% family. Both second-stage pools use nine "
+            "candidates. The bound against B1 follows from inclusion. Its magnitude, number improved and intervals "
+            "are descriptive. The remaining conditions are exploratory. Each interval uses the same 10,000 paired "
+            "order draws with seed 20275002. Negative differences favor the first method.",
+            table(["Risk (%)","Cap","Role","Contrast","Orders","Mean ERC difference","Lower","Level",
+                   "Percentile","BCa","Studentized"],results)]
+    if mode=="pilot":
+        timings,summary = [],[]
+        for pct in ref.RATES:
+            data = ref.pool_data(source,pct,mode)
+            a = [num(v["M1RSeconds"]) for v in data]
+            b = [num(v["M1RBSeconds"]) for v in data]
+            summary.append([pct,len(a),sum(v["firstTimed"]=="M1R" for v in data),
+                            fmean(a),fmean(b),median(a),median(b),fmean(y-x for x,y in zip(a,b,strict=True))])
+            timings.extend([pct,row["tuningRank"],row["firstTimed"],x,y,y-x]
+                           for row,x,y in zip(data,a,b,strict=True))
+        body += ["## Candidate computation | seconds",
+                 "Both groups start fresh after risk assignment. The five-candidate M1R clock measures B0 plus four "
+                 "M1R configurations. M1RB also evaluates four B1 configurations. This comparison excludes selection, "
+                 "including any separate work needed to establish the B1 limit for an operational M1R run. "
+                 "Group order alternates by rank and rate. Clock differences are local observations.",
+                 table(["Risk (%)","Orders","M1R first","Mean five","Mean nine","Median five","Median nine","Mean extra"],
+                       summary),
+                 table(["Risk (%)","Order","First timed","M1R","M1RB","Nine minus five"],timings)]
     return body
 
 
@@ -93,7 +136,9 @@ def pallet_tables(f):
             table(["Rate (%)","Method","Budget","Orders","Mean pallets","Mean ERC","Over effective"],
                   project(f,ref.NAMES[3],ref.HEADERS[3].split(","))),
             "## E2 | Ordered differences",
-            table(["Position","Order","M1R ERC","B1 ERC","Difference","M1R pallets","B1 pallets"],
+            "Both panels follow the same order sorted by M1R minus B1.",
+            table(["Position","Order","M1R ERC","B1 ERC","Difference","M1R pallets","B1 pallets",
+                   "M1RB ERC","B1B2 ERC","Pool difference","M1RB pallets","B1B2 pallets","M1RB minus B1"],
                   project(f,ref.NAMES[4],ref.HEADERS[4].split(","))),
             "## E4 | Recovery and custody",
             "Mean work uses the intersection completed by all four policies. The last three columns instead "
@@ -151,10 +196,11 @@ def other_tables(f):
 
 def documents(source,figures,folder,mode):
     built = ref.build(source,mode)
-    error = ref.check(figures,built)
+    error = max(ref.check(figures,built),ref.check_e2(figures,source,mode))
     if mode=="pilot":
         print("README and linked pilot claims matched",check_readme((ROOT/"README.md").read_text(encoding="utf-8"),built))
     panels = {"paired":pair_tables(figures,mode),"pallets":pallet_tables(figures),
+              "pool_comparisons":pool_tables(source,figures,mode),
               "flow":flow_tables(figures),"discovery_and_gates":other_tables(figures)}
     gallery = ["## Measurement tables","\n".join("- ["+k.replace("_"," ").title()+"]("+k+".md)" for k in panels),
                "## Figures"]

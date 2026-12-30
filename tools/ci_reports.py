@@ -266,9 +266,9 @@ def verify_worker(cfg,s,code,sessions):
     else:
         raw=code.parent/"p1_data"/local.DATA_NAME
         expected=local.preflight(raw,stage)
-    if stage=="S13" and cfg["key"]=="s13":
-        # The published timing budget and planned replay refer to the
-        # original three-policy pilot, whose source is independently pinned.
+    if (stage,cfg["key"]) in (("S12","s12"),("S13","s13")):
+        # Historical timers refer to the original portfolios at v46.
+        # Preserve those sources for replay independently of new pilots.
         import pallet_report as archived
         archived.validate(s,stage,archived.STAMPS[stage],expected,archived.RELEASE)
     elif stage in ("S5","S6") and len(sessions)>1:

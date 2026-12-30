@@ -17,7 +17,7 @@ D.names = ["01_floor" "02_erc" "03_e1_sampling" "04_e2_tradeoff" "05_e2_differen
     "06_e3_supply" "07_e4_repair" "08_e5_stress" "09_e8_recall" "10_e6_discovery" ...
     "11_e7_timing" "12_gates"];
 D.rates = [1 3 5 10];
-D.methods = ["B0" "B1" "B2" "M1" "M1R"];
+D.methods = ["B0" "B1" "B2" "M1" "M1R" "M1RB" "B1B2"];
 D.caps = ["minus1" "base" "plus1" "free"];
 D.policies = ["fixed" "oneway" "twoway"];
 D.tiers = ["lower" "middle" "upper"];
@@ -30,7 +30,7 @@ D.keys = cell(size(D.F));
 [D.F{1},names,kind,D.map,D.F{2}] = rap.figureControls();
 D.keys{1} = {1,names;2,kind};
 D.keys{2} = {1,["A" "B" "C"]};
-[D.F{3},D.F{4},D.F{5},D.pairs.E2] = palletPanels(folder,D);
+[D.F{3},D.F{4},D.F{5},D.pairs,D.conditions] = palletPanels(folder,D);
 D.keys{4} = {2,D.methods;3,D.caps};
 [D.F{6},D.pairs] = supplyPanel(folder,D);
 D.keys{6} = {5,["through" "stock"];6,D.policies};
@@ -47,7 +47,8 @@ D.F{12} = decisions(folder);
 D.keys{12} = {1,["G2_first" "G2_repeat" "G3" "G4_first" "G4_repeat"]};
 end
 
-function [samples,trade,points,summary] = palletPanels(folder,D)
+function [samples,trade,points,summary,conditions] = palletPanels(folder,D)
+conditions = zeros(numel(D.rates)*numel(D.caps)*3,15);
 pallets = cell(numel(D.rates),1);
 trade = zeros(numel(D.rates)*numel(D.methods)*numel(D.caps),7);
 entryIndex = 0;
@@ -68,9 +69,21 @@ for rateIndex = 1:numel(D.rates)
         series{i} = [repmat([rate i],size(records,1),1) records(:,[1 6 12 8 9])];
     end
     pallets{rateIndex} = rap.figureSamples(vertcat(series{:}));
-    u = tagged(folder,compose("e2_%02d",rate),D.mode);
+    u = tagged(folder,compose("e2_pool_%02d",rate),D.mode);
     n = height(u);
     need(n==height(t),"Pallet pairing");
+    if D.mode=="pilot"
+        earlier = tagged(folder,compose("e2_%02d",rate),D.mode);
+        for field = string(earlier.Properties.VariableNames)
+            if field~="computeSeconds"
+                need(isequaln(earlier.(field),u.(field)),"Historical E2 fields");
+            end
+        end
+        need(all(number(u.M1RSeconds)>0 & number(u.M1RBSeconds)>0),"Candidate timing");
+        expected = ["M1R" "M1RB"];
+        need(isequal(u.firstTimed,reshape(expected(1+mod((1:n)+rateIndex,2)),[],1)),"Timing order");
+    end
+    cells = zeros(n,8,numel(D.methods),numel(D.caps));
     for j = 1:numel(D.methods)
         for k = 1:numel(D.caps)
             field = D.methods(j)+"_"+D.caps(k);
@@ -80,21 +93,51 @@ for rateIndex = 1:numel(D.rates)
                 need(entry(2)>=1 && numel(entry)==8+entry(2) && entry(8)==(entry(2)>entry(6)),"Pallet cap");
                 data(i,:) = entry(1:8);
             end
+            cells(:,:,j,k) = data;
             entryIndex = entryIndex+1;
             trade(entryIndex,:) = [rate j k n mean(data(:,2:3),1) sum(data(:,8))];
-            if rate==3 && field=="B0_base"
-                limits = data(:,2)+1;
-            elseif rate==3 && field=="B1_plus1"
-                need(all(data(:,5)==limits),"Loose count");
-                reference = data;
-            elseif rate==3 && field=="M1R_plus1"
-                need(all(data(:,6)==reference(:,2) & data(:,2)<=reference(:,2) & data(:,8)==0),"Paired B1 count");
-                a = data(:,3);
-                b = reference(:,3);
-                summary = rap.pairedSummary(a,b,D.plan.primary.E2.seed);
-                q = sortrows([(1:n).' a b a-b data(:,2) reference(:,2)],[4 1]);
-                points = [(1:n).' q];
+        end
+    end
+    for k = 1:numel(D.caps)
+        b = cells(:,:,2,k);
+        r = cells(:,:,5,k);
+        u1 = cells(:,:,6,k);
+        u2 = cells(:,:,7,k);
+        cap = b(:,2);
+        if D.caps(k)=="free"
+            cap = b(:,5);
+        end
+        need(all(r(:,6)==cap & u1(:,6)==cap & u2(:,6)==cap & ...
+            u1(:,2)<=cap & u2(:,2)<=cap & u1(:,8)==0 & u2(:,8)==0),"Pool limit");
+        eligible = r(:,3);
+        eligible(r(:,8)>0) = Inf;
+        need(all(abs(u1(:,3)-min(b(:,3),eligible))<=1e-9),"Pool portfolio bound");
+        main = rate==3 && D.caps(k)=="plus1";
+        specs = [D.plan.primary.E2 D.plan.primary.E2Pool D.plan.descriptive.E2Bound];
+        names = ["E2" "E2Pool" "E2Bound"];
+        lhs = [r(:,3) u1(:,3) u1(:,3)];
+        rhs = [b(:,3) u2(:,3) b(:,3)];
+        for pos = 1:3
+            level = D.plan.confidence;
+            group = 3;
+            if main
+                level = specs(pos).confidence;
+                group = 1+(pos==3);
             end
+            entry = rap.pairedSummary(lhs(:,pos),rhs(:,pos),specs(pos).seed,level);
+            if main
+                summary.(names(pos)) = entry;
+            end
+            row = 12*(rateIndex-1)+3*(k-1)+pos;
+            conditions(row,:) = [rate k pos group n entry.mean entry.better level entry.seed ...
+                entry.percentile entry.bca entry.studentized];
+        end
+        if main
+            need(all(b(:,5)==cells(:,2,1,k)+1),"Loose count");
+            need(all(r(:,2)<=cap & r(:,8)==0),"Paired B1 count");
+            ordered = sortrows([(1:n).' r(:,3) b(:,3) r(:,3)-b(:,3) r(:,2) b(:,2) ...
+                u1(:,3) u2(:,3) u1(:,3)-u2(:,3) u1(:,2) u2(:,2) u1(:,3)-b(:,3)],[4 1]);
+            points = [(1:n).' ordered];
         end
     end
 end

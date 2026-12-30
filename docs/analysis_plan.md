@@ -1,6 +1,8 @@
 # How to read the paired comparisons
 
-**Pilot evidence.** These comparisons use tuning cases only. They cannot estimate performance on unseen orders. Version 62 amends the [analysis contract](../config/analysis_plan.json) after seeing the ten pilot warehouses and the original repair handoffs. The 500 final orders were not opened, measured or summarized. The earlier contract was saved at a2ae176f976ff0f56943ccc5e476a37c87dd87fc. Its digest remains in the amendment. The choice of interval method remains undecided.
+**Pilot evidence.** The paired experiments use tuning cases. Gate 1 reanalysis is reported separately as exploratory. They cannot estimate performance on unseen orders. Version 62 amends the [analysis contract](../config/analysis_plan.json) after seeing the ten pilot warehouses and the original repair handoffs. The 500 final orders were not opened, measured or summarized. The earlier contract was saved at a2ae176f976ff0f56943ccc5e476a37c87dd87fc. Its digest remains in the amendment. The choice of interval method remains undecided.
+
+Version 63 adds two nine-candidate E2 choices after inspecting the 200 Gate 1 orders and 50 pilot orders. The reserved 500 were not examined. The v62 plan has SHA-256 `634e1f28095677142233a1b5b278f58978dd34b9cee9c21942a36f405c19467f`. The new contract retains the earlier amendment and identifies a separate E2 family.
 
 ## Primary and supporting comparisons
 
@@ -8,16 +10,20 @@ Use the first method minus the second. Negative values mean lower cost or shorte
 
 | Experiment | Roles and condition | Unit | Seed | Nominal interval |
 |---|---|---|---:|---:|
-| E2 primary | M1R minus B1, planned ERC at 3 percent under the loose budget | Order | 20275002 | 95% |
+| E2 primary | M1R minus B1, planned ERC at 3 percent under the loose budget | Order | 20275002 | 97.5% |
+| E2 primary, matched candidate counts | M1RB minus B1B2, same condition | Order | 20275002 | 97.5% |
+| E2 descriptive | M1RB minus B1, same condition | Order | 20275002 | 95% |
+| E2 exploratory | The same three contrasts in each other rate and budget combination | Order | 20275002 | 95% |
 | E3 primary, design 5 | Two-way minus fixed, 6 slots | Warehouse mean | 20275003 | 97.5% |
 | E3 primary, design 10 | Two-way minus fixed, 3 slots | Warehouse mean | 20275003 | 97.5% |
 | E3 secondary, designs 5 and 10 | Two-way minus one-way, each reported separately | Warehouse mean | 20275003 | 95% |
 | E4 primary | Local minus rebuildAmple, one lower-tier carton | Completed order pair | 20275004 | 95% |
 | E4 reference | Local minus rebuild, same request class | Completed order pair | 20275004 | 95% |
 
-- E2 retains B0 plus one pallet for B1. The limit on M1R is the number B1 actually used. Reject an effective-limit violation. The sorted display retains all pairs. Resampling uses rank order. The tradeoff table counts effective overruns.
+- E2 retains B0 plus one pallet for B1. The finite limit on M1R, M1RB and B1B2 is the number B1 actually used. Reject an effective-limit violation. The sorted display retains all pairs. Resampling uses rank order. The tradeoff table counts effective overruns.
+- E2 compares a common baseline and four B1 candidates supplemented by four M1R or four B2 configurations. Both nine-candidate policies use the original ordering within each family. Keep all three contrasts for the four risks and four budgets. Only the two specified loose comparisons at 3 percent belong to the E2 primary family. B1 is itself available to M1RB. Report only effect size, number improved and intervals for this nested comparison. Its non-increase up to tie tolerance follows from construction. The same clock and inclusion rules apply at the tight budget, where the mixed simple baseline can have the lower mean.
 - E3 measures seconds from warehouse time zero to the last pallet seal. Both designs use seven robots, four seconds of maximum delay and through notice. Match all three arrival draws within a warehouse and average each method before taking differences. Resample the ten warehouse means as paired observations. The arrival seed for draw d in warehouse g is 2027470000 + 100 times (3 times (g - 1) + d). Keep the same paired resample indices for the four contrasts.
-- The E3 primary family alone uses Bonferroni. Split 0.05 into two error budgets of 0.025. Each two-sided interval uses tails 0.0125 and 0.9875. This targets 95% simultaneous coverage when both marginal procedures achieve their nominal coverage. The ten-warehouse pilot and the earlier choice of an additional condition do not establish that assumption. The secondary and reference intervals are descriptive.
+- E2 and E3 use separate Bonferroni families. Within each family keep the two primary contrasts. Split 0.05 into two error budgets of 0.025. Each two-sided interval uses tails 0.0125 and 0.9875. This targets 95% simultaneous coverage when both marginal procedures achieve their nominal coverage. The ten-warehouse pilot and the earlier choice of an additional condition do not establish that assumption. The secondary and reference intervals are descriptive.
 - E4 uses seconds on the same request, conditional on both methods completing automatically. Compute a separate paired sample for each reference. Exclude the unfinished part of a handoff from completed comparisons. Report available requests, paired counts and both handoff counts together. Recorded motion before handoff is included only in work totals. The Figure 07 bars use a separate common set completed by all four methods. No claim about every request follows from the completed subset.
 
 ## Calculation
@@ -55,7 +61,7 @@ folder = make_figures()
 
 Each MATLAB export must win an exclusive directory creation before opening a file. The two paired warehouse runs include their first and last indices in the folder name. An existing directory or a simultaneous claim fails closed. Use distinct accepted logs for the comparison.
 
-The first complete v62 set goes to `out/figures-v62`. A repeat creates a fresh dated subfolder there. Each chart has a 3000 by 1900 PNG at 300 dpi, a 720 by 456 point SVG, a data CSV and a one-paragraph caption. The page uses shapes, line patterns, text and a colorblind-oriented palette. Negative and positive values carry explicit signs. Only the tradeoff panel truncates a strictly positive axis, and it shows the omitted range boundary. The palette encoder preserves the printed pixel grid. The archive size limit is checked on each image. Review the output visually after regeneration. See `paired.csv` for each contrast, role, nominal coverage, design, complete pairs, handoffs and all interval endpoints.
+The first complete v63 set goes to `out/figures-v63`. A repeat creates a fresh dated subfolder there. Each chart has a 3000 by 1900 PNG at 300 dpi, a 720 by 456 point SVG, a data CSV and a one-paragraph caption. The page uses shapes, line patterns, text and a colorblind-oriented palette. Negative and positive values carry explicit signs. Only the tradeoff panel truncates a strictly positive axis, and it shows the omitted range boundary. The palette encoder preserves the printed pixel grid. The archive size limit is checked on each image. Review the output visually after regeneration. See `paired.csv` for each contrast, role, nominal coverage, design, complete pairs, handoffs and all interval endpoints.
 
 In Python use the first output by default.
 
@@ -65,13 +71,13 @@ python -B tools/make_tables.py
 python -B tools/make_tables.py --compare
 ```
 
-For another complete run add `--figures <returned-folder>` on all three commands and use a new `--folder <table-folder>` on the last two. The tables and gallery are under `out/tables-v62` by default. Earlier output folders remain unchanged. Existing changed files are never replaced. A partial render, for example `make_figures('pilot','results','out/detail',[5 7])`, is for inspection only. It cannot produce a complete index. Figure generation reads neither the original dataset nor any stage checkpoints.
+For another complete run add `--figures <returned-folder>` on all three commands and use a new `--folder <table-folder>` on the last two. The tables and gallery are under `out/tables-v63` by default. Earlier output folders remain unchanged. Existing changed files are never replaced. A partial render, for example `make_figures('pilot','results','out/detail',[5 7])`, is for inspection only. It cannot produce a complete index. Figure generation reads neither the original dataset nor any stage checkpoints.
 
 | Panels | Evidence and display rule |
 |---|---|
 | 1, 2 | Pull service points from the island, express, heavy and oversize maps. The scale is one metre per cell. Use exact request subsets for the three-carton control. |
 | 3 | E1 per-pallet independent formula, sampled mean, pair sum and excess. Within each rate show every pallet up to 160. For a larger panel sort by formula, order and pallet. Take consecutive groups of width ceil(pallet count / 160), including a short final group. Rank zero identifies a bin. Preserve its count and use weighted sums divided by order count for the right panel and tables. |
-| 4, 5 | E2 all four rates and budgets, then all ordered differences under the primary condition. |
+| 4, 5 | E2 includes seven methods. Both primary panels use the same vertical axis and sort by the first contrast, then by order rank. The 48 rows in `e2_conditions.csv` give roles and interval estimates. |
 | 6, 7 | E3 shows 2, 3, 4 and 6 slots first, then fleet, delay and notice. E4 separates full-policy completion from each local pair, with handoffs on all available requests. |
 | 8, 9 | E5 compares each level to its own control. E8 retains the same target in all seven locations. An incomplete paired roster stops the display. |
 | 10 | E6 counts first-pass signatures once per source. Invalid proposals consume slots. Duration alerts can include waiting for recovery after the last departure. |
@@ -80,4 +86,4 @@ For another complete run add `--figures <returned-folder>` on all three commands
 
 ### Locked future input
 
-The formal option checks the undecided interval before opening any result. The user must decide between percentile, bca and studentized before seeing the reserved sample. Changing a different field fails the digest check. The future input contract is an authorized export directory with the same columns as the pilots, a formal label, an orderRank column in place of tuningRank for the 500 pallet observations, and a _formal.csv suffix replacing _pilot.csv. The E4 export must include all four policies and their paired coverage in the ample file. Keep the historical files for E6, E7 and the gates. The future command is `make_figures('formal',exportFolder)` with `--mode formal --source <export-folder>` on both Python tools. Selecting an interval never authorizes access, launches a simulation or changes any order guard. No final export was accessed or tested. Future review must revisit the format and layout if the export protocol changes.
+The formal option checks the undecided interval before opening any result. The user must decide between percentile, bca and studentized before seeing the reserved sample. Changing a different field fails the digest check. The future input contract is an authorized export directory with the same columns as the pilots, a formal label, an orderRank column in place of tuningRank for the 500 pallet observations, and a _formal.csv suffix replacing _pilot.csv. The E2 export must retain all seven methods and effective limits in the pool files. The E4 export must include all four policies and their paired coverage in the ample file. Keep the historical files for E6, E7 and the gates. The future command is `make_figures('formal',exportFolder)` with `--mode formal --source <export-folder>` on both Python tools. Selecting an interval never authorizes access, launches a simulation or changes any order guard. No final export was accessed or tested. Future review must revisit the format and layout if the export protocol changes.

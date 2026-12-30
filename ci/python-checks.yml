@@ -81,6 +81,8 @@ jobs:
         run: "python -B tools/reference_packing.py"
       - name: "Check reference_pallet.py"
         run: "python -B tools/reference_pallet.py"
+      - name: "Check reference_pools.py"
+        run: "python -B tools/reference_pools.py"
       - name: "Check reference_priority.py"
         run: "python -B tools/reference_priority.py"
       - name: "Check reference_properties.py"

@@ -203,8 +203,13 @@ end
 function description = tradeoff(p,D,a)
 p.header(4,"E2   /   Capacity","Pallet count and expected moves", ...
     "Each trace joins four budgets in order. Coincident choices share a point. The vertical scales differ by panel.");
-for k = 1:5
-    p.key(39+58*(k-1),108,p.palette(k),p.symbols(k),D.methods(k));
+colors = [p.palette "#A51654" "#006873"];
+marks = [p.symbols "o" "s"];
+positions = [38 84 130 176 223 279 350];
+sizes = [4.4 5.0 5.0 5.0 5.0 8.5 9.5];
+for k = 1:numel(D.methods)
+    p.mark(positions(k),108,colors(k),marks(k),sizes(k),k==1 || k==5);
+    p.t(positions(k)+9,108,D.methods(k),9.2,p.ink,true);
 end
 p.t(687,108,"Budget sequence    B0 - 1,   B0,   B0 + 1,   unlimited",9.4,p.muted,false,"right");
 lo = floor(10*min(a(:,5)))/10-.05;
@@ -228,85 +233,89 @@ for j = 1:4
         p.seg(X([target target]),Y([0 peak]),p.lineColor,.6);
         p.t(X(target),y+12,compose("%.1f",target),8.6,p.muted,false,"center");
     end
-    for k = 1:5
+    for k = 1:numel(D.methods)
         series = values(values(:,2)==k,:);
-        xx = X(series(:,5));
-        yy = Y(series(:,6));
-        p.seg(xx,yy,p.palette(k),1.3);
-        p.mark(xx,yy,p.palette(k),p.symbols(k),5,k==5 || k==1);
+        p.seg(X(series(:,5)),Y(series(:,6)),colors(k),1.1);
+    end
+    for k = [7 6 2 3 4 5 1]
+        series = values(values(:,2)==k,:);
+        p.mark(X(series(:,5)),Y(series(:,6)),colors(k),marks(k),sizes(k),k==5 || k==1);
     end
 end
 p.t(360,393,"Mean pallets per order",9.8,p.muted,true,"center");
 p.footer(compose("%d paired orders per budget   /   risk seed = 100000 + rank   /   descriptive, no interval",a(1,4)), ...
     compose("Horizontal axes truncated to %.2f through %.2f pallets. The budget sequence includes choices that share a point.",lo,hi));
-description = "Each of four panels shows the mean pallet count and mean ERC for five methods as the allowed budget changes.";
+description = "Each of four panels shows the mean pallet count and mean ERC for seven policies. The large open markers identify the M1RB and B1B2 portfolios.";
 end
 
 function description = delta(p,D,a)
-s = D.pairs.E2;
-p.header(5,"E2   /   Paired costs","Which orders cost more under M1R?", ...
-    "M1R minus B1 at 3% mean recall risk. Negative values favor M1R. Each order uses its own selected B1 pallet limit.", ...
-    "primary comparison");
-p.t(55,109,"Difference in expected moves per order",9.4,p.muted,true);
-p.key(317,109,p.blue,"o","Lower");
-p.key(374,109,p.red,"^","Higher");
-p.key(435,109,p.muted,"s","Tied");
+p.header(5,"E2   /   Paired costs","Expected moves at the loose pallet limit", ...
+    "3% recall risk. Negative values favor the first policy. Both panels follow the order ranking on the left.", ...
+    "two primary comparisons");
 n = size(a,1);
-lo = min(-1,floor(min(a(:,5))));
-hi = max(1,ceil(max(a(:,5))));
-x = @(v)60+(v-1)*400/(n-1);
-y = @(v)358-(v-lo)*226/(hi-lo);
-spacing = max(1,ceil((hi-lo)/8));
-for tick = unique([0 ceil(lo/spacing)*spacing:spacing:hi])
-    p.seg([56 465],y([tick tick]),p.lineColor,.65);
-    p.t(46,y(tick),string(tick),9,p.muted,false,"right");
-end
-p.seg([55 465],y([0 0]),p.ink,1.05);
+diffs = a(:,[5 10]);
+lo = min(-1,floor(min(diffs,[],'all')));
+hi = max(1,ceil(max(diffs,[],'all')));
+scale = @(v)261-(v-lo)*130/(hi-lo);
+spacing = max(1,ceil((hi-lo)/6));
 colors = [p.blue p.muted p.red];
 shapes = ["o" "s" "^"];
-for i = 1:n
-    style = 2+sign(a(i,5));
+names = ["M1R minus B1" "M1RB minus B1B2"];
+notes = ["Original" "Nine choices per side"];
+summaries = [D.pairs.E2 D.pairs.E2Pool];
+for j = 1:2
+    left = 54+341*(j-1);
+    X = @(v)left+(v-1)*290/(n-1);
+    y = diffs(:,j);
+    s = summaries(j);
+    p.t(left-20,110,names(j),12,p.ink,true);
+    p.t(left+290,110,notes(j),8.9,p.muted,false,"right");
+    for tick = unique([0 ceil(lo/spacing)*spacing:spacing:hi])
+        p.seg([left-3 left+293],scale([tick tick]),p.lineColor,.6);
+        p.t(left-9,scale(tick),string(tick),8.7,p.muted,false,"right");
+    end
+    p.seg([left-3 left+293],scale([0 0]),p.ink,.95);
     if n<=100
-        p.seg(x([i i]),y([0 a(i,5)]),colors(style),.85);
+        for i = 1:n
+            p.seg(X([i i]),scale([0 y(i)]),colors(2+sign(y(i))),.95);
+        end
+    end
+    for k = 1:3
+        mask = sign(y)==k-2;
+        p.mark(X(a(mask,1)),scale(y(mask)),colors(k),shapes(k),min(4.4,max(1.4,214/n)));
+    end
+    for tick = unique([1 round((1:5)*n/5)])
+        p.t(X(tick),274,string(tick),8.6,p.muted,false,"center");
+    end
+    labels = ["Lower" "Tied" "Higher"];
+    counts = [s.better s.tied s.worse];
+    stats = ["Mean" "Median" "Max rise"];
+    values = [s.mean s.median s.worst];
+    for k = 1:3
+        x = left-15+(k-1)*104;
+        p.mark(x,295,colors(k),shapes(k),4.6);
+        p.t(x+9,295,labels(k),9.1,colors(k),true);
+        p.t(x+85,295,string(counts(k)),10.4,colors(k),true,"right");
+        p.t(x-2,314,stats(k),8.7,p.muted);
+        p.t(x+85,314,compose("%+.3f",values(k)),9.4,p.ink,true,"right");
+    end
+    p.rect(left-23,327,320,71,p.faint);
+    p.t(left-14,339,"97.5% INTERVALS",8.7,p.muted,true);
+    p.t(left+287,339,"Paired mean",8.7,p.muted,false,"right");
+    bounds = [s.percentile;s.bca;s.studentized];
+    methods = ["Percentile" "BCa" "Studentized"];
+    for k = 1:3
+        y0 = 339+16*k;
+        p.t(left-14,y0,methods(k),8.9,p.ink);
+        p.t(left+287,y0,string(sprintf('[%.3f, %.3f]',bounds(k,:))),9,p.ink,false,"right");
     end
 end
-for j = 1:3
-    mask = sign(a(:,5))==j-2;
-    p.mark(x(a(mask,1)),y(a(mask,5)),colors(j),shapes(j),min(5.2,max(2.2,280/n)));
-end
-for tick = unique([1 round((1:5)*n/5)])
-    p.t(x(tick),374,string(tick),9,p.muted,false,"center");
-end
-p.t(260,393,"Order position, sorted by difference",9.4,p.muted,true,"center");
-p.rect(490,105,200,288,p.faint);
-p.t(506,126,"ORDER COUNTS",8.7,p.muted,true);
-labels = ["Lower" "Tied" "Higher"];
-counts = [s.better s.tied s.worse];
-for j = 1:3
-    yy = 152+24*(j-1);
-    p.t(506,yy,labels(j),10,colors(j),true);
-    p.t(674,yy,string(counts(j)),14,colors(j),true,"right");
-end
-p.seg([506 674],[220 220],p.lineColor);
-names = ["Mean" "Median" "Largest increase"];
-v = [s.mean s.median s.worst];
-for j = 1:3
-    yy = 237+19*(j-1);
-    p.t(506,yy,names(j),9.5,p.muted);
-    p.t(674,yy,compose("%+.3f",v(j)),10,p.ink,true,"right");
-end
-p.t(506,307,"95% INTERVALS",8.7,p.muted,true);
-ci = [s.percentile;s.bca;s.studentized];
-labels = ["Percentile" "BCa" "Studentized"];
-for j = 1:3
-    yy = 329+21*(j-1);
-    p.t(506,yy,labels(j),9.2,p.ink);
-    p.t(674,yy,string(sprintf('[%.3f, %.3f]',ci(j,:))),9.2,p.ink,false,"right");
-end
-p.footer(compose("%d paired orders   /   seed %d   /   10,000 resamples   /   interval choice %s",s.n,s.seed,p.interval), ...
-    "All three 95% intervals estimate the paired mean. The dot plot retains the full range of order-level differences.");
-description = compose("M1R has lower ERC on %d orders, higher ERC on %d and the same ERC on %d. The mean paired difference is %+.3f moves.", ...
-    s.better,s.worse,s.tied,s.mean);
+p.footer(compose("%d paired orders   /   seed %d   /   10,000 resamples   /   interval choice %s",n,summaries(1).seed,p.interval), ...
+    "Vertical axes show the same range of ERC differences. The two primary comparisons form one 95% Bonferroni family.");
+description = compose("M1R minus B1 has %d lower, %d tied and %d higher costs with mean %+.3f. ", ...
+    summaries(1).better,summaries(1).tied,summaries(1).worse,summaries(1).mean)+ ...
+    compose("M1RB minus B1B2 has %d lower, %d tied and %d higher with mean %+.3f. Both share one scale.", ...
+    summaries(2).better,summaries(2).tied,summaries(2).worse,summaries(2).mean);
 end
 
 function description = supply(p,D,a)

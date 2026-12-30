@@ -1,5 +1,5 @@
 {
-  "schema": "rap-analysis/2",
+  "schema": "rap-analysis/3",
   "interval": "undecided",
   "confidence": 0.95,
   "draws": 10000,
@@ -18,7 +18,19 @@
       "cap": "plus1",
       "pairedLimit": "B1_actual",
       "unit": "order",
-      "seed": 20275002
+      "seed": 20275002,
+      "confidence": 0.975
+    },
+    "E2Pool": {
+      "first": "M1RB",
+      "second": "B1B2",
+      "metric": "ERC",
+      "rate": 0.03,
+      "cap": "plus1",
+      "pairedLimit": "B1_actual",
+      "unit": "order",
+      "seed": 20275002,
+      "confidence": 0.975
     },
     "E3": {
       "first": "twoway",
@@ -148,5 +160,49 @@
       ],
       "confidence": 0.95
     }
+  },
+  "descriptive": {
+    "E2Bound": {
+      "first": "M1RB",
+      "second": "B1",
+      "metric": "ERC",
+      "rate": 0.03,
+      "cap": "plus1",
+      "pairedLimit": "B1_actual",
+      "unit": "order",
+      "seed": 20275002,
+      "confidence": 0.95
+    }
+  },
+  "poolAmendment": {
+    "version": "v63",
+    "timing": "after-gate-1-and-pilot-before-final",
+    "seenGateOrders": 200,
+    "seenTuningOrders": 50,
+    "priorSha256": "634e1f28095677142233a1b5b278f58978dd34b9cee9c21942a36f405c19467f",
+    "methods": {
+      "M1RB": [
+        "B0",
+        "B1",
+        "M1R"
+      ],
+      "B1B2": [
+        "B0",
+        "B1",
+        "B2"
+      ]
+    },
+    "candidatesPerSide": 9,
+    "e2Family": {
+      "method": "Bonferroni",
+      "contrasts": [
+        "E2",
+        "E2Pool"
+      ],
+      "confidence": 0.95
+    },
+    "otherConditions": "exploratory",
+    "boundInterpretation": "size-and-interval-only",
+    "gateInterpretation": "exploratory"
   }
 }
