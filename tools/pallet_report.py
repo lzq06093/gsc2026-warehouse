@@ -28,7 +28,7 @@ POOL_STAMP = "c2d4430e25a0e26f3"
 AMPLE_RELEASE = "v62"
 AMPLE_STAMP = "cf54d53ee36e4a3eb"
 FREE_RELEASE = "v64"
-FREE_STAMP = "c1807284214e44904"
+FREE_STAMP = "cb5a8cc67c33ed8bf"
 mean = statistics.fmean
 
 

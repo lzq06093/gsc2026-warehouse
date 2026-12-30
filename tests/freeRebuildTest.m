@@ -101,12 +101,15 @@ classdef freeRebuildTest < matlab.unittest.TestCase
 
         function rejectMissingLower(tc)
             tc.verifyError(@() changed(tc,10,2),'rap:FreeSupport');
+            tc.verifyError(@() changed(tc,10,9),'rap:FreeSupport');
+            tc.verifyError(@() changed(tc,6,10),'rap:FreeSupport');
         end
 
         function rejectIncompleteSearch(tc)
             tc.verifyError(@() changed(tc,2,3),'rap:FreeTrials');
             tc.verifyError(@() changed(tc,1,4),'rap:FreeTrials');
             tc.verifyError(@() changed(tc,2,5),'rap:FreeTrials');
+            tc.verifyError(@() changed(tc,3,11),'rap:FreeTrials');
         end
 
         function rejectStopAndTarget(tc)
@@ -223,6 +226,12 @@ switch fault
         q.targets(1,3) = q.targets(1,3)+20;
     case 8
         q.trace(1,8) = q.trace(1,8)+1;
+    case 9
+        q.trials(end+1,:) = [8 2 1 4 1 1 6];
+    case 10
+        q.trials(5,4) = 4;
+    case 11
+        q.trials = [q.trials(1,:);1 1 1 2 2 6 2;q.trials(2:end,:)];
 end
 rap.auditFree(rap.recallStation(),tc.Ledgers(i).boxes,tc.Evidence(i).ids(:).',q);
 end

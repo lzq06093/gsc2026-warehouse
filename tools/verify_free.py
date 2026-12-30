@@ -129,11 +129,17 @@ class FreeChecks(unittest.TestCase):
                 free.movement(*data)
 
     def test_bad_lifts_and_missing_support(self):
-        for i,index,box,why in [(0,0,1,"Covered unload"),(9,-1,4,"Missing lower target")]:
+        for i,index,box,why in [(0,0,1,"Covered unload"),(9,-1,4,"Missing lower target"),
+                                  (5,4,4,"Missing lower target")]:
             q = deepcopy(self.bank[i])
             q["free"]["trials"][index][3] = box
             with self.assertRaisesRegex(ValueError,why):
                 audit.replay(q["rows"],q["ids"],q["free"])
+
+        exhausted = deepcopy(self.bank[9])
+        exhausted["free"]["trials"].append([8,2,1,4,1,1,6])
+        with self.assertRaisesRegex(ValueError,"Missing lower target"):
+            audit.replay(exhausted["rows"],exhausted["ids"],exhausted["free"])
 
     def test_refusal_log(self):
         for i,k,v,why in [(1,5,2,"fixed destination"),(0,5,9,"Port width"),(1,6,0,"Extra attempts"),

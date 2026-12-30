@@ -80,15 +80,16 @@ for k = 1:size(A,1)
     end
     assert(~isempty(rows) && ~isempty(ready) && all(rows(:,2)==phase & rows(:,3)==active), ...
         'rap:FreeTrials','Missing attempt on an active pallet.');
+    % Check every attempt, including one appended after all eligible refusals.
+    if phase==1
+        assert(all(ismember(rows(:,4),ready)),'rap:FreeCovered','Covered unload attempt.');
+    else
+        assert(all(ismember(rows(:,4),ready)),'rap:FreeSupport','Unplaced lower overlap.');
+    end
     j = 1;
     for i = ready.'
-        assert(j<=size(rows,1),'rap:FreeTrials','Untried feasible candidate.');
+        assert(j<=size(rows,1),'rap:FreeTrials','Untried eligible carton.');
         trial = rows(j,:);
-        if phase==1
-            assert(ismember(trial(4),ready),'rap:FreeCovered','Covered unload attempt.');
-        else
-            assert(ismember(trial(4),ready),'rap:FreeSupport','Unplaced lower overlap.');
-        end
         assert(i==trial(4),'rap:FreeTrials','Wrong eligible order.');
         width = trial(6);
         if phase==2 || ismember(i,ids)
@@ -103,6 +104,7 @@ for k = 1:size(A,1)
             last = reasons(t(7)+1);
             j = j+1;
             if ismember(t(7),[0 1 2 3])
+                assert(j>size(rows,1) || rows(j,4)~=i,'rap:FreeTrials','Retry after terminal port response.');
                 break
             end
         end
@@ -110,7 +112,7 @@ for k = 1:size(A,1)
             break
         end
     end
-    assert(j==size(rows,1)+1,'rap:FreeTrials','Extra attempts after acceptance.');
+    assert(j==size(rows,1)+1,'rap:FreeTrials','Extra attempts after a decision or exhausted pass.');
     if last~="ok"
         assert(code==9,'rap:FreeStop','Continued after an exhausted pass.');
         stage = "unload";
