@@ -1,13 +1,14 @@
 # Warehouse simulation handoff
 
-## December supplements | local checkpoint through v62
+## December supplements | local checkpoint through v63
 
-The project owner reported independent acceptance through v60. The two supplements below are ready for independent review. These are local development results. Dates and times use JST (UTC+9).
+The project owner reported independent acceptance through v60. The three supplements below are ready for independent review. These are local development results. Dates and times use JST (UTC+9).
 
 | Release and branch | What changed | Verified locally | S1 tests and total time |
 |---|---|---|---|
 | [v61](review_v61.md) on `p6-cart-scan` | Scan at U2 before express collection. Send rejected cartons to returns and keep the rest of the shipment moving. | 1000 new, 1000 historical and 144 boundary trials. 1040 legacy cases and 120 archived histories matched. All 73 commands returned zero. | 676 in 913.856 s |
 | [v62](review_v62.md) on `p5-fair-baselines` | Add the second E3 primary contrast and an optimistic full rebuild in E4. Both amendments followed pilot observations. | 1000 synthetic repair inputs, 1000 warehouse means, 1040 prior cases and 100 independently recomputed pilot comparisons. All 75 commands and 56 clean steps returned zero. | 688 in 929.806 s |
+| [v63](review_v63.md) on `p5-rule-backed` | Keep the original E2 primary and add two nine-candidate selections and separate clocks. | 1000 synthetic orders, 1000 cost tables, 200 archived gate orders at each limit, 50 tuning orders and 1040 earlier histories. All 77 commands and 57 clean steps exited zero. | 705 in 801.338 s, repeat 825.344 s |
 
 Use v61 evidence commit `6704f9c91d73f87d99827c85597140950d39df8b`. For v62 the computation package comes from `4159db49b84d7d864a7ae738d29349afe9956124` and the checked reporting revision from `0aa7f9d12f8395842a5988a978fbd0d73888f199`. The private progress ledger records the final evidence commits. Both versions passed local checks and retained S1 ERROR because normcdf was missing. The first v62 attempt did not reach the Simulink probe. The repeat did, with the same ZIP and limits.
 
@@ -17,8 +18,16 @@ Read the [trial results](pilot_checks.md) with the [analysis plan](analysis_plan
 
 - REVIEW v61. The original 600 s emergency rule remains active. Recovery on the boundary resumes completed reads. A longer outage can route a light rejected carton via the other inlet, with the same custody rule as an existing withdrawal. A terminal manual hold fails the intake audit.
 - REVIEW v62. The two thread counts produced 19 binary differences among 2357 force residuals. Separate replays matched both archives exactly. The removal decisions, movements and original CSV agreed. Retain the [force receipts](experiments_cell.md) with the private sample. No interval method has been selected for the final study.
+- REVIEW v63. At the effective limit an infeasible old M1R fallback cannot compete against B1. Of 4000 deliberately constructed cells, 369 had no eligible M1R plan and 111 would otherwise favor an infeasible option. All tuning, historical gate and synthetic carton cases had an eligible M1R candidate.
+- REVIEW v63. During the v61 and v62 read-only checks, the original report tools parsed the shared order file for population checks before taking the gate prefix. They never selected or evaluated the final group. Use the restricted mode in the [v63 guide](review_v63.md) for all five historical replays. The pinned v09 and v29 checks, unchanged validation code and matching input digest are required. All 120 warehouse records reproduced byte for byte, and the S6 and S7 reports matched both earlier trials.
 
-The approved next task is v63. The reserved 500 orders remain outside scope. All earlier project history below describes the v60 checkpoint.
+### E2 extension and stopping point
+
+The v62 handback is `13757085a3b653b2a4d96bfdf64da63a8d402de5`. The v63 source is `c5482428975b3965f665040647fe6c2071712dc9` and its pilot tables are at `c2c5affb7648fa10e291fe31840350eb461519a3`. See [the v63 evidence](review_v63.md) and the local progress ledger for the final revision. A static check initially failed because a figure label list was named methods. Commit `6494e01cbcab77e86391c496c6fa669787e9aa9b` changed this name and the S1 label only. The first corrected rehearsal took 832.182 s for S1. The additional reporting guard is at `1d3077fbaa2e00ad5844d3b81c28609b4c81be95`. Its clean copy passed all 705 tests on S1 `cf455ee0ef2baf377` in 825.344 s overall. It reproduced the corrected build and verified every S12 source dependency against the original archive. The original pilot build remains at its own digest. All tests and the Simulink probe passed locally. The missing statistics toolbox left S1 in ERROR with local_dev_check true and s1_complete false. S12 ran once and completed all 50 tuning checkpoints.
+
+The exploratory 200-order replay favored M1RB against B1B2 with the loose cap (-0.450183 expected moves per order). Under the tight cap B1B2 was better on average (+0.068206 for M1RB minus B1B2). The two portfolios were defined after inspecting the earlier results. For the separate 3 percent loose pilot the matched-count mean was -0.456982. Evaluating the nine candidates took 0.452082 s on average against 0.256559 for five over all measured rates. This is candidate computation time only.
+
+The authorized work stops after v63 for review. The reserved 500 orders remain outside scope. All earlier project history below describes the v60 checkpoint.
 
 ## Previous checkpoint through v60
 

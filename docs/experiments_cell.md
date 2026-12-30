@@ -214,8 +214,60 @@ Reconstruct the four budgets directly from the 3400 rows of [Gate 1](../results/
 
 The loose totals for B1, M1R, M1RB and B1B2 were 500, 481, 486 and 500 pallets. The tight totals were 404, 403, 403 and 404. The pooled simple rules had the lower mean under the tight request. See the [limitations](limitations.md) and [interval plan](analysis_plan.md) before interpreting these observations.
 
+With the tight cap, M1RB saved 96.131 expected moves across 129 orders, or 0.745 per improvement. Its 45 higher costs added 109.772 expected moves, or 2.439 per loss. The 26 ties contributed zero. The larger losses left a net increase of 13.641 across all 200 orders. This explains how a majority of lower costs can coexist with a higher mean.
+
 ### Independent clocks and controls
 
 The timer starts after assigning the rate and its unchanged risk classes. Independently run all five M1R candidates and all nine M1RB candidates without reusing geometry between groups. The five include B0. The nine additionally include B1. The group order alternates by rank and rate index. The data retain all 14 timed computations for each rate and check each against the full candidate table. The timers exclude selection and the shared preparation of the order. A standalone deployment of M1R would also need to establish the B1 limit.
 
 Use `python -B tools/reference_pools.py --export out/autopilot/v63-pool-reference` in a fresh private location to reproduce the 50 independent references. The [review](review_v63.md) lists the command to compare both archives, reconstruct the original CSVs with their original clocks, and read back the four new files. Use the existing recorded S12 run. The one-time write option refuses an existing file.
+
+### E2 portfolio estimates | pilot
+
+One local S12 run used all 50 tuning orders and all four rates. The two primary rows are the loose 3 percent contrasts. Each uses matched orders, 10,000 resamples with seed 20275002 and a nominal 97.5% interval. Together they target nominal 95% family coverage. No interval method has been selected. The third row gives a descriptive effect by construction. It supplies no independent test of superiority.
+
+| Difference in ERC per order | Role | Orders | Mean | Lower | Level | Percentile | BCa | Studentized |
+|---|---|---:|---:|---:|---:|---|---|---|
+| M1R minus B1 | primary | 50 | -0.134605610 | 44 | 97.5% | [-0.46295, +0.29353] | [-0.41508, +0.43009] | [-0.44522, +0.67701] |
+| M1RB minus B1B2 | primary | 50 | -0.456982021 | 44 | 97.5% | [-0.56178, -0.36081] | [-0.57102, -0.36895] | [-0.57776, -0.36596] |
+| M1RB minus B1 | descriptive | 50 | -0.456982021 | 44 | 95% | [-0.54843, -0.37245] | [-0.55763, -0.37841] | [-0.56234, -0.37676] |
+
+For the first primary comparison the counts of lower, tied and higher ERC were 44, 0 and 6. For the matched nine-candidate comparison they were 44, 6 and 0. B1B2 selected the same plan as B1 on all 50 loose 3 percent orders. M1RB took the old M1R plan on 44 and the B1 plan on six. This explains why its two mean differences coincide in this condition. Their interval levels and interpretations still differ. At the tight limit the matched-count mean difference was +0.128430. B1B2 had the lower mean in this tight pilot as well. These samples informed the extension, so these estimates cannot validate it on unseen orders.
+
+| Risk | Requested budget | Role | M1R minus B1 | M1RB minus B1B2 | M1RB minus B1 | Lower than B1 with M1RB |
+|---|---|---|---:|---:|---:|---:|
+| 1% | Tight | Exploratory | +0.051717 | +0.075742 | -0.130532 | 29 |
+| 1% | Loose | Exploratory | -0.041059 | -0.158457 | -0.158457 | 44 |
+| 1% | B0 minus one | Exploratory | +0.051717 | +0.075742 | -0.130532 | 29 |
+| 1% | Unlimited | Exploratory | -0.202476 | -0.203318 | -0.203318 | 49 |
+| 3% | Tight | Exploratory | +0.054434 | +0.128430 | -0.456482 | 31 |
+| 3% | Loose | Two primary, one descriptive | -0.134606 | -0.456982 | -0.456982 | 44 |
+| 3% | B0 minus one | Exploratory | +0.054434 | +0.128430 | -0.456482 | 31 |
+| 3% | Unlimited | Exploratory | -0.567845 | -0.569596 | -0.569596 | 49 |
+| 5% | Tight | Exploratory | -0.045969 | +0.204590 | -0.716428 | 31 |
+| 5% | Loose | Exploratory | -0.361754 | -0.729399 | -0.729399 | 44 |
+| 5% | B0 minus one | Exploratory | -0.045969 | +0.204590 | -0.716428 | 31 |
+| 5% | Unlimited | Exploratory | -0.895941 | -0.897603 | -0.897603 | 49 |
+| 10% | Tight | Exploratory | -0.199682 | +0.346704 | -1.266957 | 32 |
+| 10% | Loose | Exploratory | -0.692826 | -1.204956 | -1.216506 | 46 |
+| 10% | B0 minus one | Exploratory | -0.199682 | +0.346704 | -1.266957 | 32 |
+| 10% | Unlimited | Exploratory | -1.456348 | -1.444798 | -1.456348 | 50 |
+
+The averages use the original unrounded checkpoint costs. The figure inputs use the published precision. Their variation is below 1e-9. The generated `e2_conditions.csv` lists all 48 estimates and interval endpoints. The complete record of order-level fills and timings is in the [1 percent](../results/p5_e2_pool_01_pilot.csv), [3 percent](../results/p5_e2_pool_03_pilot.csv), [5 percent](../results/p5_e2_pool_05_pilot.csv) and [10 percent](../results/p5_e2_pool_10_pilot.csv) files.
+
+### Candidate computation times | pilot
+
+Seconds per order at each rate. Five refers to M1R, nine to M1RB. Each rank contributes to both clocks. The last column subtracts five from nine.
+
+| Risk | Orders | Five first | Mean five | Mean nine | Median five | Median nine | Mean extra |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 1% | 50 | 25 | 0.255556 | 0.454693 | 0.246488 | 0.447609 | +0.199136 |
+| 3% | 50 | 25 | 0.257680 | 0.448918 | 0.254326 | 0.437751 | +0.191239 |
+| 5% | 50 | 25 | 0.258110 | 0.452545 | 0.250894 | 0.457883 | +0.194435 |
+| 10% | 50 | 25 | 0.254890 | 0.452174 | 0.240287 | 0.431602 | +0.197284 |
+
+Across 200 paired timings, five candidates averaged 0.256559 s and nine averaged 0.452082 s. The measured difference averaged +0.195523 s. The ratio of means was 1.762. Summed across the four rates for each order, the corresponding averages were 1.026236 and 1.808330 s. These clocks exclude the shared preparation and final plan selection. Do not use these clocks as a warehouse throughput estimate.
+
+The nine-plan run took longer in each of the 200 pairs. The median extra time was 0.192367 s. The 190th of 200 sorted differences was 0.295169 s and the maximum was 0.439424 s. The mean increase was 0.193639 s when five ran first and 0.197408 s when nine ran first. These are descriptive timings on one computer. Each of the 50 orders contributes four observations.
+
+The source for this run is `c5482428975b3965f665040647fe6c2071712dc9`. Its S12 version `c2d4430e25a0e26f3` used 282.487 s overall and 265.657 s in 50 probes. It retains the original 17 plans plus separate evaluations for both clocks. All 3,400 original candidate observations, 4,000 selections by the five earlier methods, fill measurements and frontier rows matched the original records. Reusing the original checkpoint times reconstructed all four historical CSVs byte for byte.
