@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 from zipfile import BadZipFile, ZipFile
 
+import archived_prefix
 import freeze_p1
 from freeze_p1 import require
 from package_t1 import ROOT, FROZEN_SHA
@@ -160,7 +161,7 @@ def summaries(report):
 def verified_calculation(bundle, write):
     payload = Path(bundle).read_bytes()
     proof, summary = freeze_p1.verified_result(payload, "S6", write=write)
-    expected = local.preflight(ROOT/"data"/"raw"/local.DATA_NAME, "S6")
+    expected = archived_prefix.expected(ROOT/"data"/"raw"/local.DATA_NAME, "S6", write)
     version = proof["codeVersion"]
     verdict = local.judge_s6(summary, version, expected, checked_release=version)
     gate = proof.get("gate")

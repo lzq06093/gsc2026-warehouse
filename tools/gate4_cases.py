@@ -5,6 +5,7 @@ import math
 import struct
 
 from battery_model import Batteries, CAPACITY
+import archived_prefix
 import reference_faults as fault
 import reference_oversize as wide
 import reference_supply as supply
@@ -40,13 +41,18 @@ def dataset(source,series):
     api = flow.local
     require(source.resolve()==source and source.stat().st_size==api.DATA_BYTES and
             api.file_digest(source)==api.DATA_SHA256,"Input integrity")
-    rows = flow.json.loads(source.read_bytes())
-    _,keys = flow.orders.select(rows,flow.orders.Rules())
-    require(flow.orders.ids_digest(keys)==api.IDS_SHA256,"Split integrity")
-    split = rng(len(keys),flow.orders.SEED)
+    if archived_prefix.enabled():
+        rows = archived_prefix.selected(source,"gate4")
+        roster = list(rows)
+    else:
+        rows = flow.json.loads(source.read_bytes())
+        _,keys = flow.orders.select(rows,flow.orders.Rules())
+        require(flow.orders.ids_digest(keys)==api.IDS_SHA256,"Split integrity")
+        split = rng(len(keys),flow.orders.SEED)
+        roster = [keys[split[50+k-1]-1] for k in range(121,201)]
     selected = {}
-    for k in range(121,201):
-        items = rows[keys[split[50+k-1]-1]]["item_sequence"]
+    for k,key in enumerate(roster,121):
+        items = rows[key]["item_sequence"]
         selected[k] = tuple((*flow.orders.dimensions(b),b["weight/kg"])
                             for b in (items[str(j)] for j in range(1,len(items)+1)))
     return selected

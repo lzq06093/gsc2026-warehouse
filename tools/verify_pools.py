@@ -186,3 +186,118 @@ class PoolChecks(unittest.TestCase):
             after[0]["B1_plus1"] = "forged"
             with self.assertRaisesRegex(ValueError,"Historical E2 fields"):
                 figures.pool_data(None,1,"pilot")
+
+    def test_archived_prefix_extracts_only_one_object(self):
+        import json
+        import archived_prefix as prefix
+        self.assertIn("tools/archived_prefix.py",pkg.FILES)
+        chosen = {"number":3,"braces":["}",'"word"\\{',{"token":"{x"}]}
+        selected = json.dumps(chosen).encode("ascii")
+        blob = b'{"00000000":broken,"00000001": '+selected+b',"00000002":{"f":1}}'
+        with patch.object(prefix,"read_json",wraps=prefix.read_json) as decode:
+            self.assertEqual(prefix.object_at(blob,"00000001"),chosen)
+            decode.assert_called_once_with(selected)
+        for raw,key,reason in [(blob,"0000000","key"),(blob,"12345678","one historical"),
+                               (blob+blob,"00000001","one historical"),(blob[:32],"00000001","Unterminated")]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError,reason):
+                prefix.object_at(raw,key)
+        self.assertEqual(prefix.field(b'{"gate1Ids":["ok"],"other":broken}',"gate1Ids"),["ok"])
+        with self.assertRaisesRegex(ValueError,"Unknown split field"):
+            prefix.field(b'{}',"other")
+
+    def test_archived_prefix_has_no_read_fallback(self):
+        import archived_prefix as prefix
+        key = prefix.OPTION
+        with patch.dict(prefix.os.environ,{key:"1"}), patch.object(prefix.local,"preflight") as full:
+            for stage,write in [("S2",False),("S7",True),("S8",False)]:
+                with self.assertRaisesRegex(ValueError,"read-only gate"):
+                    prefix.expected(None,stage,write)
+            for name in ("rehearsal","other"):
+                with self.assertRaisesRegex(ValueError,"historical gate replay"):
+                    prefix.selected(None,name)
+            with patch.object(prefix,"selected",side_effect=ValueError("bad receipt")):
+                with self.assertRaisesRegex(ValueError,"bad receipt"):
+                    prefix.expected(None,"S6",False)
+            full.assert_not_called()
+        with patch.dict(prefix.os.environ,{key:"mistyped"}), self.assertRaisesRegex(ValueError,"Unknown archive"):
+            prefix.enabled()
+        with patch.dict(prefix.os.environ,{key:"0"}), patch.object(prefix.local,"preflight") as full:
+            prefix.expected("synthetic","S7",False)
+            full.assert_called_once_with("synthetic","S7")
+
+    def test_archived_prefix_checks_both_receipts(self):
+        import archived_prefix as prefix
+        import json
+        source = pkg.read_member("tools/run_local.py")
+        old = prefix.contract(source)
+        self.assertNotEqual(old,prefix.contract(source.replace(b"(43, 14)",b"(43, 13)")))
+        with self.assertRaisesRegex(ValueError,"Incomplete"):
+            prefix.contract(b"")
+        with self.assertRaisesRegex(ValueError,"checksum mismatch"):
+            prefix.checked(pkg.ROOT/"tools"/"run_local.py","1"*64)
+        ids = [f"{n:08d}" for n in range(900)]
+        keys = [ids[k-1] for k in prefix.orders.seeded_order(len(ids),prefix.orders.SEED)[50:250]]
+        data = dict(uniqueCount=len(ids),uniqueIds=ids,gate1Ids=keys)
+        for bad,reason in [({},""),({"uniqueCount":899},"counts"),({"uniqueIds":ids[::-1]},"eligibility"),
+                           ({"gate1Ids":keys[::-1]},"ranks")]:
+            signed = json.dumps({**data,**bad}).encode("ascii")
+            with patch.object(prefix.local,"REQUIRED_COUNTS",{"uniqueCount":900}), \
+                    patch.object(prefix.local,"IDS_SHA256",prefix.orders.ids_digest(ids)), \
+                    patch.object(prefix,"receipt",side_effect=[None,signed]) as archived:
+                if reason:
+                    with self.assertRaisesRegex(ValueError,reason):
+                        prefix.gate_keys()
+                else:
+                    self.assertEqual(prefix.gate_keys(),keys)
+                self.assertEqual([q.args for q in archived.call_args_list],
+                                 [("v29","S7",prefix.PREFLIGHT),("v09","S2",prefix.SPLIT)])
+
+    def test_archived_prefix_risks_and_cartons(self):
+        import archived_prefix as prefix
+        rows = {f"{n:08d}":{"item_sequence":list(range(n%19+10))} for n in range(200)}
+        with patch.dict(prefix.os.environ,{prefix.OPTION:"1"}), patch.object(prefix,"selected",return_value=rows), \
+                patch.object(prefix.orders,"recall",wraps=prefix.orders.recall) as generate:
+            observed = prefix.expected(None,"S6",False)["orders"]
+            self.assertEqual([x["orderId"] for x in observed],list(rows))
+            self.assertEqual([x["boxCount"] for x in observed],[i%19+10 for i in range(200)])
+            self.assertEqual([call.args[2] for call in generate.call_args_list],list(range(100051,100251)))
+            self.assertEqual(prefix.expected(None,"S7",False)["orders"],[q["item_sequence"] for q in rows.values()])
+            self.assertEqual(generate.call_count,200)
+
+    def test_archived_prefix_windows(self):
+        import archived_prefix as prefix
+        import reference_flow_gate as flow
+        import gate4_cases
+        import io,contextlib
+        cells = [(f"{n:08d}",{"item_sequence":{"1":{"length/mm":n+1,"width/mm":90,
+                  "height/mm":80,"weight/kg":3}}}) for n in range(200)]
+        keys = [k for k,_ in cells]
+        source = prefix.local.ROOT/"data"/"raw"/prefix.local.DATA_NAME
+        records = dict(cells)
+        def selection(items,_):
+            return {"unique":len(items)},sorted(items)
+        with patch.dict(prefix.os.environ,{prefix.OPTION:"1"}), patch.object(prefix,"gate_keys",return_value=keys), \
+                patch.object(prefix,"checked",return_value=b"synthetic"), \
+                patch.object(type(source),"stat") as stat, patch.object(prefix.orders,"select",side_effect=selection), \
+                patch.object(type(source),"resolve",return_value=source), patch.object(prefix.local,"file_digest",return_value=prefix.local.DATA_SHA256), \
+                patch.object(prefix,"object_at",side_effect=lambda _,key:records[key]) as decode, \
+                contextlib.redirect_stdout(io.StringIO()):
+            stat.return_value.st_size = prefix.local.DATA_BYTES
+            for series,start,stop in (("gate",0,60),("repeat",60,120),("gate1",0,200)):
+                decode.reset_mock()
+                if series=="gate1":
+                    self.assertEqual(list(prefix.selected(source,series)),keys)
+                else:
+                    group = flow.dataset(source,series)
+                    self.assertEqual(list(group),list(range(start+1,stop+1)))
+                    self.assertTrue(all(row==((n,90,80,3),) for n,row in group.items()))
+                self.assertEqual([q.args[1] for q in decode.call_args_list],keys[start:stop])
+            for attempt in ("gate","repeat"):
+                decode.reset_mock()
+                group = gate4_cases.dataset(source,attempt)
+                self.assertEqual(list(group),list(range(121,201)))
+                self.assertTrue(all(row==((n,90,80,3),) for n,row in group.items()))
+                self.assertEqual([q.args[1] for q in decode.call_args_list],keys[120:200])
+            stat.return_value.st_size -= 1
+            with self.assertRaisesRegex(ValueError,"size"):
+                prefix.selected(source,"gate1")

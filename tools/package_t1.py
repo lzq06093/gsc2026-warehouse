@@ -869,6 +869,7 @@ FILES = (
     "tests/fixtures/pool_choices.json",
     "tests/poolChoiceTest.m",
     "tools/pool_report.py",
+    "tools/archived_prefix.py",
     "tools/reference_pools.py",
     "tools/verify_pools.py",
     *MODEL_TOOLS,

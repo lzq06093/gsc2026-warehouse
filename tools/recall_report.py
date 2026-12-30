@@ -12,6 +12,7 @@ import math
 from pathlib import Path
 from zipfile import BadZipFile
 
+import archived_prefix
 import freeze_p1
 from freeze_p1 import require
 import gate_report
@@ -416,7 +417,7 @@ def render(report):
 def verified(bundle, write=False):
     payload = Path(bundle).read_bytes()
     proof, summary = freeze_p1.verified_result(payload, "S7", write=write)
-    expected = local.preflight(ROOT/"data"/"raw"/local.DATA_NAME, "S7")
+    expected = archived_prefix.expected(ROOT/"data"/"raw"/local.DATA_NAME, "S7", write)
     version = proof["codeVersion"]
     gate = validate(summary, version, expected, release=version)
     require(same(proof.get("gate"), gate), "Launch verdict disagrees with the archive.")

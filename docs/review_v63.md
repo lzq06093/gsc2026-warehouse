@@ -4,6 +4,8 @@ The original M1R versus B1 comparison stays first. The new matched-count compari
 
 Use `reference_pools.py --batch` with a fresh JSONL file for 1000 synthetic orders and cost tables. In MATLAB run `compare_pools(file,1:500,gateCSV)` and `compare_pools(file,501:1000)`. Gate input is the existing `results/p1_gate_runs.csv`. Pass the input and both observed files to `reference_pools.py --compare`. See the cell experiment guide for independent tuning controls.
 
+For these five historical replays set `WAREHOUSE_ARCHIVE_PREFIX=1` in the command process only. Use it for gate_report and recall_report with --compare, and reference_flow_gate and both reference_gate4 runs with --bundle. Keep it unset for the other commands. This read-only mode requires the original v09 S2 and v29 S7 result and code ZIPs.
+
 ## Acceptance
 
 ```text

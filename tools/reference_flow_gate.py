@@ -9,6 +9,7 @@ import math
 from pathlib import Path
 import time
 
+import archived_prefix
 import reference_islands as sim
 import reference_orders as orders
 import recall_report as packing
@@ -82,20 +83,25 @@ def dataset(path, series):
     """Reuse only the fixed eligibility and split procedure, then select allowed ranks."""
     if series not in ("gate", "repeat", "rehearsal"):
         raise ValueError("Unknown data prefix")
-    if path.resolve() != path or path.stat().st_size != local.DATA_BYTES:
-        raise ValueError("Missing input or wrong size")
-    raw = path.read_bytes()
-    if local.sha(raw) != local.DATA_SHA256:
-        raise ValueError("Unverified input")
-    records = json.loads(raw)
-    _, ids = orders.select(records, orders.Rules())
-    if orders.ids_digest(ids) != local.IDS_SHA256:
-        raise ValueError("Unverified split")
-    order = orders.seeded_order(len(ids), orders.SEED)
     start, count, rank = {"rehearsal": (0, 50, 1), "gate": (50, 60, 1), "repeat": (110, 60, 61)}[series]
+    if archived_prefix.enabled():
+        records = archived_prefix.selected(path,series)
+        keys = list(records)
+    else:
+        if path.resolve() != path or path.stat().st_size != local.DATA_BYTES:
+            raise ValueError("Missing input or wrong size")
+        raw = path.read_bytes()
+        if local.sha(raw) != local.DATA_SHA256:
+            raise ValueError("Unverified input")
+        records = json.loads(raw)
+        _, ids = orders.select(records, orders.Rules())
+        if orders.ids_digest(ids) != local.IDS_SHA256:
+            raise ValueError("Unverified split")
+        order = orders.seeded_order(len(ids), orders.SEED)
+        keys = [ids[pos-1] for pos in order[start:start+count]]
     selected = {}
-    for i, pos in enumerate(order[start:start+count], rank):
-        boxes = records[ids[pos-1]]["item_sequence"]
+    for i, key in enumerate(keys, rank):
+        boxes = records[key]["item_sequence"]
         selected[i] = tuple((*orders.dimensions(boxes[str(k)]), boxes[str(k)]["weight/kg"])
                             for k in range(1, len(boxes)+1))
     return selected
