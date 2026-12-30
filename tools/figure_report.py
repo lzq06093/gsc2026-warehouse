@@ -17,7 +17,7 @@ import reference_figures as ref
 from freeze_p1 import require
 
 ROOT = ref.ROOT
-FIGURES = ROOT/"out"/"figures"
+FIGURES = ROOT/"out"/"figures-v62"
 NS = "{http://www.w3.org/2000/svg}"
 
 
@@ -101,6 +101,19 @@ def displayed(raw,caption,index,built):
         snippets.extend([f"{count} robotic arms",f"{len(ref.island.HOMES)} home positions",
                          f"{len(ref.island.SLOTS)} storage locations"])
         prose.extend(q[0] for q in rows if q[4])
+        positions = {e.text:float(e.get("y")) for e in tree.iter(NS+"text")}
+        levels = [[positions[r[0]] for r in rows if r[1]==key] for key in ("outbound","rack","intake")]
+        require(max(levels[0])<min(levels[1]) and max(levels[1])<min(levels[2])
+                and positions["O-OUT"]<positions["O-IN"], "Outbound must be above intake")
+        prose.append("upper edge")
+        lanes = [r for r in rows if r[1]=="direction"]
+        arrows = []
+        for line in tree.iter(NS+"polyline"):
+            xy = [tuple(map(float,q.split(","))) for q in line.get("points").split()]
+            if len(xy)==2 and xy[0][0]==xy[1][0] and abs(xy[0][1]-xy[1][1])==20:
+                arrows.append((xy[0][0],1 if xy[0][1]>xy[1][1] else -1))
+        require([s for _,s in sorted(arrows)]==[r[5] for r in sorted(lanes,key=lambda v:v[2]) for _ in range(2)],
+                "Projected travel directions")
     elif index==2:
         expected.extend(str(q[2]) for q in rows)
         expected.extend(f"{sum(q[i] for q in rows):.3f}" for i in (3,4))
@@ -156,13 +169,24 @@ def displayed(raw,caption,index,built):
     elif index==6:
         r = pairs["E3"]
         snippets.extend([f'{r["n"]} warehouses',f'Two-way minus fixed {r["mean"]:+.2f} s',"2027470000"])
-        prose.append(f'{r["mean"]:+.2f}')
+        snippets.extend([f'6 slots Two-way minus fixed {r["mean"]:+.2f} s',
+                         f'3 slots Two-way minus fixed {pairs["E3Feed3"]["mean"]:+.2f} s',"97.5%"])
+        prose.extend(f'{pairs[key]["mean"]:+.2f}' for key in ("E3","E3Feed3","E3Oneway","E3Feed3Oneway"))
+        heads = ("Feed slots","Robots","Delay cap","Notice")
+        require([label for label in labels if label in heads]==list(heads), "Supply panel order")
+        start, end = labels.index("Feed slots"),labels.index("Robots")
+        slots = [str(v[3]) for j in (9,10,11,5) for v in rows if v[0]==j and v[5]=="fixed"]
+        require([s for s in labels[start:end] if s in slots]==slots, "Supply slot order")
         for q in rows:
             if q[5]=="fixed":
                 expected.extend([f"{q[8]:.1f}"]*(4 if q[0]==5 else 1))
     elif index==7:
         r = pairs["E4"]
-        snippets.extend([f'{r["mean"]:+.2f} s for {r["n"]} complete pairs',"202746500"])
+        legacy = pairs["E4TwoTables"]
+        snippets.extend([f'{r["mean"]:+.2f} s for {r["n"]} complete pairs',"202746500",
+                         f'{legacy["mean"]:+.2f} s for {legacy["n"]} pairs'])
+        expected.extend(["Rebuild","Ample","Restore","Local"]*len(ref.TIERS))
+        prose.append("rebuildAmple")
         for q in rows:
             expected.extend([f"{q[6]:.1f}",f"{q[7]:.1f}",f"{q[4]} / {q[3]}"])
             if q[1]=="rebuild":
@@ -211,11 +235,23 @@ def displayed(raw,caption,index,built):
 def claims(built):
     _,pairs = built
     a,b,c = (pairs[k] for k in ("E2","E3","E4"))
+    x,y,z,q = (pairs[k] for k in ("E3Feed3","E3Oneway","E3Feed3Oneway","E4TwoTables"))
     return (f'Pilot E2 had {a["better"]} lower, {a["worse"]} higher and {a["tied"]} tied costs on {a["n"]} orders. '
             f'The mean M1R minus B1 difference was {a["mean"]:+.3f} moves. '
-            f'Pilot E3 averaged {b["mean"]:+.2f} s for two-way minus fixed across {b["n"]} warehouse means. '
-            f'Pilot E4 had {c["n"]} lower-tier pairs that completed both policies. '
-            f'Local minus rebuild averaged {c["mean"]:+.2f} s in this subset. Manual completion time is unknown.')
+            f'Pilot E3 used {b["n"]} warehouse means. Two-way minus fixed averaged {b["mean"]:+.2f} s with six slots '
+            f'and {x["mean"]:+.2f} s with three. Two-way minus one-way averaged {y["mean"]:+.2f} s and {z["mean"]:+.2f} s. '
+            f'Pilot E4 had {c["available"]} lower-tier requests. Local minus rebuildAmple averaged {c["mean"]:+.2f} s '
+            f'for {c["n"]} completed pairs, with {c["first_handoffs"]} local and {c["second_handoffs"]} ample handoffs. '
+            f'Local minus rebuild averaged {q["mean"]:+.2f} s for {q["n"]} completed pairs, with '
+            f'{q["first_handoffs"]} local and {q["second_handoffs"]} rebuild handoffs. Manual completion time is unknown.')
+
+
+def design_claim(built):
+    tables,pairs = built
+    a,b = pairs["E3"],pairs["E3Feed3"]
+    return (f'Figure 06 compares designs {a["design"]} and {b["design"]} at {a["feed_slots"]} and {b["feed_slots"]} '
+            f'feed slots per lane. Each primary comparison uses a {100*a["confidence"]:g}% interval. '
+            f'Figure 07 compares {len({r[1] for r in tables[6]})} repair policies and shows handoffs separately.')
 
 
 @lru_cache(maxsize=1)
@@ -254,7 +290,7 @@ def check_readme(text,built):
     nums = ("zero","one","two","three","four","five","six","seven","eight","nine","ten")
     attempts = max(row[1] for row in tables[9])
     spelling = {60:"sixty"}
-    keep = [*legacy_claims(),
+    keep = [*legacy_claims(),design_claim(built),
             f'All {nums[gate[0][5]]} lower requests must end with automatic closure. {nums[gate[0][4]].capitalize()} did.',
             f'uses {gate[2][1]} predeclared island scenarios',
             f'B06 sent all {int(second["shipped"])} cartons, including the '

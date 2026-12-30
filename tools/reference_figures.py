@@ -20,6 +20,7 @@ BUDGETS = ("minus1","base","plus1","free")
 PACK = ("B0","B1","B2","M1","M1R")
 SUPPLY = ("fixed","oneway","twoway")
 REPAIR = ("rebuild","restore","local")
+ALL_REPAIRS = ("rebuild","rebuildAmple","restore","local")
 TIERS = ("lower","middle","upper")
 STRESS = ("risk","robot","rack","urgent","closure","energy","burst")
 LOC = ("expected","inbound","rack","robot","feed","deck","sealed")
@@ -33,14 +34,15 @@ HEADERS = (
     "rate_pct,method,budget,n,mean_pallets,mean_erc,over_effective",
     "position,order,m1r_erc,b1_erc,delta_moves,m1r_pallets,b1_pallets",
     "design,robots,max_delay_s,feed_slots,mode,method,n_runs,n_warehouses,mean_seal_s,vs_fixed_s",
-    "tier,policy,slots,available,manual,matched,mean_moves,mean_seconds,total_recorded_moves,total_recorded_seconds",
+    "tier,policy,slots,available,manual,matched,mean_moves,mean_seconds,total_recorded_moves,total_recorded_seconds,local_pairs,local_handoffs,local_minus_policy_s",
     "factor,level,setting,groups,mean_seal_s,mean_change_s,mean_late_s,human_calls,mean_extra_pallets,stalls,lost,duplicates,collisions",
     "location,n,mean_latency_s,mean_extra_moves,mean_other_late_s,mean_pallet_delta",
     "source,attempt,admitted,level,distinct",
     "case,slowed,light_s,simulink_s,change_pct,min_gap_mm,close_samples,seed",
     "assessment,runs,passed,failed,lower_pass,lower_n,qualified")
 PAIR_FIELDS = ("id","n","seed","draws","mean","median","better","worse","tied","worst","constant","usable",
-               "bias","acceleration","percentileLo","percentileHi","bcaLo","bcaHi","studentizedLo","studentizedHi")
+               "bias","acceleration","percentileLo","percentileHi","bcaLo","bcaHi","studentizedLo","studentizedHi",
+               "scope","confidence","design","feed_slots","available","first_handoffs","second_handoffs")
 FIXTURE = ROOT/"tests"/"fixtures"/"figure_numbers.json"
 
 
@@ -154,7 +156,7 @@ def experiments12(folder,mode):
     return sampling,trade,[[i,*v] for i,v in enumerate(points,1)],pair
 
 
-def experiments3(folder,mode):
+def experiments3(folder,mode,*,expanded=False):
     data = tagged(folder,"e3",mode)
     grouped = defaultdict(dict)
     for r in data:
@@ -178,34 +180,53 @@ def experiments3(folder,mode):
             rows.append([key,int(r["robots"]),int(r["maxS"]),int(r["feedLimit"]),r["mode"],k,
                          len(runs),n,means[k],means[k]-means["fixed"]])
     require(set(grouped)==set(range(1,13)) and (mode!="pilot" or n==10),"E3 design inventory")
-    return rows,tuple([fmean(number(grouped[5][w,d][k+"_sealS"]) for d in range(1,4)) for w in range(1,n+1)]
-                      for k in ("twoway","fixed"))
+    def means_for(key,side):
+        return [fmean(number(grouped[key][w,d][side+"_sealS"]) for d in range(1,4)) for w in range(1,n+1)]
+    if not expanded:
+        return rows,(means_for(5,"twoway"),means_for(5,"fixed"))
+    vectors = {}
+    for key,base in ((5,"E3"),(10,"E3Feed3")):
+        for side,suffix in (("fixed",""),("oneway","Oneway")):
+            vectors[base+suffix] = means_for(key,"twoway"),means_for(key,side)
+    return rows,vectors
 
 
-def experiments4(folder,mode):
-    data = tagged(folder,"e4",mode)
+def experiments4(folder,mode,*,expanded=False):
+    data = tagged(folder,"e4_ample" if expanded else "e4",mode)
+    roles = ALL_REPAIRS if expanded else REPAIR
+    if expanded and mode=="pilot":
+        for old,new in zip(tagged(folder,"e4",mode),data,strict=True):
+            require(all(old[k]==new[k] for k in old if k!="computeSeconds"), "Changed historical E4 receipt")
     rows = []
     matched = []
     for t in TIERS:
         runs = []
         for entry in data:
-            values = [entry[t+"_"+k] for k in REPAIR]
+            values = [entry[t+"_"+k] for k in roles]
             if entry[t+"_request"]=="unavailable":
-                require(values==["unavailable"]*3,"Missing E4 marker")
+                require(values==["unavailable"]*len(roles),"Missing E4 marker")
                 continue
             require(len(block(entry[t+"_request"]))==2,"Single request only")
-            trial = {k:block(v) for k,v in zip(REPAIR,values)}
+            trial = {k:block(v) for k,v in zip(roles,values,strict=True)}
             require(all(len(q)==6 and q[3] in (0,1) and min(q[0],q[1])>=0 for q in trial.values()),"Repair fields")
             runs.append(trial)
         complete = [trial for trial in runs if all(v[3]==0 for v in trial.values())]
         require(complete,"No complete shared E4 comparison")
-        for k in REPAIR:
+        for k in roles:
+            paired = [r for r in runs if r["local"][3]==r[k][3]==0]
+            details = [len(paired),sum(int(r["local"][3]) for r in runs),
+                       fmean(r["local"][1]-r[k][1] for r in paired)] if expanded else []
             rows.append([t,k,len(data),len(runs),sum(int(q[k][3]) for q in runs),len(complete),
                          fmean(q[k][0] for q in complete),fmean(q[k][1] for q in complete),
-                         sum(q[k][0] for q in runs),math.fsum(q[k][1] for q in runs)])
+                         sum(q[k][0] for q in runs),math.fsum(q[k][1] for q in runs),*details])
         if t=="lower":
-            matched = [trial for trial in runs if trial["local"][3]==trial["rebuild"][3]==0]
-    return rows,tuple([trial[k][1] for trial in matched] for k in ("local","rebuild"))
+            matched = runs
+    def completed(other):
+        subset = [r for r in matched if r["local"][3]==r[other][3]==0]
+        return tuple([r[k][1] for r in subset] for k in ("local",other))
+    if expanded:
+        return rows,{"E4":completed("rebuildAmple"),"E4TwoTables":completed("rebuild")}
+    return rows,completed("rebuild")
 
 
 def experiments58(folder,mode):
@@ -321,23 +342,36 @@ def gates(folder):
 
 def primary_row(key,r):
     return [key,*[int(r[n]) if n=="constant" else r[n] for n in PAIR_FIELDS[1:14]],
-            *(x for method in stats.METHODS for x in r[method])]
+            *(x for method in stats.METHODS for x in r[method]),*(r[f] for f in PAIR_FIELDS[20:])]
 
 
 def build(folder=ROOT/"results",mode="pilot"):
     config = stats.plan(mode)
     require(folder.resolve()==folder and folder.is_dir(),"Results folder")
     samples,trade,difference,erc = experiments12(folder,mode)
-    supply,seal = experiments3(folder,mode)
-    layers,repair = experiments4(folder,mode)
+    supply,seal = experiments3(folder,mode,expanded=True)
+    layers,repair = experiments4(folder,mode,expanded=True)
     stress,recall = experiments58(folder,mode)
     tables = [*geometry(),samples,trade,difference,supply,layers,stress,recall,
               discovery(folder),timing(folder),gates(folder)]
     contrasts = {}
-    for k,(a,b) in zip(("E2","E3","E4"),(erc,seal,repair),strict=True):
-        result = stats.paired(a,b,config["primary"][k]["seed"])
+    vectors = {"E2":erc, **seal, **repair}
+    for k in ("E2","E3","E3Feed3","E3Oneway","E3Feed3Oneway","E4","E4TwoTables"):
+        a,b = vectors[k]
+        scope, = [name for name in ("primary","secondary","reference") if k in config[name]]
+        spec = config[scope][k]
+        level = spec.get("confidence",config["confidence"])
+        result = stats.paired(a,b,spec["seed"],level)
         stats.audit(a,b,result)
-        contrasts[k]=result
+        available,manual_a,manual_b = len(a),0,0
+        if k.startswith("E4"):
+            layer = {r[1]:r for r in layers if r[0]=="lower"}
+            first,last = layer[spec["first"]],layer[spec["second"]]
+            require(last[10]==len(a) and abs(result["mean"]-last[12])<=1e-9, "E4 conditional population")
+            available,manual_a,manual_b = last[3],first[4],last[4]
+        contrasts[k] = dict(result,scope=scope,confidence=level,design=spec.get("design",0),
+                            feed_slots=spec.get("feedLimit",0),available=available,
+                            first_handoffs=manual_a,second_handoffs=manual_b)
     return tables,contrasts
 
 

@@ -812,7 +812,13 @@
         37.599368,
         134.47923,
         52.309165
-      ]
+      ],
+      "frozen": {
+        "tree": "67a0be8b20a665c6448c914217650c49cbdd02c0",
+        "manifest": "8f488e36f1070a9e2212d92ad0c654e28802ae477d789576e1ce3a5039562f05",
+        "digest": "c9d23ec0b8e561aa1aaa13093f0a19b026f108aa43c1c38a14aecdec58d4672e",
+        "members": 323
+      }
     },
     "s14": {
       "stage": "S14",

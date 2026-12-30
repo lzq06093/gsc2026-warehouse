@@ -455,11 +455,11 @@ Load one empty pallet in input order, deferring individual misses.
 
 ## rap.pairedSummary
 
-`r = pairedSummary(a,b,seed)`
+`r = pairedSummary(a,b,seed,confidence)`
 
 Compare matched costs. Negative differences favor a.
 
-- **Inputs**  Two aligned cost samples and deterministic seed.
+- **Inputs**  Two aligned cost samples, deterministic seed and optional confidence of 0.95 or 0.975.
 - **Outputs**  Paired comparison for the first sample minus the second.
 - **Units**  input cost units.
 - **Errors**  Local identifiers include rap:PairDegenerate, rap:PairInput, rap:PairSeed.

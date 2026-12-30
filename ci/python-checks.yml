@@ -25,6 +25,8 @@ jobs:
         run: "python -B tools/transitions.py"
       - name: "Check verify_t1.py"
         run: "python -B tools/verify_t1.py"
+      - name: "Check reference_ample.py"
+        run: "python -B tools/reference_ample.py"
       - name: "Check reference_arm.py"
         run: "python -B tools/reference_arm.py"
       - name: "Check reference_audit.py"

@@ -11,7 +11,7 @@ from figure_report import check_readme,FIGURES
 from freeze_p1 import require
 
 ROOT = ref.ROOT
-TABLES = ROOT/"out"/"tables"
+TABLES = ROOT/"out"/"tables-v62"
 
 
 def cell(q):
@@ -40,25 +40,38 @@ def project(folder,stem,columns):
 def pair_tables(folder,mode):
     rows = ref.read(folder,"paired")
     config = ref.stats.plan(mode)
-    body = ["## Primary contrasts",
-            "A negative mean favors the first method. E2 uses orders. E3 averages all three arrival draws "
-            "within a warehouse before resampling. E4 uses only lower single-carton requests with completed "
-            "local and rebuild trajectories. The repair table retains excluded transfers.",
-            table(["Pair","Unit","n","Mean","Median","Better","Tied","Worse","Worst increase"],
-                  [[r["id"]+" "+config["primary"][r["id"]]["first"]+" minus "+config["primary"][r["id"]]["second"],
-                    "moves" if r["id"]=="E2" else "s",*(num(r[f]) for f in
-                    ("n","mean","median","better","tied","worse","worst"))] for r in rows]),
-            "## Paired mean intervals",
-            f'Confidence level {100*config["confidence"]:.0f}%. Interval choice **{config["interval"]}**. '
-            "All methods are displayed for sensitivity. A constant observation set uses a flagged point. "
-            "Usable counts include nonconstant bootstrap-t samples only."]
-    matrix = []
+    body = ["## Matched comparisons",
+            "Each difference is first minus second. Negative values favor the first method. "
+            "E3 averages three arrivals per warehouse before resampling. The six-slot primary stays first. "
+            "The three-slot primary and the ample E4 baseline were added after the pilot. "
+            "Both E4 contrasts require the same lower-tier request to finish automatically under both policies. "
+            "Handoffs are counted on each side before exclusions. Staff time is unmeasured."]
+    effects, intervals = [], []
     for q in rows:
-        values = [q["id"],q["seed"],q["draws"],q["usable"],q["constant"]]
+        label = q["id"]
+        spec = config[q["scope"]][label]
+        pair = spec["first"]+" minus "+spec["second"]
+        if label.startswith("E3"):
+            pair += " ("+q["feed_slots"]+" slots)"
+        coverage = [q[k] for k in ("available","n")]
+        coverage.append(q["first_handoffs"]+" / "+q["second_handoffs"] if label.startswith("E4") else "-")
+        effects.append([label,q["scope"],pair,"moves" if label=="E2" else "s",*coverage,
+                        *(num(q[f]) for f in ("mean","median","better","tied","worse","worst"))])
+        values = [label,q["scope"],f'{100*num(q["confidence"]):g}%',*coverage,
+                  q["seed"],q["draws"],q["usable"],q["constant"]]
         for name in ref.stats.METHODS:
             values.append(f'[{num(q[name+"Lo"]):.4f}, {num(q[name+"Hi"]):.4f}]')
-        matrix.append(values)
-    body.append(table(["Pair","Seed","Draws","Usable","Point","Percentile","BCa","Studentized"],matrix))
+        intervals.append(values)
+    receipt = ["Available","Paired","Handoffs (first / second)"]
+    body.append(table(["ID","Role","Contrast","Unit",*receipt,"Mean","Median","Better","Tied","Worse","Worst increase"],
+                      effects))
+    body.extend(["## Paired mean intervals",
+                 f'Interval choice **{config["interval"]}**. Both E3 primaries use 97.5% marginal intervals for a '
+                 "nominal 95% family by Bonferroni. The one-way comparisons are secondary. The two-table "
+                 "repair contrast is a reference. Those intervals are descriptive. All three methods are shown "
+                 "for sensitivity. The usable count excludes zero-spread pivots only.",
+                 table(["ID","Role","Coverage",*receipt,"Seed","Draws","Usable","Point","Percentile","BCa","Studentized"],
+                       intervals)])
     return body
 
 
@@ -83,17 +96,20 @@ def pallet_tables(f):
             table(["Position","Order","M1R ERC","B1 ERC","Difference","M1R pallets","B1 pallets"],
                   project(f,ref.NAMES[4],ref.HEADERS[4].split(","))),
             "## E4 | Recovery and custody",
-            "Means include only assignments completed automatically by all three methods. "
-            "Total recorded work includes partial motion before handoff and excludes unobserved staff time. "
-            "The table keeps unavailable requests in the slot count.",
-            table(["Tier","Policy","Slots","Available","Handoffs","Matched","Mean moves","Mean s","All moves","All s"],
+            "Mean work uses the intersection completed by all four policies. The last three columns instead "
+            "pair each policy directly with local. The final difference subtracts the policy from local. "
+            "Handoffs use all available requests. Total work includes motion before handoff, excluding staff time. "
+            "The slot count includes unavailable requests.",
+            table(["Tier","Policy","Slots","Available","Handoffs","All-four pairs","Mean moves","Mean s","All moves","All s",
+                   "Local pairs","Local handoffs","Local minus policy (s)"],
                   project(f,ref.NAMES[6],ref.HEADERS[6].split(",")))]
     return body
 
 
 def flow_tables(f):
     return ["## E3 | Supply order",
-            "Mean time to the last pallet seal in seconds. The difference is relative to fixed supply within each design.",
+            "Mean time to the last seal in seconds, relative to fixed supply within each design. "
+            "See the paired table for designs 5 and 10, including the secondary one-way comparisons.",
             table(["Design","Robots","Delay cap (s)","Feed slots","Notice","Method","Runs","Warehouses","Mean s","Change (s)"],
                   project(f,ref.NAMES[5],ref.HEADERS[5].split(","))),
             "## E5 | Stress levels",

@@ -17,13 +17,15 @@ bots = nnz(a(:,2)==4);
 p.header(1,"System map","The warehouse and its transfer lanes", ...
     compose("%d robotic arms    /    %d home positions    /    %d storage locations    /    One cell = 1 m", ...
     arms,bots,numel(m.slots)));
-step = 16.1;
-left = 32;
-top = 112;
-X = @(u)left+(u-.5)*step;
-Y = @(v)top+(v-.5)*step;
+step = 15;
+left = 36;
 rows = max(m.cells(:,2));
 cols = max(m.cells(:,1));
+w = rap.oversizeMap();
+bottom = 112+step*max(rows,w.boundsMm(4)/m.cellMm);
+top = bottom-rows*step;
+X = @(u)left+(u-.5)*step;
+Y = @(v)bottom-(v-.5)*step;
 p.rect(left,top,step*cols,step*rows,p.light);
 for x = 1:cols-1
     p.seg([1 1]*X(x+.5),[top top+rows*step],p.white,.55);
@@ -31,12 +33,12 @@ end
 for y = 1:rows-1
     p.seg([left left+cols*step],[1 1]*Y(y+.5),p.white,.55);
 end
-w = rap.oversizeMap();
 start = left+w.boundsMm(1)/m.cellMm*step;
-p.rect(start,top,diff(w.boundsMm(1:2))/m.cellMm*step,diff(w.boundsMm(3:4))/m.cellMm*step,"#E5F3EE");
-p.seg([start-7 start-7],[top top+step*diff(w.boundsMm(3:4))/m.cellMm],p.green,.9,"--");
-p.t(X(1),top-11,"ORDINARY FLOOR",8.5,p.muted,true);
-p.t(start+1,top-11,"SIDE AISLE",8.5,p.green,true);
+sideTop = bottom-w.boundsMm(4)/m.cellMm*step;
+p.rect(start,sideTop,diff(w.boundsMm(1:2))/m.cellMm*step,diff(w.boundsMm(3:4))/m.cellMm*step,"#E5F3EE");
+p.seg([start-7 start-7],[sideTop bottom-w.boundsMm(3)/m.cellMm*step],p.green,.9,"--");
+p.t(left,top-12,"OUTBOUND   /   ORDINARY FLOOR",8.5,p.muted,true);
+p.t(start,sideTop-10,"SIDE AISLE",8.5,p.green,true);
 for q = a.'
     tag = names(q(1));
     role = roles(q(2));
@@ -74,8 +76,8 @@ for q = a.'
         case "direction"
             for distance = [-31 30]
                 endY = y+distance;
-                p.seg([x x],endY+q(6)*[-13 7],p.muted,1.35);
-                p.poly(x+[-3.6 3.6 0],endY+q(6)*[6 6 13],p.muted);
+                p.seg([x x],endY-q(6)*[-13 7],p.muted,1.35);
+                p.poly(x+[-3.6 3.6 0],endY-q(6)*[6 6 13],p.muted);
             end
         case "carrier"
             p.rect(x-11,y-7,22,14,p.plum);
@@ -108,7 +110,7 @@ p.t(481,355,"Arrows mark one-way lanes.",9.8,p.muted);
 p.t(481,372,"The side aisle has a separate vehicle.",9.8,p.muted);
 p.footer("One island layout   /   fixed geometry   /   no seed or interval", ...
     "Cells locate service points. Rack footprints, entry and exit stops and the side aisle are shown in plan view.");
-description = "Two intake arms sit above the eight rack islands. Three outbound arms run along the lower edge. U2, K8 and A3 share the heavy-station color.";
+description = "Three outbound arms run along the upper edge. Two intake arms sit below the eight rack islands. U2, K8 and A3 share the heavy-station color.";
 end
 
 function description = cost(p,~,a)
@@ -310,13 +312,15 @@ end
 function description = supply(p,D,a)
 p.header(6,"E3   /   Supply","Last pallet seal under four operating conditions", ...
     "Differences are seconds relative to fixed supply. Left of zero means earlier sealing. The fixed column gives the original time.", ...
-    "two-way at baseline primary   /   others exploratory");
+    "two primary designs   /   exploratory panels");
 p.key(39,108,p.muted,"s","Fixed");
 p.key(112,108,p.blue,"o","One-way");
 p.key(204,108,p.red,"d","Two-way");
-p.t(687,108,"Shaded rows share the same baseline design.",9.5,p.muted,false,"right");
-groups = {1:5,[6 5 7 8],[9 10 11 5],[5 12]};
-titles = ["Robots" "Delay cap" "Feed slots" "Notice"];
+p.t(687,108,"Shaded rows mark the two primary designs.",9.5,p.muted,false,"right");
+groups = {[9 10 11 5],1:5,[6 5 7 8],[5 12]};
+titles = ["Feed slots" "Robots" "Delay cap" "Notice"];
+column = [4 2 3 5];
+primary = [D.plan.primary.E3.design D.plan.primary.E3Feed3.design];
 low = min(-20,20*floor(min(a(:,10))/20));
 high = max(20,20*ceil(max(a(:,10))/20));
 for g = 1:4
@@ -328,7 +332,7 @@ for g = 1:4
     p.t(x+95,y,"Fixed (s)",8.8,p.muted,true,"right");
     p.t(x+208,y,"Change from fixed (s)",8.8,p.muted,true,"center");
     for i = 1:numel(ids)
-        if ids(i)==5
+        if any(ids(i)==primary)
             p.rect(x-2,y+19*i-8,317,16,p.light);
         end
     end
@@ -342,12 +346,12 @@ for g = 1:4
         if g==4
             labels = ["Through" "Stock"];
             tag = labels(r(1,5));
-        elseif g==2
-            tag = string(r(1,g+1))+" s";
+        elseif g==3
+            tag = string(r(1,column(g)))+" s";
         else
-            tag = string(r(1,g+1));
+            tag = string(r(1,column(g)));
         end
-        p.t(x+4,yy,tag,9.3,p.ink,ids(i)==5);
+        p.t(x+4,yy,tag,9.3,p.ink,any(ids(i)==primary));
         p.t(x+94,yy,compose("%.1f",r(1,9)),9.1,p.ink,false,"right");
         p.mark(X(0),yy,p.muted,"s",3.6);
         for k = 2:3
@@ -359,26 +363,27 @@ for g = 1:4
         end
     end
 end
-p.t(374,367,"Baseline",9.3,p.muted,true);
-p.t(374,387,compose("Two-way minus fixed    %+.2f s",D.pairs.E3.mean),12,p.red,true);
+p.t(374,362,compose("6 slots    Two-way minus fixed    %+.2f s",D.pairs.E3.mean),10.5,p.red,true);
+p.t(374,383,compose("3 slots    Two-way minus fixed    %+.2f s",D.pairs.E3Feed3.mean),10.5,p.red,true);
 p.footer(compose("%d warehouses x 3 draws per design   /   %d trials per method and design   /   no intervals drawn", ...
-    D.pairs.E3.n,a(1,7)),"Seed base = 2027470000 + 100 x draw index. See the table for paired baseline intervals. Other comparisons are exploratory.");
-description = compose("The baseline change from fixed to two-way supply is %+.2f seconds. The four panels vary fleet size, maximum delay, feed capacity and notice.",D.pairs.E3.mean);
+    D.pairs.E3.n,a(1,7)),"Seed base = 2027470000 + 100 x draw index. Tables show two 97.5% primary intervals. The 3-slot contrast was added after the pilot.");
+description = compose("Two-way minus fixed is %+.2f s at six slots and %+.2f s at three. The secondary differences against one-way are %+.2f s and %+.2f s. The second primary design was added after observing the pilot.", ...
+    D.pairs.E3.mean,D.pairs.E3Feed3.mean,D.pairs.E3Oneway.mean,D.pairs.E3Feed3Oneway.mean);
 end
 
 function description = repair(p,D,a)
 p.header(7,"E4   /   Recovery","Completed repairs and transfers to staff", ...
-    "The bars compare only requests completed by all three policies. The final column includes every available request.", ...
+    "Bars use cases completed by all four policies. Ample clears each buffer after deposit. Handoffs cover every available case.", ...
     "exploratory   /   primary pair below");
 p.t(31,113,"TIER",8.8,p.muted,true);
 p.t(136,113,"POLICY",8.8,p.muted,true);
 p.t(230,113,"MEAN MOVES",8.8,p.muted,true);
 p.t(413,113,"MEAN TIME (s)",8.8,p.muted,true);
 p.t(684,113,"HANDOFFS",8.8,p.muted,true,"right");
-colors = [p.red p.plum p.blue];
-markers = ["^" "s" "o"];
+colors = [p.red p.green p.plum p.blue];
+markers = ["^" "d" "s" "o"];
 tiers = ["Lower" "Middle" "Upper"];
-labels = ["Rebuild" "Restore" "Local"];
+labels = ["Rebuild" "Ample" "Restore" "Local"];
 for j = 1:3
     top = 126+91*(j-1);
     r = a(a(:,1)==j,:);
@@ -386,8 +391,8 @@ for j = 1:3
     p.t(32,top+20,tiers(j),12,p.ink,true);
     p.t(32,top+41,compose("%d matched",r(1,6)),9.4,p.muted);
     p.t(32,top+59,compose("%d available",r(1,4)),9.4,p.muted);
-    for i = 1:3
-        yy = top+19+23*(i-1);
+    for i = 1:numel(labels)
+        yy = top+15+19*(i-1);
         p.key(140,yy,colors(i),markers(i),labels(i));
         w = 117*r(i,7)/max(a(:,7));
         t = 128*r(i,8)/max(a(:,8));
@@ -399,9 +404,10 @@ for j = 1:3
     end
 end
 p.footer(compose("%d order slots per tier   /   seed = 202746500 + 100 x rank + tier code   /   no intervals drawn",a(1,3)), ...
-    compose("Bars start at zero. Manual time unknown. Primary lower tier, local minus rebuild    %+.2f s for %d complete pairs.",D.pairs.E4.mean,D.pairs.E4.n));
-description = compose("The lower, middle and upper comparisons include %d, %d and %d requests completed by all three methods. Handoffs are shown separately.", ...
-    a(1,6),a(4,6),a(7,6));
+    compose("Lower tier, local minus ample    %+.2f s for %d complete pairs. Two-table reference    %+.2f s for %d pairs. Staff time unknown.", ...
+    D.pairs.E4.mean,D.pairs.E4.n,D.pairs.E4TwoTables.mean,D.pairs.E4TwoTables.n));
+description = compose("All four methods completed %d lower, %d middle and %d upper cases in common. Ample is rebuildAmple, the optimistic control added after the pilot. The lower-tier primary and two-table reference use their own paired samples.", ...
+    a(1,6),a(5,6),a(9,6));
 end
 
 function description = stress(p,~,a)

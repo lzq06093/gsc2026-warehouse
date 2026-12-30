@@ -1,5 +1,5 @@
 function writeFigureData(D,folder)
-%WRITEFIGUREDATA Emit only plotted values and the three prespecified paired estimates.
+%WRITEFIGUREDATA Export the plotted observations, all contrasts and their coverage.
 %   Inputs - Plot source data and fresh output directory.
 %   Outputs - No value. Writes displayed observations and paired estimates.
 %   Units - per-series units.
@@ -11,7 +11,7 @@ head = [ ...
     "rate_pct,method,budget,n,mean_pallets,mean_erc,over_effective" ...
     "position,order,m1r_erc,b1_erc,delta_moves,m1r_pallets,b1_pallets" ...
     "design,robots,max_delay_s,feed_slots,mode,method,n_runs,n_warehouses,mean_seal_s,vs_fixed_s" ...
-    "tier,policy,slots,available,manual,matched,mean_moves,mean_seconds,total_recorded_moves,total_recorded_seconds" ...
+    "tier,policy,slots,available,manual,matched,mean_moves,mean_seconds,total_recorded_moves,total_recorded_seconds,local_pairs,local_handoffs,local_minus_policy_s" ...
     "factor,level,setting,groups,mean_seal_s,mean_change_s,mean_late_s,human_calls,mean_extra_pallets,stalls,lost,duplicates,collisions" ...
     "location,n,mean_latency_s,mean_extra_moves,mean_other_late_s,mean_pallet_delta" ...
     "source,attempt,admitted,level,distinct" ...
@@ -20,16 +20,36 @@ head = [ ...
 for i = 1:numel(D.F)
     emit(fullfile(folder,D.names(i)+".csv"),head(i),D.F{i},D.keys{i});
 end
-names = ["E2" "E3" "E4"];
-matched = zeros(3,20);
+names = ["E2" "E3" "E3Feed3" "E3Oneway" "E3Feed3Oneway" "E4" "E4TwoTables"];
+groups = ["primary" "secondary" "reference"];
+matched = zeros(numel(names),27);
 for i = 1:numel(names)
     q = D.pairs.(names(i));
+    role = find(arrayfun(@(g) isfield(D.plan.(g),names(i)),groups));
+    spec = D.plan.(groups(role)).(names(i));
+    confidence = D.plan.confidence;
+    if isfield(spec,'confidence')
+        confidence = spec.confidence;
+    end
+    design = 0;
+    slots = 0;
+    availability = [q.n 0 0];
+    if startsWith(names(i),"E3")
+        design = spec.design;
+        slots = spec.feedLimit;
+    elseif startsWith(names(i),"E4")
+        a = D.F{7};
+        row = a(a(:,1)==1 & a(:,2)==find(D.repairs==string(spec.second)),:);
+        assert(row(11)==q.n,'rap:FigureOutput','Wrong pair count.');
+        availability = row([4 12 5]);
+    end
     matched(i,:) = [i q.n q.seed q.draws q.mean q.median q.better q.worse q.tied q.worst q.constant ...
-        q.usable q.bias q.acceleration q.percentile q.bca q.studentized];
+        q.usable q.bias q.acceleration q.percentile q.bca q.studentized role confidence design slots availability];
 end
 columns = "id,n,seed,draws,mean,median,better,worse,tied,worst,constant,usable,bias,acceleration,"+ ...
-    "percentileLo,percentileHi,bcaLo,bcaHi,studentizedLo,studentizedHi";
-emit(fullfile(folder,'paired.csv'),columns,matched,{1,names});
+    "percentileLo,percentileHi,bcaLo,bcaHi,studentizedLo,studentizedHi,"+ ...
+    "scope,confidence,design,feed_slots,available,first_handoffs,second_handoffs";
+emit(fullfile(folder,'paired.csv'),columns,matched,{1,names;21,groups});
 end
 
 function emit(file,header,matrix,keys)

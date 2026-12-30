@@ -1,9 +1,12 @@
-function [result,L,survey] = repairExample(rows,requests)
+function [result,L,survey] = repairExample(rows,requests,includeAmple)
 %REPAIREXAMPLE A complete synthetic one-deck comparison.
-%   Inputs - Eight-column synthetic placement rows and requested indices.
+%   Inputs - Placement rows, requests and an optional logical ample-storage flag.
 %   Outputs - Repair comparisons, starting ledger and optional removal survey.
 %   Units - mm, kg, degrees and seconds.
 %   Errors - No named project error is declared here.
+if nargin<3
+    includeAmple = false;
+end
 rows = reshape(rows,[],8);
 n = size(rows,1);
 turn = rows(:,8)==90;
@@ -15,5 +18,5 @@ L = rap.repairLedger(order,deck,requests);
 if nargout>2
     survey = rap.removalSurvey(order,{deck});
 end
-result = rap.repairPlans(L);
+result = rap.repairPlans(L,includeAmple);
 end

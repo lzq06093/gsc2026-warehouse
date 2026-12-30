@@ -111,9 +111,9 @@ def timing(actions,legs):
         require(abs(seconds-action[-1])<=1e-8,"Motion time")
 
 
-def repair_case(case,rows,expected=None):
+def repair_case(case,rows,expected=None,*,ample=False):
     plans = case["plans"]
-    require(set(plans)==set(repair.ROLES),"Missing strategy")
+    require(set(plans)==set(repair.EXPANDED if ample else repair.ROLES),"Missing strategy")
     for role,snapshot in plans.items():
         log = table(snapshot["trace"],8)
         timing(log,table(snapshot["segments"],4))
@@ -136,7 +136,7 @@ def survey(result):
     return rows
 
 
-def repairs(result,boxes,witness):
+def repairs(result,boxes,witness,*,ample=False):
     record = witness["record"]
     decks = record["decks"]
     require(result["column"]==record["column"] and result["skipped"]==record["skipped"]
@@ -151,7 +151,7 @@ def repairs(result,boxes,witness):
     for q,ref in zip(seq(result["cases"]),record["cases"],strict=True):
         require(dict(code=q["code"],deck=q["deck"],ids=seq(q["ids"]))==ref,"Scenario selection")
         rows = repair.values(boxes,decks[q["deck"]-1])
-        repair_case(q,rows,witness["checks"].get(str(q["code"])))
+        repair_case(q,rows,witness["checks"].get(str(q["code"])),ample=ample)
 
 
 def synthetic_removals(rows,measured):

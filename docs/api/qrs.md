@@ -257,22 +257,22 @@ Keep physical and in-flight poses, then split overflow in order.
 
 ## rap.repairExample
 
-`[result,L,survey] = repairExample(rows,requests)`
+`[result,L,survey] = repairExample(rows,requests,includeAmple)`
 
 A complete synthetic one-deck comparison.
 
-- **Inputs**  Eight-column synthetic placement rows and requested indices.
+- **Inputs**  Eight-column synthetic placement rows, requested indices and an optional ample-storage flag.
 - **Outputs**  Repair comparisons, starting ledger and optional removal survey.
 - **Units**  mm, kg, degrees and seconds.
 - **Errors**  No named project error is declared here.
 
 ## rap.repairExperiment
 
-`result = repairExperiment(order,rank)`
+`result = repairExperiment(order,rank,includeAmple)`
 
 One common layout per pilot order, and one draw per available class.
 
-- **Inputs**  Tuning order and anonymous rank.
+- **Inputs**  Tuning order and anonymous rank. Optional logical true adds the ample control used in the new S13 run.
 - **Outputs**  Matched repair outcomes for available removal classes.
 - **Units**  counts and seconds.
 - **Errors**  No named project error is declared here.
@@ -301,12 +301,12 @@ Signed center clearance to an inherited support boundary in mm.
 
 ## rap.repairPlans
 
-`result = repairPlans(ledger)`
+`result = repairPlans(ledger,includeAmple)`
 
-Compare three strategies from the same admitted pallet and request set.
+Compare policies from the same admitted pallet and request set.
 
-- **Inputs**  Admitted ledger and its requests.
-- **Outputs**  Three comparable operation histories and outcomes.
+- **Inputs**  Admitted ledger and its requests. A logical true adds the ample-storage control.
+- **Outputs**  Three comparable histories plus rebuildAmple when requested.
 - **Units**  mm for lengths, kg for masses and seconds for elapsed time.
 - **Errors**  Local identifiers include rap:RepairInput, rap:RepairMotion.
 

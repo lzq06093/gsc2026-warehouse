@@ -1,5 +1,9 @@
-function result = repairPlans(ledger)
-%REPAIRPLANS Compare three strategies from the same admitted pallet and request set.
+function result = repairPlans(ledger,includeAmple)
+%REPAIRPLANS Use a common start for the original policies and optional ample storage.
+if nargin<2
+    includeAmple = false;
+end
+assert(islogical(includeAmple) && isscalar(includeAmple),'rap:RepairInput','Invalid storage option.');
 s = rap.recallStation();
 v = rap.cellBoxes(s,rap.openCell(s,ledger));
 ids = v.pending;
@@ -11,9 +15,13 @@ local = history(s,v,steps);
 if reason~=0
     restore = local;
 end
-rebuild = unload(s,v,ids);
+rebuild = unload(s,v,ids,false);
 result = struct('rebuild',review(s,v,ids,rebuild,"rebuild",0), ...
     'restore',review(s,v,ids,restore,"restore",reason),'local',review(s,v,ids,local,"local",0));
+if includeAmple
+    ample = unload(s,v,ids,true);
+    result.rebuildAmple = review(s,v,ids,ample,"rebuildAmple",0);
+end
 end
 
 function response = review(s,v,ids,log,which,failure)
@@ -103,7 +111,7 @@ if ok
 end
 end
 
-function log = unload(s,v,ids)
+function log = unload(s,v,ids,ample)
 log = emptyLog();
 pid = 1;
 kept = setdiff(v.deck,ids,'stable');
@@ -114,6 +122,12 @@ for i = fliplr(v.deck)
         [v,log,ok] = transport(s,v,log,4,i,pid,dest,v.rot(i));
     else
         [v,log,ok] = buffer(s,v,log,i,pid,0);
+        if ok && ample
+            % The transfer used an actual reachable table pose. Store its
+            % identity off the work surface and leave its pose unchanged.
+            assert(isequal(v.store,i),'rap:RepairInput','Uncleared storage port.');
+            v.store = zeros(1,0);
+        end
     end
     if ~ok
         log = handoff(s,log,pid);
@@ -139,7 +153,12 @@ if ~isempty(kept)
         end
         for dst = decks{j}.'
             i = kept(dst(1));
-            while true
+            if ample
+                % Only the survivor selected by B0 returns to its saved pose.
+                assert(isempty(v.store),'rap:RepairInput','Occupied storage port.');
+                v.store = i;
+            end
+            while ~ample
                 above = rap.blockers(v.rows(v.store,:));
                 cover = above(v.store==i,:);
                 top = find(cover & ~any(above,2).',1,'last');

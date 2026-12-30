@@ -33,7 +33,7 @@ PINS = {"checkout":"actions/checkout@v4.2.2","python":"actions/setup-python@v5.6
         "upload":"actions/upload-artifact@v4.6.2","download":"actions/download-artifact@v4.3.0"}
 PART = "$"+"{{ matrix.part }}"
 PUBLIC = "$"+"{{ github.event.repository.private == false }}"
-HISTORY = {"s9","s10-first","s10-repeat","s14","s15","s16","s17","s18"}
+HISTORY = {"s9","s10-first","s10-repeat","s13","s14","s15","s16","s17","s18"}
 PROFILES = {"s1":"Simulink Optimization_Toolbox Statistics_and_Machine_Learning_Toolbox",
             "s8":"Simulink","s17":"Simulink","arm":"Robotics_System_Toolbox"}
 

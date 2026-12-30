@@ -19,6 +19,7 @@ from freeze_p1 import require
 
 geom, motion = pallet.geom, episode.motion
 ROLES = ("rebuild","restore","local")
+EXPANDED = (*ROLES,"rebuildAmple")
 KINDS = ("Buffer","MakeRoom","Shift","Extract","PlaceBack","Home","NewPallet","Close","Handover")
 QUESTIONS = ("lower","middle","upper","pair","triple","batch")
 FIXTURE = pallet.FIXTURE.with_name("repair_pilots.json")
@@ -111,6 +112,9 @@ def restack(rows,original,asked):
 def check_trace(rows,ids,log,role,failed):
     """Reconstruct custody from opening geometry and the serialized action list only."""
     n = len(rows)
+    ample = role=="rebuildAmple"
+    complete_unload = ample or role=="rebuild"
+    unloading = list(range(1,n+1))
     where = [1]*n
     state = [tuple(r[:6]) for r in rows]
     clearance = margin(state)
@@ -122,6 +126,13 @@ def check_trace(rows,ids,log,role,failed):
     for index,x in enumerate(log):
         kind,b,p,*point = x
         require(1<=kind<=9 and type(kind) is int and len(x)==8 and x[7]>=0,"Invalid action")
+        if ample:
+            require(kind not in (2,3),"Access move in ample storage")
+            if unloading and kind!=9:
+                require(b==unloading.pop() and kind==(4 if b in ids else 1),"Ample unload order")
+            else:
+                require(kind>=5,"Repeated ample transfer")
+            require(p==1+extra+int(kind==7) and (kind!=8 or index==len(log)-1),"Ample deck order")
         if kind==7:
             extra += 1
             require(p==extra+1,"Pallet number")
@@ -157,14 +168,14 @@ def check_trace(rows,ids,log,role,failed):
             target,origin = p,(0,0,0)
             if role=="restore" and not failed:
                 require(p==1 and pose==tuple(rows[i][:6]) and point[3]==rows[i][7],"Restored pose")
-            if role=="rebuild" and not cleared:
+            if complete_unload and not cleared:
                 require(not any(a>0 for a in where) and set(ids)==returned,"Refill before unloading")
                 cleared = True
         else:
-            require(role!="rebuild" or not cleared or kind==3,"Unload after rebuild")
+            require(not complete_unload or not cleared or kind==3,"Unload after rebuild")
             table = [j for j,base in enumerate(episode.TABLES) if episode.inside(pose,base)]
             require(len(table)==1,"Unknown side table")
-            target,origin = -1-table[0],episode.TABLES[table[0]]
+            target,origin = (-b if ample else -1-table[0]),episode.TABLES[table[0]]
         where[i] = target
         state[i] = pose
         sequence.append(i)
@@ -174,6 +185,8 @@ def check_trace(rows,ids,log,role,failed):
     require(log and log[-1][0] in (8,9),"Terminal state missing")
     if not manual:
         require(returned==set(ids) and all(k>=0 for k in where),"Incomplete automatic return")
+        if ample:
+            require(not unloading and moves==2*n-len(ids),"Ample transport count")
     require(len(sequence)+len(returned)==n,"Conservation")
     return dict(moves=moves,seconds=sum(x[7] for x in log),added=extra,manual=manual,
                 minMarginMm=clearance,restoreFailed=failed)

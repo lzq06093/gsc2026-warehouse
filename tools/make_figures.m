@@ -12,7 +12,7 @@ if nargin<2 || strlength(source)==0
     source = fullfile(root,'results');
 end
 if nargin<3 || strlength(folder)==0
-    folder = string(fullfile(root,'out','figures'));
+    folder = string(fullfile(root,'out','figures-v62'));
     if isfolder(folder)
         stamp = string(datetime('now','TimeZone','Asia/Tokyo','Format','yyyyMMdd-HHmmss-SSS'));
         folder = fullfile(folder,"run-"+stamp+"-JST");

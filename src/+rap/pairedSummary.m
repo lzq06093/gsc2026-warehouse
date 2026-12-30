@@ -1,9 +1,16 @@
-function r = pairedSummary(a,b,seed)
+function r = pairedSummary(a,b,seed,confidence)
 %PAIREDSUMMARY Compare matched costs. Negative differences favor a.
-%   Inputs - Two aligned cost samples and deterministic seed.
+%   Inputs - Two aligned samples, deterministic seed and optional 0.95 or 0.975 coverage.
 %   Outputs - Paired comparison for the first sample minus the second.
 %   Units - input cost units.
 %   Errors - Local identifiers include rap:PairDegenerate, rap:PairInput, rap:PairSeed.
+if nargin<4
+    confidence = 0.95;
+end
+if ~isnumeric(confidence) || ~isreal(confidence) || ~isscalar(confidence) || ...
+        ~ismember(confidence,[0.95 0.975])
+    error('rap:PairInput','Expected an approved interval level.');
+end
 if ~samples(a) || ~samples(b) || numel(a)~=numel(b) || numel(a)<2
     error('rap:PairInput','Two equally long finite vectors with at least two pairs are required.');
 end
@@ -53,6 +60,9 @@ assert(r.usable>0,'rap:PairDegenerate','No usable studentized resamples.');
 prob = min(draws-0.5,max(0.5,small+0.5*same))/draws;
 r.bias = -sqrt(2)*erfcinv(2*prob);
 tails = [0.025 0.975];
+if confidence==0.975
+    tails = [0.0125 0.9875];
+end
 z = r.bias-sqrt(2)*erfcinv(2*tails);
 denom = 1-r.acceleration*z;
 assert(all(denom>0),'rap:PairDegenerate','Singular BCa tails.');

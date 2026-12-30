@@ -19,7 +19,7 @@ import reference_pallet as stream
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT/"config"/"analysis_plan.json"
-SHA = "03ff8b0567d76c586887a0e7e602e3989bcf1fb4abbb98096993f767939c91f3"
+SHA = "634e1f28095677142233a1b5b278f58978dd34b9cee9c21942a36f405c19467f"
 FIXTURE = ROOT/"tests"/"fixtures"/"statistics.json"
 DRAWS = 10000
 WORD = 4294967088
@@ -45,8 +45,14 @@ def plan(mode="pilot",source=PLAN):
     require(method in (*METHODS,"undecided"),"Unknown interval")
     canonical = data.replace(f'"interval": "{method}"'.encode("ascii"),b'"interval": "undecided"')
     require(sha256(canonical).hexdigest()==SHA,"Unapproved analysis plan")
-    require(a["schema"]=="rap-analysis/1" and a["draws"]==DRAWS and
-            list(a["primary"])==["E2","E3","E4"] and a["confidence"]==.95,"Unexpected contrasts")
+    require(a["schema"]=="rap-analysis/2" and a["draws"]==DRAWS and
+            list(a["primary"])==["E2","E3","E3Feed3","E4"] and a["confidence"]==.95
+            and list(a["secondary"])==["E3Oneway","E3Feed3Oneway"] and list(a["reference"])==["E4TwoTables"],
+            "Unexpected contrasts")
+    pair = a["amendment"]["e3Family"]
+    require(pair["contrasts"]==["E3","E3Feed3"] and pair["method"]=="Bonferroni" and
+            all(a["primary"][k]["confidence"]==1-(1-pair["confidence"])/len(pair["contrasts"])
+                for k in pair["contrasts"]), "E3 family coverage")
     return a
 
 
@@ -130,7 +136,8 @@ def general(d,m,seed):
     return ties,len(pivots),lambda p:quantile(averages,p),lambda p:quantile(pivots,p)
 
 
-def paired(a,b,seed):
+def paired(a,b,seed,confidence=.95):
+    require(type(confidence) is float and confidence in (.95,.975),"Interval level")
     require(type(seed) is int and 1<=seed<=MAX_SEED,"Bootstrap seed")
     require(len(a)==len(b)>=2 and all(type(x) in (float,int) and math.isfinite(x) for z in (a,b) for x in z),
             "Finite paired observations")
@@ -159,7 +166,8 @@ def paired(a,b,seed):
         t = z0+NORMAL.inv_cdf(p)
         require(1-accel*t>0,"Singular BCa adjustment")
         return NORMAL.cdf(z0+t/(1-accel*t))
-    p = (.025,.975)
+    lower = round((1-confidence)/2, 6)
+    p = (lower, 1-lower)
     return dict(summary,usable=usable,bias=z0,acceleration=accel,
                 percentile=[value(t) for t in p],bca=[value(adjusted(t)) for t in p],
                 studentized=[m-pivot(t)*se for t in reversed(p)])

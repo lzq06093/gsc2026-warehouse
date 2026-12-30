@@ -266,7 +266,12 @@ def verify_worker(cfg,s,code,sessions):
     else:
         raw=code.parent/"p1_data"/local.DATA_NAME
         expected=local.preflight(raw,stage)
-    if stage in ("S5","S6") and len(sessions)>1:
+    if stage=="S13" and cfg["key"]=="s13":
+        # The published timing budget and planned replay refer to the
+        # original three-policy pilot, whose source is independently pinned.
+        import pallet_report as archived
+        archived.validate(s,stage,archived.STAMPS[stage],expected,archived.RELEASE)
+    elif stage in ("S5","S6") and len(sessions)>1:
         continued_gate(s,expected,sessions)
     else:
         check=local.judge(s,s["codeVersion"],expected,stage)

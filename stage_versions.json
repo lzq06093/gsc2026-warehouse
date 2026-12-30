@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c88d06ed167fa9331",
-      "sha256": "88d06ed167fa9331e9a2a02483bbfa10e0bf21b72441a636f445b329f6d947bb",
+      "computeVersion": "c3833bbcdd1a2a726",
+      "sha256": "3833bbcdd1a2a726517e70c23dd2023691eca193091c333d33316d0703e14fb6",
       "files": [
         "START_HERE.m",
         "config/analysis_plan.json",
@@ -448,8 +448,10 @@
         "tests/ercTest.m",
         "tests/executionOrderTest.m",
         "tests/expressCartTest.m",
+        "tests/fairBaselineTest.m",
         "tests/faultTest.m",
         "tests/finalLockTest.m",
+        "tests/fixtures/ample_storage.json",
         "tests/fixtures/arm_cell_expected.json",
         "tests/fixtures/arm_expected.json",
         "tests/fixtures/audit_expected.json",
@@ -1325,8 +1327,8 @@
     },
     "S13": {
       "revision": 1,
-      "computeVersion": "cb9b716b92c066e19",
-      "sha256": "b9b716b92c066e19d74b44fef9fed465c49fb2b642c893ad8b2ac568bde34e52",
+      "computeVersion": "cf54d53ee36e4a3eb",
+      "sha256": "f54d53ee36e4a3eb42175939aa40a17dfed064d242f0b097cc3fca29a2fc7c6f",
       "files": [
         "config/frozen_p1.json",
         "src/+rap/applyEvent.m",

@@ -21,7 +21,7 @@ D.methods = ["B0" "B1" "B2" "M1" "M1R"];
 D.caps = ["minus1" "base" "plus1" "free"];
 D.policies = ["fixed" "oneway" "twoway"];
 D.tiers = ["lower" "middle" "upper"];
-D.repairs = ["rebuild" "restore" "local"];
+D.repairs = ["rebuild" "rebuildAmple" "restore" "local"];
 D.stress = ["risk" "robot" "rack" "urgent" "closure" "energy" "burst"];
 D.locations = ["expected" "inbound" "rack" "robot" "feed" "deck" "sealed"];
 D.panels = ["random" "rule" "ai"];
@@ -32,9 +32,9 @@ D.keys{1} = {1,names;2,kind};
 D.keys{2} = {1,["A" "B" "C"]};
 [D.F{3},D.F{4},D.F{5},D.pairs.E2] = palletPanels(folder,D);
 D.keys{4} = {2,D.methods;3,D.caps};
-[D.F{6},D.pairs.E3] = supplyPanel(folder,D);
+[D.F{6},D.pairs] = supplyPanel(folder,D);
 D.keys{6} = {5,["through" "stock"];6,D.policies};
-[D.F{7},D.pairs.E4] = repairPanel(folder,D);
+[D.F{7},D.pairs] = repairPanel(folder,D);
 D.keys{7} = {1,D.tiers;2,D.repairs};
 [D.F{8},D.F{9}] = stressPanels(folder,D);
 D.keys{8} = {1,D.stress};
@@ -101,8 +101,9 @@ end
 samples = vertcat(pallets{:});
 end
 
-function [v,summary] = supplyPanel(folder,D)
+function [v,pairs] = supplyPanel(folder,D)
 t = tagged(folder,"e3",D.mode);
+pairs = D.pairs;
 n = height(t)/(3*12);
 need(n==fix(n) && n>0 && (D.mode~="pilot" || n==10),"Supply group count");
 settings = [3:7 7*ones(1,7);4*ones(1,5) 0 8 16 4 4 4 4;6*ones(1,8) 2 3 4 6].';
@@ -124,23 +125,41 @@ for j = 1:size(settings,1)
         times(key,k) = number(r.(name+"_sealS"));
         v((j-1)*numel(D.policies)+k,:) = [j settings(j,:) mode k height(r) n mean(times(:,k)) mean(times(:,k)-times(:,1))];
     end
-    if j==D.plan.primary.E3.design
-        two = mean(reshape(times(:,3),3,[]),1);
-        base = mean(reshape(times(:,1),3,[]),1);
-        summary = rap.pairedSummary(two,base,D.plan.primary.E3.seed);
+    for key = ["E3" "E3Feed3"]
+        spec = D.plan.primary.(key);
+        if j~=spec.design
+            continue
+        end
+        need(isequal(settings(j,:),[spec.robots spec.maxS spec.feedLimit]) && ...
+            which(mode)==string(spec.mode),"Primary supply design");
+        clusters = reshape(mean(reshape(times,3,n,[]),1),n,[]);
+        pairs.(key) = rap.pairedSummary(clusters(:,3),clusters(:,1),spec.seed,spec.confidence);
+        other = key+"Oneway";
+        pairs.(other) = rap.pairedSummary(clusters(:,3),clusters(:,2), ...
+            D.plan.secondary.(other).seed,D.plan.confidence);
     end
 end
 end
 
-function [v,summary] = repairPanel(folder,D)
-t = tagged(folder,"e4",D.mode);
-v = zeros(numel(D.tiers)*numel(D.repairs),10);
+function [v,pairs] = repairPanel(folder,D)
+t = tagged(folder,"e4_ample",D.mode);
+if D.mode=="pilot"
+    prior = tagged(folder,"e4",D.mode);
+    for name = string(prior.Properties.VariableNames)
+        if name~="computeSeconds"
+            need(isequaln(t.(name),prior.(name)),"Changed historical repair fields");
+        end
+    end
+end
+pairs = D.pairs;
+v = zeros(numel(D.tiers)*numel(D.repairs),13);
+local = find(D.repairs=="local");
 for j = 1:numel(D.tiers)
     tier = D.tiers(j)+"_";
     request = t.(tier+"request");
     good = request~="unavailable";
     r = t(good,:);
-    m = zeros(height(r),3);
+    m = zeros(height(r),numel(D.repairs));
     seconds = m;
     handoff = m;
     for k = 1:numel(D.repairs)
@@ -156,14 +175,18 @@ for j = 1:numel(D.tiers)
         end
     end
     allDone = ~any(handoff,2);
-    need(any(allDone),"No complete three-policy repair");
+    need(any(allDone),"No complete four-policy repair");
     for k = 1:numel(D.repairs)
+        both = ~any(handoff(:,[k local]),2);
         v((j-1)*numel(D.repairs)+k,:) = [j k height(t) height(r) sum(handoff(:,k)) nnz(allDone) ...
-            mean(m(allDone,k)) mean(seconds(allDone,k)) sum(m(:,k)) sum(seconds(:,k))];
-    end
-    if tier=="lower_"
-        both = ~any(handoff(:,[1 3]),2);
-        summary = rap.pairedSummary(seconds(both,3),seconds(both,1),D.plan.primary.E4.seed);
+            mean(m(allDone,k)) mean(seconds(allDone,k)) sum(m(:,k)) sum(seconds(:,k)) ...
+            nnz(both) sum(handoff(:,local)) mean(seconds(both,local)-seconds(both,k))];
+        if tier=="lower_" && D.repairs(k)=="rebuildAmple"
+            pairs.E4 = rap.pairedSummary(seconds(both,local),seconds(both,k),D.plan.primary.E4.seed);
+        elseif tier=="lower_" && D.repairs(k)=="rebuild"
+            pairs.E4TwoTables = rap.pairedSummary(seconds(both,local),seconds(both,k), ...
+                D.plan.reference.E4TwoTables.seed);
+        end
     end
 end
 end

@@ -6,7 +6,10 @@ p = rap.cellTiming();
 assert(~isempty(A) && size(A,2)==8 && all(isfinite(A),'all') && size(segments,2)==4 ...
     && all(isfinite(segments),'all') && all(segments(:,1)>=1 & segments(:,1)<=size(A,1)) ...
     && issorted(segments(:,1)) && all(segments(:,1)==fix(segments(:,1))),'rap:RepairTrace','Action list.');
-assert(ismember(role,["local" "restore" "rebuild"]) && ismember(failed,[0 1 2]) && ...
+ample = role=="rebuildAmple";
+whole = role=="rebuild" || ample;
+next = n;
+assert(ismember(role,["local" "restore" "rebuild" "rebuildAmple"]) && ismember(failed,[0 1 2]) && ...
     (role=="restore" || failed==0),'rap:RepairTrace','Policy.');
 where = ones(1,n);
 order = 1:n;
@@ -34,6 +37,15 @@ for k = 1:size(A,1)
     moving = code<=5;
     assert(ismember(code,1:9) && (code==7 || pid==active) && active>0 && ...
         (moving || all(step([2 4:7])==0)),'rap:RepairTrace','Action identity.');
+    if ample
+        assert(code~=2 && code~=3,'rap:RepairTrace','Access move in ample storage.');
+        if next>0 && code~=9
+            assert(i==next && code==1+3*ismember(i,requests),'rap:RepairTrace','Ample unload order.');
+            next = next-1;
+        else
+            assert(code>=5,'rap:RepairTrace','Unexpected unload from remote storage.');
+        end
+    end
     lines = segments(segments(:,1)==k,2:end);
     seconds = 0;
     if code<=6
@@ -55,7 +67,7 @@ for k = 1:size(A,1)
     if code==7
         pids = pids+1;
         assert(pid==pids && parked==0 && any(where<0),'rap:RepairTrace','Pallet exchange.');
-        if role~="rebuild" && any(ismember(find(where==active),requests))
+        if ~whole && any(ismember(find(where==active),requests))
             parked = active;
         end
         active = pid;
@@ -90,7 +102,7 @@ for k = 1:size(A,1)
     end
     rows(i,:) = [step(4:6) shape];
     if code==5
-        if role=="rebuild" && ~refilling
+        if whole && ~refilling
             assert(~any(where>0) && all(where(requests)==0),'rap:RepairTrace','Premature refill.');
             refilling = true;
         elseif role=="restore" && ~failed
@@ -106,6 +118,11 @@ for k = 1:size(A,1)
         assert(isscalar(table),'rap:RepairTrace','Outside buffer.');
         base = s.bufferOriginMm(table,:);
         where(i) = -table;
+        if ample
+            % A private negative location preserves custody and keeps each
+            % transferred carton alone on its verified support surface.
+            where(i) = -i;
+        end
     end
     order(end+1) = i;
     group = order(where(order)==where(i));
@@ -117,6 +134,10 @@ end
 manual = nnz(A(:,1)==9);
 assert(ismember(A(end,1),[8 9]) && (manual || (all(where>=0) && ...
     isequal(find(where==0),reshape(sort(requests),1,[])))),'rap:RepairTrace','Incomplete disposition.');
+if ample && ~manual
+    assert(next==0 && nnz(A(:,1)==5)==n-numel(requests) && nnz(A(:,1)<=5)==2*n-numel(requests), ...
+        'rap:RepairTrace','Ample transport count.');
+end
 summary = struct('moves',nnz(A(:,1)<=5),'seconds',sum(A(:,8)),'added',pids-1, ...
     'manual',manual,'minMarginMm',gap,'restoreFailed',failed);
 end

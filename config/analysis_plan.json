@@ -1,5 +1,5 @@
 {
-  "schema": "rap-analysis/1",
+  "schema": "rap-analysis/2",
   "interval": "undecided",
   "confidence": 0.95,
   "draws": 10000,
@@ -30,11 +30,25 @@
       "feedLimit": 6,
       "mode": "through",
       "unit": "warehouse-mean-of-three-draws",
-      "seed": 20275003
+      "seed": 20275003,
+      "confidence": 0.975
+    },
+    "E3Feed3": {
+      "first": "twoway",
+      "second": "fixed",
+      "metric": "sealS",
+      "design": 10,
+      "robots": 7,
+      "maxS": 4,
+      "feedLimit": 3,
+      "mode": "through",
+      "unit": "warehouse-mean-of-three-draws",
+      "seed": 20275003,
+      "confidence": 0.975
     },
     "E4": {
       "first": "local",
-      "second": "rebuild",
+      "second": "rebuildAmple",
       "metric": "seconds",
       "tier": "lower",
       "requested": 1,
@@ -78,5 +92,61 @@
         "pUpper": 0
       }
     ]
+  },
+  "secondary": {
+    "E3Oneway": {
+      "first": "twoway",
+      "second": "oneway",
+      "metric": "sealS",
+      "design": 5,
+      "robots": 7,
+      "maxS": 4,
+      "feedLimit": 6,
+      "mode": "through",
+      "unit": "warehouse-mean-of-three-draws",
+      "seed": 20275003
+    },
+    "E3Feed3Oneway": {
+      "first": "twoway",
+      "second": "oneway",
+      "metric": "sealS",
+      "design": 10,
+      "robots": 7,
+      "maxS": 4,
+      "feedLimit": 3,
+      "mode": "through",
+      "unit": "warehouse-mean-of-three-draws",
+      "seed": 20275003
+    }
+  },
+  "reference": {
+    "E4TwoTables": {
+      "first": "local",
+      "second": "rebuild",
+      "metric": "seconds",
+      "tier": "lower",
+      "requested": 1,
+      "unit": "order",
+      "censoring": "report-availability-and-handoffs-use-complete-pairs-only",
+      "seed": 20275004
+    }
+  },
+  "amendment": {
+    "version": "v62",
+    "timing": "after-pilot-before-final",
+    "pilotWarehouses": 10,
+    "priorSha256": "03ff8b0567d76c586887a0e7e602e3989bcf1fb4abbb98096993f767939c91f3",
+    "changes": [
+      "E3Feed3",
+      "E4"
+    ],
+    "e3Family": {
+      "method": "Bonferroni",
+      "contrasts": [
+        "E3",
+        "E3Feed3"
+      ],
+      "confidence": 0.95
+    }
   }
 }

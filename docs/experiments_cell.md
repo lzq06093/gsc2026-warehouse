@@ -2,7 +2,7 @@
 
 ## Scope and inputs
 
-S11, S12 and S13 each use exactly 50 tuning checkpoints. All numeric results, files and timing extrapolations are pilot observations. These experiments do not supply a final estimate or a claim of superiority. No plot is generated here. Check the [review record](history/review_v46.md) for execution evidence.
+S11, S12 and S13 each use exactly 50 tuning checkpoints. All numeric results, files and timing extrapolations are pilot observations. These experiments do not supply a final estimate or a claim of superiority. No plot is generated here. The [original record](history/review_v46.md) covers the three-policy pilot. The [v62 review](review_v62.md) covers the four-policy rerun.
 
 Use the frozen settings from v16 without adjusting the methods. The launcher authenticates the v16 S5 archive and its ordered tuning keys with the frozen digests. It checks the original file checksum, decodes the objects under those 50 keys only and passes the MATLAB pilots an independently pinned numeric manifest. Carton sequence, dimensions, mass and equality of product labels are preserved. The actual identifiers are not included. No experiment stage receives the source file or a gate or final-group reader.
 
@@ -33,6 +33,7 @@ Use the same three-percent loose M1R plan as E1. Apply the v24 payload eligibili
 Every method starts independently from the same pallet and request set. Count one move per transported carton including shifts and extractions. Record swaps and one terminal handoff separately. A partial trajectory ending in handoff is not a completed automated repair. Use the checked motion planner. Apply cellTiming rest-to-rest triangular or trapezoidal profiles to nonzero joint and line segments plus grip and release. Include empty returns to home. Exclude unavailable manual time, trailer exchanges, sensor lag and fault delays. The minimum stability margin is the smallest signed center clearance to an inherited support polygon edge in mm, over initial and deposited boxes on all working surfaces. A top-only lift cannot reduce a remaining carton's support.
 
 - Rebuild unloads in reverse packing order onto the two station buffers, sending requested cartons directly to returns. Use B0 on survivors, retaining original ordinal ties. Try at most the first eight safe storage destinations per move. Shift clear covers in reverse storage order while protecting the source. A new deck requires a return to home.
+- RebuildAmple is the deliberately optimistic fourth method added after observing the pilot. It follows the same reverse unload, return targets, B0 refill, first eight feasible buffer poses, planner, limits, timing and homing. After a successful deposit the carton leaves the work surface at zero additional time. Its exact pose and orientation remain attached to its identity. It contributes neither mass nor obstacles to later motions. Present only the next required survivor at its own recorded pose. There are no shifts. An empty table does not guarantee a safe grasp or route and all failed moves still cause a recorded handoff.
 - Restore attempts a strict blocker-only repair with original poses. Preflight the survivor geometry before dispatch. Preserve the extraction prefix only if it contains exclusively ordinary blocker removals and requested extractions. Reverse the buffer order. If the geometry is unstable or the strict path unavailable, use the local plan from the common initial state. Flag 1 for stability or 2 for access. Do not charge planning previews as physical moves.
 - Local is the current runRecall policy, including its access moves, exchanges and handoffs.
 
@@ -47,6 +48,7 @@ All CSVs have a pilot label, anonymized rank and MATLAB computation seconds. Eac
 - `p5_e1_XX_pilot.csv` gives column ID, exhaustive count, order ERC, pair cost and batch mean. Per-pallet fields are pallet, percent, cartons, products, subset count, ERC, full enumeration (-1 if too large), pair cost, excess, independent sum, sum of squares, mean, lower and upper limits, covered, matched-marginal ERC, coupled sum, sum of squares, mean, lower and upper limits, then both differences.
 - `p5_e2_XX_pilot.csv` gives baseline fill and group. Each method and cap contains the one-based frozen column, pallet count, ERC, B0 fallback, requested and effective caps, corresponding miss flags and individual fills. The frontier contains method index (B0, B1, B2, M1, M1R), count, lowest ERC and a representative column.
 - `p5_e4_pilot.csv` records all three policies for the six recall types. Requests give pallet then one-based member indices. Records contain moves, automated seconds, extra decks, manual handoffs, minimum margin and restore failure code. Discrepancies give the pallet, local index, order index, lift obstruction, safety result, equilibrium result and residual.
+- `p5_e4_ample_pilot.csv` adds a rebuildAmple record per class, using the same fields. The final columns count available cases, paired completions of local with each rebuild and both rebuilds together, then handoffs of each policy per order. The new computation time belongs to the four-policy S13 run. Reproduce the older fields against the original archive before writing the new file.
 - `p5_cell_pilot.json` reports timing, projection, sampling coverage, capacity tradeoffs by fill, handoffs and receipt digests. S11 and S12 already evaluate four rates. Multiply measured probe work by ten for a linear 500-order projection. For E4 also show a conservative four-independent-run scenario. No final orders are needed for an estimate.
 
 The extra independent coupling comparison, separate effective overrun, preflight reason codes and lift-obstruction flag are project design decisions. Any changes made after trials are recorded in the review. The three pilot filesets are local development evidence only.
@@ -85,19 +87,19 @@ The two means use the B0 budget. The three stratum differences use M1R minus B1 
 | 5% | 3.936681 | 3.890712 | -0.168822 | -0.471595 | 0.536791 | 100% |
 | 10% | 6.547767 | 6.348085 | -0.555535 | -0.859822 | 0.879810 | 100% |
 
-### Pilot E4
+### Original three-policy E4 pilot
 
 297 of 300 request slots were available. The counts for lower, middle, upper, pair, triple and product were 49, 49, 49, 50, 50, 50. Strict restore needed local fallback 238 times (232 for stability, 6 for access). Fallback can still finish automatically. Totals below include work before handoff and omit unknown manual effort. Fewer measured moves in an unfinished repair do not imply a better completed repair.
 
-| Policy | Automatic | Handoffs | Moves | Modeled seconds | Extra decks | Minimum margin, mm |
-|---|---:|---:|---:|---:|---:|---:|
-| rebuild | 73 | 224 | 4607 | 69670.79 | 2 | 5.000 |
-| restore | 297 | 0 | 4212 | 73009.34 | 27 | 5.000 |
-| local | 297 | 0 | 4212 | 73009.34 | 27 | 5.000 |
+| Policy | Paired with local | Handoffs | Automatic | Moves | Modeled seconds | Extra decks | Minimum margin, mm |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| rebuild | 73 | 224 | 73 | 4607 | 69670.79 | 2 | 5.000 |
+| restore | 297 | 0 | 297 | 4212 | 73009.34 | 27 | 5.000 |
+| local | 297 | 0 | 297 | 4212 | 73009.34 | 27 | 5.000 |
 
 Of 2357 individual deletions, 73 gave different geometric and static decisions. The [per-order file](../results/p5_e4_pilot.csv) names each discrepant position using anonymous indices. Initial verification used the two prespecified panels of 100. Supplemental checks after the singleton issue used the remaining 197 paired repairs and 2257 deletions. The original panel and method rules stayed fixed.
 
-### Machine time for planning | pilot
+### Original machine time for planning | pilot
 
 The first two stages include all four rates in each probe. E4 uses a single fixed geometry at three percent. The last column budgets four runs of that work if a future protocol calls for four independent layouts. All entries are seconds.
 
@@ -114,3 +116,21 @@ Linear projection on this machine gives 8.08 hours with E4 at its current single
 The two policies restore and local produced identical traces on all 297 tuning trials. The 59 strict successes had no buffer, make-room or shift action. The other 238 used the documented fallback. The identical totals therefore do not demonstrate that the policies are interchangeable. For rebuild, 211 handoffs had no refill or shift, four had a shift without a refill and nine followed at least one refill. Manual work was unmeasured. The geometric test rejected all 73 cases on which the two stability judgments differed, while vertical static equilibrium was feasible.
 
 Nine post-pilot synthetic bridges checked strict restoration away from the tuning cases. Each of three cartons weighs 5 kg and has depth 300 and height 150 mm, with zero rotation. Use a left base of width a in {100,180,250} at x=0 and a right base of width 400 at x=a. A cover 400 wide sits at x=a-d, z=150, with every y=0. Request the left base. For each a try d=80, then d=30. Finally try d=81 for each a. The right base then supports 320, 370 or 319 mm out of 400. The first two meet the inclusive 80 percent area requirement with the center inside. All six returned the cover to the original elevated pose and differed from local. Losing one additional mm from the 320 mm case forced fallback in all three trials. MATLAB and Python agreed on 27 deletions and 99 moves across all three methods. These synthetic checks did not change the pilot selections.
+
+## E4 amendment after the pilot
+
+The original two tables forced 224 handoffs in 297 available cases. Only 73 could be compared automatically against local across the six classes. That selection favors cases requiring less space. The primary contrast now compares local with rebuildAmple on a single lower-tier request and counts both forms of handoff. The original two-table contrast remains visible as a reference. No final order informed this change.
+
+The S13 launcher still stages only 50 authenticated tuning ranks. It enables the fourth policy explicitly. The earlier three-policy API is retained when the optional logical argument is omitted. Use `rap.repairExample(rows,ids,true)` for a synthetic comparison. Python independently prepares the same 100 cases with seed 20274681 before reading the new outcomes. It recomputes all four policies for the sample and checks custody and timing across the full panel. Every original method, initial deck, request and removal result is compared against the v46 archive. The former CSV remains unchanged.
+
+For n cartons and r requests, any complete ample run must have n unloads and n - r placements. A complete two-table rebuild needs those same moves plus any shifts. A return home and a pallet exchange count separately. The report enumerates any violation of this ordering.
+
+### Hand controls
+
+1. Three 300 by 200 by 150 mm cartons, 5 kg each, stacked at one corner. Request the bottom carton. Transfer the top and middle cartons to the buffer in turn and send the bottom carton directly to returns. The same table pose is free for both deposits. B0 returns the middle and top cartons to the deck. Three unloads plus two placements give five transports. The home motion adds time and no transport.
+2. With two such cartons and the same bottom request, one deposit, one extraction and one placement give three transports. Requesting both instead gives two extractions and no refill.
+3. A single 40 kg carton exceeds the existing load check. It still needs one handoff with zero completed moves. Unlimited staging cannot remove that limit.
+
+### Local reproduction
+
+Use the v62 source checkpoint and the existing S1 archive. Run the independent panel with `python -B tools/reference_ample.py --export out/autopilot/v62-ample-reference` in a fresh directory. Launch only the explicit S13 stage with the installed MATLAB. Write the new CSV once using `python -B tools/ample_report.py --write out/autopilot/v62-ample-reference`. Use `--compare` for readback. The inactive historical workflow keeps the v46 S13 source and its original time budget.

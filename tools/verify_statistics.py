@@ -43,10 +43,15 @@ class StatisticsChecks(unittest.TestCase):
     def test_locked_contrasts(self):
         plan = stats.plan()
         self.assertEqual(plan["interval"],"undecided")
-        self.assertEqual([(p["first"],p["second"],p["metric"],p["seed"]) for p in plan["primary"].values()],
+        c = plan["primary"]
+        # Pin every pre-amendment contrast, including the prior E4 reference.
+        self.assertEqual([(p["first"],p["second"],p["metric"],p["seed"]) for p in
+                          (c["E2"],c["E3"],plan["reference"]["E4TwoTables"])],
                          [("M1R","B1","ERC",20275002),("twoway","fixed","sealS",20275003),
                           ("local","rebuild","seconds",20275004)])
-        c = plan["primary"]
+        self.assertEqual(c["E4"],dict(plan["reference"]["E4TwoTables"],second="rebuildAmple"))
+        self.assertEqual(c["E3Feed3"],dict(c["E3"],design=10,feedLimit=3))
+        self.assertEqual(c["E3"]["confidence"],.975)
         self.assertEqual((c["E2"]["cap"],c["E2"]["pairedLimit"],c["E2"]["rate"]),("plus1","B1_actual",.03))
         self.assertEqual((c["E3"]["design"],c["E3"]["robots"],c["E3"]["mode"]),(5,7,"through"))
         self.assertEqual((c["E4"]["tier"],c["E4"]["requested"]),("lower",1))

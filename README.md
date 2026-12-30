@@ -65,6 +65,8 @@ The [second assessment](results/p2_recall.md) qualified on a separate set of ord
 
 The project asks when anticipating a recall helps, how much space it costs and whether earlier packing leads to earlier shipment. ERC extends expected blocking counts to branching support relationships. Galle et al. studied uncertain retrieval in stacks. Wang et al. showed why high occupancy can change the benefit of information. Bonet Filella et al. modelled soft unloading constraints for known delivery sequences. Gao et al. studied stable rearrangement for insertion. This model couples uncertain pre-shipment removal to fixed pallet geometry, recovery actions and robot supply. The stability property depends on clearing blockers first and checking support from below. [Prior work and equipment sources](docs/third_party.md)
 
+Figure 06 compares designs 5 and 10 at 6 and 3 feed slots per lane. Each primary comparison uses a 97.5% interval. Figure 07 compares 4 repair policies and shows handoffs separately. The three-slot question and the optimistic storage baseline were added after the pilot. The [pilot comparison](docs/pilot_checks.md) reports both supply contrasts and the matched samples for both rebuild policies. See the [analysis plan](docs/analysis_plan.md) for the resampling rules.
+
 ## Reproducibility
 
 ### Dataset and citation
@@ -81,7 +83,7 @@ From a full local checkout, run `python -B tools/transitions.py`, then `python -
 
 ### Verify the results
 
-The Gate 1 comparison command is `python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip`. It requires the original receipt and authorized data. The [review record](docs/review_v61.md#acceptance) lists the independent references and the remaining historical checks. [Version changes](docs/computation_versions.md#updating-computation-versions) describe the computation manifests.
+The Gate 1 comparison command is `python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip`. It requires the original receipt and authorized data. The [review record](docs/review_v62.md#acceptance) lists the independent references and the remaining historical checks. [Version changes](docs/computation_versions.md#updating-computation-versions) describe the computation manifests.
 
 - [Pilot evidence](docs/pilot_checks.md) is kept apart from the gate decisions. [Handoff](docs/handoff_v34_onward.md) gives the local release history.
 - [Generative AI record](docs/genai/log.md) describes assistance with implementation, tests and writing. [Scenario proposals](docs/genai/weak_spots.md) are fixed inputs. No model makes decisions during a simulation.

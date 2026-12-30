@@ -4,7 +4,7 @@ timer = tic;
 record = struct('name',name,'status',"failed",'diagnostic',"",'details',struct());
 try
     [order,index] = rap.pilotOrder(name);
-    result = rap.repairExperiment(order,index);
+    result = rap.repairExperiment(order,index,true);
     record.details = struct('label',"pilot",'experiment',"E4",'group',"tuning",'rank',index,'result',result);
     record.status = "passed";
 catch ex

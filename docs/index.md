@@ -66,7 +66,8 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 - [Replay timing](review_v59.md) records the previous local checks.
 - [Warehouse properties](warehouse_properties.md) compares five input changes with paired synthetic runs.
 - [Paired property checks](review_v60.md) records the previous local checks.
-- [Current review](review_v61.md) lists the source, tests, commands and known limitations.
+- [Express intake checks](review_v61.md) records the v61 correction and regression evidence.
+- [Current review](review_v62.md) lists the source, tests, commands and known limitations.
 - [History](history/index.md) indexes each earlier review in implementation order.
 - [Discovery report pointer](review_v49.md) preserves the original link from the frozen weak-spot report.
 - [Continuity report](handoff_v34_onward.md) records release outcomes, unresolved questions and the local evidence boundary.

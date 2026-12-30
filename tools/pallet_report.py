@@ -23,6 +23,8 @@ RELEASE = "v46"
 FRAME = "fb74aeca1d133477c"
 EXPERIMENTS = {"S11":"E1","S12":"E2","S13":"E4"}
 STAMPS = {"S11": "c5529190711c312e1", "S12": "ca7a949223567a876", "S13": "cb9b716b92c066e19"}
+AMPLE_RELEASE = "v62"
+AMPLE_STAMP = "cf54d53ee36e4a3eb"
 mean = statistics.fmean
 
 
@@ -57,13 +59,15 @@ def validate(summary,stage,stamp,counts,version):
         elif stage=="S12":
             audit.budget(r,counts[k-1])
         else:
+            require(stamp in (STAMPS["S13"], AMPLE_STAMP), "Unknown E4 computation")
+            roles = repair.EXPANDED if stamp==AMPLE_STAMP else repair.ROLES
             require(set(r)=={"column","pallets","skipped","cases","survey","disagree"}
                     and len(audit.survey(r))==counts[k-1],"E4 removal coverage")
             seen = set()
             for case in audit.seq(r["cases"]):
                 code = case["code"]
                 require(code in range(1,7) and code not in seen and 1<=case["deck"]<=r["pallets"]
-                        and set(case["plans"])==set(repair.ROLES),"E4 repair evidence")
+                        and set(case["plans"])==set(roles),"E4 repair evidence")
                 seen.add(code)
                 for z in case["plans"].values():
                     audit.timing(audit.table(z["trace"],8),audit.table(z["segments"],4))
@@ -71,13 +75,15 @@ def validate(summary,stage,stamp,counts,version):
     return result
 
 
-def verify_source(stage,code):
+def verify_source(stage,code,*,ample=False):
+    require(not ample or stage=="S13", "Unexpected ample stage")
+    expected = AMPLE_STAMP if ample else STAMPS[stage]
     require(code.resolve()==code and code.is_file(),"Missing original pilot code")
     with ZipFile(code) as z:
         require(z.testzip() is None and len(set(z.namelist()))==len(z.namelist()),"Corrupt code archive")
         require(local.sha(z.read(pkg.FROZEN))==pkg.FROZEN_SHA,"Frozen plan")
         manifest = read_json(z.read("stage_versions.json"))
-        for spec,stamp in ((manifest["framework"],FRAME),(manifest["stages"][stage],STAMPS[stage])):
+        for spec,stamp in ((manifest["framework"],FRAME),(manifest["stages"][stage],expected)):
             h = sha256()
             def add(b):
                 h.update(len(b).to_bytes(8,"big"))
@@ -93,11 +99,14 @@ def verify_source(stage,code):
         require(not any("final_run.json" in k or local.DATA_NAME in k for k in z.namelist()),"Approval or data found")
 
 
-def archived(stage,counts):
-    bundle = ROOT/"dist"/f"T2_{RELEASE}_{stage}_local_results.zip"
-    code = bundle.with_name(f"p1_code_{RELEASE}.zip")
+def archived(stage,counts,*,ample=False):
+    require(not ample or stage=="S13", "Unexpected ample stage")
+    release = AMPLE_RELEASE if ample else RELEASE
+    stamp = AMPLE_STAMP if ample else STAMPS[stage]
+    bundle = ROOT/"dist"/f"T2_{release}_{stage}_local_results.zip"
+    code = bundle.with_name(f"p1_code_{release}.zip")
     require(bundle.resolve()==bundle and bundle.is_file(),"Missing pilot archive")
-    verify_source(stage,code)
+    verify_source(stage,code,ample=ample)
     with ZipFile(bundle) as z:
         names = members(z)
         require("SHA256SUMS.txt" in names and len(names)==4,"Unexpected bundle members")
@@ -108,7 +117,7 @@ def archived(stage,counts):
         run = read_json(z.read(records[0]))
         rid,inner = run["run_id"],run["result_zip"]
         require(names=={f"run-{rid}.json",f"batch-{rid}.log",inner,"SHA256SUMS.txt"} and
-                inner.startswith(f"results_{RELEASE}_{stage}_") and inner.endswith("_JST.zip") and
+                inner.startswith(f"results_{release}_{stage}_") and inner.endswith("_JST.zip") and
                 run["codeZipSha256"]==local.file_digest(code) and run["label"]=="pilot" and run["group"]=="tuning"
                 and run["local_dev_check"] is True and run["official"] is False and run["reasons"]==[]
                 and run["inputPlacement"]=="tuning-only" and run["inputSha256Before"]==run["inputSha256After"]==local.DATA_SHA256
@@ -121,9 +130,9 @@ def archived(stage,counts):
             s = read_json(child.read("summary.json"))
             require(all(run[k]==s[k] for k in ("codeVersion","stage","frameworkVersion","computeVersion","matlabVersion")
                         if k in run) and s["resultZip"]==inner,"Pilot metadata differs")
-            results = validate(s,stage,STAMPS[stage],counts,RELEASE)
+            results = validate(s,stage,stamp,counts,release)
     timing = [q["seconds"] for q in s["probes"]]
-    return results,timing,dict(bundle=local.file_digest(bundle),code=run["codeZipSha256"],stamp=STAMPS[stage],
+    return results,timing,dict(bundle=local.file_digest(bundle),code=run["codeZipSha256"],stamp=stamp,
                                elapsed=run["elapsed_s"],work=sum(timing),estimate500=sum(timing)*10,
                                estimate500FourRates=sum(timing)*10*(4 if stage=="S13" else 1))
 
