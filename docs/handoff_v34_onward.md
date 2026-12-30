@@ -1,12 +1,22 @@
 # Warehouse simulation handoff
 
-Dates and clocks use JST (UTC+9). The tables cover the v33 starting point and the continuous work from v34. Everything reported here was run locally. No publication, upload, public CI, registration, license choice, external review of the new commits or final evaluation is implied.
+Local checkpoint on 2026-12-30 before the 11:00 JST cutoff. All times use JST (UTC+9). The v33 starting point, all 19 planned releases v34 through v52, and seven of eight candidate studies were completed locally. **v56 was skipped** because the specified dimensions were unavailable. No remote run, release, registration or final cohort analysis took place.
+
+| Priority | Where to start |
+|---|---|
+| Reproduce v60 | Use branch `p6-properties` and the [v60 evidence](review_v60.md). The tested source is `c59d1c1eead96fceec58fad536eefc34b8fa037d`. The code ZIP is `dist/p1_code_v60.zip`. |
+| Inspect the two verification layers | The primary and clean-copy runs each passed 661 MATLAB tests and 431 Python tests. The separate environment probe left S1 at ERROR. The 72 acceptance commands and 54 clean rehearsal commands all exited zero. |
+| Check adverse outcomes | Read the [first Gate 4 assessment](../results/p4_exceptions.md), [repeat](../results/p4_exceptions_repeat.md), [expanded stall search](../results/p4_stall_extended.md) and [time-shift counterexample](warehouse_properties.md). |
+| Keep the holdout intact | The reserved 500 orders were left untouched. Review the interval choice and the accounting and physical assumptions before any separately authorized evaluation. |
+| Resolve the remaining hardware study | Supply the specified M-710iC dimension record before analyzing the 55 paths on Island 8. No other arm was used as a substitute. |
+
+The tables below link each implementation to its evidence. The [decision record](decisions.md) supplies the reasoning behind the review flags. The current handoff covers local tests only. Independent review and official verification are still pending.
 
 ## Start with the evidence
 
 - Run the [four synthetic examples](walkthrough.md) first. The [reading guide](index.md) leads to each decision, including adverse results. All examples run without private orders.
-- All counted MATLAB tests passed in the listed runs on R2025a. The separate statistics probe could not find normcdf. Each S1 stage ended in ERROR with local_dev_check true and s1_complete false. The count column gives completed tests, not the status of S1. A complete environment check and formal verification are outstanding.
-- Gate 3 qualified locally. The first Gate 4 assessment failed. Its repeat used the same 80 observed orders and a changed handling rule. It qualified locally under the stated accounting convention. It is a repeat on seen data. Gate 2 also has separate failed and qualified assessments. Keep both versions of each.
+- All counted MATLAB tests passed in the listed runs on R2025a. The separate statistics probe could not find normcdf. Each S1 stage ended in ERROR with local_dev_check true and s1_complete false. The count column gives completed tests. A complete environment check and formal verification are outstanding.
+- [Gate 3](../results/p3_flow.md) qualified locally. The first Gate 4 assessment failed B06. Its repeat used the same 80 observed orders and a changed handling rule. It qualified locally under the stated accounting convention. It is a repeat on seen data. Gate 2 also has separate [failed](../results/p2_recall_first.md) and [qualified](../results/p2_recall.md) assessments. Keep both versions of each.
 - E1 to E5 and E8 on tuning orders are pilot studies. E6 is offline weakness discovery. E7 replays four artificial and three historical schedules. No final evaluation orders were used for this work. No change to the approved floor, frozen P1 settings, nine-file framework or S2 to S8 computations was needed.
 - The archived results, code and MATLAB receipts are distinct artifacts. Use each review for commands and archive digests. In the working checkout, out/autopilot/progress.md has dated steps and out/autopilot/review_queue.md lists the independent review requests.
 
@@ -34,12 +44,19 @@ Dates and clocks use JST (UTC+9). The tables cover the v33 starting point and th
 | [v50](history/review_v50.md) | Paired statistics and figures | All 72000 intervals from 24000 artificial samples agreed. The 12 plots, 5 Markdown pages, 19 README claims and 1000 auxiliary comparisons were verified. The original shared-path attempt was rejected and retained. | 593 | 745.274 |
 | [v51](history/review_v51.md) | Manual verification preparation | The clean clone ran 48 commands, including 356 Python and 601 MATLAB checks. Five archived decisions were recovered. All 81 worker and join rosters agreed. Six templates remain inactive. | 601 | 804.74 |
 | [v52](review_v52.md) | Local release walkthrough | All four synthetic examples ran in 31.094 s on a clean project. After fixing the presentation clock, 200 legacy cases, 1000 synthetic pairs, 9000 sampled observations and the 5040-frame floor grid agreed. Six silent source clips contain 7555 frames. All 614 registered tests passed locally. | 614 | 781.841 |
+| [v53](review_v53.md) | Expanded stall search | Four interrupted placements reached the horizon and one disrupted return lost its final approach. After repair, 202,000 bases and 28,000 directed trials showed no further stall. All 2,200 MATLAB comparisons agreed. The offline rehearsal recovered eight solver snapshots and five historical decisions. | 624 | 1025.056 |
+| [v54](review_v54.md) | Outbound station study | The six centres span 5 m. Proposal B adds an estimated 5.03 s per carton on average and 7.2 s at worst under the stated assumptions. Neither transfers nor rates have been adopted. | 624 | 894.228 |
+| [v55](review_v55.md) | Inbound station study | All 31,452 endpoint checks agreed. Both ordinary belt stops satisfy the modeled reach check in B. The far IN corner needs at least 449 mm at integer heights. A hypothetical UR20 at E1 has a narrower height window. | 624 | 744.715 |
+| [v57](review_v57.md) | Capacity sensitivity, pilot | All 1500 tuning and 1000 synthetic runs matched. Fleet, feed and rack endpoint changes saved 42.3, 22.4 and 9.72 minutes on average over the chosen ranges. | 632 | 1012.25 |
+| [v58](review_v58.md) | 3D warehouse film | The 36-second synthetic H.264 source passed two complete decodes and all 23595 independent vehicle samples. Correcting the display timing removed 29 observed overlaps. | 641 | 852.706 |
+| [v59](review_v59.md) | Replay performance | Across eight pairs the dense replay median fell from 1.344 s to 0.153 s. The simulation, audit and dense projection together took 1.509 s vs 2.723 s. All 29863 synthetic snapshots and 39252 archived clocks matched. | 649 | 798.129 |
+| [v60](review_v60.md) | Paired warehouse properties | In 1000 synthetic pairs, four properties held 200 times each. Literal time translation failed 200 times. The calendar prediction accounted for 399 empty truck cycles and all 798 extra events. Both engines agreed on 109424 events. | 661 | 809.371 |
 
 The two entries for v45 follow the first and repeat assessments. Trial outcomes include failures. Some optional features have separate manual-intervention accounting. None of the pilot effect sizes are claims about an independent population.
 
 ## Source history
 
-Each evidence commit includes the local log. The v52 row identifies its tested source until the last handoff update. The review identifies the earlier source commit used to create the code ZIP. Code and result hashes were checked against retained archives. A later handoff update may advance a branch without changing that evidence.
+The named commit includes the local evidence log. The review identifies the earlier source commit used to create the code ZIP. Code and result hashes were checked against retained archives. A later handoff update may advance a branch without changing that evidence.
 
 | Release | Local branch | Evidence commit | S1 computation |
 |---|---|---|---|
@@ -62,11 +79,30 @@ Each evidence commit includes the local log. The v52 row identifies its tested s
 | v49 | `p5-weak-spots` | `bc305e84853e7f133ad20bab0c36ab74079938e5` | `c5abe9886226db574` |
 | v50 | `p5-figures` | `ab54860dd636b664d3d7d0857e22256d7b4d7a41` | `c7972c95842cb87b7` |
 | v51 | `v0-actions` | `aef4f9eaad1110099e52557e9e1364933f2bbeb8` | `c10b7f7399616d795` |
-| v52 | `p6-release-prep` | Source `8dc750ecaf55a5a930bc4d98b27261ed0f1c41b0`, then see the [v52 review](review_v52.md) | `c8e94010f9d972f7d` |
+| v52 | `p6-release-prep` | `7d5948de4a5654f0c3de86b1e06de887cf8db547` | `c8e94010f9d972f7d` |
+| v53 | `p4-stall-expanded` | `3a52ab7dbb8441dbe601e60528717a0b0f9b5c14` | `caa2bb04c90027501` |
+| v54 | `p3-outbound-study` | `438615c594dc05a0e0ef077172c9f8e8195e2ac8` | `c4b277ab70d6426a6` |
+| v55 | `p3-inbound-study` | `14cb9e7ac4744c849daf0a1891cc461c62aa298d` | `ce523272e2ed181b6` |
+| v57 | `p5-capacity-pilot` | `31b57988820035188ae09603264a1ff5a7085180` | `c049d1e39bfe1459c` |
+| v58 | `p6-warehouse-3d` | `a7fe11ecc9e6e9a49d02049faac09dca936c464a` | `c732e11c466fabf17` |
+| v59 | `p6-profile` | `8b404a1a6d3a6fd6d312cf061cf49775714a487a` | `c932f7ada1e09e4e7` |
+| v60 | `p6-properties` | `8af5e9a5f20290f422fc22dbf8a1fa233e0eba8f` | `c098112ea3e645c30` |
+
+## Supplemental archive receipts
+
+| Release | Code SHA-256 | S1 result SHA-256 | Commands with exit zero |
+|---|---|---|---:|
+| v53 | `d8394ca926ad33915bcd70d9964fe80493c9a6c7debc48d0129af513a036a022` | `57bdf9ad6b914a0c78a7720071efc4c3df2f4a06981954919403815da7d36b43` | 66 |
+| v54 | `b6693fd57ad4bbe1820e958e91deaf730f54f53d4fe83a0e17ba14c00d03c445` | `8652fa9b65e2f1c60ad578aea1dc0d144c759a82f92ead1bf9eff537579d3a9d` | 66 |
+| v55 | `588352ba9192cd8b967369437b978446d0145b8b7902d9b9055c2a250856f9c8` | `02be460d73a606aba161b49c48d4526e197e2a1d05d83433d586351cd3319382` | 66 |
+| v57 | `174f2ac76ffe38de2b45091498a1e7d6a06a66fee2646f7d35f1e4ca765f3419` | `3049706e7a3c2e01943cf0e9b71be8356a7e88d2924d2fa64cf8f9141c7107b6` | 68 |
+| v58 | `805496c155f103dc3f974103b0926d57cde2e5c467a65b29ee582ee0161aef0a` | `b84f96b54cfd5dff4f3a85dcfbf93ff901986998bb1a952406d8af58349db672` | 70 |
+| v59 | `dc9c4a752bd14f0c62ed0ddd7bdc99cc58186365cf69a0347e451142cea75856` | `3a025538d183af9560f1dfc0d00687840bdc3c3f77e1b78efb5be3d02b70b8be` | 71 |
+| v60 | `2b3b73c8c815b390436df366d50304baa7197afb33786f4bbd7b22b6f2753a53` | `2fc45d5d135726dbb9b25cfb9d1795e5c0676732016cc661b914967d112fc676` | 72 |
 
 ## Items for independent review
 
-The middle column gives all lines marked REVIEW in [the decision record](decisions.md) at v52, or marks context when there was no such flag. Read the full decisions there. Relative links in earlier reviews were adjusted when they were [archived](history/index.md). The pointer for the locked v49 report is retained.
+The middle column gives all lines marked REVIEW in [the decision record](decisions.md) at this handoff, or marks context when there was no such flag. Read the full decisions there. Relative links in earlier reviews were adjusted when they were [archived](history/index.md). The pointer for the locked v49 report is retained.
 
 | Release | Decision lines | Check before accepting |
 |---|---|---|
@@ -90,13 +126,46 @@ The middle column gives all lines marked REVIEW in [the decision record](decisio
 | v50 | REVIEW, 151, 152, 159 | Resolve the prespecified interval before seeing reserved orders. E2 uses the loose realized B1 limit, E3 ten warehouse means, E4 only 22 lower-tier pairs with automated completion. Twenty-seven partial rebuilds do not measure staff time. |
 | v51 | REVIEW, 161, 162, 164, 165 | Keep both missing URLs and all deployments blocked. Review six commits with private mail metadata, a separate alias, rights to the E7 projections, action tags, public eligibility, disk and estimated 127 MB of artifacts. No Linux run. |
 | v52 | REVIEW, 170, 171, 183 | Use companion help for locked headers. Review the original vehicle custody display and the exact handoff seconds 187 and 213. The earlier takes and all diagnostic records are retained. Check the historical input and image rights before distribution. |
+| v53 | REVIEW, 186, 190, 191, 194, 200, 202 | Review the placement cancellation, four-second E1 return convention, dependent change seeds and optional geometric tables. Do not treat the 230,000 attempts as independent trials. |
+| v54 | REVIEW, 206, 207 | Choose a mechanism only after checking the rear strip, centring, pallet exchange, reach at low height and the heavier third lane. Preserve the feed claim during any future transfer. |
+| v55 | REVIEW, 210, 211 | Confirm mount and deck heights, pitch, permissible carton centres, handling at the low corners and actual large-arm data. No hardware or rate is authorized. |
+| v56 | Context | Obtain the specified dimension file before any Island 8 clearance or duration test. No UR20 substitution. |
+| v57 | REVIEW, 213 | Check fixed supply, one draw per group, the 300, 300 and 250 paired comparisons, and the missed truck in group seven. These pilot findings do not prescribe a layout. |
+| v58 | REVIEW, 221 | Check the schematic terminal transfers and the pending recall at the end. The 1080 frame samples do not establish continuous clearance. |
+| v59 | Context | Review the three cursors and time-dependent fields. The reported speedup concerns the projection workload. The gate archives still use their earlier source identifiers. |
+| v60 | Context | Keep the literal failures visible. Distinguish changing labels from changing the packing or input tie order. A used third address changed the shelving time by nine seconds in the negative control. |
 
 ## Limitations and owner decisions
 
 1. Choose the interval convention before any decision to use reserved data. Inspect the [analysis plan](analysis_plan.md), the sensitivity to skew and the incomplete repair comparisons. The final run remains disabled and needs its own scope and authorization.
-2. Have an independent reviewer inspect the exception accounting, stop positions, cancellation rules and physical assumptions. In particular, the alternative interpretation that deducts only order edits fails three repeat scenarios. Do not overwrite the original evaluation.
+2. Have an independent reviewer inspect the exception accounting, stop positions, cancellation rules and physical assumptions. In particular, the interpretation that deducts only order edits fails B16, B19 and B20 in both assessments. Do not overwrite the original evaluation.
 3. Check the Statistics and Machine Learning Toolbox and the intended execution environment. The missing function blocked the full environment test. The Linux comparison, hosted job limits, runtime licenses and any course or contest eligibility are unverified.
 4. Review [external sources](third_party.md), product terms, generated media, derived data and documentation rights. Choose a project license separately. Both missing distribution links remain unresolved. The templates under ci remain inactive.
 5. Decide how to handle the six historical commits with private mail metadata and the separate non-domain alias. A clean current tree cannot resolve history. Keep any future replacement or publication decision separate from local verification.
 6. The local movies are unedited source material. The timing movie is based on previously recorded movements, unlike the synthetic rehearsal. Confirm the right to distribute those projections. Review the older side-aisle overlay before reusing it. No automatic claim of real-world safety, performance or absence of deadlock follows from a simulated test.
 7. The original planning documents, real order file, private evidence bundles and decoded-frame sheets remain outside the source archive. The available [quick start](walkthrough.md) requires none of them. Replaying the complete historical acceptance list requires the corresponding private inputs.
+
+## How to interpret the supplemental work
+
+- **Progress search.** The v53 census contains 202,000 base inputs and 28,000 directed attempts. The directed search can return to a previously observed input. There were 227,228 distinct records when counting seed and case index. Four interrupted placements reached the horizon. On the fifth case Python found an empty return route and MATLAB was observed through second 270 only. The corrected implementations completed the original and reduced cases. The [search report](../results/p4_stall_extended.md) retains both the failures and the limits of this finite test.
+- **Station choice.** Compare the [outbound transfer options](outbound_station_study.md) and [inbound mount and belt alternatives](inbound_station_study.md). Select a transfer mechanism and settle the mount and deck heights, clearances, centre tolerances and interruption logic before changing any operating time. These are geometric calculations under stated assumptions. Neither a layout change nor an equipment safety determination has been made.
+- **Capacity pilot.** The [chart](../results/capacity_pilot.svg) and [table](../results/capacity_pilot.csv) show paired changes on tuning orders only. Check the fleet and feed restrictions and the missed departure in the seventh group. Departure time changes in steps. A faster arm need not advance a truck.
+- **Film.** The [3D source guide](warehouse_orbit.md) describes the retained 36 s silent clip under `out/video_v58/warehouse_orbit.mp4` and its synthetic input. The local contact sheet is `out/video_v58/decoded.png`. The terminal handoffs are illustrations. No model result was revised to improve the picture.
+- **Replay.** The [timing protocol](scene_profile.md) measures projection separately from simulation. The addition of a local occupancy cache changes the current S9, S10 and S18 source labels. All original archives keep their own labels. Preserve the two Gate 4 outcomes.
+- **Properties.** Recheck the [paired transformations](warehouse_properties.md) under the exact stated preconditions. The time-shift claim failed literally on all 200 cases. A prediction that accounts for 399 empty truck cycles recovered every additional event and serial. The spare address must stay unused. The active-address counterexample changes shelving by nine seconds.
+
+## Remaining candidate work
+
+| Release | Topic | Status | Remaining work |
+|---|---|---|---|
+| v56 | Island 8 heavy arm | skipped | The required m710ic_dimensions.json was absent. The 55 path clearances and the comparison with 42 s remain unverified. |
+
+## Local audit trail
+
+The local audit reconciled 27 implemented releases from v33 through v60. The separately retained v45 repeat brings the count to 28 primary S1 receipts. In all, 16,619 source file entries across 28 code ZIPs were matched to Git objects and 39 stage receipts were linked to those snapshots. The earlier failed attempts and extra checks remain in the local review queue. The main receipt ledger excludes the additional rehearsals. The recorded digest is `7ec3d1a445b124b81c5edf8b24f7d185633c8c85036f6e24442ed0bed0159628`. The ledger is available locally under `out/autopilot/complete-warehouse-receipts.json`.
+
+The v60 test package was built at `c59d1c1eead96fceec58fad536eefc34b8fa037d`. The [review](review_v60.md) and this handoff describe checks performed after that build. For the latest evidence read the current checkout. The immutable code ZIP contains the documentation as it stood at testing time. Rebuilding from this later checkout should not replace that ZIP.
+
+The final offline rehearsal ran from 09:28 to 09:53 JST in a clean local checkout of that exact source. Its archive was byte-identical. It recovered eight historical source snapshots and five recorded outcomes. Both MATLAB runs passed 661 registered tests while the environment probe remained incomplete. An additional source-only extraction checked the four synthetic examples, including Simulink, and all 409 API entries. The checks required no remote service.
+
+Two early v53 unit checks created auto-cleaned temporary directories in the operating system temporary area. Their test setup was corrected to require the project output directory. No historical evidence or application configuration was removed. The latest machine-specific notes and retained counterexamples are listed in `out/autopilot/review_queue.md`.
