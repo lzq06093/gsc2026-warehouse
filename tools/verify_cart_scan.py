@@ -44,6 +44,14 @@ class CartScanChecks(unittest.TestCase):
             self.assertEqual(d["requests"][0]["endedS"], end)
             self.assertEqual(d["jobs"], self.controls[0]["jobs"])
         self.assertEqual([r["stage"] for r in self.controls[19]["requests"]], ["inbound","problem","inbound"])
+        logs = self.controls[6]["events"]
+        receipt = {ref.FIRST:("RET",83)}
+        self.assertEqual(ref.flow.problem_end(logs,ref.FIRST,16,receipt),83)
+        self.assertEqual(ref.flow.problem_end(logs,ref.FIRST,100,receipt),100)
+        with self.assertRaisesRegex(ValueError, "problem destination"):
+            ref.flow.problem_end(logs,ref.FIRST,100,{ref.FIRST:("Q1-P01",83)})
+        with self.assertRaisesRegex(ValueError, "express scan count"):
+            ref.flow.problem_end([e for e in logs if not e.endswith("again")],ref.FIRST,100,receipt)
 
     def test_alarms(self):
         self.assertEqual(ref.audit(self.controls[20]), {ref.FIRST:617})

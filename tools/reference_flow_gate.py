@@ -422,8 +422,20 @@ def check_requests(d):
 
 def problem_end(events,box,stamp,returned):
     """A label mismatch can finish sorting before an external request."""
-    require(box in returned and (returned[box][0].startswith("Q") or returned[box][0]=="RET"),"problem destination")
+    require(box in returned, "problem destination")
     target,done = returned[box]
+    unit = f"U{len(sim.DOORS)}"
+    reads = [row for row in (line.split("|") for line in events)
+             if row[2]=="Scan" and row[3]==unit and row[4]==box]
+    if reads and reads[-1][-1] in ("unreadable", "mismatch"):
+        require(target=="RET", "problem destination")
+        require(len(reads)==sim.TRIES and all(q[-1]=="again" for q in reads[:-1]), "express scan count")
+        require(all(q[7]==sim.wh.PORTS[-1] and not q[5] for q in reads)
+                and int(reads[-1][1])<=stamp and int(reads[-1][1])<done
+                and any(q[2]=="Drop" and q[4]==box and q[7]==target and int(q[1])==done
+                        for q in (line.split("|") for line in events)), "missing label evidence")
+        return max(stamp, done)
+    require(target.startswith("Q"), "problem destination")
     marked = False
     sorted_box = False
     for line in events:
@@ -431,8 +443,8 @@ def problem_end(events,box,stamp,returned):
         if member!=box:
             continue
         if kind=="Scan" and outcome in ("unreadable","mismatch") and int(when)<=stamp:
-            marked = actor.startswith("U") if target=="RET" else actor.startswith("A")
-        if kind==("Drop" if target=="RET" else "Sort") and int(when)==done and place==target and marked:
+            marked = actor.startswith("A")
+        if kind=="Sort" and int(when)==done and place==target and marked:
             sorted_box = True
     require(sorted_box,"missing label evidence")
     return max(stamp,done)
@@ -476,7 +488,7 @@ def replay(d, *, fixed=False, prior_withdrawals=False):
     door = set()
     for line in d["events"]:
         serial, clock, kind, actor, box, pid, _, place, result = line.split("|")
-        if kind=="Scan" and actor.startswith("U") and result in ("unreadable","mismatch"):
+        if kind=="Scan" and actor==f"U{len(sim.DOORS)}" and result in ("unreadable","mismatch"):
             require("expressCart" in r and box not in door and box not in placed, "unexpected intake exception")
             door.add(box)
         t = int(clock)
