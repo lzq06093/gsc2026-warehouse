@@ -131,6 +131,45 @@ For n cartons and r requests, any complete ample run must have n unloads and n -
 2. With two such cartons and the same bottom request, one deposit, one extraction and one placement give three transports. Requesting both instead gives two extractions and no refill.
 3. A single 40 kg carton exceeds the existing load check. It still needs one handoff with zero completed moves. Unlimited staging cannot remove that limit.
 
+### Four-policy observations on the 50 tuning orders | pilot
+
+The [four-policy CSV](../results/p5_e4_ample_pilot.csv) retains every available trial and the original [three-policy file](../results/p5_e4_pilot.csv) remains intact. Three of 300 request slots were unavailable. Each staff column counts handoffs on all available requests. A pair requires both named policies to finish automatically. The shared column requires all four policies to finish. The last four columns compare the transport counts of the two rebuilds on their own shared set.
+
+| Request | Available | Local staff | Ample staff | Rebuild staff | Restore staff | Local and ample | Local and rebuild | Shared | Both rebuilds | Ample fewer | Equal | Ample more |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Lower | 49 | 0 | 25 | 27 | 0 | 24 | 22 | 18 | 18 | 8 | 10 | 0 |
+| Middle | 49 | 0 | 30 | 43 | 0 | 19 | 6 | 5 | 5 | 3 | 2 | 0 |
+| Upper | 49 | 0 | 25 | 35 | 0 | 24 | 14 | 10 | 10 | 3 | 7 | 0 |
+| Pair | 50 | 0 | 29 | 40 | 0 | 21 | 10 | 8 | 8 | 1 | 7 | 0 |
+| Triple | 50 | 0 | 30 | 41 | 0 | 20 | 9 | 8 | 8 | 0 | 8 | 0 |
+| Batch | 50 | 0 | 29 | 38 | 0 | 21 | 12 | 11 | 11 | 1 | 10 | 0 |
+| All | 297 | 0 | 168 | 224 | 0 | 129 | 73 | 60 | 60 | 16 | 44 | 0 |
+
+Across the 60 automatically completed rebuild pairs the ample policy never made more transports. The comparison excludes any handoff by either rebuild. Neither the counts nor the time observations include staff completion time. The stored movements before a handoff are preserved. The 16 cases with fewer moves saved 39 transports in total.
+
+The completed sets overlap only partly. Across all request types the ample policy alone completed 69, the two-table policy alone completed 13 and both handed off 155. All 13 losses for the ample policy occurred after unloading and before refill was complete. Its repeated use of a free table position changes the resulting motion. The traces establish the phase of the interruptions. A failure cause for each has not been isolated. Among lower requests the two comparisons shared 18 cases and included six and four additional cases respectively.
+
+### Matched lower-tier times | pilot
+
+Local minus the named baseline, in seconds. A negative value favors local. Faster, tied and slower refer to the observed automated times of local. Each interval uses 10,000 paired resamples at nominal 95% coverage. The interval method remains open. The two-table row is a descriptive reference.
+
+| Baseline | Available | Paired | Local staff | Baseline staff | Mean | Median | Faster | Tied | Slower | Percentile | BCa | Studentized |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|
+| rebuildAmple (primary) | 49 | 24 | 0 | 25 | -353.50 | -386.67 | 24 | 0 | 0 | [-392.45, -311.84] | [-390.32, -308.94] | [-392.66, -302.56] |
+| rebuild (reference) | 49 | 22 | 0 | 27 | -389.20 | -431.13 | 22 | 0 | 0 | [-442.32, -329.75] | [-439.02, -325.16] | [-444.67, -318.27] |
+
+The [analysis plan](analysis_plan.md) defines the populations separately. Figure 07 uses 18 lower-tier requests for its four-policy bars. Its two lower-tier annotations use 24 and 22 pairs respectively. The additional storage service has no modeled delay or physical cost. Neither completed subset establishes a time advantage across failures or unseen orders.
+
+The amended S13 calculation `cf54d53ee36e4a3eb` took 2620.770 s according to the local run receipt. The sum of the 50 recorded job durations was 2601.716 s. Retain the earlier v46 planning times as historical measurements. The independent 100-pair sample included all four policies. The old three-policy trajectories, selections, discrete stability decisions and reported metrics matched exactly. See the residual check below.
+
+### Force residual replay | pilot
+
+All 2,357 deletion identities and decisions agreed. The first report stopped because the last bits of 19 force residuals differed, on the first deck at tuning rank 28. The maximum absolute difference was 5.70e-17. MATLAB R2025a reproduced the full v46 vector at 16 computation threads and the v62 vector at eight. This isolated calculation calls no repair policy. A separate exact rational force solver agreed on all 59 removals from this deck. The automated comparison requires identical discrete records and original movements. If residual vectors differ, each must match its own separate calculation in binary64, and each differing deletion is checked with the independent support and exact equilibrium tests. The original 1e-7 balance criterion is unchanged. The old CSV reconstructs byte for byte with its original computation times.
+
 ### Local reproduction
 
-Use the v62 source checkpoint and the existing S1 archive. Run the independent panel with `python -B tools/reference_ample.py --export out/autopilot/v62-ample-reference` in a fresh directory. Launch only the explicit S13 stage with the installed MATLAB. Write the new CSV once using `python -B tools/ample_report.py --write out/autopilot/v62-ample-reference`. Use `--compare` for readback. The inactive historical workflow keeps the v46 S13 source and its original time budget.
+Use the archived v62 computation source for S1 and S13 and the subsequent v62 reporting revision for readback. Reuse the existing S13 ZIP. The inactive historical workflow retains the earlier v46 S13 source and time budget.
+
+1. On fresh output, run `python -B tools/reference_ample.py --export out/autopilot/v62-ample-reference` for the tuning-only controls. Reuse those files when available.
+2. To reproduce the two private force receipts, use two isolated v62 copies of the reporting revision. Include the authenticated tuning manifest as `out/pilot_tuning.json` in each copy, from the S13 working directory. Supply the full v62 source and the frozen settings. Run `addpath('tools'), compare_ample('balance')` in each copy with the observed 16 and eight computation threads. The function checks the tuning digest and prints the thread count. Keep each resulting `balance.csv` in the sibling folder `out/autopilot/v62-ample-reference-balance` as `v46.csv` and `v62.csv` respectively. The independent receipts are required for this pair of archives.
+3. Use `python -B tools/ample_report.py --compare out/autopilot/v62-ample-reference` to compare the saved CSV. The one-time `--write` option requires an absent destination. It never replaces a measured file.

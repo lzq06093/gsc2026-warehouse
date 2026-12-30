@@ -1,5 +1,7 @@
 """Replay both authenticated E4 archives and write a separate four-policy pilot file."""
 import argparse
+import math
+import struct
 from collections import Counter
 from hashlib import sha256
 from pathlib import Path
@@ -16,15 +18,56 @@ OLD_HASH = "0e6d0a4f3b4581506a1bdb2cc7b22bda4db5a01ddb6f7db05a31aadc712f903b"
 METRICS = ("moves", "seconds", "added", "manual", "minMarginMm", "restoreFailed")
 
 
-def compare_original(old, new):
-    """Check all three original traces, durations, stability, samples and surveys."""
-    for result, updated in zip(old, new, strict=True):
-        require({k:v for k,v in updated.items() if k!="cases"}==
-                {k:v for k,v in result.items() if k!="cases"}, "Original survey or pallet selection changed")
-        for initial, full in zip(audit.seq(result["cases"]), audit.seq(updated["cases"]), strict=True):
+def balance_bytes(results):
+    """Encode the unrounded binary64 force residual and every discrete survey field."""
+    lines = []
+    for rank,result in enumerate(results,1):
+        for row in result["survey"]:
+            require(len(row)==7 and all(type(x) is int for x in row[:6]), "Balance fields")
+            require(type(row[6]) in (int,float) and math.isfinite(row[6]) and row[6]>=0
+                    and int(row[6]<=1e-7)==row[5], "Balance residual")
+            lines.append(",".join(map(str,(rank,*row[:6],struct.pack(">d",row[6]).hex()))))
+    return ("\n".join(lines)+"\n").encode("ascii")
+
+
+def check_balances(old,new,changes,folder,items,records):
+    """Each archive must match its own separate replay. No residual tolerance."""
+    for name,results in (("v46",old),("v62",new)):
+        path = folder/(name+".csv")
+        require(path.resolve()==path and path.is_file() and path.read_bytes()==balance_bytes(results),
+                "Force replay differs from "+name)
+    for rank,row in changes:
+        pallet_id,position,box_id,_,supported,balanced,_ = row
+        deck = records[rank-1]["decks"][pallet_id-1]
+        require(deck[position-1][0]==box_id, "Single-removal index")
+        rows = repair.values(items[rank],deck)
+        remaining = tuple(rows[:position-1]+rows[position:])
+        require((int(repair.checks.stable(remaining)),int(repair.checks.balanced(remaining)))==
+                (supported,balanced), "Independent removal verdict")
+
+
+def compare_original(old, new, *, replay=None):
+    """Check old trajectories and verdicts exactly. Independently validate both residual vectors."""
+    changes = []
+    peak = 0.
+    for rank,(result,updated) in enumerate(zip(old,new,strict=True),1):
+        omitted = {"cases","survey"}
+        require({k:v for k,v in updated.items() if k not in omitted}==
+                {k:v for k,v in result.items() if k not in omitted}, "Original pallet selection changed")
+        require(("survey" in result)==("survey" in updated), "Missing removal study")
+        for a,b in zip(result.get("survey",()),updated.get("survey",()),strict=True):
+            require(len(a)==len(b)==7 and a[:6]==b[:6], "Original removal verdict changed")
+            if a[6]!=b[6]:
+                changes.append((rank,a))
+                peak = max(peak,abs(a[6]-b[6]))
+        for initial,full in zip(audit.seq(result["cases"]),audit.seq(updated["cases"]),strict=True):
             require(set(full["plans"])==set(repair.EXPANDED), "Four strategies required")
             restored = dict(full,plans={k:full["plans"][k] for k in repair.ROLES})
             require(restored==initial, "Original E4 request or trajectory changed")
+    if changes:
+        require(replay is not None, "Distinct residuals require both force replays")
+        check_balances(old,new,changes,*replay)
+    return len(changes),peak
 
 
 def rows(results,timing,roles):
@@ -85,7 +128,6 @@ def verify(folder):
     counts = list(map(len,items.values()))
     prior, prior_times, _ = earlier.archived("S13",counts)
     current, measured, metadata = earlier.archived("S13",counts,ample=True)
-    compare_original(prior,current)
     require(rows(current,prior_times,repair.ROLES)==ORIGINAL.read_bytes(), "Original pilot CSV differs")
     records, selected = [], []
     digests = sha256()
@@ -101,6 +143,9 @@ def verify(folder):
         records.append(record)
         selected.extend((rank,int(code)) for code in witness["checks"])
         audit.repairs(current[rank-1],boxes,witness,ample=True)
+    balance_folder = folder.with_name(folder.name+"-balance")
+    changed,peak = compare_original(prior,current,replay=(balance_folder,items,records))
+    print("pilot force residuals differing between builds",changed,"maximum absolute change",peak)
     expected, _ = repair.schedule(records)
     require(len(expected)==100 and sorted(expected)==sorted(selected), "Incomplete E4 controls")
     selection = folder/"selection.json"

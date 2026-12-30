@@ -2,6 +2,8 @@
 from copy import deepcopy
 from hashlib import sha256
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
@@ -164,6 +166,50 @@ class FairBaselineChecks(unittest.TestCase):
         first["plans"]["rebuild"]["manual"] = 1
         c,more = report.comparisons(full)
         self.assertEqual((c["both"],c["rebuildManual"],more),(0,1,[]))
+
+    def test_force_receipts_preserve_last_bits(self):
+        a = [dict(cases=[],survey=[[1,1,1,0,1,1,0.]])]
+        b = deepcopy(a)
+        b[0]["survey"][0][-1] = 2.**-54
+        self.assertNotEqual(report.balance_bytes(a),report.balance_bytes(b))
+        self.assertEqual(report.balance_bytes(b),b"1,1,1,1,0,1,1,3c90000000000000\n")
+        with self.assertRaisesRegex(ValueError,"both force replays"):
+            report.compare_original(a,b)
+        records = [dict(decks=[[(1,[0,0,0,250,200,150],0)]])]
+        items = {1:[[250,200,150,5]]}
+        root = pkg.ROOT/"out"
+        self.assertEqual(root,root.resolve())
+        root.mkdir(exist_ok=True)
+        with TemporaryDirectory(dir=root) as d:
+            folder = Path(d)
+            replay = folder,items,records
+            original,updated = folder/"v46.csv",folder/"v62.csv"
+            original.write_bytes(report.balance_bytes(a))
+            with self.assertRaisesRegex(ValueError,"Force replay differs from v62"):
+                report.compare_original(a,b,replay=replay)
+            updated.write_bytes(original.read_bytes())
+            with self.assertRaisesRegex(ValueError,"Force replay differs from v62"):
+                report.compare_original(a,b,replay=replay)
+            updated.write_bytes(report.balance_bytes(b))
+            self.assertEqual(report.compare_original(a,b,replay=replay),(1,2.**-54))
+            a[0]["survey"][0][4] = 0
+            with self.assertRaisesRegex(ValueError,"Original removal verdict"):
+                report.compare_original(a,b,replay=replay)
+            b[0]["survey"][0][4] = 0
+            original.write_bytes(report.balance_bytes(a))
+            updated.write_bytes(report.balance_bytes(b))
+            with self.assertRaisesRegex(ValueError,"Independent removal verdict"):
+                report.compare_original(a,b,replay=replay)
+
+    def test_force_residual_cannot_reverse_verdict(self):
+        bad = [dict(cases=[],survey=[[1,1,1,0,1,1,1.0000001e-7]])]
+        with self.assertRaisesRegex(ValueError,"Balance residual"):
+            report.balance_bytes(bad)
+        bad[0]["survey"][0][6] = 1e-7
+        self.assertTrue(report.balance_bytes(bad))
+        bad[0]["survey"][0][6] = float("nan")
+        with self.assertRaisesRegex(ValueError,"Balance residual"):
+            report.balance_bytes(bad)
 
     def test_distinct_completion_sets(self):
         base,more = [],[]
