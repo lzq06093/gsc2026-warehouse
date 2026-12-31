@@ -393,6 +393,8 @@ class ReadyChecks(unittest.TestCase):
                                      ("s13-current","workerSeconds",[],"paired workers"),
                                      ("s17","historySeconds",0,"historical work"),
                                      ("s12-current","calculation","x","Unexpected current"),
+                                     ("s1","source","v50","Stale S1 timing"),
+                                     ("s1","calculation","old","Stale S1 timing"),
                                      ("s1","timeout",120,"S1 margin")]:
             data=plan.benchmarks()
             data["stages"][name][field]=bad

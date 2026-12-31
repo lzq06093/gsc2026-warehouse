@@ -113,6 +113,9 @@ def benchmarks(path=BENCH):
             expected=round(max(sum(prior["times"][k-1] for k in (2,5,17))+overhead,replay)+60,6)
             require(info["historySeconds"]==expected,"E7 historical work missing")
         if name=="s1":
+            require(info["source"]==package_t1.RELEASE and
+                    info["calculation"]==package_t1.load_manifest()["stages"]["S1"]["computeVersion"],
+                    "Stale S1 timing reference")
             require(info["timeout"]>=145 and 6*sum(info["times"])<7080 and info["parts"]==1,"Hosted S1 margin")
         if name.endswith("-current"):
             require(info["calculation"]==package_t1.load_manifest()["stages"][stage]["computeVersion"],

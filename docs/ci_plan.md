@@ -80,7 +80,7 @@ Each unsplit estimate uses local seconds times six divided by sixty. Above 240 m
 
 | Plan key | Clock source | Local s | Unsplit min | Workers | Peak worker min | Job cap min | ZIP bytes |
 |---|---|---:|---:|---:|---:|---:|---:|
-| s1 | v65 | 803.036 | 80.3 | 1 | 80.3 | 160 | 78996 |
+| s1 | v66 | 888.918 | 88.9 | 1 | 88.9 | 160 | 79214 |
 | s2 | v09 | 65.713 | 6.6 | 1 | 6.6 | 60 | 24129 |
 | s4 | v16 | 68.965 | 6.9 | 1 | 6.9 | 60 | 21812 |
 | s5 | v16 | 166.199 | 16.6 | 1 | 16.6 | 75 | 132813 |
@@ -102,9 +102,9 @@ Each unsplit estimate uses local seconds times six divided by sixty. Above 240 m
 | s13-current | v64 + v62 + v66 | 7943.003 | 794.3 | 6 | 148.9 | 220 | 8251095 |
 | s18-current | v65 | 633.654 | 63.4 | 1 | 63.4 | 165 | 3492962 |
 
-The S1 timing reference is v65 `c68a1a9b257467daf`. The seven recorded probe durations sum to 768.131 s. Tests used 763.462 s. Scaling the seven probes by six gives 4608.788 s, below the 7080 s cutoff for the next probe. The table scales the larger launcher wall time, including setup and export. The hosted job allows 120 minutes for S1 and 40 additional minutes for runner setup and validation.
+The S1 timing reference is v66 `c7cc8dbd8e6333a0d`. The seven recorded probe durations sum to 854.708 s. Tests used 848.426 s. Scaling the seven probes by six gives 5128.247 s, below the 7080 s cutoff for the next probe. The table scales the larger launcher wall time, including setup and export. The hosted job allows 120 minutes for S1 and 40 additional minutes for runner setup and validation.
 
-The artifact estimate counts one ZIP per stage plus one equivalent ZIP for the workers of each split stage. The total includes both E4 passes even though only a compact ample receipt travels with each partition. That gives 61954619 bytes. Twice this sum plus 524288 bytes for each of 93 uploads reserves 172668022 bytes (172.67 decimal MB) per full set. Two sets would use 345336044 bytes. Three would exceed 500 MB. Retention is 14 days. Verify actual capacity before dispatch. This estimate excludes the source cache and runner installations.
+The artifact estimate counts one ZIP per stage plus one equivalent ZIP for the workers of each split stage. The total includes both E4 passes even though only a compact ample receipt travels with each partition. That gives 61954837 bytes. Twice this sum plus 524288 bytes for each of 93 uploads reserves 172668458 bytes (172.67 decimal MB) per full set. Two sets would use 345336916 bytes. Three would exceed 500 MB. Retention is 14 days. Verify actual capacity before dispatch. This estimate excludes the source cache and runner installations.
 
 The source job has 20 min, Python 150 min, UR20 90 min and joins 115 min. Each matrix has at most four concurrent workers. Stages are chained. The largest worker estimate is about 172 minutes for S14. The six current S13 workers each have a 220-minute limit. Resource use and throughput on a hosted runner remain unknown.
 
