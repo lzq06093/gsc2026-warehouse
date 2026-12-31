@@ -321,6 +321,28 @@ Verify the external roster and derive the local worker independently.
 - **Units**  one-based workers, zero denotes a join.
 - **Errors**  Local identifiers include rap:CiSelection.
 
+## rap.ciSmoke
+
+`[summary,archive] = ciSmoke(root,probe,elapsed)`
+
+Run the original seven S1 probes under the hosted limits. Reject reuse and incomplete output.
+
+- **Inputs**  Fresh root. Optional test probes and clock callbacks must be supplied together.
+- **Outputs**  Stage summary and result ZIP name on success.
+- **Units**  Elapsed seconds including a separate post-export check.
+- **Errors**  rap:CiSmokeBudget covers a late probe or export. rap:CiSmokeIncomplete covers missing, reused or failed checks.
+
+## rap.ciSmokeStage
+
+`[stage,within] = ciSmokeStage()`
+
+Select the hosted S1 schedule explicitly. The ordinary launcher still uses stageS1.
+
+- **Inputs**  None.
+- **Outputs**  Stage descriptor and predicate for the pre-export time, final clock and number outstanding.
+- **Units**  Seconds and probe counts.
+- **Errors**  rap:CiSmokeRoster rejects a change in the seven probes or their order.
+
 ## rap.claimAnalysisOutput
 
 `claimAnalysisOutput(folder)`

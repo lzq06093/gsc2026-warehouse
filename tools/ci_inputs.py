@@ -51,9 +51,15 @@ def validate_bytes(payload,spec):
     return payload
 
 
+def direct_payload(response,url,spec):
+    """A response must keep the approved address. Read one extra byte to detect oversize data."""
+    require(response.status==200 and response.url==url,"Unexpected data response")
+    return validate_bytes(response.read(spec["bytes"]+1),spec)
+
+
 def download(url,spec):
     """Never called by the rehearsal or scanner. Reject the documentation landing page."""
-    require("TODO(url)" not in url and url!=workflows.benchmarks()["input"]["sourcePage"],"TODO(url) needs review")
+    require(url==workflows.DIRECT and spec==workflows.benchmarks()["input"],"Reviewed input only")
     parsed=urlsplit(url)
     require(parsed.scheme=="https" and parsed.hostname and parsed.path.startswith("/") and
             not parsed.username and not parsed.password and not parsed.fragment and not parsed.query,
@@ -64,8 +70,7 @@ def download(url,spec):
         def redirect_request(self,*unused):
             raise ValueError("Use the reviewed direct download, without redirects")
     with build_opener(Direct).open(url,timeout=180) as response:
-        require(response.status==200 and response.url==url,"Unexpected data response")
-        return validate_bytes(response.read(spec["bytes"]+1),spec)
+        return direct_payload(response,url,spec)
 
 
 def fresh(path,data):
@@ -75,11 +80,32 @@ def fresh(path,data):
         require(f.write(data)==len(data),"Truncated output")
 
 
+def verified_cache(path,spec,fetch):
+    """A cache never establishes trust. A malformed hit is an error, not a replacement request."""
+    require(path.resolve()==path and ROOT in path.parents and not path.is_symlink(),"Unsafe input cache path")
+    if not path.exists():
+        payload=validate_bytes(fetch(spec["direct"],spec),spec)
+        fresh(path,payload)
+    require(path.is_file() and path.stat().st_size==spec["bytes"],"Cached input length mismatch")
+    return validate_bytes(path.read_bytes(),spec)
+
+
+def cached_input():
+    live()
+    spec=workflows.benchmarks()["input"]
+    return verified_cache(ROOT/workflows.CACHE_PATH,spec,download)
+
+
 def frozen_files(info):
     """Read only verified stage dependencies from a historical tree in this local checkout."""
     spec=info["frozen"]
     tree=spec["tree"]
     require(re.fullmatch("[a-f0-9]{40}",tree),"Frozen tree")
+    try:
+        kind=git("cat-file","-t",tree).strip()
+    except subprocess.CalledProcessError as exc:
+        raise ValueError("Missing frozen tree "+tree) from exc
+    require(kind==b"tree","Frozen tree must be a tree object, not a commit or tag")
     data=git("show",tree+":stage_versions.json")
     require(sha256(data).hexdigest()==spec["manifest"],"Frozen manifest digest")
     m=cross.read_json(data)
@@ -110,6 +136,8 @@ def frozen_files(info):
 
 
 def check_snapshots():
+    import ci_windows
+    ci_windows.inventory()
     runs=workflows.benchmarks()["stages"]
     counts={}
     for k in FROZEN:
@@ -121,26 +149,8 @@ def check_snapshots():
 
 def pilot(raw):
     """Recover only the approved 50 rows using the established split and both prior commitments."""
-    import reference_pallet as pallet
-    source=json.loads(raw)
-    answer=local.tuning_reference(source,50)
-    ids=[t["orderId"] for t in answer["orders"]]
-    require(len(ids)==len(set(ids))==50 and pallet.orders.ids_digest(ids)==pallet.frozen()["orderIdsSha256"],
-            "Tuning roster differs from the freeze")
-    rows={}
-    for rank,key in enumerate(ids,1):
-        boxes=source[key]["item_sequence"]
-        row=[]
-        classes={}
-        for i in range(1,len(boxes)+1):
-            obj=boxes[str(i)]
-            dimensions=pallet.orders.dimensions(obj)
-            require(obj["sequence"]==i and all(int(x)==x for x in dimensions),"Unexpected pilot carton")
-            row.append((*map(int,dimensions),obj["weight/kg"],classes.setdefault(obj["article"],len(classes)+1)))
-        rows[rank]=row
-    payload=pallet.manifest(rows)
-    require(local.sha(payload)==pallet.TUNING_SHA,"Tuning-only projection differs from the recorded SHA-256")
-    return payload
+    import ci_windows
+    return ci_windows.tuning(raw)
 
 
 def project_history(folder):
@@ -216,6 +226,7 @@ def assemble(cfg,folder,incoming,identity):
             "Wrong partition set")
     all_names=[]
     commits={}
+    ample={}
     attrs=set()
     for j,(name,roster) in enumerate(zip(expected,cfg["groups"],strict=True),1):
         directory=incoming/name
@@ -229,6 +240,15 @@ def assemble(cfg,folder,incoming,identity):
         attrs.add((summary["platform"],summary["matlabVersion"]))
         labels=[p["name"] for p in summary["probes"]]
         all_names.append(labels)
+        if cfg["key"]=="s13-current":
+            result=proof.get("decision",{})
+            rows=result.get("ample",[])
+            require(result.get("partial") is True and result.get("verifiedRows")==len(labels)
+                    and len(rows)==len(labels),"Missing verified ample partition")
+            for label,row in zip(labels,rows,strict=True):
+                require(set(row)=={"rank","cases"} and type(row["rank"]) is int and
+                        row["rank"]==int(label[1:]) and label not in ample,"Ample rank order")
+                ample[label]=json.dumps(row,allow_nan=False,separators=(",",":")).encode("ascii")
         inner=cross.unpack(raw)
         for job in labels:
             member=job+".mat"
@@ -236,6 +256,8 @@ def assemble(cfg,folder,incoming,identity):
             commits[member]=inner[member]
     ref.check_order(cfg["all"],all_names,cfg["terminal"])
     require(len(attrs)==1,"Inconsistent MATLAB hosts")
+    for name,data in ample.items():
+        fresh(folder.parent.parent/"ci-ample"/(name+".json"),data)
     for member,blob in commits.items():
         fresh(folder/member,blob)
     return len(commits)
@@ -244,20 +266,17 @@ def assemble(cfg,folder,incoming,identity):
 def prepare(ident,part):
     token=live()
     cfg=configuration(ident,part)
-    spec=workflows.benchmarks()
     stage=cfg["stage"]
     code=stage_source(cfg)
-    if stage=="S17":
-        directory=code/"warehouse-input"
-        for label,detail in spec["history"]["cases"].items():
-            link=spec["history"]["base"].rstrip("/")+"/"+label+".json"
-            fresh(directory/(label+".json"),download(link,detail))
-    elif stage=="S18":
+    if stage=="S18":
         import reference_scenarios as cases
         cases.panels()
     else:
-        payload=download(spec["input"]["direct"],spec["input"])
-        if stage in local.PILOTS:
+        payload=cached_input()
+        if stage=="S17":
+            import ci_history
+            ci_history.prepare(payload,WORK)
+        elif stage in local.PILOTS:
             fresh(code/"out"/"pilot_tuning.json",pilot(payload))
         else:
             path=WORK/"p1_data"/local.DATA_NAME

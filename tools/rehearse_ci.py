@@ -27,13 +27,23 @@ FLAG=subprocess.CREATE_NO_WINDOW if os.name=="nt" else 0
 
 def read_steps():
     templates=spec.check()
+    pinned={
+        "checkout":"actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+        "python":"actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+        "upload":"actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
+        "download":"actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+        "cache":"actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+        "matlab":"matlab-actions/setup-matlab@31e8a613854930ab264642ff7484d4461689f95c",
+        "command":"matlab-actions/run-command@6ae2bf9f18a9a17cac2dea4f3b7c57b15ab36fde",
+    }
+    require(spec.PINS==pinned,"Unapproved action revision")
     steps=templates["python-checks"]["jobs"]["checks"]["steps"]
     python=[q["run"] for q in steps if "run" in q]
     require(python==[q["run"] for q in spec.python_steps()]+["python -B tools/ci_job.py python"],"Python command list")
     main=templates["matlab-smoke"]["jobs"]["s1"]["steps"]
     command=[q["with"]["command"] for q in main if q.get("uses")==spec.PINS["command"]]
     verify=[q["run"] for q in main if "run" in q]
-    require(command==["START_HERE('S1')"] and verify==["python -B tools/ci_job.py smoke"],"Smoke entry")
+    require(command==["addpath('tools'); ci_smoke()"] and verify==["python -B tools/ci_job.py smoke"],"Smoke entry")
     return python,command[0],verify[0]
 
 
@@ -157,7 +167,7 @@ def run(exe,archives,only_python):
     collect(repo,("python.json",))
     smoke={}
     if not only_python:
-        # The installed Windows launcher performs this exact S1 command in a second checked code copy.
+        # Map only the hosted smoke step to the unchanged Windows S1 launcher.
         subprocess.run([sys.executable,"-B","tools/package_t1.py"],cwd=repo,check=True,
                        stdout=subprocess.DEVNULL,creationflags=FLAG)
         require(local_code_matches(repo),"Packaged source differs from the original checkout")

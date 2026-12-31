@@ -183,7 +183,8 @@ def inspect_value(a,b,stage,label,metrics,keys=(),indices=()):
         require(isinstance(b,list) and len(a)==len(b),label+" shape")
         for j,(x,y) in enumerate(zip(a,b,strict=True)):
             inspect_value(x,y,stage,f"{label}[{j}]",metrics,keys,indices+(j,))
-    elif path in OBSERVED.get(stage,set()):
+    elif (path in OBSERVED.get(stage,set()) or (stage=="S12" and path=="result.pools.timing"
+                                                and len(indices)==2 and indices[1]==3)):
         require(valid_time(a) and valid_time(b),label+" invalid host timing")
         metrics["timings"]+=1
     elif type(a) in (float,int):

@@ -111,7 +111,7 @@ class RecallFlowChecks(unittest.TestCase):
             if key in ("S1", "S7", "S8", "S9", "S10", "S13", "S14", "S15", "S16", "S17", "S18"):
                 self.assertIn("src/+rap/validateLedger.m", stage["files"])
         self.assertTrue(bound | {"tools/reference_recall_flow.py", "tools/verify_recall_flow.py",
-                                 "docs/warehouse_recall.md", "docs/review_v65.md"} <= set(pkg.FILES))
+                                 "docs/warehouse_recall.md", "docs/review_v66.md"} <= set(pkg.FILES))
         for path in source | {"tests/recallFlowTest.m", "tools/reference_recall_flow.py"}:
             self.assertNotRegex(pkg.read_member(path).decode(),
                                 r"(?i)data[/\\]raw|loadBedBpp|Simulink|\b(?:rand\w*|rng|sim)\s*\(")

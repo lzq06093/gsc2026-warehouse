@@ -1,0 +1,8 @@
+{
+  "label": "synthetic",
+  "seconds": [1,1,1,1,1,767,1],
+  "multipliers": [1,2,6],
+  "expected": [773,1546,4638],
+  "reserveAt": 7080,
+  "deadline": 7200
+}

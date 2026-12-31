@@ -2,6 +2,8 @@
 
 Start with the [four examples](walkthrough.md), follow the carton and robot records below, then read the gate decisions before looking at the exploratory studies. All paths are relative to this repository.
 
+Review records cite local commit IDs from before publication. Those IDs cannot be looked up in the rewritten public history. The corresponding Git tree IDs remain searchable when the file contents and modes are unchanged.
+
 ## From carton to pallet
 
 - [Data model](data_model.md) defines carton, pallet and placement records, probabilities, units and the planned cost.
@@ -70,7 +72,8 @@ Start with the [four examples](walkthrough.md), follow the carton and robot reco
 - [Revised supply and recovery trials](review_v62.md) covers the v62 analysis and replay.
 - [Matched candidate counts](review_v63.md) covers the v63 selection rules and the restricted historical replay.
 - [Flexible rebuilding](review_v64.md) covers the flexible rebuild, the movement bound and the v64 verification commands.
-- [Current review](review_v65.md) covers the two thirteen-candidate E2 selections and the v65 verification commands.
+- [All simple rules](review_v65.md) covers the two thirteen-candidate E2 selections and the v65 verification commands.
+- [Current review](review_v66.md) lists the local checks for the six inactive verification templates.
 - [History](history/index.md) indexes each earlier review in implementation order.
 - [Discovery report pointer](review_v49.md) preserves the original link from the frozen weak-spot report.
 - [Continuity report](handoff_v34_onward.md) records release outcomes, unresolved questions and the local evidence boundary.

@@ -49,6 +49,9 @@ assert(state.remaining==0 && state.attempted+state.reused==numel(chosen),'rap:Ci
 if part==0
     assert(state.reused==req.preloaded,'rap:CiContext','A join repeated a checkpoint.');
 end
+if strcmp(key,'s13-current') && part>0
+    ci_ample(code,chosen);
+end
 target = fullfile(work,'result-name.txt');
 assert(~isfile(target),'rap:CiContext','Existing result name.');
 writelines(files,target);

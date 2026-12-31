@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c68a1a9b257467daf",
-      "sha256": "68a1a9b257467dafe47d627bcdf37384d65e6df51d82f124e3c6607a7f8f07ab",
+      "computeVersion": "c7cc8dbd8e6333a0d",
+      "sha256": "7cc8dbd8e6333a0d7287e31fab8588545ea2a7dcd832c5b8a86717665f4c42bf",
       "files": [
         "START_HERE.m",
         "config/analysis_plan.json",
@@ -117,6 +117,8 @@
         "src/+rap/ciPartition.m",
         "src/+rap/ciRoster.m",
         "src/+rap/ciSelection.m",
+        "src/+rap/ciSmoke.m",
+        "src/+rap/ciSmokeStage.m",
         "src/+rap/claimAnalysisOutput.m",
         "src/+rap/collectRuns.m",
         "src/+rap/comparePlans.m",
@@ -450,6 +452,7 @@
         "tests/capacityTest.m",
         "tests/cartScanTest.m",
         "tests/cellTest.m",
+        "tests/ciSmokeTest.m",
         "tests/ciTest.m",
         "tests/compareTest.m",
         "tests/contractsTest.m",
@@ -472,6 +475,7 @@
         "tests/fixtures/cart_scan.json",
         "tests/fixtures/cell_expected.json",
         "tests/fixtures/ci.json",
+        "tests/fixtures/ci_smoke.json",
         "tests/fixtures/compare_expected.json",
         "tests/fixtures/e6_minimized.json",
         "tests/fixtures/erc_expected.json",

@@ -11,6 +11,7 @@ from ci_inputs import ROOT,configuration,validate_bytes
 import ci_workflows as plan
 import compare_platforms as cross
 from freeze_p1 import require
+import package_t1 as pkg
 import run_local as local
 
 KEYS = ("s6","s7","s9","s10-first","s10-repeat")
@@ -97,6 +98,8 @@ def public_note(key,judgement,where):
         "This is a verification record. Historical decisions and source data are unchanged.","",
         "| Field | Observed |","|---|---|"]
     for name,value in judgement.items():
+        if name=="ample":
+            value={"ranks":len(value),"cases":sum(len(x["cases"]) for x in value)}
         display=json.dumps(value,ensure_ascii=True,allow_nan=False).replace("|","\\|")
         lines.append(f"| {name} | {display} |")
     if key=="s6":
@@ -244,9 +247,13 @@ def verify_worker(cfg,s,code,sessions):
         require(s["reused"]==cfg["preloaded"] and s["attempted"]==len(cfg["terminal"]),
                 "A join must never reevaluate an input")
     partial=cfg["parts"]>1 and cfg["part"]!=0
+    checks={}
+    if cfg["key"] in ("s12-current","s13-current"):
+        import ci_pilots
+        checks=ci_pilots.verify(cfg,s,code)
     if partial:
         require(s["attempted"]+s["reused"]==len(cfg["selected"]),"Partition completeness")
-        return dict(stage=stage,part=cfg["part"],parts=cfg["parts"],count=len(cfg["selected"]),partial=True)
+        return dict(stage=stage,part=cfg["part"],parts=cfg["parts"],count=len(cfg["selected"]),partial=True,**checks)
     if stage in ("S9","S10"):
         expected=code/"out"/("flow-reference" if stage=="S9" else "exception-reference")
         return replay(cfg["key"],s,expected)
@@ -256,7 +263,17 @@ def verify_worker(cfg,s,code,sessions):
     if stage=="S18":
         import weak_spot_report as report
         import reference_scenarios as cases
-        report.validate(s,s["codeVersion"],s["computeVersion"],dict(cases.HASHES))
+        if cfg["key"]=="s18-current":
+            proposals=cases.panels()
+            require(s["computeVersion"]==plan.benchmarks()["stages"]["s18-current"]["calculation"] and
+                    [p["name"] for p in s["probes"]]==list(cases.JOBS),"Current E6 roster or calculation")
+            for p in s["probes"]:
+                name=p["name"]
+                spec=proposals[name[:-2]][int(name[-2:])-1]
+                elapsed=report.actual(name,p["details"],spec)
+                require(p["seconds"]>0 and p["seconds"]+1e-5>=elapsed,"Inconsistent E6 host times")
+        else:
+            report.validate(s,s["codeVersion"],s["computeVersion"],dict(cases.HASHES))
         return dict(attempts=len(s["probes"]),group="synthetic")
     if stage in local.PILOTS:
         import reference_pallet as p
@@ -271,6 +288,11 @@ def verify_worker(cfg,s,code,sessions):
         # Preserve those sources for replay independently of new pilots.
         import pallet_report as archived
         archived.validate(s,stage,archived.STAMPS[stage],expected,archived.RELEASE)
+    elif stage in ("S14","S15","S16"):
+        import flow_pilot_report as archived
+        require(cfg["key"]==stage.lower() and s["codeVersion"]==archived.RELEASE and
+                s["computeVersion"]==archived.STAMPS[stage],"Unexpected warehouse pilot snapshot")
+        archived.validate(s,stage,archived.STAMPS[stage],expected,archived.RELEASE)
     elif stage in ("S5","S6") and len(sessions)>1:
         continued_gate(s,expected,sessions)
     else:
@@ -284,7 +306,7 @@ def verify_worker(cfg,s,code,sessions):
         return replay(cfg["key"],s)
     if stage=="S8":
         require(check["allWithinLimits"],"S8 simulation outside limits")
-    return dict(stage=stage,checkpoints=len(s["probes"]),scope="pilot" if stage in local.PILOTS else "verification")
+    return dict(stage=stage,checkpoints=len(s["probes"]),scope="pilot" if stage in local.PILOTS else "verification",**checks)
 
 
 def zip_items(items):
@@ -293,7 +315,7 @@ def zip_items(items):
     with zipfile.ZipFile(payload,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
         for name in sorted(content):
             require(cross.ZIP_NAME.fullmatch(name) and content[name],"Empty or malformed file name")
-            member=zipfile.ZipInfo(name,date_time=(2027,2,5,12,0,0))
+            member=zipfile.ZipInfo(name,date_time=pkg.ZIP_TIME[pkg.RELEASE])
             z.writestr(member,content[name],compress_type=zipfile.ZIP_DEFLATED)
     raw=payload.getvalue()
     cross.check_checksums(cross.unpack(raw))

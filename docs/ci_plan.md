@@ -1,6 +1,6 @@
 # Manual verification plan
 
-All six files are inactive templates in [ci](../ci/). The only trigger described is workflow_dispatch. No remote workflow, license transaction, upload, external download or repository setting change took place here. The two URLs still marked `TODO(url)` must remain blocked until reviewed. This is a plan for a later public repository. Nothing in it authorizes release, registration, spending or use of the reserved sample.
+All six [workflow files](../ci/) are inactive. The work uses Windows MATLAB R2025a and Python 3.13 locally. Linux, R2026b, public setup, the direct download and actions/cache are **not run**. Input and action references come from the supplied 2026-12-31 JST review. There is no final-evaluation entry. Publication and licensing remain owner decisions.
 
 ## Offline first
 
@@ -28,29 +28,59 @@ The clone, receipts, command transcripts and smoke image stay in a new JST folde
 | File | Work and evidence |
 |---|---|
 | [Python](../ci/python-checks.yml) | Transition tables, verify_t1 and every reference module as a standalone command. Python 3.13 and its standard library. |
-| [Smoke](../ci/matlab-smoke.yml) | MATLAB R2026b, Optimization, Statistics and Simulink. START_HERE runs S1 including all test suites. Keep probe.png in the original result. Require a complete stage, working Simulink and successful checks. The known local exception to normcdf is excluded from hosted success. |
+| [Smoke](../ci/matlab-smoke.yml) | MATLAB R2026b, Optimization, Statistics and Simulink. `ci_smoke` runs the full S1 roster once. Keep probe.png in the original result. Require a complete stage, working Simulink and successful checks. The known local exception to normcdf is excluded from hosted success. |
 | [Gate 1](../ci/gate1.yml) | Separate S2, S4, S5 and S6 jobs. Reverify the frozen selection. On the future runner Python independently packs all 200 gate orders under each of 17 configurations. Check the paired outcomes and archived anonymous costs. No retuning on any gate sample. |
 | [Gate 2](../ci/gate2.yml) | S7, Simulink S8 and a separate Robotics System Toolbox job for the UR20. All three pose paths must pass at 1000 angles with the existing tolerances of 1e-6 mm and 1e-9 per rotation element. A skipped toolbox comparison fails this job. |
 | [Gates 3 and 4](../ci/gate3-4.yml) | Reproduce v35 and both v45 snapshots in their original order. Compare all 20 and 50 + 50 histories. Retain the unfavorable B06 and the separate repeat on observed ranks. |
-| [Experiments](../ci/experiments.yml) | S11 through S16 accept only the authenticated 50 tuning observations. S17 uses synthetic and sealed historical schedules. S18 uses frozen synthetic panels. There is no input to enable an evaluation sample. |
+| [Experiments](../ci/experiments.yml) | S11 through S16 accept only the authenticated 50 tuning observations. S17 uses four synthetic and three regenerated inputs. S18 uses synthetic panels. Additional groups repeat current E2, E4 and E6. There is no input to enable an evaluation sample. |
 
-The definitions pin action tags and the MATLAB release. Tags, product identifiers, hosted capacity and eligibility are based on the supplied offline notes and were not checked online. Tags can move. Before activation review availability and any full commit pins with the user. The input planning limits were six hours, 20 concurrent jobs, 256 entries per matrix, a four-core 16 GB Linux host, 14 GB working storage and a shared 500 MB artifact allowance. Actual limits, repository visibility and rights need review at activation. The templates allow only public manual runs with contents read, no retained checkout credentials and no user secrets. Python never runs inside MATLAB. A release reviewer must examine all inputs and job outputs before making them accessible.
+The [generator](../tools/ci_workflows.py) and [offline harness](../tools/rehearse_ci.py) check full 40-character action commits. The adjacent comments identify checkout v7.0.1, setup-python v7.1.0, upload-artifact v7.0.2, download-artifact v8.0.2, cache v6.1.0, setup-matlab v3.2.1 and run-command v3.4.1. A download digest mismatch retains its default error. Templates require public manual dispatch, read-only contents, no retained checkout credentials and no user secrets. Planning assumes six hours per job, twenty concurrent jobs, 256 entries per matrix, a four-core 16 GB host, 14 GB working storage and 500 MB shared artifact capacity. Check actual eligibility and capacity before activation.
 
 ## Input contract
 
-The [distributor page](https://floriankagerer.github.io/dataset/) is a landing page. Neither the project nor the named planning notes supplied a verified direct JSON link. The direct field in [benchmarks](../ci/benchmarks.json) therefore remains `TODO(url)`. Data-dependent jobs require a direct HTTPS response without credentials, query parameters or redirects. Require exactly 78279099 bytes and SHA-256 `6ecc91d92b9ce88de113ac66c45a450ac3eec303018f14cd73e4bd0eaf8eb3cc`. Use a fresh worker each time. Never put the source JSON into a result archive. The pilot path also requires the frozen ordered ID digest and the exact v46 projection digest. Only the numeric tuning projection reaches MATLAB there. The final-data guard and the original local launcher stay intact. Absence or presence of a local approval file cannot make this pilot template use final orders.
+Use the [direct BED-BPP file](https://floriankagerer.github.io/assets/bed-bpp/bed-bpp_v1.json) recorded in [benchmarks](../ci/benchmarks.json). The supplied metadata reports HTTP 200 without redirection and the expected length. The future reader accepts only this HTTPS address and a direct 200 response. Require exactly 78279099 bytes and SHA-256 `6ecc91d92b9ce88de113ac66c45a450ac3eec303018f14cd73e4bd0eaf8eb3cc` before use. See [dataset attribution and rights](third_party.md).
 
-For E7 only, `python -B tools/ci_inputs.py --project-history out/private-e7-review` prepares g02, g05 and g17 from the sealed S9 archive. Use a new folder each time. These simulation projections have no need for a new warehouse evaluation. Their byte counts and digests are checked against the existing model. They stay outside Git. A second `TODO(url)` names the unapproved base for those three projected files. Assess their release rights first. Do not expose private result bundles or associated logs. Other experiment jobs have no dependency on the private archive at runtime.
+Four data workflows start with a serialized source job to fill a cold cache before fan-out. They share the repository key `bed-bpp-v1-<full SHA-256>` and one path `out/ci/cache/bed-bpp_v1.json`. Only path and key are supplied. Every dependent worker and join restores the entry and rechecks the exact length and digest. A miss fetches the same file and verifies it before writing. A malformed hit fails. A single initial download suffices while the entry is visible in the same cache scope. Branch visibility, eviction or independent misses can require another download. Avoid concurrent dispatches during the initial fill. The source stays out of Git, ZIPs and artifacts. Only `out/ci/artifacts/*.zip` can be uploaded. Failure receipts carry no inputs.
 
-For the three gate reproductions and S14 through S18, read the solver files from the exact historical trees recorded in the benchmarks. S14 through S16 use the v47 archive because the later stress search changed the shared routing and recovery handlers. Keep the original pilot identities and timing estimates. The tree hashes do not depend on author metadata. Rewriting tracked file contents or providing a shallow copy can make those trees unavailable. Stop on an absent tree, a digest, member or calculation mismatch. The pinned tree and manifest checks precede MATLAB. No historical Python is executed. The solver copy contains only the original MATLAB source set, declared stage and framework inputs and labels. These separate verification jobs cannot overwrite a local lock, historical verdict, stage script or released report. Never reserve a new gate locally. Keep the original failed assessment visible.
+[Selection metadata](../ci/selection.json) contains byte ranges, ranks and hashes. It contains no carton values or order IDs. Its own pinned digest protects the windows. For experiments, authenticate the full file as bytes and decode only the approved windows. Check each ordered key set before projecting values. Only the exact v46 numeric projection of the tuning 50 reaches pilot MATLAB. No job parameter or local approval can enable final orders.
+
+For E7, reconstruct f02, f05 and f17 in a separate v35 solver tree. Only gate ranks 4-8, 13-17 and 49-53 have cartons. There is no verdict probe. MATLAB calls the original three probes with independent Python controls. A separate Python step projects ordered events, trips, locations, states and report fields. Compare the independent fields, locate the first differing field and byte, then enforce the original size and SHA-256. Admit all three files together or fail the job. S17 starts in a separate MATLAB invocation using the v48 tree. Transient logs stay outside the upload path. No URL or online copy of a projected log is required. The optional local `ci_inputs.py --project-history` command reads a sealed archive only for private review.
+
+| Projection | Bytes | Original SHA-256 |
+|---|---:|---|
+| g02 | 149773 | `0ae7f2e94cb9daae6a34385fb731163e60511d13efa4d821fdc5fb5db7f84e90` |
+| g05 | 179766 | `c0cba9cbb2e249db33990d120220ac4d4a58adbf6fa79d107c73eddb07378198` |
+| g17 | 138638 | `d0e6e76037f5dd0e3fc8401ab7c1a75cd12554f76dfd641397822bf5d24ed3bc` |
+
+## Solver coverage
+
+The ten historical entries are S9, both S10 runs, S12 and S13 at v46, S14 to S16 at v47, S17 at v48 and S18 at v49. Full checkout history is required for these jobs. Validate each object with `git cat-file -t` and require type tree before reading any files. The two v46 entries use tree `b6ef5339f2bf145da6d505b9ba0b6aa8200d319a`. Verify manifests, paths, member counts, frozen settings, framework and calculation digests. No historical Python is executed. A missing tree, substituted commit or changed byte fails the check. Keep the original gate outcomes including failed B06.
+
+- Current S12 `cca03a5b96d1e6004` checks all four [pilot tables](../results/) named p5_e2_all_*_pilot.csv. Compare frontier, fills, selected configuration, cap and counters for all nine methods including M1RB and M1RB2. Keep the timing order and exclude measured host durations.
+- Current S13 `cb5a8cc67c33ed8bf` uses the existing rebuildFree probe and runs the mutually exclusive rebuildAmple option separately for each assigned rank. Check the common layout, survey, requests and policies, replay the moves and diagnose the stops. Carry only compact verified ample metrics, identifiers and reasons into the join. Check every column in [the flexible pilot](../results/p5_e4_free_pilot.csv), including unavailable requests. The join checks all rows again without rerunning the solver.
+- Discrete decisions, counts, stop stages and reasons must match exactly. Use the [platform tolerance function](../tools/compare_platforms.py) for continuous fields. ERC, fill and survey error use 1e-9. Physical recovery seconds and minimum margin in mm use 1e-7. Host durations must be finite and nonnegative but can differ.
+
+The manifests include shared handlers even when a fixed experiment cannot enter them. Comparison against the original trees identified 13 changed dependencies for S14-S16, ten for S17 and 15 for S18. Changes address cancellation of Place during an open recall, cart handling and pre-collection scans. S18 also includes the flow condition and scene renderer. The assessment below applies only to the fixed experiments.
+
+| Stage | Frozen to current | Effect on measured results and scheduling |
+|---|---|---|
+| S14 E3 | c364e07da016cc8c3 to c22dbd16a3608a333 | None expected. All 360 recipes vary supply and capacity with no cart, outage or recall. The three policies only change supply. Keep v47. |
+| S15 E5 | cde753922587372a2 to c35ea6086b1b4ce0d | None expected. The 280 recipes vary one stress at a time. R or K outages and closures never coexist with the factor-7 recall burst. No cart or rejection exists. Keep v47. |
+| S16 E8 | cba0358d132f2b6dc to cee46ad332d26453a | None expected. Ten groups use a baseline and targeted recalls without outages or a cart. The cancellation branch needs both a pending request and an interrupted placement. Keep v47. |
+| S17 E7 | cd29a919f4e9a27e8 to ce7365f420b43378c | None expected. Four generated cases use ordinary arms without cart or outages. The label fault uses an ordinary issue pallet. The remaining inputs use three sealed projections. The execution model is unchanged. Keep v48. |
+| S18 E6 | ced9bba4ef0606cf6 to c275d835464173045 | Changed. Mixed synthetic panels can combine a cart with a bad label. A local replay found 10 changed challenge histories among 171 admitted pairs. Each first difference was a Scan. random04 changed level from 0 to 1. Nine rejected inputs stayed rejected. Run v49 and current separately. |
+
+A Windows reachability check regenerated all 650 pilot control vectors and their input hashes. The v47 receipts cover 1580 histories and 4549264 events. They contain no express collection, no scan by the intake arm and no simultaneous fault panel and recall. The trace check used archived runs. S14-S16 were not rerun. Across the seven E7 inputs, current MATLAB matched v48 on the event, node and link digests, covering 70452 nodes and 125878 links. Both variants in all seven archived E7 jobs were checked against these inputs. The Simulink execution stage was not rerun.
+
+See [recipe generation](../src/+rap/flowPilotSpec.m), [stress options](../src/+rap/flowPilotInput.m), [policy selection](../src/+rap/flowExperiment.m) and [E7 sources](../src/+rap/warehouseInput.m). Pilot data are development checks only.
 
 ## Time, partitioning and storage
 
-The estimates below use prior Windows wall times and actual per-probe durations in [the benchmark record](../ci/benchmarks.json). The unpartitioned estimate in minutes is seconds times six divided by sixty. If that estimate exceeds 240 minutes, distribute whole checkpoints in fixed cyclic order. Keep the terminal gate job for the join. The slowest worker estimate takes the larger of an even wall-time share and the maximum sum of assigned probe times plus any positive unallocated stage overhead plus one cold-start minute. Multiply that by six. Counts in the checkpoints and the decision thresholds never depend on these estimates. These estimates exclude queue waits, image or toolbox preparation, network transfer and independent recomputation.
+Each unsplit estimate uses local seconds times six divided by sixty. Above 240 minutes, distribute whole checkpoints cyclically. Reserve a terminal verdict for the join. Scale the larger of an even share and the slowest assignment plus any unallocated stage overhead and one cold minute. Current S13 adds the matching v64 and v62 per-rank durations before partitioning. The latest six Windows trial durations were 1412.58, 1429.413, 1387.331, 1339.797, 1253.59, 1120.292 seconds, each including both policies. Use the higher of the earlier total and the sum of those workers as a conservative serial estimate. The peak also covers the slowest measured worker plus one cold minute. The sum measures work across overlapping processes. It is not wall time for the entire batch. S17 charges 296.695 s for model execution plus the larger of the prior v35 estimate and the observed 658.422 s replay, plus a cold minute. Its row includes that allowance. Clock source identifies the timing observation. Current jobs always use the reviewed checkout and verify the calculation digest. These estimates exclude queue delays, downloads, installations and independent recomputation.
 
-| Plan key | Local source | Measured s | Unsplit min | Workers | Peak worker min | Job cap min | Inner ZIP bytes |
+| Plan key | Clock source | Local s | Unsplit min | Workers | Peak worker min | Job cap min | ZIP bytes |
 |---|---|---:|---:|---:|---:|---:|---:|
-| s1 | v50 | 745.274 | 74.5 | 1 | 74.5 | 120 | 73809 |
+| s1 | v65 | 803.036 | 80.3 | 1 | 80.3 | 160 | 78996 |
 | s2 | v09 | 65.713 | 6.6 | 1 | 6.6 | 60 | 24129 |
 | s4 | v16 | 68.965 | 6.9 | 1 | 6.9 | 60 | 21812 |
 | s5 | v16 | 166.199 | 16.6 | 1 | 16.6 | 75 | 132813 |
@@ -66,12 +96,19 @@ The estimates below use prior Windows wall times and actual per-probe durations 
 | s14 | v47 | 18122.215 | 1812.2 | 12 | 172.0 | 260 | 1239901 |
 | s15 | v47 | 5189.996 | 519.0 | 6 | 119.0 | 210 | 653202 |
 | s16 | v47 | 3665.125 | 366.5 | 4 | 128.4 | 205 | 135271 |
-| s17 | v48 | 296.695 | 29.7 | 1 | 29.7 | 120 | 149950 |
+| s17 | v48 + v35 | 1015.117 | 101.5 | 1 | 101.5 | 185 | 149950 |
 | s18 | v49 | 553.806 | 55.4 | 1 | 55.4 | 150 | 3476212 |
+| s12-current | v66 | 614.396 | 61.4 | 1 | 61.4 | 95 | 486607 |
+| s13-current | v64 + v62 + v66 | 7943.003 | 794.3 | 6 | 148.9 | 220 | 8251095 |
+| s18-current | v65 | 633.654 | 63.4 | 1 | 63.4 | 165 | 3492962 |
 
-The Python cap is 150 min. The v50 verify_t1 run took 443.807 s, about 44.4 min after scaling. The UR20 cap is 90 min. The merge jobs have a 115 min cap. Worker and join times on the target host are unmeasured. The largest worker projection is about 172 min for S14. Four workers at most can run at a time within each matrix. Groups within a template are chained. Parallel launches of other workflows still share the account. Simulink storage on a hosted runner is unverified. Split products between jobs and fail visibly if disk or stage limits bind. S1 retains the original session and cumulative budgets. A slow runner can exhaust its budget before the last probe even when it is within the job timeout. Do not count a partial or missing-toolbox result as a successful hosted environment.
+The S1 timing reference is v65 `c68a1a9b257467daf`. The seven recorded probe durations sum to 768.131 s. Tests used 763.462 s. Scaling the seven probes by six gives 4608.788 s, below the 7080 s cutoff for the next probe. The table scales the larger launcher wall time, including setup and export. The hosted job allows 120 minutes for S1 and 40 additional minutes for runner setup and validation.
 
-The measured payload estimate counts one full ZIP per stage and a second full equivalent for the combined partitions on each split stage. This gives 41467673 bytes. Reserving two times that total plus 524288 bytes for each of 84 uploads gives 126975538 bytes, about 127.0 decimal MB for one full set. Three such sets would reserve 380926614 bytes and four would exceed 500 MB. All artifact steps have a 14-day retention. No space was reserved. Confirm actual remaining capacity and other projects' use before any run. This estimate excludes MATLAB installation and caches. Validate bundles before release. The upload path is limited to the dedicated result archive. A failed validation can only stage a small failure receipt through that writer.
+The artifact estimate counts one ZIP per stage plus one equivalent ZIP for the workers of each split stage. The total includes both E4 passes even though only a compact ample receipt travels with each partition. That gives 61954619 bytes. Twice this sum plus 524288 bytes for each of 93 uploads reserves 172668022 bytes (172.67 decimal MB) per full set. Two sets would use 345336044 bytes. Three would exceed 500 MB. Retention is 14 days. Verify actual capacity before dispatch. This estimate excludes the source cache and runner installations.
+
+The source job has 20 min, Python 150 min, UR20 90 min and joins 115 min. Each matrix has at most four concurrent workers. Stages are chained. The largest worker estimate is about 172 minutes for S14. The six current S13 workers each have a 220-minute limit. Resource use and throughput on a hosted runner remain unknown.
+
+The hosted S1 wrapper takes the normal seven probes in order and changes only the execution limits on a copy. One fresh session has 7200 seconds including the 120-second reserve. A result must have seven passes, the exact current test names, no interruption or reuse, and an export receipt for this run and commit below the deadline. A late export can leave a ZIP but cannot produce a success receipt. The Windows launcher retains its 1200-second session, 120-second reserve, 3600-second stage and 3600-second process timeout. A local development check with missing statistics never qualifies as a hosted pass.
 
 ## Integrity and continuity
 
@@ -79,11 +116,17 @@ MATLAB and Python derive the checkpoint lists separately. Every part must match 
 
 A budget continuation stays in the same fresh job. Each previous exported summary must be a complete prefix of the final records. Session logs grow by exactly one row at a time. Require the same header, checksums, versions and counts, no interruptions, no failures and no preexisting results. The normal local launcher still requires a fresh S5 and S6. For a multi-session CI job the additional independent verifier requires every order to have been attempted exactly once in that job, checks the frozen choices and costs and keeps every session digest. The raw last-session counters are never rewritten. An incomplete or failed job blocks its successors. A faithfully reproduced historical failure is distinct from a failed verification.
 
-Three small controls illustrate the rules.
+These hand checks illustrate the rules.
 
 1. Seven inputs over three workers give 1, 4, 7 to worker one, 2, 5 to worker two and 3, 6 to worker three. Their union is exactly 1 through 7.
 2. With an eighth terminal verdict the three workers receive the same seven inputs. The merger must have exactly seven reusable entries and execute only the eighth. A duplicate input cannot fill a missing slot.
 3. Two sample records with the same event order and ERC differing by 5e-10 are within the numerical allowance. Swapping the first two events fails even with identical means. A one-box example takes one pallet and has zero additional moves. The independent Python test repeats this for all 3400 positions in a synthetic ledger.
+
+4. For the single-carton example, assign one second to each of six light probes and 767 to tests. The seven total 773 s. At twice the cost they take 1546 s. At six times the cost, tests end at 4632 s. Simulink takes another 6 s, finishing at 4638 s. The [clock fixture](../tests/fixtures/ci_smoke.json) fixes those values.
+5. Five one-second probes and 7074 seconds of tests leave the last probe eligible at 7079. A 120-second final probe reaches 7199. One more second of export reaches the deadline and fails. If tests take 7075 seconds, the last probe cannot start.
+6. For seven tuning ranks and six workers, worker one returns ranks 1 and 7. The other five return one each. Losing 7 cannot be repaired by duplicating 1. A missing ample receipt also blocks the join.
+
+Run `compare_ready(inputs,1:500)` and `compare_ready(inputs,501:1000)` in MATLAB with tools on the path. Use the private v51 small synthetic pairs as inputs. Run `python -B tools/reference_ready.py --compare <inputs> --logs <first>/observed.jsonl <second>/observed.jsonl`. Each log has a sibling clock.csv. Seed 2027660000 + i selects six timelines for each matched pair, covering slowdown, last safe start, last probe overrun and late export. The paired traces retain their original v51 seeds and partition test.
 
 ## Cross-machine comparison
 
@@ -100,10 +143,10 @@ Use `python -B tools/compare_platforms.py <left.zip> <right.zip>`. The reader ac
 | Stable ordering | Use explicit rank and partition order, exact chosen IDs and tie membership. Preserve the locked solver tie rules. |
 | Floating point | Compare the named measures by unit. Investigate a changed configuration before considering any threshold adjustment. |
 | Fonts and rendering | Verify the smoke PNG and its dimensions. Do not demand identical raster bytes across font installations. Inspect the actual hosted render. |
-| Version and platform | The local rehearsal runs Windows R2025a. Linux R2026b, the action tags, wall times and credential-free public setup remain unverified. |
+| Version and platform | The local rehearsal runs Windows R2025a. Linux R2026b, the seven pinned actions, wall times and credential-free public setup remain unverified. |
 
 ## Release review
 
 `python -B tools/scan_release.py --report out/private-scan.json` writes an optional new local inventory. By default it only prints counts. Scan tracked and eligible untracked release files, reachable Git history, annotated tags and reflog commits. Private working trees, raw directories and ignored build caches are outside the release inventory. Detect address fields, drive and profile paths, local account markers, likely credential patterns, files over 5 MB, possible source fragments, code provenance and large or opaque files. The inventory masks sensitive findings and never reproduces an address in the report. Synthetic fixtures can resemble raw data. Inspect each class of finding. The scanner cannot establish authorship, rights, attribution completeness or absence of secrets.
 
-Before any public work, the user must decide how to handle prior personal author metadata, review data distribution rights and links, approve a source and output inventory, confirm the public MATLAB plan and account capacity, and authorize moving reviewed templates. No template enters the active workflow folder here. See the [review](history/review_v51.md) for actual measurements and outstanding decisions.
+Before any public work, the user must decide how to handle prior personal author metadata, review data distribution rights and links, approve a source and output inventory, confirm the public MATLAB plan and account capacity, and authorize moving reviewed templates. No template enters the active workflow folder here. See the [current evidence](review_v66.md) and the [first rehearsal](history/review_v51.md) for separate measurements.

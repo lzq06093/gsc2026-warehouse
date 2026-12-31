@@ -103,6 +103,11 @@ class CiChecks(unittest.TestCase):
                 self.assertTrue(0<q["timeout-minutes"]<360)
                 self.assertEqual(q["runs-on"],"ubuntu-latest")
                 out=q["steps"][-1]
+                if k=="source":
+                    self.assertEqual(out,dict(name="Check or fill the source cache",run="python -B tools/ci_job.py cache"))
+                    self.assertEqual(q["steps"][:-1],work.setup(False)+[work.cached_source()])
+                    self.assertEqual(q["concurrency"],{"group":work.CACHE_KEY,"cancel-in-progress":False})
+                    continue
                 self.assertEqual(out["uses"],work.PINS["upload"])
                 self.assertEqual(out["with"]["retention-days"],14)
                 self.assertEqual(out["with"]["path"],"out/ci/artifacts/*.zip")
@@ -120,15 +125,20 @@ class CiChecks(unittest.TestCase):
         self.assertEqual(set(work.references()),{p.name for p in (pkg.ROOT/"tools").glob("reference_*.py")})
         settings=work.benchmarks()["stages"]
         self.assertEqual([k for k,v in settings.items() if work.estimates(v)[0]>240],
-                         ["s9","s10-first","s10-repeat","s13","s14","s15","s16"])
+                         ["s9","s10-first","s10-repeat","s13","s14","s15","s16","s13-current"])
         self.assertTrue(all(work.estimates(v)[1]<240 for v in settings.values()))
-        self.assertEqual(work.artifact_budget(settings),(41467673,84,126975538))
+        # Keep the old inventory check independent of the latest S1 calibration.
+        original={k:v for k,v in settings.items() if not k.endswith("-current")}
+        original["s1"]=dict(original["s1"],payload=73809)
+        self.assertEqual(work.artifact_budget(original),(41467673,84,126975538))
+        raw=41467673-73809+settings["s1"]["payload"]+486607+2*(4930032+3321063)+3492962
+        self.assertEqual(work.artifact_budget(settings),(raw,93,2*raw+93*524288))
 
     def test_yaml_rejections(self):
         spec=work.benchmarks()
         data=work.serialized("gate3-4",spec)
         for old,new in [(b"workflow_dispatch",b"push"),(b"contents: \x22read",b"contents: \x22write"),
-                        (b"@v3",b"@main"),(b"R2026b",b"R2025a"),(b"timeout-minutes: 195",b"timeout-minutes: 360"),
+                        (b"@31e8a613854930ab264642ff7484d4461689f95c",b"@main"),(b"R2026b",b"R2025a"),(b"timeout-minutes: 195",b"timeout-minutes: 360"),
                         (b"retention-days: 14",b"retention-days: 30"),(b"max-parallel: 4",b"max-parallel: 21"),
                         (b"private == false",b"private == true"),(b"fetch-depth: 0",b"fetch-depth: 1"),
                         (b"ci_stage(",b"unused("),(b"ci_job.py prepare",b"ci_job.py finish"),
@@ -169,7 +179,7 @@ class CiChecks(unittest.TestCase):
 
     def test_rehearsal_is_narrow(self):
         jobs,cmd,check=rehearsal.read_steps()
-        self.assertEqual(cmd,"START_HERE('S1')")
+        self.assertEqual(cmd,"addpath('tools'); ci_smoke()")
         self.assertEqual(jobs[:2],["python -B tools/transitions.py","python -B tools/verify_t1.py"])
         self.assertEqual(check,"python -B tools/ci_job.py smoke")
         self.assertEqual(jobs[2:-1],["python -B tools/"+q for q in work.references()])

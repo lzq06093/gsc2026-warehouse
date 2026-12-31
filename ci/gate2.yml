@@ -7,35 +7,65 @@ on:
 permissions:
   contents: "read"
 jobs:
-  s7:
+  source:
     runs-on: "ubuntu-latest"
-    timeout-minutes: 200
+    timeout-minutes: 20
     if: "${{ github.event.repository.private == false }}"
     steps:
       - name: "Check out reviewed files"
-        uses: "actions/checkout@v4.2.2"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 1
       - name: "Select Python 3.13"
-        uses: "actions/setup-python@v5.6.0"
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: "Restore the pinned input and retain it on a miss"
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: "out/ci/cache/bed-bpp_v1.json"
+          key: "bed-bpp-v1-6ecc91d92b9ce88de113ac66c45a450ac3eec303018f14cd73e4bd0eaf8eb3cc"
+      - name: "Check or fill the source cache"
+        run: "python -B tools/ci_job.py cache"
+    concurrency:
+      group: "bed-bpp-v1-6ecc91d92b9ce88de113ac66c45a450ac3eec303018f14cd73e4bd0eaf8eb3cc"
+      cancel-in-progress: false
+  s7:
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 200
+    if: "${{ github.event.repository.private == false }}"
+    needs: "source"
+    steps:
+      - name: "Check out reviewed files"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: "Select Python 3.13"
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.13"
       - name: "Select MATLAB R2026b"
-        uses: "matlab-actions/setup-matlab@v3"
+        uses: matlab-actions/setup-matlab@31e8a613854930ab264642ff7484d4461689f95c  # v3.2.1
         with:
           release: "R2026b"
+      - name: "Restore the pinned input and retain it on a miss"
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: "out/ci/cache/bed-bpp_v1.json"
+          key: "bed-bpp-v1-6ecc91d92b9ce88de113ac66c45a450ac3eec303018f14cd73e4bd0eaf8eb3cc"
       - name: "Check inputs and prepare exact roster"
         run: "python -B tools/ci_job.py prepare s7 1"
       - name: "Run MATLAB verification"
-        uses: "matlab-actions/run-command@v3"
+        uses: matlab-actions/run-command@6ae2bf9f18a9a17cac2dea4f3b7c57b15ab36fde  # v3.4.1
         with:
           command: "addpath('tools'); ci_stage('s7',1)"
       - name: "Validate evidence in a separate process"
         run: "python -B tools/ci_job.py finish s7 1"
         if: "always()"
       - name: "Retain only the evidence package"
-        uses: "actions/upload-artifact@v4.6.2"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: "s7"
           path: "out/ci/artifacts/*.zip"
@@ -50,30 +80,35 @@ jobs:
     needs: "s7"
     steps:
       - name: "Check out reviewed files"
-        uses: "actions/checkout@v4.2.2"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 1
       - name: "Select Python 3.13"
-        uses: "actions/setup-python@v5.6.0"
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.13"
       - name: "Select MATLAB R2026b"
-        uses: "matlab-actions/setup-matlab@v3"
+        uses: matlab-actions/setup-matlab@31e8a613854930ab264642ff7484d4461689f95c  # v3.2.1
         with:
           release: "R2026b"
           products: "Simulink"
+      - name: "Restore the pinned input and retain it on a miss"
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: "out/ci/cache/bed-bpp_v1.json"
+          key: "bed-bpp-v1-6ecc91d92b9ce88de113ac66c45a450ac3eec303018f14cd73e4bd0eaf8eb3cc"
       - name: "Check inputs and prepare exact roster"
         run: "python -B tools/ci_job.py prepare s8 1"
       - name: "Run MATLAB verification"
-        uses: "matlab-actions/run-command@v3"
+        uses: matlab-actions/run-command@6ae2bf9f18a9a17cac2dea4f3b7c57b15ab36fde  # v3.4.1
         with:
           command: "addpath('tools'); ci_stage('s8',1)"
       - name: "Validate evidence in a separate process"
         run: "python -B tools/ci_job.py finish s8 1"
         if: "always()"
       - name: "Retain only the evidence package"
-        uses: "actions/upload-artifact@v4.6.2"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: "s8"
           path: "out/ci/artifacts/*.zip"
@@ -88,27 +123,27 @@ jobs:
     needs: "s8"
     steps:
       - name: "Check out reviewed files"
-        uses: "actions/checkout@v4.2.2"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 1
       - name: "Select Python 3.13"
-        uses: "actions/setup-python@v5.6.0"
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.13"
       - name: "Select MATLAB R2026b"
-        uses: "matlab-actions/setup-matlab@v3"
+        uses: matlab-actions/setup-matlab@31e8a613854930ab264642ff7484d4461689f95c  # v3.2.1
         with:
           release: "R2026b"
           products: "Robotics_System_Toolbox"
       - name: "Check all UR20 pose paths"
-        uses: "matlab-actions/run-command@v3"
+        uses: matlab-actions/run-command@6ae2bf9f18a9a17cac2dea4f3b7c57b15ab36fde  # v3.4.1
         with:
           command: "addpath('tools'); [r,folder]=check_arm_model(); assert(isfield(r,'passed') && r.passed)"
       - name: "Validate the 1000-pose report"
         run: "python -B tools/ci_job.py arm"
       - name: "Retain only the evidence package"
-        uses: "actions/upload-artifact@v4.6.2"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: "ur20"
           path: "out/ci/artifacts/*.zip"

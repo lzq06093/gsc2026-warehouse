@@ -5,6 +5,8 @@ import argparse
 from hashlib import sha256
 import json
 import os
+from pathlib import Path
+import re
 
 import ci_inputs as inputs
 import ci_reports as reports
@@ -18,6 +20,19 @@ ROOT = pkg.ROOT
 OUTPUT = ROOT/"out"/"ci"/"artifacts"
 
 
+def test_roster():
+    """Independently resolve the registered test method names, excluding test fixtures."""
+    wanted=set()
+    for member in pkg.FILES:
+        if member.startswith("tests/") and member.endswith("Test.m"):
+            raw=pkg.read_member(member).decode("utf-8")
+            for block in re.findall(r"(?ms)^    methods \(Test\)\n(.*?)^    end$",raw):
+                for method in re.findall(r"(?m)^        function (\w+)\(tc\)",block):
+                    wanted.add(Path(member).stem+"/"+method)
+    require(len(wanted)==local.expected_tests(),"Ambiguous S1 inventory")
+    return wanted
+
+
 def check_smoke(summary,*,hosted):
     verdict=local.judge_s1(summary,pkg.RELEASE,local.expected_tests())
     require(verdict["local_dev_check"] and not verdict["reasons"] and
@@ -26,7 +41,14 @@ def check_smoke(summary,*,hosted):
     names=probes["tests"]["details"]["names"]
     require(len(names)==len(set(names))==local.expected_tests() and probes["tests"]["details"]["allPassed"] is True,
             "Incomplete or duplicate S1 tests")
+    require(set(names)==test_roster(),"Unexpected S1 test name")
     if hosted:
+        require(summary["attempted"]==len(local.JOBS) and summary["remaining"]==summary["priorSeconds"]==0
+                and [p["name"] for p in summary["probes"]]==list(local.JOBS) and
+                all(p["status"]=="passed" and p["interruptions"]==0 for p in summary["probes"]),
+                "Seven fresh hosted probes required")
+        require(cross.valid_time(summary["secondsBeforeExport"]) and summary["secondsBeforeExport"]<7200,
+                "Hosted S1 budget exceeded")
         require(summary["platform"]=="GLNXA64" and "R2026b" in summary["matlabVersion"] and verdict["s1_complete"]
                 and not verdict["missing_toolboxes"] and probes["simulink"]["status"]=="passed","Incomplete Linux smoke")
     else:
@@ -43,6 +65,17 @@ def store(key,payload):
     print("Evidence",key,len(payload),"bytes SHA-256",sha256(payload).hexdigest())
 
 
+def exported(identity,s):
+    """An always-run verifier cannot promote a ZIP from a timed-out export."""
+    path=ROOT/"out"/"ci"/"smoke-receipt.json"
+    require(path.resolve()==path and path.is_file() and path.stat().st_size<1024,"Missing S1 export receipt")
+    proof=cross.read_json(path.read_text(encoding="utf-8-sig").encode("utf-8"))
+    elapsed=proof.get("elapsed")
+    require(proof==dict(identity,archive=s["resultZip"],elapsed=elapsed),"Wrong S1 export identity")
+    require(cross.valid_time(elapsed) and s["secondsBeforeExport"]<=elapsed<7200,"Late or impossible S1 export")
+    return elapsed
+
+
 def smoke(identity):
     files=list(ROOT.glob("results_*_S1_*.zip"))
     require(len(files)==1,"Expected a fresh S1 result")
@@ -50,6 +83,8 @@ def smoke(identity):
     s,_=cross.inner(raw)
     require(s["resultZip"]==files[0].name,"Incorrect smoke result name")
     facts=check_smoke(s,hosted=True)
+    facts["afterExport"]=exported(identity,s)
+    reports.verify_sessions(dict(selected=local.JOBS,part=1,preloaded=0),s,ROOT,[files[0].name])
     cfg=dict(identity=identity,stage="S1",key="s1",part=1,parts=1,selected=local.JOBS)
     store("s1",reports.stage_bundle(s,raw,cfg,facts))
 
@@ -129,7 +164,7 @@ def local_step(action):
 def main():
     cli=argparse.ArgumentParser(description=__doc__)
     sub=cli.add_subparsers(dest="action",required=True)
-    for verb in ("python","smoke","arm","prepare","finish"):
+    for verb in ("python","smoke","arm","prepare","finish","cache","history"):
         p=sub.add_parser(verb)
         if verb in ("prepare","finish"):
             p.add_argument("key",choices=list(plan.benchmarks()["stages"]))
@@ -139,6 +174,16 @@ def main():
         local_step(args.action)
         return
     identity=inputs.live()
+    if args.action=="cache":
+        payload=inputs.cached_input()
+        print("Authenticated input",len(payload),"bytes")
+        return
+    if args.action=="history":
+        import ci_history
+        request=cross.read_json((inputs.WORK/"request.json").read_bytes())
+        require(request==dict(inputs.configuration("s17",1),identity=identity,preloaded=0),"Foreign E7 job")
+        ci_history.project(inputs.WORK)
+        return
     if args.action=="prepare":
         inputs.prepare(args.key,args.part)
         return

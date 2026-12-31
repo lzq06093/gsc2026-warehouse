@@ -268,3 +268,12 @@
 
 - v65. Check every pair within each thirteen-candidate list with exact integer costs in trillionths of a move. The 0, 999, 1000 and 1001 gaps separate exact ties, near ties, the tolerance boundary and the first tested gap outside. The three pallet-count patterns give 1872 synthetic tables.
 - v65. Check the two Figure 05 headings in their own panels and the tight-cap line below them. The footer repeats the right-hand comparison, so searching all text together missed an intentionally deleted panel title. The isolated test caught the error before packaging.
+
+- v66. Keep the local S1 descriptor intact. In the hosted wrapper alone, reserve 120 of 7200 seconds, require every probe and current test once, and bind the post-export clock to the archive, commit and run. This prevents a late ZIP from passing a verifier that always runs.
+- v66. Key the one-file cache by the full data digest. Warm it before fan-out and recheck every hit. Fail on corruption. A sealed index limits decoding for E2 through E8 to tuning ranks or the 15 required historical ranks.
+- v66. Build just f02, f05 and f17 in a separate v35 solver tree and compare independent field projections before S17. Keep the historical byte commitments and all transient records private. Charge a cold minute beyond the larger replay estimate.
+- v66. Keep the v46 E2 and E4 groups. Run current free and ample separately in each of six S13 workers because the existing modes are exclusive. Check common records and carry compact ample observations into the join. Compare modeled time and movement, excluding host clock magnitudes.
+- v66. Keep the historical S14-S17 workflows after checking reachability of changed branches. Give S18 a separate current job because the synthetic challenges reach the cart scan. Keep all original panels, including rejected attempts.
+
+- v66. Measure the complete six-part Windows E4 run in private tuning-only copies. Budget each hosted worker against both the paired historical timings and the slowest observed local worker plus a cold minute. Use the larger forecast because the first observed pair took longer than the older estimate. Preserve the 220-minute job cap, six workers and all tuning ranks.
+- v66. Keep the primary S1 package tied to its pre-calibration commit. Update the clock source and its checks after that run, and use a separate clean code package to rehearse the calibrated checkout. Both must have identical computation and framework digests.

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+from hashlib import sha256
 import json
 import math
 from pathlib import Path
@@ -10,6 +11,7 @@ import re
 from freeze_p1 import read_json,require
 from reference_ci import ROOT,check_order,jobs,names
 import run_local
+import package_t1
 
 CI = ROOT/"ci"
 BENCH = CI/"benchmarks.json"
@@ -19,18 +21,29 @@ GROUPS = {
     "gate1":("s2","s4","s5","s6"),
     "gate2":("s7","s8"),
     "gate3-4":("s9","s10-first","s10-repeat"),
-    "experiments":tuple("s"+str(i) for i in range(11,19))}
+    "experiments":tuple("s"+str(i) for i in range(11,19))+("s12-current","s13-current","s18-current")}
 TITLES = {
     "python-checks":"Python contracts and independent controls",
     "matlab-smoke":"R2026b environment, S1 test suite and image",
     "gate1":"S2, S4, S5 and S6 with independent checks of every gate order",
     "gate2":"S7, S8 and UR20 verification using Robotics System Toolbox",
     "gate3-4":"Reproduce the frozen S9 and both S10 assessments without replacing either verdict",
-    "experiments":"Tuning-only S11 to S16, archived S17 and synthetic S18"}
-# Tags from the offline preparation plan. Review availability before enabling.
-PINS = {"checkout":"actions/checkout@v4.2.2","python":"actions/setup-python@v5.6.0",
-        "matlab":"matlab-actions/setup-matlab@v3","command":"matlab-actions/run-command@v3",
-        "upload":"actions/upload-artifact@v4.6.2","download":"actions/download-artifact@v4.3.0"}
+    "experiments":"Frozen and current tuning pilots, rebuilt S17 inputs and synthetic S18"}
+ACTIONS = {
+    "checkout":("actions/checkout","v7.0.1","3d3c42e5aac5ba805825da76410c181273ba90b1"),
+    "python":("actions/setup-python","v7.1.0","6d4fd22b20465ccc0f7354476588e8df7c9ca0e0"),
+    "upload":("actions/upload-artifact","v7.0.2","cf430e030ddbb5b0abf93d22962f4752f3646cd9"),
+    "download":("actions/download-artifact","v8.0.2","9000827ccba6bdab643e8b6fd33ac0654aef8333"),
+    "cache":("actions/cache","v6.1.0","55cc8345863c7cc4c66a329aec7e433d2d1c52a9"),
+    "matlab":("matlab-actions/setup-matlab","v3.2.1","31e8a613854930ab264642ff7484d4461689f95c"),
+    "command":("matlab-actions/run-command","v3.4.1","6ae2bf9f18a9a17cac2dea4f3b7c57b15ab36fde"),
+}
+PINS = {k:project+"@"+commit for k,(project,version,commit) in ACTIONS.items()}
+VERSIONS = {PINS[k]:v[1] for k,v in ACTIONS.items()}
+DIRECT = "https://floriankagerer.github.io/assets/bed-bpp/bed-bpp_v1.json"
+CACHE_PATH = "out/ci/cache/"+run_local.DATA_NAME
+CACHE_KEY = "bed-bpp-v1-"+run_local.DATA_SHA256
+SMOKE = "addpath('tools'); ci_smoke()"
 PART = "$"+"{{ matrix.part }}"
 PUBLIC = "$"+"{{ github.event.repository.private == false }}"
 HISTORY = {"s9","s10-first","s10-repeat","s12","s13","s14","s15","s16","s17","s18"}
@@ -41,11 +54,24 @@ PROFILES = {"s1":"Simulink Optimization_Toolbox Statistics_and_Machine_Learning_
 def estimates(info):
     n = info["parts"]
     rows = info["times"]
+    elapsed = info["seconds"]
+    if "companion" in info:
+        other=info["companion"]
+        rows=[a+b for a,b in zip(rows,other["times"],strict=True)]
+        elapsed+=other["seconds"]
     compute = rows[:-1] if info["stage"] in ("S9","S10") else rows
     slowest = max(sum(compute[j::n]) for j in range(n))
     # Charge every worker the observed overhead and an additional cold minute.
-    corrected = max(info["seconds"]/n,slowest+max(0,info["seconds"]-sum(rows))+60) if n>1 else info["seconds"]
-    return info["seconds"]/10,corrected/10
+    corrected = max(elapsed/n,slowest+max(0,elapsed-sum(rows))+60) if n>1 else elapsed
+    if "workerSeconds" in info:
+        # The paired trial also charges startup, reading, serialization and closing.
+        elapsed=max(elapsed,sum(info["workerSeconds"]))
+        corrected=max(corrected,max(info["workerSeconds"])+60)
+    if info["stage"]=="S17":
+        # Three v35 scenes, including cold start, run in the same job before S17.
+        elapsed+=info["historySeconds"]
+        corrected+=info["historySeconds"]
+    return elapsed/10,corrected/10
 
 
 def benchmarks(path=BENCH):
@@ -54,7 +80,11 @@ def benchmarks(path=BENCH):
             spec["release"]=="R2026b","CI protocol")
     require(spec["input"]["bytes"]==run_local.DATA_BYTES and
             spec["input"]["sha256"]==run_local.DATA_SHA256,"Dataset commitment")
-    require(list(spec["history"]["cases"])==["g02","g05","g17"],"E7 input coverage")
+    require(spec["input"]["direct"]==DIRECT,"Unreviewed input URL")
+    require(set(spec["history"])=={"cases"} and list(spec["history"]["cases"])==["g02","g05","g17"],
+            "E7 input coverage")
+    require(sha256(json.dumps(spec["history"]["cases"],sort_keys=True).encode("ascii")).hexdigest()==
+            "668a9e3bff967be966f07cc1ec4ce6d3d090ca2216d1ec5d8c779e1095990ba5","Changed E7 projection commitments")
     runs = spec["stages"]
     require(list(runs)==[name for group in GROUPS.values() for name in group],"Stage list")
     for name,info in runs.items():
@@ -64,6 +94,29 @@ def benchmarks(path=BENCH):
         roster = names(stage)
         require(len(roster)==len(info["times"]) and all(type(v) in (float,int) and math.isfinite(v) and v>=0
                 for v in [*info["times"],info["seconds"]]) and 0<info["payload"]<500000000,"Benchmarks")
+        require(("companion" in info)==(name=="s13-current"),"Missing ample charge")
+        if name=="s13-current":
+            trials=info.get("workerSeconds")
+            require(isinstance(trials,list) and len(trials)==info["parts"] and
+                    all(type(t) in (float,int) and math.isfinite(t) and t>0 for t in trials),
+                    "Current S13 budget needs all paired workers")
+            extra=info["companion"]
+            require(extra["source"]=="v62" and len(extra["times"])==50 and
+                    all(type(t) in (float,int) and math.isfinite(t) and t>0 for t in extra["times"]) and
+                    extra["seconds"]>=sum(extra["times"]) and extra["payload"]>0 and info["parts"]>1 and
+                    info["timeout"]<=240,"Ample or current S13 budget")
+        if name=="s17":
+            prior=runs["s9"]
+            overhead=max(0,prior["seconds"]-sum(prior["times"]))
+            replay=info["historyReplay"]
+            require(type(replay) in (float,int) and math.isfinite(replay) and replay>0,"Invalid v35 replay time")
+            expected=round(max(sum(prior["times"][k-1] for k in (2,5,17))+overhead,replay)+60,6)
+            require(info["historySeconds"]==expected,"E7 historical work missing")
+        if name=="s1":
+            require(info["timeout"]>=145 and 6*sum(info["times"])<7080 and info["parts"]==1,"Hosted S1 margin")
+        if name.endswith("-current"):
+            require(info["calculation"]==package_t1.load_manifest()["stages"][stage]["computeVersion"],
+                    "Unexpected current calculation")
         parts,final = jobs(stage,info["parts"])
         check_order(roster,parts,final)
         full,worker = estimates(info)
@@ -78,7 +131,8 @@ def benchmarks(path=BENCH):
 
 def artifact_budget(runs):
     # Twice the published ZIP size plus 512 KiB per output for compression, the new receipt and image.
-    raw = sum(q["payload"]*(1+int(q["parts"]>1)) for q in runs.values())
+    raw = sum((q["payload"]+q.get("companion",{}).get("payload",0))*(1+int(q["parts"]>1))
+              for q in runs.values())
     count = sum(q["parts"]+int(q["parts"]>1) for q in runs.values())+2
     return raw,count,raw*2+count*524288
 
@@ -115,6 +169,10 @@ def setup(history,products=None):
     return result
 
 
+def cached_source():
+    return step("Restore the pinned input and retain it on a miss","cache",path=CACHE_PATH,key=CACHE_KEY)
+
+
 def upload(name):
     result=step("Retain only the evidence package","upload",name=name,path="out/ci/artifacts/*.zip",
                 **{"retention-days":14,"if-no-files-found":"error","compression-level":0})
@@ -142,12 +200,17 @@ def definition(group,spec=None):
         batch["checks"]=job(150,steps)
         return data
     previous=None
+    if group in ("gate1","gate2","gate3-4","experiments"):
+        steps=setup(False)+[cached_source(),step("Check or fill the source cache",run="python -B tools/ci_job.py cache")]
+        batch["source"]=job(20,steps)
+        batch["source"]["concurrency"]={"group":CACHE_KEY,"cancel-in-progress":False}
+        previous="source"
     for ident in GROUPS[group]:
         info=runs[ident]
         parts=info["parts"]
         if ident=="s1":
             steps=setup(False,PROFILES[ident])
-            steps.append(step("Run all S1 probes and save the image","command",command="START_HERE('S1')"))
+            steps.append(step("Run all S1 probes and save the image","command",command=SMOKE))
             finish=step("Require a complete smoke run",run="python -B tools/ci_job.py smoke")
             finish["if"]="always()"
             steps.extend([finish,upload("s1")])
@@ -158,10 +221,16 @@ def definition(group,spec=None):
             label = ident+"-part" if kind=="part" else ident
             artifact = label+"-"+PART if kind=="part" else label
             steps = setup(ident in HISTORY,PROFILES.get(ident,""))
+            if info["stage"]!="S18":
+                steps.append(cached_source())
             if kind=="join":
                 steps.append(step("Collect only this run's partitions","download",pattern=ident+"-part-*",
                                   path="out/ci/incoming",**{"merge-multiple":False}))
             steps.append(step("Check inputs and prepare exact roster",run=f"python -B tools/ci_job.py prepare {ident} {index}"))
+            if ident=="s17":
+                steps.append(step("Replay only f02 f05 f17 with v35","command",
+                                  command="addpath('tools'); ci_history()"))
+                steps.append(step("Require the three sealed projections",run="python -B tools/ci_job.py history"))
             command=f"addpath('tools'); ci_stage('{ident}',{index})"
             steps.append(step("Run MATLAB verification","command",command=command))
             end=step("Validate evidence in a separate process",run=f"python -B tools/ci_job.py finish {ident} {index}")
@@ -185,6 +254,8 @@ def emit(obj,indent=0):
         if isinstance(v,dict) and v:
             lines.append(pad+k+":")
             lines.extend(emit(v,indent+2))
+        elif k=="uses":
+            lines.append(pad+"uses: "+v+"  # "+VERSIONS[v])
         elif k=="steps":
             lines.append(pad+"steps:")
             for item in v:
@@ -238,6 +309,10 @@ def parse(data):
                 result[key]=steps
             elif token is None:
                 result[key],i=mapping(i,depth+2)
+            elif key=="uses" and not token.startswith('"'):
+                name,sep,tag=token.partition("  # ")
+                require(sep and name in VERSIONS and tag==VERSIONS[name],"Unknown action commit or version")
+                result[key]=name
             else:
                 value=json.loads(token)
                 require(type(value) in (str,int,bool) or (type(value) is dict and token=="{}") or
@@ -277,6 +352,8 @@ def main():
     cli.add_argument("--compare",action="store_true",required=True)
     cli.parse_args()
     docs=check()
+    import ci_inputs
+    ci_inputs.check_snapshots()
     raw,n,ceiling=artifact_budget(benchmarks()["stages"])
     require(ceiling<500000000,"Artifact estimate")
     print("Verified",len(docs),"manual templates,",len(references()),"independent Python entries,",n,
