@@ -395,3 +395,72 @@ Each group recomputes its plans after assigning risk. The three widths are five 
 2. In MATLAB add `tools` to the path. Run `compare_all_rules(file,1:500,fullfile(pwd,'results','p1_gate_runs.csv'))` and `compare_all_rules(file,501:1000)` with the same input file. Pass its name and both returned observed.jsonl paths to `python -B tools/reference_all_rules.py --compare` in that order. The first folder also holds the Gate 1 interval comparison. No gate or warehouse experiment is launched.
 3. Generate the 50 private tuning controls once with `python -B tools/reference_all_rules.py --export out/autopilot/v65-selection`. Keep the authenticated v63 S12 bundle and all prior CSVs. The S12 development probe is restricted to the tuning manifest. Use the saved v65 results for review.
 4. `python -B tools/all_rules_report.py --compare out/autopilot/v65-selection` verifies both receipts, every historical observation, capacities, all common selections, timed plans and independent predictions. It checks the four separate CSVs byte for byte. The original `--write` operation requires all four destinations to be absent. Clocks are measured afresh and can differ. See the [review record](review_v65.md) for the full command list.
+
+### E2 readback at 3 percent
+
+Each row subtracts the named selection from M1RB2, in expected moves per order. The Lower column counts orders for which M1RB2 had a smaller ERC. The first three rows at each cap describe how much the larger candidate set changes the cost. Only the fourth compares equally sized lists. All intervals here use 95% coverage, seed 20275002 and 10,000 paired draws. The primary E2 intervals remain at 97.5%.
+
+#### Historical Gate 1 candidates
+
+This retrospective calculation uses only the recorded 3 percent candidates for the same 200 orders. It leaves every original gate decision in place.
+
+| Cap | Role | Subtract | Mean ERC difference | Lower | Percentile | BCa | Studentized |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Loose | Descriptive | B1B2 | -0.450182803493 | 172 | [-0.496297, -0.403516] | [-0.497372, -0.404816] | [-0.500448, -0.405756] |
+| Loose | Descriptive | M1RB | 0.000000000000 | 0 | [0.000000, 0.000000] | [0.000000, 0.000000] | [0.000000, 0.000000] |
+| Loose | Descriptive | B1 | -0.450270022652 | 172 | [-0.496378, -0.403614] | [-0.497252, -0.404859] | [-0.500563, -0.405821] |
+| Loose | Exploratory | B1B2M1 | -0.439624699658 | 170 | [-0.486679, -0.392255] | [-0.487533, -0.393014] | [-0.489566, -0.394438] |
+| Tight | Descriptive | B1B2 | -0.480653281115 | 129 | [-0.572952, -0.391610] | [-0.586308, -0.401453] | [-0.591437, -0.400867] |
+| Tight | Descriptive | M1RB | -0.548859484827 | 45 | [-0.717927, -0.386474] | [-0.733379, -0.400920] | [-0.747648, -0.400186] |
+| Tight | Descriptive | B1 | -1.231789484361 | 174 | [-1.446242, -1.024061] | [-1.473208, -1.043374] | [-1.479523, -1.039663] |
+| Tight | Exploratory | B1B2M1 | -0.331073922047 | 127 | [-0.422943, -0.241294] | [-0.427550, -0.244458] | [-0.428782, -0.243522] |
+
+In the equal-size comparison with B1B2M1, the loose cap produced 170 lower, 27 tied and 3 higher costs. The tight cap produced 127 lower, 28 tied and 45 higher costs. M1RB without B2 still had a higher tight-cap mean than B1B2 by 0.068206 moves per order.
+
+#### Tuning pilot
+
+Each cap uses all 50 tuning ranks. The zero difference against M1RB at the loose cap yields point intervals on these observations.
+
+| Cap | Role | Subtract | Mean ERC difference | Lower | Percentile | BCa | Studentized |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Loose | Descriptive | B1B2 | -0.456982021201 | 44 | [-0.548428, -0.372451] | [-0.557630, -0.378413] | [-0.562336, -0.376763] |
+| Loose | Descriptive | M1RB | 0.000000000000 | 0 | [0.000000, 0.000000] | [0.000000, 0.000000] | [0.000000, 0.000000] |
+| Loose | Descriptive | B1 | -0.456982021201 | 44 | [-0.548428, -0.372451] | [-0.557630, -0.378413] | [-0.562336, -0.376763] |
+| Loose | Exploratory | B1B2M1 | -0.443498051103 | 44 | [-0.534685, -0.359632] | [-0.544776, -0.367855] | [-0.549978, -0.364585] |
+| Tight | Descriptive | B1B2 | -0.336869459130 | 31 | [-0.434937, -0.242552] | [-0.446892, -0.250473] | [-0.454447, -0.247120] |
+| Tight | Descriptive | M1RB | -0.465299365372 | 11 | [-0.805646, -0.193568] | [-0.875822, -0.227176] | [-0.985009, -0.209113] |
+| Tight | Descriptive | B1 | -0.921781856195 | 42 | [-1.261461, -0.627416] | [-1.317639, -0.657722] | [-1.366397, -0.645816] |
+| Tight | Exploratory | B1B2M1 | -0.244467277695 | 31 | [-0.370746, -0.099452] | [-0.358470, -0.079117] | [-0.365831, -0.079800] |
+
+Against B1B2M1 the loose pilot had 44 lower, six tied and zero higher costs. The tight pilot had 31 lower, 12 tied and seven higher costs. These exploratory results compare two project methods after observing this sample.
+
+#### M1RB2 selected sources
+
+The last four columns count orders by the selected candidate's family. Pallets are totals. B2 accounted for 45 historical and 11 pilot choices at the tight limit. The additional B2 plans left the loose-limit ERC unchanged relative to M1RB in both groups.
+
+| Records | Cap | Orders | Pallets | B0 | B1 | B2 | M1R |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gate 1 | Loose | 200 | 486 | 0 | 28 | 0 | 172 |
+| Gate 1 | Tight | 200 | 403 | 0 | 26 | 45 | 129 |
+| Tuning pilot | Loose | 50 | 119 | 0 | 6 | 0 | 44 |
+| Tuning pilot | Tight | 50 | 101 | 0 | 8 | 11 | 31 |
+
+#### Three clocks in the v65 pilot
+
+Times are seconds for one order at one rate. The same 50 orders contribute at each rate. The overall row pools 200 paired measurements. Five, nine and thirteen denote the independent M1R, M1RB and M1RB2 computations.
+
+| Risk | Order-rate pairs | First at 5 / 9 / 13 | Mean 5 | Mean 9 | Mean 13 | Median 5 | Median 9 | Median 13 | Mean 13 minus 9 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1% | 50 | 17 / 17 / 16 | 0.244715 | 0.431300 | 0.634932 | 0.233162 | 0.425481 | 0.616064 | +0.203632 |
+| 3% | 50 | 16 / 17 / 17 | 0.244105 | 0.429123 | 0.629318 | 0.240252 | 0.418310 | 0.643936 | +0.200195 |
+| 5% | 50 | 17 / 16 / 17 | 0.242194 | 0.422789 | 0.620919 | 0.239295 | 0.401379 | 0.610395 | +0.198130 |
+| 10% | 50 | 17 / 17 / 16 | 0.239743 | 0.427033 | 0.619831 | 0.228392 | 0.416336 | 0.596875 | +0.192798 |
+| Overall | 200 | 67 / 67 / 66 | 0.242689 | 0.427561 | 0.626250 | 0.236459 | 0.416336 | 0.616064 | +0.198689 |
+
+The median additional time for thirteen versus nine candidates was +0.200174 s. Thirteen took longer in 200 of 200 pairs. The ratio of mean times was 1.465. The full S12 run took 393.694 s, including 377.113 s across the 50 probes. These observations concern candidate computation on one computer and do not measure warehouse throughput.
+
+All 3,400 candidates, 5,600 earlier selections, fills, density groups, frontier rows and 2,800 previously timed plan inputs matched v63. The three clocks retained 5,400 plan observations. Both new selections agreed with independent controls on every rate and cap. The independent check also verified the union cost on all 800 pilot and 800 recorded Gate 1 order-cap combinations.
+
+Read the [1 percent](../results/p5_e2_all_01_pilot.csv), [3 percent](../results/p5_e2_all_03_pilot.csv), [5 percent](../results/p5_e2_all_05_pilot.csv) and [10 percent](../results/p5_e2_all_10_pilot.csv) pilot tables. The generated `pool_comparisons.md` table gives all 112 condition estimates including the original 48. The `gate_portfolios.md` table reports 16 historical contrasts separately.
+
+Means in the two 3 percent tables use full checkpoint precision. Pilot interval estimates and the generated tables use the published CSV precision. Across all 64 new pilot comparisons this changed no lower count. The largest absolute difference in means was below 4.45e-12 moves per order. The two comparisons labelled primary still use 97.5% intervals. The interval method remains undecided.

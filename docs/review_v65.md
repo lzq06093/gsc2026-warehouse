@@ -91,3 +91,41 @@ python -B tools/free_report.py --compare out/autopilot/v64-free-reference
 python -B tools/reference_all_rules.py
 python -B tools/all_rules_report.py --compare out/autopilot/v65-selection
 ```
+
+## Outcomes
+
+M1RB2 contains the full B1B2 and M1RB menus. Its non-increase within 1e-9 follows from inclusion. Keep the two original 97.5% primary intervals. The added options give a descriptive bound and cannot establish general superiority. At 3 percent the tight-cap mean for the previous M1RB minus B1B2 remains adverse at +0.068206 in Gate 1 and +0.128430 in the pilot.
+
+Each comparison shows the mean ERC difference per order followed by the number of orders with a lower cost. Subtract the named menu from M1RB2. The [paired 95% intervals and source counts](experiments_cell.md#e2-readback-at-3-percent) cover all four comparisons. Only the last column compares equal counts. M1 is an earlier project method.
+
+| Sample | Limit | Pallets | B1B2 | M1RB | B1 | B1B2M1 exploratory |
+|---|---|---:|---:|---:|---:|---:|
+| Gate 1, 200 | Loose | 486 | -0.450183 / 172 | 0 / 0 | -0.450270 / 172 | -0.439625 / 170 |
+| Gate 1, 200 | Tight | 403 | -0.480653 / 129 | -0.548859 / 45 | -1.231789 / 174 | -0.331074 / 127 |
+| Pilot, 50 | Loose | 119 | -0.456982 / 44 | 0 / 0 | -0.456982 / 44 | -0.443498 / 44 |
+| Pilot, 50 | Tight | 101 | -0.336869 / 31 | -0.465299 / 11 | -0.921782 / 42 | -0.244467 / 31 |
+
+All 12 supplied means matched within 1e-9. Every requested sign count, source count and pallet total matched exactly. B2 supplied 45 historical and 11 tuning choices under the tight limit. The new menu kept the same loose-limit costs as M1RB. For five, nine and thirteen fresh candidates the local means over 200 order-rate pairs were 0.242689, 0.427561 and 0.626250 seconds. First positions occurred 67, 67 and 66 times.
+
+## Local evidence | 2026-12-31 JST
+
+- MATLAB R2025a 25.1.0.2943329. S1 `c68a1a9b257467daf` ran all 745 tests in 763.462 s, 803.036 s overall. All 725 prior names were present. Memory and Simulink passed. The Statistics and Machine Learning Toolbox function normcdf was unavailable. Both S1 receipts show ERROR, local_dev_check true, s1_complete false, MATLAB exit 1 and wrapper exit 0. Formal verification was not run.
+- S12 `cca03a5b96d1e6004` ran once, 393.694 s, 50 of 50 tuning probes, zero reuse, COMPLETE. Four risks and four budgets. All 3,400 earlier candidates, 5,600 decisions, 7,575 fills, 1,251 frontier rows and 2,800 prior timed inputs agreed with v63. Both new choices agreed with independent calculations at all 800 pilot and 800 archived order-cap combinations. The historical CSV contains only the 3 percent risk. All 64 new pilot contrasts retained their lower counts. Computing from published precision shifted the means by at most 4.45e-12. The existing gate results, warehouse experiments and other pilots stayed unchanged.
+- Synthetic i from 1 to 1000 uses seeds 2027650000 + i and 2027652000 + i. MATLAB and Python agreed on all cost tables and carton orders. All 14,976 selections from 1,872 additional pairwise boundary tables matched integer arithmetic. With new options off, indices 1:5:996 matched 200 legacy histories, 77,320 events and 13,474 trips.
+- Of 83 early tests, 37 failed during setup. Explicit empty structure fields fixed both modes. All 83 passed on repeat. Each of 23 faulty MATLAB programs, 14 damaged receipts and 22 Python mutations was detected. Missing B2 gave AllCandidates, putting it first gave AllOrder, picking it on a tie gave AllTie and using B0 plus one gave AllLimit. Other checks caught a changed union minimum, flags, timing inputs and rates. The summary lists each change and diagnostic.
+- A damaged Figure 05 initially escaped detection because the new footer repeated a title. The separate title and footer checks now detect it. All 42 chart and table corruptions were caught on both a private layout trial with dummy clocks and the measured pilot. Only measured clocks are reported. The two panels kept 302 SVG elements. The other 42 files in the figure folder stayed byte-identical. See `out/figures-v65` and `out/tables-v65`.
+- 81 acceptance commands exited zero in 1680.831 s. The 501 Python checks took 617.443 s including startup. Five restricted comparisons preserved two reports and 120 historical records. The clean offline rehearsal passed 59 steps, including 501 Python tests and 745 MATLAB tests (803.335 s overall). No hosted job ran.
+
+## Traceability
+
+Base `2d40cd262135e69dd26f1ff049f93eba4bd55b39` still awaited review. Selection, testing, analysis and registration source `63ad33a873eea4e33656f465ecdf4c39af5ed4eb`. The title check and regression test were added in `bd91bfa9a9635004c50d0b17a666fa7f74ec59d5`. This revision produced the code archive used by S1, S12 and the clean rehearsal. Commit `e503fee44417421e5af14b0d0aac89a0dc040c18` adds only the four pilot CSVs. The closing commit updates documentation. The measured code ZIP retains the earlier documentation from its source revision. Find its full ID in `out/autopilot/progress.md` or run `git log -1 --format=%H p5-all-rules -- docs/review_v65.md`.
+
+SHA-256 for the private evidence follows. The command file contains every command, output, duration and exit status. The change list covers 75 paths.
+
+- `dist/p1_code_v65.zip` `27b5c2bfbde19d02a206f9f484209f8da84ab214ea246389bc38c3adba3f63f5`
+- `dist/T2_v65_S1_local_results.zip` `c535d98f6eb5cf1f0a6481c0ac368444d69100be799d8fe0854d80e49a82796a`
+- `dist/T2_v65_S12_local_results.zip` `6d0594080ee6493d9210b6fbb2634bf2e57769cea789dfe95eae8f00acb40b1f`
+- `out/ci-r/20261231-165942-541644-JST/repo/dist/T2_v65_S1_local_results.zip` `6c3c05fbabc2ff4444f5d91e54832a6792bb125c84bb362295d314c5794e7e9f`
+- `out/autopilot/v65-acceptance.txt` `76876ca153bc741ed773a2af66c4a2b262c42d3698270f703406a1b3903f2ca4`
+- `out/autopilot/v65-changed.txt` `3c8bdb17058f25afc6c5df3a9b4ffd2362c5ec53c66c7ba81fb5c6466bbc601a`
+- `out/autopilot/v65-summary.json` `c1ff13bdfb95377bc1de0c5556926fc850044efaa2a2361a0ddb2d6a24238263`

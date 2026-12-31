@@ -1,8 +1,8 @@
 # Warehouse simulation handoff
 
-## December supplements | local checkpoint through v64
+## December supplements | local checkpoint through v65
 
-The owner reported independent acceptance through v63. Version 64 is ready for independent review. These are local development results. Dates and times use JST (UTC+9).
+The owner reported independent acceptance through v63. Version 65 began while version 64 awaited review. Both are recorded here for independent review. These are local development results. Dates and times use JST (UTC+9).
 
 | Release and branch | What changed | Verified locally | S1 tests and total time |
 |---|---|---|---|
@@ -10,6 +10,7 @@ The owner reported independent acceptance through v63. Version 64 is ready for i
 | [v62](review_v62.md) on `p5-fair-baselines` | Add the second E3 primary contrast and an optimistic full rebuild in E4. Both amendments followed pilot observations. | 1000 synthetic repair inputs, 1000 warehouse means, 1040 prior cases and 100 independently recomputed pilot comparisons. All 75 commands and 56 clean steps returned zero. | 688 in 929.806 s |
 | [v63](review_v63.md) on `p5-rule-backed` | Keep the original E2 primary and add two nine-candidate selections and separate clocks. | 1000 synthetic orders, 1000 cost tables, 200 archived gate orders at each limit, 50 tuning orders and 1040 earlier histories. All 77 commands and 57 clean steps exited zero. | 705 in 801.338 s, repeat 825.344 s |
 | [v64](review_v64.md) on `p5-rebuild-bound` | E4 time on automatic free pairs and moves on every available request. | All 1128 synthetic decks and 1040 earlier cases matched. Single S13 run, 297 requests. All 79 commands and 58 clean steps exited zero. | 725 in 839.921 s |
+| [v65](review_v65.md) on `p5-all-rules` | Add frozen B2 to the E2 selection and a 13-against-13 exploratory control. | 1000 synthetic orders, 1000 tables, 1872 boundary cases, 200 prior histories and all 1600 historical and pilot order-cap combinations agreed. One S12 run. All 81 commands and 59 clean steps exited zero. | 745 in 803.036 s |
 
 Use v61 evidence commit `6704f9c91d73f87d99827c85597140950d39df8b`. For v62 the computation package comes from `4159db49b84d7d864a7ae738d29349afe9956124` and the checked reporting revision from `0aa7f9d12f8395842a5988a978fbd0d73888f199`. The private progress ledger records the final evidence commits. Both versions passed local checks and retained S1 ERROR because normcdf was missing. The first v62 attempt did not reach the Simulink probe. The repeat did, with the same ZIP and limits.
 
@@ -36,7 +37,15 @@ On the 49 lower-tier requests, local minus rebuildFree averaged -325.902334 s ov
 
 This third amendment followed the pilot. Both lower-tier primary intervals are 97.5%. Keep the interval choice open until separately authorized. S1 returned ERROR because normcdf was unavailable. All tests and Simulink passed locally in the main run and both clean copies. No formal verification was performed.
 
-The authorized work stops after v64 for review. The reserved 500 orders remain outside scope. All earlier project history below describes the v60 checkpoint.
+### Version 65 | All simple rules in E2
+
+Work started at `2d40cd262135e69dd26f1ff049f93eba4bd55b39` while v64 awaited review. The first commit `63ad33a873eea4e33656f465ecdf4c39af5ed4eb` implements the two selections. Computation source `bd91bfa9a9635004c50d0b17a666fa7f74ec59d5` includes the independent title and footer check. S1 `c68a1a9b257467daf` retained all 725 earlier tests and added 20. Simulink and all 745 tests passed in both local copies. The environment lacks normcdf so S1 remains ERROR with a successful local development check. The S12 pilot `cca03a5b96d1e6004` used only the 50 tuning ranks and took 393.694 s. Commit `e503fee44417421e5af14b0d0aac89a0dc040c18` adds only the four pilot CSVs. Keep both result ZIPs tied to the computation source. The [v65 evidence](review_v65.md) gives the SHA-256 digests and the command list.
+
+M1RB2 includes both nine-candidate menus. At 3 percent, adding B2 to M1RB reduced mean ERC by 0.548859 moves in the tight historical comparison and 0.465299 in the tight tuning pilot. B2 supplied 45 and 11 choices respectively. The loose costs were unchanged. The [order-level evidence](experiments_cell.md#e2-readback-at-3-percent) gives the paired intervals. The 13-plan clock took 0.626250 s on average, compared with 0.427561 s for nine plans.
+
+Amendment 4 came after the Gate 1 and tuning observations. Keep the nested effects descriptive and B1B2M1 exploratory. M1 is an earlier project method. The higher tight-limit mean for M1RB against B1B2 remains part of the evidence. The two primary E2 intervals are still 97.5%. No new REVIEW decision was needed. The interval method remains undecided.
+
+The authorized work stops after v65 for independent review. The reserved 500 orders remain outside scope. No remote action or formal validation took place. All earlier project history below describes the v60 checkpoint.
 
 ## Previous checkpoint through v60
 

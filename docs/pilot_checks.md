@@ -6,7 +6,7 @@ This page keeps exploratory observations outside the four gate decisions. The ch
 
 The [pallet comparisons](experiments_cell.md) use the tuning set. Each stage has 50 tuning checkpoints. The same planned risks are available to the methods and evaluator. A simulated handoff is not a measured staff completion time.
 
-Pilot E2 had 44 lower, 6 higher and 0 tied costs on 50 orders. The mean M1R minus B1 difference was -0.135 moves. M1RB minus B1B2 averaged -0.456982 moves with 44 lower, 6 tied and 0 higher. Both primary intervals use 97.5%. The descriptive M1RB minus B1 mean was -0.456982 moves, lower in 44 orders.
+Pilot E2 had 44 lower, 6 higher and 0 tied costs on 50 orders. The mean M1R minus B1 difference was -0.135 moves. M1RB minus B1B2 averaged -0.456982 moves with 44 lower, 6 tied and 0 higher. Both primary intervals use 97.5%. The descriptive M1RB minus B1 mean was -0.456982 moves, lower in 44 orders. At the tight limit, the exploratory M1RB minus B1B2 difference was +0.128430 moves per order. The descriptive M1RB2 minus B1B2 difference was -0.336869.
 
 Pilot E3 used 10 warehouse means. Two-way minus fixed averaged -9.03 s with six slots and -123.77 s with three. Two-way minus one-way averaged +6.10 s and -58.20 s.
 
@@ -29,3 +29,5 @@ The [offline discovery design](weak_spots.md) assigns equal initial budgets. Eac
 ## E2 after including B2
 
 The fourth amendment follows the 200 Gate 1 orders and the original 50 tuning orders. Both new selections draw from the frozen plans. M1RB2 includes both nine-plan menus. Its differences from those menus describe how many moves the additional choices can save. B1B2M1 uses M1, the earlier project method, to give an equal-size exploratory control. The primary family still contains two contrasts. The [cell guide](experiments_cell.md#e2-all-simple-rules) specifies the candidate sets, timing rotations and private readback. No final order was examined.
+
+At 3 percent recall the descriptive M1RB2 minus M1RB difference was zero at the loose cap and -0.465299 moves per order at the tight cap, lower in 11 of 50 orders. The [v65 order comparisons](experiments_cell.md#e2-readback-at-3-percent) give intervals and the separate historical check. The five-, nine- and thirteen-candidate groups took mean times of 0.242689, 0.427561, 0.626250 seconds respectively across the 200 order-rate pairs.
