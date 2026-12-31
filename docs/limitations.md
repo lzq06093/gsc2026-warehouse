@@ -136,6 +136,8 @@ RebuildAmple gives its staging service unlimited capacity and immediate removal 
 
 RebuildFree varies the order but retains the same ideal store and B0 targets. B0 packs cartons without checking whether the arm can reach a destination along a valid path. Some refill failures reflect the chosen layout. They cannot all be credited to local repair. An exhausted pass records the last refusal. This greedy search cannot establish that no sequence or alternative layout would work.
 
+In the [v64 tuning pilot](experiments_cell.md#v64-tuning-results--pilot) all 132 free handoffs occurred during refill at placement. The lower-tier time sample contains 32 of 49 requests. The other 17 are included in the movement comparison. Staff completion time was never measured.
+
 The full-rebuild lower bound counts carton transports only. Equal counts can have different durations. The fastest observed move is no physical lower limit. The charge for a local handoff adds a complete ideal rebuild to work already done. It retains the request without estimating human labor. The pilot informed both changes. The [analysis plan](analysis_plan.md) keeps the time and movement questions separate.
 
 ## Equal candidate counts after Gate 1

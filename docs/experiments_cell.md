@@ -157,7 +157,7 @@ The completed sets overlap only partly. Across all request types the ample polic
 Local minus the named baseline, in seconds. A negative value favors local. Faster, tied and slower refer to the observed automated times of local. Each interval uses 10,000 paired resamples at nominal 95% coverage. The interval method remains open. The two-table row is a descriptive reference.
 
 | Baseline | Available | Paired | Local staff | Baseline staff | Mean | Median | Faster | Tied | Slower | Percentile | BCa | Studentized | Local stops | Baseline stops (v64 replay) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---| --- | --- |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|---|
 | rebuildAmple (v62 primary) | 49 | 24 | 0 | 25 | -353.50 | -386.67 | 24 | 0 | 0 | [-392.45, -311.84] | [-390.32, -308.94] | [-392.66, -302.56] | none | refill/approach=4 + refill/place=2 + unload/pick=19 |
 | rebuild (reference) | 49 | 22 | 0 | 27 | -389.20 | -431.13 | 22 | 0 | 0 | [-442.32, -329.75] | [-439.02, -325.16] | [-444.67, -318.27] | none | refill/place=2 + unload/buffer=6 + unload/pick=19 |
 

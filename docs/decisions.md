@@ -258,3 +258,5 @@
 - v64. Preserve the ample file and its fields in the new free table with the current computation clock. Use separate v64 output folders. Round display labels to ten decimals before one decimal half-up to avoid a spurious tie break across tools. Preserve raw estimates, comparisons and tolerances.
 
 - v64. Check eligibility across the entire recorded pass before checking candidate order. This identifies an illegal extra attempt even after the last eligible refusal. Keep a flat two-carton B0 order control distinct from the stacked target control. The extra pilot-independent wide-stack controls use seeds 2027646000 and 2027647000 plus index.
+
+- v64. Reuse the v63 restricted archive reader only for the five mandatory historical comparisons. Keep all full-pilot inputs restricted to the authenticated tuning ranks. No reserved order analysis. The free rebuild and charts use separate evidence paths so the v62 files remain reproducible.
