@@ -12,6 +12,7 @@ The owner reported independent acceptance through v65. Versions 66 and 67 await 
 | [v64](review_v64.md) on `p5-rebuild-bound` | E4 time on automatic free pairs and moves on every available request. | All 1128 synthetic decks and 1040 earlier cases matched. Single S13 run, 297 requests. All 79 commands and 58 clean steps exited zero. | 725 in 839.921 s |
 | [v65](review_v65.md) on `p5-all-rules` | Add frozen B2 to the E2 selection and a 13-against-13 exploratory control. | 1000 synthetic orders, 1000 tables, 1872 boundary cases, 200 prior histories and all 1600 historical and pilot order-cap combinations agreed. One S12 run. All 81 commands and 59 clean steps exited zero. | 745 in 803.036 s |
 | [v66](review_v66.md) on `v0-ready` | Correct the historical trees, hosted S1 clock, direct input, cache and E7 reconstruction. Pin seven actions. Retain historical and current pilots. | 1000 synthetic pairs, 6000 timelines, 200 prior cases, 50 tuning ranks, 297 recovery requests and 180 synthetic E6 attempts. All 82 commands and 60 offline steps passed locally. | 757 in 888.918 s |
+| [v67](review_v67.md) on `p6-license` | Record MIT and the BSD notices. Lock the primary method to BCa and retain the separate access check. | 1000 synthetic pairs, 200 prior cases and 15 pilot CSVs matched. All 82 commands and 60 offline steps exited zero. | 757 in 811.433 s |
 
 Use v61 evidence commit `6704f9c91d73f87d99827c85597140950d39df8b`. For v62 the computation package comes from `4159db49b84d7d864a7ae738d29349afe9956124` and the checked reporting revision from `0aa7f9d12f8395842a5988a978fbd0d73888f199`. The private progress ledger records the final evidence commits. Both versions passed local checks and retained S1 ERROR because normcdf was missing. The first v62 attempt did not reach the Simulink probe. The repeat did, with the same ZIP and limits.
 
@@ -56,7 +57,13 @@ There are six inactive templates under ci and an estimated 172.67 MB per set of 
 
 ### Version 67 | License and interval decision
 
-On 2027-01-01 JST the owner selected [MIT](../LICENSE) for project code and documentation, excluding the BED-BPP source data. See the [third-party notices](../THIRD_PARTY_NOTICES.md) for the robot parameters. The [analysis plan](analysis_plan.md#primary-interval) selects BCa for future formal conclusions. Keep percentile beside it and studentized in the tables. Report disagreements without switching methods. The historical Gate 1 decision remains percentile. The 500 reserved orders remain locked. Earlier entries below describe the v60 checkpoint.
+On 2027-01-01 JST the owner selected [MIT](../LICENSE) for project code and documentation, excluding the BED-BPP source data. See the [third-party notices](../THIRD_PARTY_NOTICES.md) for the robot parameters. The [analysis plan](analysis_plan.md#primary-interval) selects BCa for future formal conclusions. Keep percentile beside it and studentized in the tables. Report disagreements without switching methods. The historical Gate 1 decision remains percentile. The 500 reserved orders remain locked.
+
+The v66 handoff is `2522be8463a2a204009b9d7fcbac0f3b30b99204`. The v67 source is `798c5de7b0115a30c35c27692196418a268a69e3`. The measured budget at `824ddfcde533064e4db0a10e26ac7b37a6dec325` changes only the S1 timing record, its estimate comment and the verification plan. Rehearsal in a clean local copy repeated all 757 tests in 819.213 s overall. Both S1 runs retained ERROR because normcdf was unavailable. The local development checks passed. No hosted run took place.
+
+Use `out/figures-v67` and `out/tables-v67/index.md` for the new pilot displays. The three-slot secondary comparison with one-way supply still has a studentized interval spanning zero. The earlier assets remain intact. No final orders were read or evaluated. Versions 66 and 67 await joint review.
+
+Earlier entries below describe the v60 checkpoint.
 
 ## Previous checkpoint through v60
 
