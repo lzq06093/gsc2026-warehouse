@@ -80,7 +80,7 @@ Each unsplit estimate uses local seconds times six divided by sixty. Above 240 m
 
 | Plan key | Clock source | Local s | Unsplit min | Workers | Peak worker min | Job cap min | ZIP bytes |
 |---|---|---:|---:|---:|---:|---:|---:|
-| s1 | v66 | 888.918 | 88.9 | 1 | 88.9 | 160 | 79214 |
+| s1 | v67 | 811.433 | 81.1 | 1 | 81.1 | 160 | 79163 |
 | s2 | v09 | 65.713 | 6.6 | 1 | 6.6 | 60 | 24129 |
 | s4 | v16 | 68.965 | 6.9 | 1 | 6.9 | 60 | 21812 |
 | s5 | v16 | 166.199 | 16.6 | 1 | 16.6 | 75 | 132813 |
@@ -102,9 +102,9 @@ Each unsplit estimate uses local seconds times six divided by sixty. Above 240 m
 | s13-current | v64 + v62 + v66 | 7943.003 | 794.3 | 6 | 148.9 | 220 | 8251095 |
 | s18-current | v65 | 633.654 | 63.4 | 1 | 63.4 | 165 | 3492962 |
 
-The S1 timing reference is v66 `c7cc8dbd8e6333a0d`. The seven recorded probe durations sum to 854.708 s. Tests used 848.426 s. Scaling the seven probes by six gives 5128.247 s, below the 7080 s cutoff for the next probe. The table scales the larger launcher wall time, including setup and export. The hosted job allows 120 minutes for S1 and 40 additional minutes for runner setup and validation.
+The S1 timing reference is v67 `cde87f16f386c9321`. The seven recorded probe durations sum to 778.813 s. Tests used 774.075 s. Scaling the seven probes by six gives 4672.878 s, below the 7080 s cutoff for the next probe. The table scales the larger launcher wall time, including setup and export. The hosted job allows 120 minutes for S1 and 40 additional minutes for runner setup and validation.
 
-The artifact estimate counts one ZIP per stage plus one equivalent ZIP for the workers of each split stage. The total includes both E4 passes even though only a compact ample receipt travels with each partition. That gives 61954837 bytes. Twice this sum plus 524288 bytes for each of 93 uploads reserves 172668458 bytes (172.67 decimal MB) per full set. Two sets would use 345336916 bytes. Three would exceed 500 MB. Retention is 14 days. Verify actual capacity before dispatch. This estimate excludes the source cache and runner installations.
+The artifact estimate counts one ZIP per stage plus one equivalent ZIP for the workers of each split stage. The total includes both E4 passes even though only a compact ample receipt travels with each partition. That gives 61954786 bytes. Twice this sum plus 524288 bytes for each of 93 uploads reserves 172668356 bytes (172.67 decimal MB) per full set. Two sets would use 345336712 bytes. Three would exceed 500 MB. Retention is 14 days. Verify actual capacity before dispatch. This estimate excludes the source cache and runner installations.
 
 The source job has 20 min, Python 150 min, UR20 90 min and joins 115 min. Each matrix has at most four concurrent workers. Stages are chained. The largest worker estimate is about 172 minutes for S14. The six current S13 workers each have a 220-minute limit. Resource use and throughput on a hosted runner remain unknown.
 
@@ -149,4 +149,4 @@ Use `python -B tools/compare_platforms.py <left.zip> <right.zip>`. The reader ac
 
 `python -B tools/scan_release.py --report out/private-scan.json` writes an optional new local inventory. By default it only prints counts. Scan tracked and eligible untracked release files, reachable Git history, annotated tags and reflog commits. Private working trees, raw directories and ignored build caches are outside the release inventory. Detect address fields, drive and profile paths, local account markers, likely credential patterns, files over 5 MB, possible source fragments, code provenance and large or opaque files. The inventory masks sensitive findings and never reproduces an address in the report. Synthetic fixtures can resemble raw data. Only the exact reviewed contents of LICENSE and THIRD_PARTY_NOTICES.md at the repository root are recognized as known notices. Other paths and altered notices remain subject to the original scan. Inspect each class of finding. The scanner cannot establish authorship, rights, attribution completeness or absence of secrets.
 
-Before any public work, the user must decide how to handle prior personal author metadata, review data distribution rights and links, approve a source and output inventory, confirm the public MATLAB plan and account capacity, and authorize moving reviewed templates. No template enters the active workflow folder here. See the [current evidence](review_v66.md) and the [first rehearsal](history/review_v51.md) for separate measurements.
+Before any public work, the user must decide how to handle prior personal author metadata, review data distribution rights and links, approve a source and output inventory, confirm the public MATLAB plan and account capacity, and authorize moving reviewed templates. No template enters the active workflow folder here. See the [v67 check](review_v67.md), [readiness evidence](review_v66.md) and [first rehearsal](history/review_v51.md) for separate measurements.
