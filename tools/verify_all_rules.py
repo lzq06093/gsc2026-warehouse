@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 import all_rules_report as report
 import audit_all_rules as audit
+import figure_report as graphics
 import package_t1 as pkg
 import pallet_report as archive
 import reference_all_rules as ref
@@ -212,6 +213,26 @@ class AllRulesChecks(unittest.TestCase):
         current["pools"][0]["runs"][-1][1] = 13
         with self.assertRaisesRegex(ValueError,"Timed candidate record"):
             audit.measured(current,1,n)
+
+    def test_e2_headings_and_note_are_distinct(self):
+        tree = graphics.ET.Element(graphics.NS+"svg")
+        rows = [(34,114,"M1R minus B1"),(375,114,"M1RB minus B1B2"),
+                (31,426,"Tight cap / M1RB minus B1B2 +0.500000 (exploratory) M1RB2 minus B1B2 -0.250000 (descriptive)")]
+        for x,y,label in rows:
+            graphics.ET.SubElement(tree,graphics.NS+"text",x=str(x),y=str(y)).text = label
+        graphics.e2_headings(tree,.5,-.25)
+        for key in ("missing","swapped","wrong role","buried"):
+            altered = deepcopy(tree)
+            if key=="missing":
+                altered.remove(altered[1])
+            elif key=="swapped":
+                altered[0].text,altered[1].text = altered[1].text,altered[0].text
+            elif key=="wrong role":
+                altered[2].text = altered[2].text.replace("descriptive","primary")
+            else:
+                altered[2].set("y","110")
+            with self.subTest(key=key),self.assertRaisesRegex(ValueError,"Displayed receipt 5"):
+                graphics.e2_headings(altered,.5,-.25)
 
     def test_figure_source_guard(self):
         before,full = synthetic_tables()

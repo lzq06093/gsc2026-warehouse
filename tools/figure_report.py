@@ -92,6 +92,20 @@ def repair_label(value):
     return str(clean.quantize(Decimal("0.1"),rounding=ROUND_HALF_UP))
 
 
+def e2_headings(tree,old,new):
+    """The tight-cap note repeats the right comparison. Require both independent panel titles."""
+    names = ("M1R minus B1","M1RB minus B1B2")
+    note = f"Tight cap / {names[1]} {old:+.6f} (exploratory) M1RB2 minus B1B2 {new:+.6f} (descriptive)"
+    labels = [(" ".join(e.text.split()),float(e.get("x")),float(e.get("y"))) for e in tree.iter(NS+"text")]
+    for title,at in zip(names,(34,375),strict=True):
+        hits = [(x,y) for t,x,y in labels if t==title]
+        require(len(hits)==1 and abs(hits[0][0]-at)<.001 and 100<hits[0][1]<125,
+                "Displayed receipt 5 panel heading")
+    notes = [(t,x,y) for t,x,y in labels if t.startswith("Tight cap")]
+    require(len(notes)==1 and notes[0][0]==note and 0<notes[0][1]<50 and 400<notes[0][2]<440,
+            "Displayed receipt 5 tight cap note")
+
+
 def displayed(raw,caption,index,built):
     """Check displayed claims independently of the sidecars and the render routine."""
     tables,pairs = built
@@ -164,6 +178,7 @@ def displayed(raw,caption,index,built):
         snippets.extend([f"{rows[0][3]} paired orders","100000 + rank"])
     elif index==5:
         old,new = ref.tight_means(tables)
+        e2_headings(tree,old,new)
         snippets.extend(["Tight cap",f"M1RB minus B1B2 {old:+.6f} (exploratory)",
                          f"M1RB2 minus B1B2 {new:+.6f} (descriptive)"])
         prose.extend([f"{old:+.6f} (exploratory)",f"{new:+.6f} (descriptive)"])
