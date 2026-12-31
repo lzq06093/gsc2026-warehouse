@@ -25,3 +25,7 @@ The [flow experiments](experiments_flow.md) compare the same underlying warehous
 [Warehouse timing](warehouse_model.md) uses paired clocks. The four synthetic cases and three archived S9 examples retain the scheduled order. The sampling model is a timing comparison with simplified collision geometry.
 
 The [offline discovery design](weak_spots.md) assigns equal initial budgets. Each source has sixty attempts including rejected inputs. Keep duplicates and rejected attempts when describing effort. [Proposal origins](genai/weak_spots.md) distinguish prewritten hypotheses from runtime control.
+
+## E2 after including B2
+
+The fourth amendment follows the 200 Gate 1 orders and the original 50 tuning orders. Both new selections draw from the frozen plans. M1RB2 includes both nine-plan menus. Its differences from those menus describe how many moves the additional choices can save. B1B2M1 uses M1, the earlier project method, to give an equal-size exploratory control. The primary family still contains two contrasts. The [cell guide](experiments_cell.md#e2-all-simple-rules) specifies the candidate sets, timing rotations and private readback. No final order was examined.

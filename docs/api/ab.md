@@ -2,6 +2,17 @@
 
 [All functions](index.md)
 
+## rap.allRules
+
+`result = allRules(count,cost,free)`
+
+Choose M1RB2 and B1B2M1 from the same recorded candidate table.
+
+- **Inputs**  Row vectors of 17 counts and costs plus a nonbinding integer pallet limit.
+- **Outputs**  Two ordered column lists and eight selections across four requested limits.
+- **Units**  Pallets and expected moves per order.
+- **Errors**  Local identifiers include rap:AllInputs.
+
 ## rap.analysisPlan
 
 `p = analysisPlan(mode)`
@@ -155,6 +166,17 @@ Minimize total travel, then the row tuple in task order.
 - **Outputs**  One distinct robot row per task, in task order.
 - **Units**  common distance scale, one-based indices.
 - **Errors**  Local identifiers include rap:WarehouseInput.
+
+## rap.auditAllRules
+
+`auditAllRules(count,cost,free,prior,extra)`
+
+Independently reconstruct both thirteen-plan choices and their shared limit.
+
+- **Inputs**  Seventeen counts and costs, nonbinding limit, prior nine-plan choices and new choices.
+- **Outputs**  No return value. A valid record satisfies the minimum over the two original portfolios.
+- **Units**  Pallets and expected moves per order.
+- **Errors**  Local identifiers include rap:AllCandidates, rap:AllOrder, rap:AllChoice, rap:AllLimit, rap:AllTie and rap:AllMinimum. Earlier audit errors also propagate.
 
 ## rap.auditBattery
 
@@ -312,11 +334,11 @@ Verify the separate aisle using manifests and recorded history.
 
 ## rap.auditPoolBudget
 
-`auditPoolBudget(b,rank,n)`
+`auditPoolBudget(b,rank,n,includeAll)`
 
-Check the original portfolios, candidate runs and time records for an expanded E2 order.
+Check the original and optionally extended choice and timing records.
 
-- **Inputs**  Combined order receipt, order rank and carton count.
+- **Inputs**  Combined order receipt, order rank, carton count and optional flag for the two thirteen-plan choices. The default is false.
 - **Outputs**  No value on successful audit.
 - **Units**  Pallets, expected moves and seconds.
 - **Errors**  Local identifiers include rap:PoolEvidence and rap:PoolTiming.
@@ -587,12 +609,12 @@ Stable postponement of the first high-risk boxes in footprint order.
 
 ## rap.budgetExperiment
 
-`out = budgetExperiment(order,rank,includePools)`
+`out = budgetExperiment(order,rank,includePools,includeAll)`
 
 Evaluate every frozen candidate and full capacity frontier.
 
-- **Inputs**  One trial order, its tuning rank and an optional logical flag, default false.
-- **Outputs**  Cost, volume, budget and frontier records. The option adds two pools and independent candidate clocks.
+- **Inputs**  One trial order, rank and optional logical flags. Both default to false. The fourth argument requires the third when enabled.
+- **Outputs**  Cost, volume, budget and frontier records. The third flag adds the two nine-plan choices and two independent clocks. The fourth adds the two thirteen-plan choices and a third clock.
 - **Units**  Cartons, pallets, expected moves and seconds.
 - **Errors**  Local identifiers include rap:PilotPlan and rap:PoolOption.
 

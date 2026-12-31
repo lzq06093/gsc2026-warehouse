@@ -17,7 +17,7 @@ D.names = ["01_floor" "02_erc" "03_e1_sampling" "04_e2_tradeoff" "05_e2_differen
     "06_e3_supply" "07_e4_repair" "08_e5_stress" "09_e8_recall" "10_e6_discovery" ...
     "11_e7_timing" "12_gates"];
 D.rates = [1 3 5 10];
-D.methods = ["B0" "B1" "B2" "M1" "M1R" "M1RB" "B1B2"];
+D.methods = ["B0" "B1" "B2" "M1" "M1R" "M1RB" "B1B2" "M1RB2"];
 D.caps = ["minus1" "base" "plus1" "free"];
 D.policies = ["fixed" "oneway" "twoway"];
 D.tiers = ["lower" "middle" "upper"];
@@ -63,7 +63,7 @@ D.keys{12} = {1,["G2_first" "G2_repeat" "G3" "G4_first" "G4_repeat"]};
 end
 
 function [samples,trade,points,summary,conditions] = palletPanels(folder,D)
-conditions = zeros(numel(D.rates)*numel(D.caps)*3,15);
+conditions = zeros(numel(D.rates)*numel(D.caps)*7,15);
 pallets = cell(numel(D.rates),1);
 trade = zeros(numel(D.rates)*numel(D.methods)*numel(D.caps),7);
 entryIndex = 0;
@@ -84,24 +84,36 @@ for rateIndex = 1:numel(D.rates)
         series{i} = [repmat([rate i],size(records,1),1) records(:,[1 6 12 8 9])];
     end
     pallets{rateIndex} = rap.figureSamples(vertcat(series{:}));
-    u = tagged(folder,compose("e2_pool_%02d",rate),D.mode);
+    u = tagged(folder,compose("e2_all_%02d",rate),D.mode);
     n = height(u);
     need(n==height(t),"Pallet pairing");
     if D.mode=="pilot"
         earlier = tagged(folder,compose("e2_%02d",rate),D.mode);
+        prior = tagged(folder,compose("e2_pool_%02d",rate),D.mode);
         for field = string(earlier.Properties.VariableNames)
             if field~="computeSeconds"
-                need(isequaln(earlier.(field),u.(field)),"Historical E2 fields");
+                need(isequaln(earlier.(field),prior.(field)),"Historical E2 fields");
             end
         end
-        need(all(number(u.M1RSeconds)>0 & number(u.M1RBSeconds)>0),"Candidate timing");
+        clocks = ["computeSeconds" "M1RSeconds" "M1RBSeconds" "firstTimed"];
+        for field = string(prior.Properties.VariableNames)
+            if ~ismember(field,clocks)
+                need(isequaln(prior.(field),u.(field)),"Earlier seven E2 choices changed");
+            end
+        end
+        need(all(number(prior.M1RSeconds)>0 & number(prior.M1RBSeconds)>0),"Historical timing");
         expected = ["M1R" "M1RB"];
-        need(isequal(u.firstTimed,reshape(expected(1+mod((1:n)+rateIndex,2)),[],1)),"Timing order");
+        need(isequal(prior.firstTimed,reshape(expected(1+mod((1:n)+rateIndex,2)),[],1)),"Historical timing order");
+        need(all(number(u.M1RSeconds)>0 & number(u.M1RBSeconds)>0 & number(u.M1RB2Seconds)>0),"Candidate timing");
+        cycle = ["M1R" "M1RB" "M1RB2"];
+        expected = cycle(1+mod((1:n).'+rateIndex-2+(0:2),3));
+        need(isequal([u.firstTimed u.secondTimed u.thirdTimed],expected),"Three-clock rotation");
     end
-    cells = zeros(n,8,numel(D.methods),numel(D.caps));
-    for j = 1:numel(D.methods)
+    roster = [D.methods "B1B2M1"];
+    cells = zeros(n,8,numel(roster),numel(D.caps));
+    for j = 1:numel(roster)
         for k = 1:numel(D.caps)
-            field = D.methods(j)+"_"+D.caps(k);
+            field = roster(j)+"_"+D.caps(k);
             data = zeros(n,8);
             for i = 1:n
                 entry = fieldsOf(u.(field)(i));
@@ -109,8 +121,10 @@ for rateIndex = 1:numel(D.rates)
                 data(i,:) = entry(1:8);
             end
             cells(:,:,j,k) = data;
-            entryIndex = entryIndex+1;
-            trade(entryIndex,:) = [rate j k n mean(data(:,2:3),1) sum(data(:,8))];
+            if j<=numel(D.methods)
+                entryIndex = entryIndex+1;
+                trade(entryIndex,:) = [rate j k n mean(data(:,2:3),1) sum(data(:,8))];
+            end
         end
     end
     for k = 1:numel(D.caps)
@@ -127,6 +141,15 @@ for rateIndex = 1:numel(D.rates)
         eligible = r(:,3);
         eligible(r(:,8)>0) = Inf;
         need(all(abs(u1(:,3)-min(b(:,3),eligible))<=1e-9),"Pool portfolio bound");
+        allRules = cells(:,:,8,k);
+        equalCount = cells(:,:,9,k);
+        need(all(ismember(allRules(:,1),[1:9 14:17]) & ismember(equalCount(:,1),1:13)),"All-rule membership");
+        for h = 8:9
+            v = cells(:,:,h,k);
+            need(all(v(:,5)==b(:,5) & v(:,6)==cap & v(:,2)<=cap & v(:,8)==0 & ...
+                v(:,7)==(v(:,2)>v(:,5)) & v(:,4)==(v(:,1)==1)),"All-rule effective limit");
+        end
+        need(all(abs(allRules(:,3)-min(u1(:,3),u2(:,3)))<=1e-9),"All-rule union cost");
         main = rate==3 && D.caps(k)=="plus1";
         specs = [D.plan.primary.E2 D.plan.primary.E2Pool D.plan.descriptive.E2Bound];
         names = ["E2" "E2Pool" "E2Bound"];
@@ -143,8 +166,18 @@ for rateIndex = 1:numel(D.rates)
             if main
                 summary.(names(pos)) = entry;
             end
-            row = 12*(rateIndex-1)+3*(k-1)+pos;
+            row = 28*(rateIndex-1)+7*(k-1)+pos;
             conditions(row,:) = [rate k pos group n entry.mean entry.better level entry.seed ...
+                entry.percentile entry.bca entry.studentized];
+        end
+        more = ["E2AllRules" "E2AddB2" "E2VsB1" "E2Equal13"];
+        others = [u2(:,3) u1(:,3) b(:,3) equalCount(:,3)];
+        for pos = 1:4
+            spec = D.plan.allRulesAmendment.contrasts.(more(pos));
+            role = 2+(pos==4);
+            entry = rap.pairedSummary(allRules(:,3),others(:,pos),spec.seed,spec.confidence);
+            row = 28*(rateIndex-1)+7*(k-1)+3+pos;
+            conditions(row,:) = [rate k 3+pos role n entry.mean entry.better spec.confidence spec.seed ...
                 entry.percentile entry.bca entry.studentized];
         end
         if main

@@ -19,7 +19,7 @@ import reference_pallet as stream
 
 ROOT = Path(__file__).resolve().parents[1]
 PLAN = ROOT/"config"/"analysis_plan.json"
-SHA = "ba9dc2016294f21a2f31731569c160bf487fa4ba83ef6baf8bafa37b10cf272c"
+SHA = "57591af763df50374a0a2b973f8bdf615fd469a49392ea5346199a1410ae0ab0"
 FIXTURE = ROOT/"tests"/"fixtures"/"statistics.json"
 DRAWS = 10000
 WORD = 4294967088
@@ -45,7 +45,7 @@ def plan(mode="pilot",source=PLAN):
     require(method in (*METHODS,"undecided"),"Unknown interval")
     canonical = data.replace(f'"interval": "{method}"'.encode("ascii"),b'"interval": "undecided"')
     require(sha256(canonical).hexdigest()==SHA,"Unapproved analysis plan")
-    require(a["schema"]=="rap-analysis/4" and a["draws"]==DRAWS and
+    require(a["schema"]=="rap-analysis/5" and a["draws"]==DRAWS and
             list(a["primary"])==["E2","E2Pool","E3","E3Feed3","E4","E4Moves"] and a["confidence"]==.95
             and list(a["secondary"])==["E3Oneway","E3Feed3Oneway"] and list(a["reference"])==["E4TwoTables","E4Ample"],
             "Unexpected contrasts")
@@ -61,6 +61,15 @@ def plan(mode="pilot",source=PLAN):
             a["descriptive"]=={"E2Bound":dict(a["primary"]["E2"],first="M1RB",confidence=.95)} and
             amendment["candidatesPerSide"]==9 and amendment["otherConditions"]=="exploratory",
             "E2 family coverage or descriptive contrast")
+    extra = a["allRulesAmendment"]
+    require(extra["number"]==4 and extra["unchangedPrimaries"]==pair["contrasts"] and
+            extra["columns"]==dict(M1RB2=[*range(1,10),14,15,16,17],B1B2M1=list(range(1,14))) and
+            list(extra["contrasts"])==["E2AllRules","E2AddB2","E2VsB1","E2Equal13"] and
+            extra["clockCycle"]==["M1R","M1RB","M1RB2"] and extra["finalOrdersExamined"]==0,"All-rule plan")
+    for item,control,n in zip(extra["contrasts"].values(),("B1B2","M1RB","B1","B1B2M1"),(9,9,5,13),strict=True):
+        role = "exploratory" if control=="B1B2M1" else "descriptive"
+        require(item==dict(first="M1RB2",second=control,scope=role,counts=[13,n],metric="ERC",unit="order",
+                           seed=20275002,confidence=.95),"All-rule comparator")
     revision = a["rebuildAmendment"]
     pair = revision["e4Family"]
     base = a["reference"]["E4TwoTables"]

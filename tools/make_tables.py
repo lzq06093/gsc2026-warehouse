@@ -7,12 +7,13 @@ import os
 from pathlib import Path
 from statistics import fmean,median
 
+import reference_all_rules as rules
 import reference_figures as ref
 from figure_report import check_readme,FIGURES
 from freeze_p1 import require
 
 ROOT = ref.ROOT
-TABLES = ROOT/"out"/"tables-v64"
+TABLES = ROOT/"out"/"tables-v65"
 
 
 def cell(q):
@@ -85,40 +86,74 @@ def pair_tables(folder,mode):
 def pool_tables(source,folder,mode):
     rows = ref.read(folder,"e2_conditions")
     plan = ref.stats.plan(mode)
+    specs = {**plan["primary"],**plan["descriptive"],**plan["allRulesAmendment"]["contrasts"]}
     results = []
-    for row in sorted(rows,key=lambda r:(r["scope"]=="exploratory",r["id"]=="E2Bound")):
-        spec = plan["descriptive" if row["id"]=="E2Bound" else "primary"][row["id"]]
+    for row in sorted(rows,key=lambda r:("primary","descriptive","exploratory").index(r["scope"])):
+        spec = specs[row["id"]]
         fields = [row["rate_pct"],row["budget"],row["scope"],spec["first"]+" minus "+spec["second"],
-                  row["n"],num(row["mean"]),row["better"],f'{100*num(row["confidence"]):g}%']
+                  row["n"],f'{num(row["mean"]):+.12f}',row["better"],f'{100*num(row["confidence"]):g}%']
         for method in ref.stats.METHODS:
             fields.append(f'[{num(row[method+"Lo"]):.4f}, {num(row[method+"Hi"]):.4f}]')
         results.append(fields)
     body = ["## E2 | Two primary comparisons and the remaining conditions",
-            "The first two rows use 97.5% intervals for a nominal 95% family. Both second-stage pools use nine "
-            "candidates. The bound against B1 follows from inclusion. Its magnitude, number improved and intervals "
-            "are descriptive. The remaining conditions are exploratory. Each interval uses the same 10,000 paired "
-            "order draws with seed 20275002. Negative differences favor the first method.",
+            "Only the first two rows use 97.5% intervals for a nominal 95% family. Both original pools use nine "
+            "candidates. M1RB2 adds four M1R candidates to B1B2 or four B2 candidates to M1RB. The resulting "
+            "13 include both smaller sets. The increment over each, and the bound against B1, are descriptive. "
+            "The equal-size B1B2M1 portfolio uses the earlier project method M1 and is exploratory. "
+            "Each interval uses 10,000 paired order draws with seed 20275002. Negative differences mean fewer "
+            "expected moves. Lower counts record strictly negative differences.",
             table(["Risk (%)","Cap","Role","Contrast","Orders","Mean ERC difference","Lower","Level",
                    "Percentile","BCa","Studentized"],results)]
     if mode=="pilot":
         timings,summary = [],[]
+        names = ("M1R","M1RB","M1RB2")
         for pct in ref.RATES:
-            data = ref.pool_data(source,pct,mode)
-            a = [num(v["M1RSeconds"]) for v in data]
-            b = [num(v["M1RBSeconds"]) for v in data]
-            summary.append([pct,len(a),sum(v["firstTimed"]=="M1R" for v in data),
-                            fmean(a),fmean(b),median(a),median(b),fmean(y-x for x,y in zip(a,b,strict=True))])
-            timings.extend([pct,row["tuningRank"],row["firstTimed"],x,y,y-x]
-                           for row,x,y in zip(data,a,b,strict=True))
+            data = ref.all_data(source,pct,mode)
+            clocks = [[num(row[k+"Seconds"]) for k in names] for row in data]
+            for name,values in zip(names,zip(*clocks,strict=True),strict=True):
+                summary.append([pct,name,len(values),*(sum(v[key+"Timed"]==name for v in data)
+                               for key in ("first","second","third")),fmean(values),median(values)])
+            timings.extend([pct,row["tuningRank"],row["firstTimed"],row["secondTimed"],row["thirdTimed"],
+                            a,b,c,b-a,c-b] for row,(a,b,c) in zip(data,clocks,strict=True))
         body += ["## Candidate computation | seconds",
-                 "Both groups start fresh after risk assignment. The five-candidate M1R clock measures B0 plus four "
-                 "M1R configurations. M1RB also evaluates four B1 configurations. This comparison excludes selection, "
-                 "including any separate work needed to establish the B1 limit for an operational M1R run. "
-                 "Group order alternates by rank and rate. Clock differences are local observations.",
-                 table(["Risk (%)","Orders","M1R first","Mean five","Mean nine","Median five","Median nine","Mean extra"],
-                       summary),
-                 table(["Risk (%)","Order","First timed","M1R","M1RB","Nine minus five"],timings)]
+                 "Each group starts fresh after risk assignment. M1R computes B0 and four M1R configurations. "
+                 "M1RB adds four B1 configurations. M1RB2 also evaluates four B2 configurations. The clocks "
+                 "exclude selection and any separate work needed to establish the B1 limit for M1R. "
+                 "Group order rotates with rank and rate. Clock differences are local observations.",
+                 table(["Risk (%)","Group","Orders","First","Second","Third","Mean s","Median s"],summary),
+                 table(["Risk (%)","Order","First","Second","Third","M1R","M1RB","M1RB2",
+                        "Nine minus five","Thirteen minus nine"],timings)]
     return body
+
+
+def gate_portfolios():
+    """Report a retrospective E2 lookup with no warehouse or packing run."""
+    cases = list(rules.gate())
+    checks = rules.controls(cases,"gate")
+    stats = rules.gate_intervals(cases)
+    comparisons,choices = [],[]
+    for k,j,n,mean,lower,level,*limits in stats:
+        cap = rules.prior.CAPS[k-1]
+        name = rules.AGAINST[j-1]
+        role = "exploratory" if name=="B1B2M1" else "descriptive"
+        expected = checks[cap][name]
+        require(abs(expected[0]-mean)<=rules.EPS and expected[1]==lower,"Gate portfolio summary")
+        comparisons.append([cap,role,"M1RB2 minus "+name,n,f"{mean:+.12f}",lower,f"{level:.0%}",
+                            *(f"[{limits[i]:.4f}, {limits[i+1]:.4f}]" for i in (0,2,4))])
+    for cap,row in checks.items():
+        choices.append([cap,row["pallets"],*(row["source"].get(name,0) for name in ("B0","B1","B2","M1R"))])
+    return ["## Gate 1 | Historical 200 orders at 3% recall",
+            "Retrospective use of the recorded 17 candidates per order. The two 13-choice portfolios were "
+            "introduced after inspecting these orders and the tuning pilot. They do not change Gate 1. "
+            "M1RB2 contains both nine-choice portfolios. Its differences from those and B1 describe the "
+            "increment from enlarging the candidate set. B1B2M1 instead adds the earlier project method M1 "
+            "to B1B2. This equal-size comparison is exploratory.",
+            "Each mean is a difference in expected moves per order. Lower counts record strictly negative differences. "
+            "Intervals resample paired orders 10,000 times at seed 20275002.",
+            table(["Cap","Role","Contrast","Orders","Mean ERC difference","Lower","Level",
+                   "Percentile","BCa","Studentized"],comparisons),
+            "## M1RB2 | Total pallets and selected source by order",
+            table(["Cap","Pallets","B0","B1","B2","M1R"],choices)]
 
 
 def pallet_tables(f):
@@ -135,7 +170,8 @@ def pallet_tables(f):
             "Mean expected moves per order. Pair excess subtracts the formula from the sum over ordered pairs.",
             table(["Rate (%)","Orders","Pallets","Formula","Sampled","Pairs","Pair excess"],samples),
             "## E2 | Capacity and expected moves",
-            "These per-order means include budget misses. The effective limit for finite M1 and M1R selections uses the corresponding B1 count.",
+            "Figure 04 shows eight selection rules. These per-order means include budget misses. Finite limits "
+            "for M1, M1R and the portfolios use the corresponding B1 count.",
             table(["Rate (%)","Method","Budget","Orders","Mean pallets","Mean ERC","Over effective"],
                   project(f,ref.NAMES[3],ref.HEADERS[3].split(","))),
             "## E2 | Ordered differences",
@@ -218,6 +254,8 @@ def documents(source,figures,folder,mode):
     panels = {"paired":pair_tables(figures,mode),"pallets":pallet_tables(figures),
               "pool_comparisons":pool_tables(source,figures,mode),"repair_comparisons":repair_tables(figures),
               "flow":flow_tables(figures),"discovery_and_gates":other_tables(figures)}
+    if mode=="pilot":
+        panels["gate_portfolios"] = gate_portfolios()
     gallery = ["## Measurement tables","\n".join("- ["+k.replace("_"," ").title()+"]("+k+".md)" for k in panels),
                "## Figures"]
     base = Path(os.path.relpath(figures,folder)).as_posix()

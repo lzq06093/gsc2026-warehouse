@@ -50,6 +50,7 @@ All CSVs have a pilot label, anonymized rank and MATLAB computation seconds. Eac
 - `p5_e2_XX_pilot.csv` gives baseline fill and group. Each method and cap contains the one-based frozen column, pallet count, ERC, B0 fallback, requested and effective caps, corresponding miss flags and individual fills. The frontier contains method index (B0, B1, B2, M1, M1R), count, lowest ERC and a representative column.
 - `p5_e2_pool_XX_pilot.csv` retains those fields and adds M1RB and B1B2 at each cap. The last fields hold M1RSeconds, M1RBSeconds and firstTimed. The overall computeSeconds measures the longer checkpoint. The original frontier remains a description of the five earlier families.
 - `p5_e4_pilot.csv` records all three policies for the six recall types. Requests give pallet then one-based member indices. Records contain moves, automated seconds, extra decks, manual handoffs, minimum margin and restore failure code. Discrepancies give the pallet, local index, order index, lift obstruction, safety result, equilibrium result and residual.
+- `p5_e2_all_XX_pilot.csv` keeps the seven earlier choices, records new checkpoint and candidate times and adds M1RB2 and B1B2M1 for every cap. The three group labels follow the measured order. Each cell with a choice contains column, pallets, ERC, fallback flag, requested and effective caps, two overrun flags and per-pallet fills.
 - `p5_e4_ample_pilot.csv` adds a rebuildAmple record per class, using the same fields. The final columns count available cases, paired completions of local with each rebuild and both rebuilds together, then handoffs of each policy per order. Its computation time belongs to the v62 four-policy S13 run. Reproduce the older fields against the original archive before writing the new file.
 - `p5_e4_free_pilot.csv` preserves the old measurement columns and carries the v64 probe time. It adds flexible trials in summary form, all five policies' terminal stages and reasons, the original and requested counts, bound, charge, difference and coverage. See [the current pilot](#v64-tuning-results--pilot).
 - `p5_cell_pilot.json` reports timing, projection, sampling coverage, capacity tradeoffs by fill, handoffs and receipt digests. S11 and S12 already evaluate four rates. Multiply measured probe work by ten for a linear 500-order projection. For E4 also show a conservative four-independent-run scenario. No final orders are needed for an estimate.
@@ -179,7 +180,7 @@ Use the archived v62 computation source for S1 and S13 and the subsequent v62 re
 
 ## E2 extension after the original pilot
 
-The owner approved two more selection rules on 2026-12-30 JST, after observing Gate 1 and the tuning pilot. Only E2 changes. Use `rap.budgetExperiment(order,rank,true)` for a synthetic comparison. The default two-argument form still returns the original record. S12 opts in explicitly. The complete table of 17 measured plans, selections for the original five rules, individual fill values, strata and original frontier remain in their prior fields.
+The owner approved two more selection rules on 2026-12-30 JST, after observing Gate 1 and the tuning pilot. Only E2 changes. Use `rap.budgetExperiment(order,rank,true)` for a synthetic comparison. The default two-argument form still returns the original record. The v63 S12 probe opted in explicitly. The complete table of 17 measured plans, selections for the original five rules, individual fill values, strata and original frontier remain in their prior fields.
 
 The frozen catalog has B0 in column 1, four B1 entries in 2 through 5, B2 in 6 through 9, M1 in 10 through 13 and M1R in 14 through 17. M1RB uses columns 1 through 5 and 14 through 17, in order. B1B2 uses 1 through 9 in order. The three finite requests are B0, B0 plus one and B0 minus one. Find B1 using that request, then use its actual count as the shared limit. The unlimited pilot uses the carton count as a nonbinding upper limit.
 
@@ -255,9 +256,9 @@ For the first primary comparison the counts of lower, tied and higher ERC were 4
 | 10% | B0 minus one | Exploratory | -0.199682 | +0.346704 | -1.266957 | 32 |
 | 10% | Unlimited | Exploratory | -1.456348 | -1.444798 | -1.456348 | 50 |
 
-The averages use the original unrounded checkpoint costs. The figure inputs use the published precision. Their variation is below 1e-9. The generated `e2_conditions.csv` lists all 48 estimates and interval endpoints. The complete record of order-level fills and timings is in the [1 percent](../results/p5_e2_pool_01_pilot.csv), [3 percent](../results/p5_e2_pool_03_pilot.csv), [5 percent](../results/p5_e2_pool_05_pilot.csv) and [10 percent](../results/p5_e2_pool_10_pilot.csv) files.
+The averages use the original unrounded checkpoint costs. The figure inputs use the published precision. Their variation is below 1e-9. The v63 `e2_conditions.csv` lists all 48 earlier estimates and interval endpoints. The complete record of order-level fills and timings is in the [1 percent](../results/p5_e2_pool_01_pilot.csv), [3 percent](../results/p5_e2_pool_03_pilot.csv), [5 percent](../results/p5_e2_pool_05_pilot.csv) and [10 percent](../results/p5_e2_pool_10_pilot.csv) files.
 
-### Candidate computation times | pilot
+### Candidate computation times | v63 pilot
 
 Seconds per order at each rate. Five refers to M1R, nine to M1RB. Each rank contributes to both clocks. The last column subtracts five from nine.
 
@@ -354,3 +355,43 @@ The paired intervals below use the lower-tier requests, with seed 20275004 and 1
 Figure 07 uses 22 lower, 6 middle and 14 upper requests completed by all four active methods for its bars. The primary time and movement contrasts have different denominators. Keep the refusal counts in view when reading these estimates.
 
 The single v64 S13 run took 3674.081 s including startup and export. Its 50 probes used 3651.812 s. The independent motion reference checked 18,608 trial records, including 4,133 refusals. The 891 earlier plan records and all 2,357 survey entries match v62 exactly. The archived ample pilot was not repeated.
+
+## E2 all simple rules
+
+The owner approved both thirteen-plan selections on 2026-12-31 JST after seeing 200 Gate 1 orders and 50 tuning orders. No final order entered the design or the checks. The [statistical plan](analysis_plan.md) keeps the two E2 primary comparisons at 97.5%. See [limitations](limitations.md#what-the-thirteen-candidate-comparison-can-show) for the adverse tight-budget result and the scope of this comparison.
+
+### Ordered columns and limits
+
+| Selection | Columns in tie order | Purpose |
+|---|---|---|
+| M1RB | 1 to 5, 14 to 17 | Original nine-plan portfolio with M1R |
+| B1B2 | 1 to 9 | All nine simple choices |
+| M1RB2 | 1 to 9, 14 to 17 | All simple choices plus four M1R plans |
+| B1B2M1 | 1 to 13 | Equal-size exploratory control using the earlier project method M1 |
+
+All columns already exist in the frozen catalog. No configuration changed and none was tuned again. For a finite request, first choose B1 under the requested cap. Use its actual pallet count as the common effective limit even when B1 misses the request. Under the unlimited setting every plan remains eligible. The nonbinding sentinel is the carton count for an order or the largest recorded count for the historical CSV. Each menu uses `rap.pickPlan`. Within 1e-9 of the smallest eligible ERC, prefer fewer pallets and then the earlier candidate. The choice record distinguishes a requested-cap overrun from an effective-limit miss.
+
+M1RB2 is the union of M1RB and B1B2. Their shared five choices are B0 and all four B1 plans. Each menu always contains the eligible B1 winner. The minimum over the union is the lower of the two minima. A selected cost is at most 1e-9 above its menu's minimum. The smaller of the two selected costs and the selected union cost therefore both lie within the same 1e-9 band. Check this relation per order at each risk and cap. Report only the magnitude, number improved and intervals for the nested contrasts. Comparing M1RB2 with B1B2M1 is exploratory.
+
+### Three synthetic orders by hand
+
+Use a loose request and 3 percent recall. All cartons have mass 4 kg except the single carton, which weighs 3 kg.
+
+1. Rank 1 contains one 275 by 225 by 175 mm carton. No carton blocks it. Every plan uses one pallet at zero ERC. The first column B0 wins both menus.
+2. Rank 2 has two 850 by 650 by 780 mm cartons. Two base areas total 1,105,000 square mm, exceeding 960,000. Two heights total 1,560 mm, exceeding 1,500. Each carton therefore needs its own pallet. Both costs are zero and B0 wins both menus.
+3. Rank 3 uses two 1,000 by 610 by 180 mm cartons. The pair cannot fit side by side, but can stack. The lower carton needs the other moved when only the lower one is recalled. B0 gives (2/35)(349/350) = 0.056979591837. Reversing the stack gives (1/350)(33/35) = 0.002693877551. B1 uses one pallet. Both menus pick column 2 at that limit.
+
+The cost-table examples in `tests/fixtures/all_rules.json` also separate the main failure modes. With two pallets each, costs 4, 0.25 and 1 on columns 2, 6 and 14 make B2 essential. When those three costs are 1, column 2 must win. If column 2 needs only one pallet at cost 4 and the competing cheaper plans need two, the loose request of three still permits only one after B1. The unrestricted menu can then change the choice. Both implementations check the winner, caps and flags independently of the clocks.
+
+### Three candidate clocks
+
+`rap.budgetExperiment(order,rank)` keeps the original five choices. A true third argument adds the v63 nine-plan choices and two clocks. A true fourth argument requires the third and enables both thirteen-plan choices. S12 enables both flags. Use the same fourth flag in `rap.auditPoolBudget` to check its record.
+
+Each group recomputes its plans after assigning risk. The three widths are five for M1R, nine for M1RB and thirteen for M1RB2. Start with that order and rotate left by (rank + rate index - 2) modulo 3. The rate indices 1 through 4 denote 1, 3, 5 and 10 percent. Each group retains its exact column order. Its clock includes the plan computations and recording of those results. It excludes selection, common preparation and any separate operational calculation of B1's limit. Check all 27 timed records against the original 17 observations at the same risk. B1B2M1 shares the observation table and has no fourth clock.
+
+### Reproduction and historical checks
+
+1. Generate a private synthetic file once with `python -B tools/reference_all_rules.py --batch out/autopilot/v65-synthetic.jsonl`. Index i from 1 through 1,000 has an independent cost table with seed 2027650000 + i and an order of one through five cartons with seed 2027652000 + i. Both use the project permutation generator.
+2. In MATLAB add `tools` to the path. Run `compare_all_rules(file,1:500,fullfile(pwd,'results','p1_gate_runs.csv'))` and `compare_all_rules(file,501:1000)` with the same input file. Pass its name and both returned observed.jsonl paths to `python -B tools/reference_all_rules.py --compare` in that order. The first folder also holds the Gate 1 interval comparison. No gate or warehouse experiment is launched.
+3. Generate the 50 private tuning controls once with `python -B tools/reference_all_rules.py --export out/autopilot/v65-selection`. Keep the authenticated v63 S12 bundle and all prior CSVs. The S12 development probe is restricted to the tuning manifest. Use the saved v65 results for review.
+4. `python -B tools/all_rules_report.py --compare out/autopilot/v65-selection` verifies both receipts, every historical observation, capacities, all common selections, timed plans and independent predictions. It checks the four separate CSVs byte for byte. The original `--write` operation requires all four destinations to be absent. Clocks are measured afresh and can differ. See the [review record](review_v65.md) for the full command list.

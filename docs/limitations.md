@@ -147,3 +147,11 @@ In the exploratory Gate 1 comparison, M1RB minus B1B2 averaged -0.450183 moves p
 We chose these two portfolios after the Gate 1 results on 200 orders and the tuning results on 50 orders were available. The frozen candidate rows support a retrospective calculation at 3 percent only. They cannot show what would happen under different risks without new simulations. The final 500 orders were not examined. The original gate, the other experiments and every warehouse decision keep their earlier settings.
 
 M1RB can always use the B1 winner. A cost bound against an included option is a property of selection and cannot establish a benefit of the M1R layouts. The nine-against-nine comparison controls list length. Equal list lengths do not ensure equally diverse placements or equal computing time. Each timer measures candidate computation after risk assignment. End-to-end throughput, competition between jobs and the operational cost of determining the B1 limit separately remain outside that measurement.
+
+## What the thirteen-candidate comparison can show
+
+M1RB2 was added on 2026-12-31 JST after examining the 200 Gate 1 orders and 50 tuning orders. This was a response to the higher mean ERC of M1RB at the tight cap. The reserved 500 orders remain unseen. No new warehouse or gate trial followed from this selection change.
+
+At a common limit M1RB2 includes every candidate in B1B2 and in M1RB. Taking the minimum over 13 instead of nine cannot increase the cost beyond the 1e-9 tie tolerance. The paired mean, number of lower costs and intervals describe the magnitude of the additional saving. They cannot demonstrate general superiority or remove the adverse nine-against-nine result. A tie with M1RB under the loose cap is possible even when B2 matters under a tight cap.
+
+B1B2M1 offers the same number of choices. Its last four plans come from M1, an earlier project method. Only B0, B1 and B2 are simple rules. This exploratory control does not establish equal compute cost. The three clocks rotate order but reuse the same tuning cases and computer. The timing of 13 candidates covers M1RB2 only.

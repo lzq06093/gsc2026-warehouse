@@ -1,5 +1,5 @@
 {
-  "schema": "rap-analysis/4",
+  "schema": "rap-analysis/5",
   "interval": "undecided",
   "confidence": 0.95,
   "draws": 10000,
@@ -258,5 +258,128 @@
       "local",
       "rebuildFree"
     ]
+  },
+  "allRulesAmendment": {
+    "number": 4,
+    "version": "v65",
+    "timing": "after-gate-1-and-pilot-before-final",
+    "priorSha256": "ba9dc2016294f21a2f31731569c160bf487fa4ba83ef6baf8bafa37b10cf272c",
+    "seenGateOrders": 200,
+    "seenTuningOrders": 50,
+    "finalOrdersExamined": 0,
+    "unchangedPrimaries": [
+      "E2",
+      "E2Pool"
+    ],
+    "columns": {
+      "M1RB2": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        14,
+        15,
+        16,
+        17
+      ],
+      "B1B2M1": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    "M1": "earlier-project-method",
+    "pairedLimit": "actual-B1-when-finite",
+    "gateRatesPct": [
+      3
+    ],
+    "pilotRatesPct": [
+      1,
+      3,
+      5,
+      10
+    ],
+    "budgets": [
+      "minus1",
+      "base",
+      "plus1",
+      "free"
+    ],
+    "clockCycle": [
+      "M1R",
+      "M1RB",
+      "M1RB2"
+    ],
+    "clockOffset": "(rank + rateIndex - 2) mod 3",
+    "nestedReporting": "mean-difference-lower-count-intervals-only",
+    "contrasts": {
+      "E2AllRules": {
+        "first": "M1RB2",
+        "second": "B1B2",
+        "scope": "descriptive",
+        "counts": [
+          13,
+          9
+        ],
+        "metric": "ERC",
+        "unit": "order",
+        "seed": 20275002,
+        "confidence": 0.95
+      },
+      "E2AddB2": {
+        "first": "M1RB2",
+        "second": "M1RB",
+        "scope": "descriptive",
+        "counts": [
+          13,
+          9
+        ],
+        "metric": "ERC",
+        "unit": "order",
+        "seed": 20275002,
+        "confidence": 0.95
+      },
+      "E2VsB1": {
+        "first": "M1RB2",
+        "second": "B1",
+        "scope": "descriptive",
+        "counts": [
+          13,
+          5
+        ],
+        "metric": "ERC",
+        "unit": "order",
+        "seed": 20275002,
+        "confidence": 0.95
+      },
+      "E2Equal13": {
+        "first": "M1RB2",
+        "second": "B1B2M1",
+        "scope": "exploratory",
+        "counts": [
+          13,
+          13
+        ],
+        "metric": "ERC",
+        "unit": "order",
+        "seed": 20275002,
+        "confidence": 0.95
+      }
+    }
   }
 }

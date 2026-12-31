@@ -260,3 +260,8 @@
 - v64. Check eligibility across the entire recorded pass before checking candidate order. This identifies an illegal extra attempt even after the last eligible refusal. Keep a flat two-carton B0 order control distinct from the stacked target control. The extra pilot-independent wide-stack controls use seeds 2027646000 and 2027647000 plus index.
 
 - v64. Reuse the v63 restricted archive reader only for the five mandatory historical comparisons. Keep all full-pilot inputs restricted to the authenticated tuning ranks. No reserved order analysis. The free rebuild and charts use separate evidence paths so the v62 files remain reproducible.
+
+- v65. Preserve both older MATLAB call forms and add a fourth logical flag for both thirteen-plan choices. Store them in a separate additional field, using roles 8 and 9 in cap order. Keep both old menus and all 17 frozen columns unchanged.
+- v65. Rotate the five, nine and thirteen candidate computations by rank plus rate index minus two modulo three. Record all three positions and fresh durations separately. Only M1RB2 gets the third clock because the question concerns adding B2 to M1RB.
+- v65. Retain all old E2 estimates. Add four supporting contrasts at 95% with paired order seed 20275002, matching the existing supporting comparisons. Use a separate retrospective Gate 1 table. Preserve the two 97.5% primary contrasts and the unresolved interval choice.
+- v65. Draw M1RB2 with an open diamond and a dashed line over lighter B2 and M1 traces. Show the two supporting tight-cap differences below the original panels. Keep dated output separate from the previous charts. Reuse the v63 restricted archive mode only for the five historical commands in the review.

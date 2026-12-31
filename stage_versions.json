@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c91de520ff3a3fad1",
-      "sha256": "91de520ff3a3fad1d302907bba0478e7465e5885ff520542a7f5324c88f82319",
+      "computeVersion": "c68a1a9b257467daf",
+      "sha256": "68a1a9b257467dafe47d627bcdf37384d65e6df51d82f124e3c6607a7f8f07ab",
       "files": [
         "START_HERE.m",
         "config/analysis_plan.json",
@@ -30,6 +30,7 @@
         "examples/rap_help.m",
         "src/+rap/FigurePage.m",
         "src/+rap/StageStore.m",
+        "src/+rap/allRules.m",
         "src/+rap/analysisPlan.m",
         "src/+rap/applyChange.m",
         "src/+rap/applyEvent.m",
@@ -44,6 +45,7 @@
         "src/+rap/assertFinalPermit.m",
         "src/+rap/assignRecall.m",
         "src/+rap/assignRobots.m",
+        "src/+rap/auditAllRules.m",
         "src/+rap/auditBattery.m",
         "src/+rap/auditBudget.m",
         "src/+rap/auditCart.m",
@@ -442,6 +444,7 @@
         "src/+rap/weakRoster.m",
         "src/+rap/weakRun.m",
         "src/+rap/writeFigureData.m",
+        "tests/allRulesTest.m",
         "tests/armTest.m",
         "tests/batteryTest.m",
         "tests/capacityTest.m",
@@ -458,6 +461,7 @@
         "tests/fairBaselineTest.m",
         "tests/faultTest.m",
         "tests/finalLockTest.m",
+        "tests/fixtures/all_rules.json",
         "tests/fixtures/ample_storage.json",
         "tests/fixtures/arm_cell_expected.json",
         "tests/fixtures/arm_expected.json",
@@ -1300,11 +1304,13 @@
     },
     "S12": {
       "revision": 1,
-      "computeVersion": "c2d4430e25a0e26f3",
-      "sha256": "2d4430e25a0e26f380def3b8aca6599cbb4f535719ca128ec5ffd992b962442c",
+      "computeVersion": "cca03a5b96d1e6004",
+      "sha256": "ca03a5b96d1e60048e291e2dbd54801a675a73714d327f85c6c39a30eab60370",
       "files": [
         "config/frozen_p1.json",
+        "src/+rap/allRules.m",
         "src/+rap/assignRecall.m",
+        "src/+rap/auditAllRules.m",
         "src/+rap/auditBudget.m",
         "src/+rap/auditPoolBudget.m",
         "src/+rap/auditPools.m",

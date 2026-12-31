@@ -1,9 +1,13 @@
-function out = budgetExperiment(order,rank,includePools)
+function out = budgetExperiment(order,rank,includePools,includeAll)
 %BUDGETEXPERIMENT Evaluate every frozen candidate and full capacity frontier.
 if nargin<3
     includePools = false;
 end
-assert(islogical(includePools) && isscalar(includePools),'rap:PoolOption','Use a scalar logical pool option.');
+if nargin<4
+    includeAll = false;
+end
+assert(islogical(includePools) && isscalar(includePools) && islogical(includeAll) && isscalar(includeAll) && ...
+    (~includeAll || includePools),'rap:PoolOption','Use scalar logical options and retain earlier pools.');
 [~,cfg] = rap.frozenSettings();
 params = rap.config();
 capacity = prod(params.palletSizeMm)*params.maxHeightMm;
@@ -16,6 +20,9 @@ selection = zeros(0,11);
 front = zeros(0,5);
 unchanged = cell(1,numel(cfg));
 pools = struct('rate',{},'choices',{},'timing',{},'runs',{});
+if includeAll
+    pools = struct('rate',{},'choices',{},'timing',{},'runs',{},'additional',{});
+end
 for rate = [1 3 5 10]
     [probs,flags] = rap.assignRecall(numel(b),rate/100,100000+rank);
     assert(isequal(flags(:),[b.isHighRisk].'));
@@ -47,8 +54,12 @@ for rate = [1 3 5 10]
     end
     if includePools
         record = rap.poolChoices(count,costs,numel(b));
-        [timing,runs] = measure(order,cfg,mod(rank+numel(pools)+1,2));
-        pools(end+1) = struct('rate',rate,'choices',record,'timing',timing,'runs',runs);
+        [timing,runs] = measure(order,cfg,rank+numel(pools)-1,includeAll);
+        entry = struct('rate',rate,'choices',record,'timing',timing,'runs',runs);
+        if includeAll
+            entry.additional = rap.allRules(count,costs,numel(b));
+        end
+        pools(end+1) = entry;
     end
     caps = [count(1) count(1)+1 count(1)-1 numel(b)];
     for k = 1:numel(caps)
@@ -83,17 +94,20 @@ if includePools
 end
 end
 
-function [timing,runs] = measure(order,cfg,reverse)
-% A fresh evaluation of each group. Neither shares cached plans or earlier rates.
+function [timing,runs] = measure(order,cfg,phase,includeAll)
+% Recompute every plan in each group, without sharing results across groups or rates.
 groups = {[1 14:17],[1:5 14:17]};
-sequence = [1 2];
-if reverse
-    sequence = [2 1];
+roles = [5 6];
+if includeAll
+    groups{3} = [1:9 14:17];
+    roles(3) = 8;
 end
-timing = zeros(2,4);
-runs = zeros(14,4);
+width = numel(groups);
+sequence = 1+mod(phase+(0:width-1),width);
+timing = zeros(width,4);
+runs = zeros(sum(cellfun(@numel,groups)),4);
 offset = 0;
-for turn = 1:2
+for turn = 1:width
     group = sequence(turn);
     ids = groups{group};
     start = tic;
@@ -101,8 +115,8 @@ for turn = 1:2
         [~,r] = rap.runConfig(order,cfg(j));
         assert(r.issueCount==0,'rap:PilotPlan','Invalid timed candidate.');
         offset = offset+1;
-        runs(offset,:) = [4+group j r.palletCount r.erc];
+        runs(offset,:) = [roles(group) j r.palletCount r.erc];
     end
-    timing(turn,:) = [turn 4+group numel(ids) toc(start)];
+    timing(turn,:) = [turn roles(group) numel(ids) toc(start)];
 end
 end

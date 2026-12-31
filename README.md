@@ -51,6 +51,10 @@ The prescribed percentile interval for the loose M1R difference was [-0.344, -0.
 
 In the exploratory Gate 1 comparison, M1RB minus B1B2 averaged -0.450183 moves per order with the loose limit and +0.068206 with the tight limit. At the tight limit M1RB had 129 lower, 26 tied and 45 higher costs. The simpler combination therefore had a lower mean cost at the tight limit. This later comparison leaves the original gate decision unchanged. The [paired analysis](docs/analysis_plan.md) keeps M1R minus B1 first and treats the improvement over a nested baseline as descriptive.
 
+**What changes if we keep every simple rule?** M1RB2 has 13 candidates, including all nine B1B2 candidates. Four frozen M1R plans complete the list. At the same pallet limit, its expected cost equals the lower of the M1RB and B1B2 costs within the tie tolerance. The difference measures the extra saving available from a larger menu. It cannot establish that one packing method is stronger.
+
+We added M1RB2 after seeing the 200 Gate 1 orders and the 50 tuning orders. The 500 final orders remain unseen. For an exploratory comparison with the same number of choices, B1B2M1 replaces the four M1R plans with four frozen M1 plans. M1 is an earlier project method. The [E2 guide](docs/experiments_cell.md#e2-all-simple-rules) explains the limits and the cost of evaluating each menu.
+
 ### 2. Retrieving a carton
 
 **The [first assessment](results/p2_recall_first.md) failed.** All seven lower requests must end with automatic closure. Six did. Case 4 required a human handoff during arrangement. Case 2 also required a handoff in the middle tier.
@@ -69,7 +73,7 @@ The [second assessment](results/p2_recall.md) qualified on a separate set of ord
 
 The project asks when anticipating a recall helps, how much space it costs and whether earlier packing leads to earlier shipment. ERC extends expected blocking counts to branching support relationships. Galle et al. studied uncertain retrieval in stacks. Wang et al. showed why high occupancy can change the benefit of information. Bonet Filella et al. modelled soft unloading constraints for known delivery sequences. Gao et al. studied stable rearrangement for insertion. This model couples uncertain pre-shipment removal to fixed pallet geometry, recovery actions and robot supply. The stability property depends on clearing blockers first and checking support from below. [Prior work and equipment sources](docs/third_party.md)
 
-Figure 04 shows seven selection rules. Figure 05 compares the two E2 primary differences on the same scale. Each has a 97.5% interval for its two-comparison family. Figure 06 compares designs 5 and 10 at 6 and 3 feed slots per lane. Each primary comparison uses a 97.5% interval. Figure 07 compares 4 repair policies and shows handoffs separately. The second E4 primary counts every available lower-tier request against the full rebuild bound.
+Figure 04 shows eight selection rules. Figure 05 compares the two E2 primary differences on the same scale. Each has a 97.5% interval for its two-comparison family. The footer separates the exploratory tight-limit comparison from the descriptive effect of including B2. Figure 06 compares designs 5 and 10 at 6 and 3 feed slots per lane. Each primary comparison uses a 97.5% interval. Figure 07 compares 4 repair policies and shows handoffs separately. The second E4 primary counts every available lower-tier request against the full rebuild bound.
 
 The first E4 comparison measures time only when both local repair and flexible rebuilding finish automatically. The second counts moves even if either policy hands work to a person. Fewer moves alone do not establish a time saving. The [pilot comparison](docs/pilot_checks.md) includes the fixed-order controls. The [analysis plan](docs/analysis_plan.md) records which comparisons were added after seeing the pilots.
 
@@ -89,7 +93,7 @@ From a full local checkout, run `python -B tools/transitions.py`, then `python -
 
 ### Verify the results
 
-The Gate 1 comparison command is `python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip`. It requires the original receipt and authorized data. For restricted historical replay, use the process-only setting in the [review record](docs/review_v64.md#acceptance). That record lists the independent references and the remaining historical checks. [Version changes](docs/computation_versions.md#updating-computation-versions) describe the computation manifests.
+The Gate 1 comparison command is `python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip`. It requires the original receipt and authorized data. For restricted historical replay, use the process-only setting in the [review record](docs/review_v65.md#acceptance). That record lists the independent references and the remaining historical checks. [Version changes](docs/computation_versions.md#updating-computation-versions) describe the computation manifests.
 
 - [Pilot evidence](docs/pilot_checks.md) is kept apart from the gate decisions. [Handoff](docs/handoff_v34_onward.md) gives the local release history.
 - [Generative AI record](docs/genai/log.md) describes assistance with implementation, tests and writing. [Scenario proposals](docs/genai/weak_spots.md) are fixed inputs. No model makes decisions during a simulation.

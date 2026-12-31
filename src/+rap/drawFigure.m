@@ -203,10 +203,11 @@ end
 function description = tradeoff(p,D,a)
 p.header(4,"E2   /   Capacity","Pallet count and expected moves", ...
     "Each trace joins four budgets in order. Coincident choices share a point. The vertical scales differ by panel.");
-colors = [p.palette "#A51654" "#006873"];
-marks = [p.symbols "o" "s"];
-positions = [38 84 130 176 223 279 350];
-sizes = [4.4 5.0 5.0 5.0 5.0 8.5 9.5];
+colors = [p.palette "#A51654" "#006873" "#183B6D"];
+colors(3:4) = ["#729D88" "#C78D75"];
+marks = [p.symbols "o" "s" "d"];
+positions = [36 76 116 156 197 245 303 360];
+sizes = [4.4 5.0 5.0 5.0 5.0 8.0 9.5 15];
 for k = 1:numel(D.methods)
     p.mark(positions(k),108,colors(k),marks(k),sizes(k),k==1 || k==5);
     p.t(positions(k)+9,108,D.methods(k),9.2,p.ink,true);
@@ -235,9 +236,13 @@ for j = 1:4
     end
     for k = 1:numel(D.methods)
         series = values(values(:,2)==k,:);
-        p.seg(X(series(:,5)),Y(series(:,6)),colors(k),1.1);
+        if k==8
+            p.seg(X(series(:,5)),Y(series(:,6)),colors(k),1.45,"--");
+        else
+            p.seg(X(series(:,5)),Y(series(:,6)),colors(k),1.1);
+        end
     end
-    for k = [7 6 2 3 4 5 1]
+    for k = [8 7 6 2 3 4 5 1]
         series = values(values(:,2)==k,:);
         p.mark(X(series(:,5)),Y(series(:,6)),colors(k),marks(k),sizes(k),k==5 || k==1);
     end
@@ -245,7 +250,7 @@ end
 p.t(360,393,"Mean pallets per order",9.8,p.muted,true,"center");
 p.footer(compose("%d paired orders per budget   /   risk seed = 100000 + rank   /   descriptive, no interval",a(1,4)), ...
     compose("Horizontal axes truncated to %.2f through %.2f pallets. The budget sequence includes choices that share a point.",lo,hi));
-description = "Each of four panels shows the mean pallet count and mean ERC for seven policies. The large open markers identify the M1RB and B1B2 portfolios.";
+description = "Each panel plots eight policies at four budgets. Large open diamonds mark M1RB2, circles M1RB and squares B1B2. The thirteen-choice comparison with nine choices is descriptive.";
 end
 
 function description = delta(p,D,a)
@@ -310,12 +315,18 @@ for j = 1:2
         p.t(left+287,y0,string(sprintf('[%.3f, %.3f]',bounds(k,:))),9,p.ink,false,"right");
     end
 end
-p.footer(compose("%d paired orders   /   seed %d   /   10,000 resamples   /   interval choice %s",n,summaries(1).seed,p.interval), ...
-    "Vertical axes show the same range of ERC differences. The two primary comparisons form one 95% Bonferroni family.");
+conditions = D.conditions;
+tight = conditions(conditions(:,1)==3 & conditions(:,2)==find(D.caps=="base",1),:);
+oldMean = tight(tight(:,3)==2,6);
+newMean = tight(tight(:,3)==4,6);
+p.footer(compose("Tight cap    /    M1RB minus B1B2   %+.6f   (exploratory)         M1RB2 minus B1B2   %+.6f   (descriptive)",oldMean,newMean), ...
+    compose("%d paired orders   /   same range   /   seed %d   /   10,000 resamples   /   intervals %s   /   95%% Bonferroni family", ...
+    n,summaries(1).seed,p.interval));
 description = compose("M1R minus B1 has %d lower, %d tied and %d higher costs with mean %+.3f. ", ...
     summaries(1).better,summaries(1).tied,summaries(1).worse,summaries(1).mean)+ ...
     compose("M1RB minus B1B2 has %d lower, %d tied and %d higher with mean %+.3f. Both share one scale.", ...
-    summaries(2).better,summaries(2).tied,summaries(2).worse,summaries(2).mean);
+    summaries(2).better,summaries(2).tied,summaries(2).worse,summaries(2).mean)+ ...
+    compose(" Tight cap at 3%% risk, M1RB minus B1B2 %+.6f (exploratory) and M1RB2 minus B1B2 %+.6f (descriptive).",oldMean,newMean);
 end
 
 function description = supply(p,D,a)

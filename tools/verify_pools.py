@@ -34,7 +34,8 @@ def event(rank=1):
 class PoolChecks(unittest.TestCase):
     def test_stage_ownership(self):
         stages = pkg.load_manifest()["stages"]
-        self.assertEqual(stages["S12"]["computeVersion"],pallet_report.POOL_STAMP)
+        self.assertEqual(stages["S12"]["computeVersion"],pallet_report.ALL_STAMP)
+        self.assertEqual(pallet_report.POOL_STAMP,"c2d4430e25a0e26f3")
         self.assertNotEqual(pallet_report.POOL_STAMP,pallet_report.STAMPS["S12"])
         self.assertEqual(pkg.dependency_errors("S12",stages["S12"]),[])
         for name in ("poolChoices","auditPools","auditPoolBudget"):
@@ -150,7 +151,7 @@ class PoolChecks(unittest.TestCase):
 
     def test_metadata(self):
         x = stats.plan()
-        self.assertEqual(x["schema"],"rap-analysis/4")
+        self.assertEqual(x["schema"],"rap-analysis/5")
         a = x["primary"]["E2"]
         self.assertEqual((a["first"],a["second"],a["rate"],a["cap"],a["seed"],a["confidence"]),
                          ("M1R","B1",.03,"plus1",20275002,.975))

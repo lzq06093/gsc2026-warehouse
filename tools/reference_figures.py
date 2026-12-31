@@ -18,7 +18,7 @@ ROOT = stats.ROOT
 RATES = (1,3,5,10)
 BUDGETS = ("minus1","base","plus1","free")
 PACK = ("B0","B1","B2","M1","M1R")
-ALL_PACK = (*PACK,"M1RB","B1B2")
+ALL_PACK = (*PACK,"M1RB","B1B2","M1RB2")
 SUPPLY = ("fixed","oneway","twoway")
 REPAIR = ("rebuild","restore","local")
 ALL_REPAIRS = ("rebuild","rebuildAmple","restore","local")
@@ -142,7 +142,7 @@ def experiments12(folder,mode,*,expanded=False):
             require(abs(math.fsum(v[5] for v in details)-number(row["independentErc"]))<1e-8,"Formula total")
         sampling.extend(samples(pallets))
         if expanded:
-            data = pool_data(folder,pct,mode)
+            data = all_data(folder,pct,mode)
         else:
             data = tagged(folder,f"e2_{pct:02d}",mode)
         for method in (ALL_PACK if expanded else PACK):
@@ -185,6 +185,39 @@ def pool_data(folder,pct,mode):
             best = b[2] if r[7] else min(b[2],r[2])
             require(abs(x[2]-best)<=1e-9,"Pool portfolio bound")
     return data
+
+
+def all_data(folder,pct,mode):
+    """Validate extended E2 reports against the locked earlier selections and the new timing cycle."""
+    data = tagged(folder,f"e2_all_{pct:02d}",mode)
+    if mode=="pilot":
+        earlier = pool_data(folder,pct,mode)
+        clocks = {"computeSeconds","M1RSeconds","M1RBSeconds","firstTimed"}
+        sequence = ("M1R","M1RB","M1RB2")
+        for k,(a,b) in enumerate(zip(earlier,data,strict=True)):
+            require(all(a[key]==b[key] for key in a if key not in clocks),"Earlier seven choices changed")
+            require(all(number(b[x+"Seconds"])>0 for x in sequence),"Three positive clocks required")
+            expected = tuple(sequence[(k+RATES.index(pct)+z)%3] for z in range(3))
+            require(tuple(b[x+"Timed"] for x in ("first","second","third"))==expected,"Three-clock rotation")
+    for row in data:
+        for cap in BUDGETS:
+            base,mixed,simple,full,early = (block(row[name+"_"+cap]) for name in
+                                           ("B1","M1RB","B1B2","M1RB2","B1B2M1"))
+            bound = base[4] if cap=="free" else base[1]
+            for target,roster in ((full,(*range(1,10),14,15,16,17)),(early,range(1,14))):
+                require(len(target)>=9 and target[0] in roster and target[1].is_integer() and
+                        target[1]>=1 and len(target)==8+target[1] and target[2]>=0 and
+                        target[3]==int(target[0]==1) and all(0<x<=1 for x in target[8:]),"All-rule candidate")
+                require(target[4:8]==[base[4],bound,int(target[1]>base[4]),0] and target[1]<=bound,
+                        "All-rule effective limit")
+            require(abs(full[2]-min(mixed[2],simple[2]))<=1e-9,"All-rule union cost")
+    return data
+
+
+def tight_means(tables):
+    """Recover the two supporting mean differences from the figure 04 coordinates."""
+    data = {r[1]:r[5] for r in tables[3] if r[0]==3 and r[2]=="base"}
+    return data["M1RB"]-data["B1B2"],data["M1RB2"]-data["B1B2"]
 
 
 def experiments3(folder,mode,*,expanded=False):
@@ -527,18 +560,24 @@ def verify_csv(path,header,expected):
 
 
 def check_e2(folder,source,mode):
-    """Reconstruct all 48 condition-specific means, counts and intervals from the pilot rows."""
+    """Reconstruct 48 earlier estimates and 64 new descriptive or exploratory comparisons."""
     plan = stats.plan(mode)
     values = []
     for pct in RATES:
-        rows = pool_data(source,pct,mode)
+        rows = all_data(source,pct,mode)
+        more = plan["allRulesAmendment"]["contrasts"]
         for limit in BUDGETS:
             loose = pct==3 and limit=="plus1"
-            for key in ("E2","E2Pool","E2Bound"):
-                home = "descriptive" if key=="E2Bound" else "primary"
-                cfg = plan[home][key]
-                role = home if loose else "exploratory"
-                level = cfg["confidence"] if loose else plan["confidence"]
+            for key in ("E2","E2Pool","E2Bound",*more):
+                if key in more:
+                    cfg = more[key]
+                    role = cfg["scope"]
+                    level = cfg["confidence"]
+                else:
+                    home = "descriptive" if key=="E2Bound" else "primary"
+                    cfg = plan[home][key]
+                    role = home if loose else "exploratory"
+                    level = cfg["confidence"] if loose else plan["confidence"]
                 parts = [[block(q[cfg[k]+"_"+limit])[2] for q in rows] for k in ("first","second")]
                 estimate = stats.paired(*parts,cfg["seed"],level)
                 stats.audit(*parts,estimate)

@@ -17,7 +17,7 @@ import reference_figures as ref
 from freeze_p1 import require
 
 ROOT = ref.ROOT
-FIGURES = ROOT/"out"/"figures-v64"
+FIGURES = ROOT/"out"/"figures-v65"
 NS = "{http://www.w3.org/2000/svg}"
 
 
@@ -135,7 +135,10 @@ def displayed(raw,caption,index,built):
     elif index==4:
         expected.extend(f"{rate}% recall" for rate in ref.RATES)
         expected.extend(ref.ALL_PACK)
-        prose.extend(("M1RB","B1B2"))
+        prose.extend(("M1RB","B1B2","M1RB2","descriptive"))
+        diamonds = [g for g in tree.iter(NS+"g") if g.get("stroke")=="#183B6D"]
+        require([len(g) for g in diamonds]==[1,4,4,4,4] and
+                all(t.tag==NS+"polygon" for g in diamonds for t in g),"All-rule diamond count")
         lines = [e.get("points").split() for e in tree.iter(NS+"polyline") if len(e.get("points").split())==4]
         require(len(lines)==len(ref.ALL_PACK)*len(ref.RATES),"Tradeoff traces")
         limits = re.search(r"truncated to ([0-9.-]+) through ([0-9.-]+)",words)
@@ -147,14 +150,23 @@ def displayed(raw,caption,index,built):
             for j,method in enumerate(ref.ALL_PACK):
                 actual = lines[len(ref.ALL_PACK)*i+j]
                 seq = [q for q in rows if q[:2]==[pct,method]]
-                for point,value in zip(actual,seq,strict=True):
+                for m,(point,value) in enumerate(zip(actual,seq,strict=True)):
                     x,y = map(float,point.split(","))
+                    if method=="M1RB2":
+                        shape = [tuple(map(float,t.split(","))) for t in diamonds[i+1][m].get("points").split()]
+                        require(len(shape)==4 and all(abs(u-x-dx)<.0011 and abs(v-y-dy)<.0011
+                                for (u,v),(dx,dy) in zip(shape,((0,-7.5),(7.5,0),(0,7.5),(-7.5,0)),strict=True)),
+                                "All-rule diamond position")
                     p = (x-61-341*(i%2))/275
                     z = (224+137*(i//2)-y)/79
                     require(abs(p-(value[4]-lo)/(hi-lo))<=.000003 and abs(z-value[5]/peak)<=.000008,
                             "Projected tradeoff")
         snippets.extend([f"{rows[0][3]} paired orders","100000 + rank"])
     elif index==5:
+        old,new = ref.tight_means(tables)
+        snippets.extend(["Tight cap",f"M1RB minus B1B2 {old:+.6f} (exploratory)",
+                         f"M1RB2 minus B1B2 {new:+.6f} (descriptive)"])
+        prose.extend([f"{old:+.6f} (exploratory)",f"{new:+.6f} (descriptive)"])
         snippets.extend(["M1R minus B1","M1RB minus B1B2","Nine choices per side","same range",
                          "95% Bonferroni family",ref.stats.plan()["interval"]])
         for key in ("E2","E2Pool"):
@@ -281,6 +293,7 @@ def movement_claim(row):
 
 def claims(built):
     _,pairs = built
+    tight,extended = ref.tight_means(built[0])
     a,b,c = (pairs[k] for k in ("E2","E3","E4"))
     x,y,z,q = (pairs[k] for k in ("E3Feed3","E3Oneway","E3Feed3Oneway","E4TwoTables"))
     pooled,guarded = pairs["E2Pool"],pairs["E2Bound"]
@@ -290,7 +303,9 @@ def claims(built):
             f'The mean M1R minus B1 difference was {a["mean"]:+.3f} moves. '
             f'M1RB minus B1B2 averaged {pooled["mean"]:+.6f} moves with {pooled["better"]} lower, '
             f'{pooled["tied"]} tied and {pooled["worse"]} higher. Both primary intervals use 97.5%. '
-            f'The descriptive M1RB minus B1 mean was {guarded["mean"]:+.6f} moves, lower in {guarded["better"]} orders.\n\n'
+            f'The descriptive M1RB minus B1 mean was {guarded["mean"]:+.6f} moves, lower in {guarded["better"]} orders. '
+            f'At the tight limit, the exploratory M1RB minus B1B2 difference was {tight:+.6f} moves per order. '
+            f'The descriptive M1RB2 minus B1B2 difference was {extended:+.6f}.\n\n'
             f'Pilot E3 used {b["n"]} warehouse means. Two-way minus fixed averaged {b["mean"]:+.2f} s with six slots '
             f'and {x["mean"]:+.2f} s with three. Two-way minus one-way averaged {y["mean"]:+.2f} s and {z["mean"]:+.2f} s.\n\n'
             f'Pilot E4 had {c["available"]} lower-tier requests. Local minus rebuildFree averaged {c["mean"]:+.2f} s '
@@ -360,6 +375,8 @@ def check_readme(text,built):
     attempts = max(row[1] for row in tables[9])
     spelling = {60:"sixty"}
     keep = [*legacy_claims(),design_claim(built),exploratory_claim(),
+            "Figure 04 shows eight selection rules.", "M1 is an earlier project method.",
+            "M1RB2 has 13 candidates, including all nine B1B2 candidates.",
             f'All {nums[gate[0][5]]} lower requests must end with automatic closure. {nums[gate[0][4]].capitalize()} did.',
             f'uses {gate[2][1]} predeclared island scenarios',
             f'B06 sent all {int(second["shipped"])} cartons, including the '
