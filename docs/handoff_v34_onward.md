@@ -1,8 +1,8 @@
 # Warehouse simulation handoff
 
-## December supplements | local checkpoint through v65
+## Verification supplements | local checkpoint through v66
 
-The owner reported independent acceptance through v63. Version 65 began while version 64 awaited review. Both are recorded here for independent review. These are local development results. Dates and times use JST (UTC+9).
+The owner reported independent acceptance through v65. Version 66 awaits review. These are local development results. Dates and times use JST (UTC+9).
 
 | Release and branch | What changed | Verified locally | S1 tests and total time |
 |---|---|---|---|
@@ -11,6 +11,7 @@ The owner reported independent acceptance through v63. Version 65 began while ve
 | [v63](review_v63.md) on `p5-rule-backed` | Keep the original E2 primary and add two nine-candidate selections and separate clocks. | 1000 synthetic orders, 1000 cost tables, 200 archived gate orders at each limit, 50 tuning orders and 1040 earlier histories. All 77 commands and 57 clean steps exited zero. | 705 in 801.338 s, repeat 825.344 s |
 | [v64](review_v64.md) on `p5-rebuild-bound` | E4 time on automatic free pairs and moves on every available request. | All 1128 synthetic decks and 1040 earlier cases matched. Single S13 run, 297 requests. All 79 commands and 58 clean steps exited zero. | 725 in 839.921 s |
 | [v65](review_v65.md) on `p5-all-rules` | Add frozen B2 to the E2 selection and a 13-against-13 exploratory control. | 1000 synthetic orders, 1000 tables, 1872 boundary cases, 200 prior histories and all 1600 historical and pilot order-cap combinations agreed. One S12 run. All 81 commands and 59 clean steps exited zero. | 745 in 803.036 s |
+| [v66](review_v66.md) on `v0-ready` | Correct the historical trees, hosted S1 clock, direct input, cache and E7 reconstruction. Pin seven actions. Retain historical and current pilots. | 1000 synthetic pairs, 6000 timelines, 200 prior cases, 50 tuning ranks, 297 recovery requests and 180 synthetic E6 attempts. All 82 commands and 60 offline steps passed locally. | 757 in 888.918 s |
 
 Use v61 evidence commit `6704f9c91d73f87d99827c85597140950d39df8b`. For v62 the computation package comes from `4159db49b84d7d864a7ae738d29349afe9956124` and the checked reporting revision from `0aa7f9d12f8395842a5988a978fbd0d73888f199`. The private progress ledger records the final evidence commits. Both versions passed local checks and retained S1 ERROR because normcdf was missing. The first v62 attempt did not reach the Simulink probe. The repeat did, with the same ZIP and limits.
 
@@ -45,7 +46,13 @@ M1RB2 includes both nine-candidate menus. At 3 percent, adding B2 to M1RB reduce
 
 Amendment 4 came after the Gate 1 and tuning observations. Keep the nested effects descriptive and B1B2M1 exploratory. M1 is an earlier project method. The higher tight-limit mean for M1RB against B1B2 remains part of the evidence. The two primary E2 intervals are still 97.5%. No new REVIEW decision was needed. The interval method remains undecided.
 
-The authorized work stops after v65 for independent review. The reserved 500 orders remain outside scope. No remote action or formal validation took place. All earlier project history below describes the v60 checkpoint.
+### Version 66 | Offline verification preparation
+
+The owner reported v64 and v65 accepted. The local v66 computation source is `79a20b9e0a4807a63e07378b8141e9804295e9a5`. Calibration `89de08e21ab66d98acead73b746d031edf2800de` records the observed S1 timing and checks its identity. Both packages have the same MATLAB sources and calculation labels. S1 `c7cc8dbd8e6333a0d` kept 745 tests and added 12. All 757 passed in both Windows R2025a copies. The Statistics and Machine Learning Toolbox is absent. The statistics probe failed on normcdf, leaving S1 ERROR with a successful local development check. Memory and Simulink passed.
+
+The [current verification plan](ci_plan.md) supersedes the historical v51 notes about missing links, action tags and capacity. Use the reviewed direct address with a checked one-file cache. Regenerate the three E7 projections inside the job. The original sizes and SHA-256 values matched locally. Keep the data and derived histories private. The v46 S12 and S13 tree is available in local history. The working checkout has separate E2, E4 and E6 groups. The 50 tuning orders and artificial panels are pilot evidence only. Full S13 reassembly reused 50 verified checkpoints with zero additional attempts.
+
+There are six inactive templates under ci and an estimated 172.67 MB per set of 93 uploads. Linux, R2026b, hosted execution, the direct download and actions/cache were not run. Review permissions, data rights, public access, software entitlements and actual resources before activation. No project license was selected. No network or repository publication step was performed. Stop at v66 for independent review. No final cohort was opened. Earlier entries below describe the historical v60 checkpoint.
 
 ## Previous checkpoint through v60
 
