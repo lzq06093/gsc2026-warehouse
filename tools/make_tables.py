@@ -13,7 +13,7 @@ from figure_report import check_readme,FIGURES
 from freeze_p1 import require
 
 ROOT = ref.ROOT
-TABLES = ROOT/"out"/"tables-v65"
+TABLES = ROOT/"out"/"tables-v67"
 
 
 def cell(q):
@@ -41,8 +41,8 @@ def project(folder,stem,columns):
 
 
 def pair_tables(folder,mode):
-    rows = ref.read(folder,"paired")
     config = ref.stats.plan(mode)
+    rows = ref.read(folder,"paired")
     body = ["## Matched comparisons",
             "Each difference is first minus second. Negative values favor the first method. "
             "E2 adds the two nine-choice portfolios after observing Gate 1 and the tuning pilot. "
@@ -74,18 +74,20 @@ def pair_tables(folder,mode):
     body.append(table(["ID","Role","Contrast","Unit",*receipt,"Mean","Median","Better","Tied","Worse","Worst increase"],
                       effects))
     body.extend(["## Paired mean intervals",
-                 f'Interval choice **{config["interval"]}**. The two primary contrasts in each of E2, E3 and E4 use 97.5% intervals for a '
+                 "**BCa is the primary interval method.** Only BCa may determine a future formal conclusion. "
+                 "Retain percentile and studentized bounds even when their signs differ. "
+                 "The two primary contrasts in each of E2, E3 and E4 use 97.5% intervals for a "
                  "nominal 95% family per experiment by Bonferroni. The one-way comparisons are secondary. Both earlier "
                  "rebuilds are references. Those intervals are descriptive. All three methods are shown "
                  "for sensitivity. The usable count excludes zero-spread pivots only.",
-                 table(["ID","Role","Coverage",*receipt,"Seed","Draws","Usable","Point","Percentile","BCa","Studentized"],
+                 table(["ID","Role","Coverage",*receipt,"Seed","Draws","Usable","Point","Percentile","BCa (primary method)","Studentized"],
                        intervals)])
     return body
 
 
 def pool_tables(source,folder,mode):
-    rows = ref.read(folder,"e2_conditions")
     plan = ref.stats.plan(mode)
+    rows = ref.read(folder,"e2_conditions")
     specs = {**plan["primary"],**plan["descriptive"],**plan["allRulesAmendment"]["contrasts"]}
     results = []
     for row in sorted(rows,key=lambda r:("primary","descriptive","exploratory").index(r["scope"])):
@@ -103,7 +105,7 @@ def pool_tables(source,folder,mode):
             "Each interval uses 10,000 paired order draws with seed 20275002. Negative differences mean fewer "
             "expected moves. Lower counts record strictly negative differences.",
             table(["Risk (%)","Cap","Role","Contrast","Orders","Mean ERC difference","Lower","Level",
-                   "Percentile","BCa","Studentized"],results)]
+                   "Percentile","BCa (primary method)","Studentized"],results)]
     if mode=="pilot":
         timings,summary = [],[]
         names = ("M1R","M1RB","M1RB2")
@@ -144,7 +146,7 @@ def gate_portfolios():
         choices.append([cap,row["pallets"],*(row["source"].get(name,0) for name in ("B0","B1","B2","M1R"))])
     return ["## Gate 1 | Historical 200 orders at 3% recall",
             "Retrospective use of the recorded 17 candidates per order. The two 13-choice portfolios were "
-            "introduced after inspecting these orders and the tuning pilot. They do not change Gate 1. "
+            "introduced after inspecting these orders and the tuning pilot. Gate 1 retains its prespecified percentile decision. "
             "M1RB2 contains both nine-choice portfolios. Its differences from those and B1 describe the "
             "increment from enlarging the candidate set. B1B2M1 instead adds the earlier project method M1 "
             "to B1B2. This equal-size comparison is exploratory.",

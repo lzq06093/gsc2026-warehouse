@@ -1,8 +1,8 @@
 # Warehouse simulation handoff
 
-## Verification supplements | local checkpoint through v66
+## Verification supplements | local checkpoint through v67
 
-The owner reported independent acceptance through v65. Version 66 awaits review. These are local development results. Dates and times use JST (UTC+9).
+The owner reported independent acceptance through v65. Versions 66 and 67 await joint review. These are local development results. Dates and times use JST (UTC+9).
 
 | Release and branch | What changed | Verified locally | S1 tests and total time |
 |---|---|---|---|
@@ -20,7 +20,7 @@ Read the [trial results](pilot_checks.md) with the [analysis plan](analysis_plan
 ### Review these decisions
 
 - REVIEW v61. The original 600 s emergency rule remains active. Recovery on the boundary resumes completed reads. A longer outage can route a light rejected carton via the other inlet, with the same custody rule as an existing withdrawal. A terminal manual hold fails the intake audit.
-- REVIEW v62. The two thread counts produced 19 binary differences among 2357 force residuals. Separate replays matched both archives exactly. The removal decisions, movements and original CSV agreed. Retain the [force receipts](experiments_cell.md) with the private sample. No interval method has been selected for the final study.
+- REVIEW v62. The two thread counts produced 19 binary differences among 2357 force residuals. Separate replays matched both archives exactly. The removal decisions, movements and original CSV agreed. Retain the [force receipts](experiments_cell.md) with the private sample. Version 67 records the subsequent BCa decision.
 - REVIEW v63. At the effective limit an infeasible old M1R fallback cannot compete against B1. Of 4000 deliberately constructed cells, 369 had no eligible M1R plan and 111 would otherwise favor an infeasible option. All tuning, historical gate and synthetic carton cases had an eligible M1R candidate.
 - REVIEW v63. During the v61 and v62 read-only checks, the original report tools parsed the shared order file for population checks before taking the gate prefix. They never selected or evaluated the final group. Use the restricted mode in the [v63 guide](review_v63.md) for all five historical replays. The pinned v09 and v29 checks, unchanged validation code and matching input digest are required. All 120 warehouse records reproduced byte for byte, and the S6 and S7 reports matched both earlier trials.
 
@@ -36,7 +36,7 @@ Version 64 starts from `fb2728b74c690f0a56d83e8ef77a2b97979afa87`. Computation s
 
 On the 49 lower-tier requests, local minus rebuildFree averaged -325.902334 s over 32 automatic pairs, with zero local handoffs and 17 placement failures during refill. Local minus the full rebuild lower bound averaged -29.306122 moves over all 49. The bound gives no time guarantee. All 132 free handoffs in the full pilot occurred on refill. B0 does not check arm access, so the target layout contributes to the observed failures. The prior three S13 plans, archived ample measurements and all gate decisions remain unchanged.
 
-This third amendment followed the pilot. Both lower-tier primary intervals are 97.5%. Keep the interval choice open until separately authorized. S1 returned ERROR because normcdf was unavailable. All tests and Simulink passed locally in the main run and both clean copies. No formal verification was performed.
+This third amendment followed the pilot. Both lower-tier primary intervals are 97.5%. The later BCa decision leaves both confidence levels intact. S1 returned ERROR because normcdf was unavailable. All tests and Simulink passed locally in the main run and both clean copies. No formal verification was performed.
 
 ### Version 65 | All simple rules in E2
 
@@ -44,7 +44,7 @@ Work started at `2d40cd262135e69dd26f1ff049f93eba4bd55b39` while v64 awaited rev
 
 M1RB2 includes both nine-candidate menus. At 3 percent, adding B2 to M1RB reduced mean ERC by 0.548859 moves in the tight historical comparison and 0.465299 in the tight tuning pilot. B2 supplied 45 and 11 choices respectively. The loose costs were unchanged. The [order-level evidence](experiments_cell.md#e2-readback-at-3-percent) gives the paired intervals. The 13-plan clock took 0.626250 s on average, compared with 0.427561 s for nine plans.
 
-Amendment 4 came after the Gate 1 and tuning observations. Keep the nested effects descriptive and B1B2M1 exploratory. M1 is an earlier project method. The higher tight-limit mean for M1RB against B1B2 remains part of the evidence. The two primary E2 intervals are still 97.5%. No new REVIEW decision was needed. The interval method remains undecided.
+Amendment 4 came after the Gate 1 and tuning observations. Keep the nested effects descriptive and B1B2M1 exploratory. M1 is an earlier project method. The higher tight-limit mean for M1RB against B1B2 remains part of the evidence. The two primary E2 intervals are still 97.5%. No new REVIEW decision was needed. Version 67 selects BCa for the future analysis.
 
 ### Version 66 | Offline verification preparation
 
@@ -52,7 +52,11 @@ The owner reported v64 and v65 accepted. The local v66 computation source is `79
 
 The [current verification plan](ci_plan.md) supersedes the historical v51 notes about missing links, action tags and capacity. Use the reviewed direct address with a checked one-file cache. Regenerate the three E7 projections inside the job. The original sizes and SHA-256 values matched locally. Keep the data and derived histories private. The v46 S12 and S13 tree is available in local history. The working checkout has separate E2, E4 and E6 groups. The 50 tuning orders and artificial panels are pilot evidence only. Full S13 reassembly reused 50 verified checkpoints with zero additional attempts.
 
-There are six inactive templates under ci and an estimated 172.67 MB per set of 93 uploads. Linux, R2026b, hosted execution, the direct download and actions/cache were not run. Review permissions, data rights, public access, software entitlements and actual resources before activation. No project license was selected. No network or repository publication step was performed. Stop at v66 for independent review. No final cohort was opened. Earlier entries below describe the historical v60 checkpoint.
+There are six inactive templates under ci and an estimated 172.67 MB per set of 93 uploads. Linux, R2026b, hosted execution, the direct download and actions/cache were not run. Review permissions, data rights, public access, software entitlements and actual resources before activation. The owner subsequently selected MIT. No network or repository publication step was performed. No final cohort was opened.
+
+### Version 67 | License and interval decision
+
+On 2027-01-01 JST the owner selected [MIT](../LICENSE) for project code and documentation, excluding the BED-BPP source data. See the [third-party notices](../THIRD_PARTY_NOTICES.md) for the robot parameters. The [analysis plan](analysis_plan.md#primary-interval) selects BCa for future formal conclusions. Keep percentile beside it and studentized in the tables. Report disagreements without switching methods. The historical Gate 1 decision remains percentile. The 500 reserved orders remain locked. Earlier entries below describe the v60 checkpoint.
 
 ## Previous checkpoint through v60
 
@@ -63,7 +67,7 @@ Local checkpoint on 2026-12-30 before the 11:00 JST cutoff. All times use JST (U
 | Reproduce v60 | Use branch `p6-properties` and the [v60 evidence](review_v60.md). The tested source is `c59d1c1eead96fceec58fad536eefc34b8fa037d`. The code ZIP is `dist/p1_code_v60.zip`. |
 | Inspect the two verification layers | The primary and clean-copy runs each passed 661 MATLAB tests and 431 Python tests. The separate environment probe left S1 at ERROR. The 72 acceptance commands and 54 clean rehearsal commands all exited zero. |
 | Check adverse outcomes | Read the [first Gate 4 assessment](../results/p4_exceptions.md), [repeat](../results/p4_exceptions_repeat.md), [expanded stall search](../results/p4_stall_extended.md) and [time-shift counterexample](warehouse_properties.md). |
-| Keep the holdout intact | The reserved 500 orders were left untouched. Review the interval choice and the accounting and physical assumptions before any separately authorized evaluation. |
+| Keep the holdout intact | The reserved 500 orders were left untouched. Keep the selected BCa convention and review accounting and physical assumptions before any separately authorized evaluation. |
 | Resolve the remaining hardware study | Supply the specified M-710iC dimension record before analyzing the 55 paths on Island 8. No other arm was used as a substitute. |
 
 The tables below link each implementation to its evidence. The [decision record](decisions.md) supplies the reasoning behind the review flags. The historical handoff covered local tests only. At that checkpoint independent review and official verification were pending.
@@ -179,8 +183,8 @@ The middle column gives all lines marked REVIEW in [the decision record](decisio
 | v47 | REVIEW, 114, 120, 122, 127 | Review K1 through K7, matched recall windows, the hidden service deadline, all four staff transfers and partial-run receipt reuse. Separate pre-arrival waiting from retrieval motion. |
 | v48 | REVIEW, 129, 130 | Inspect full straight reservations, turns, delayed departures and the static seeded offset. There were 2,400 repeated pair samples under 100 mm. This does not certify real equipment. |
 | v49 | REVIEW, 138, 139, 140, 147, 148 | Only 32 alerts delayed an ordinary shipment. Thirteen had identical last departures and four had none. Review the earlier physical withdrawals, the duration clock and deletion controls. AI has no runtime role. |
-| v50 | REVIEW, 151, 152, 159 | Resolve the prespecified interval before seeing reserved orders. E2 uses the loose realized B1 limit, E3 ten warehouse means, E4 only 22 lower-tier pairs with automated completion. Twenty-seven partial rebuilds do not measure staff time. |
-| v51 | REVIEW, 161, 162, 164, 165 | Keep both missing URLs and all deployments blocked. Review six commits with private mail metadata, a separate alias, rights to the E7 projections, action tags, public eligibility, disk and estimated 127 MB of artifacts. No Linux run. |
+| v50 | REVIEW, 151, 152, 159 | The owner selected BCa in v67 while the reserved orders remained unseen. E2 uses the loose realized B1 limit, E3 ten warehouse means, E4 only 22 lower-tier pairs with automated completion. Twenty-seven partial rebuilds do not measure staff time. |
+| v51 | REVIEW, 161, 162, 164, 165 | Version 66 supersedes the two URL gaps and the original artifact estimate. Review personal metadata, third-party rights, public eligibility, pinned actions and resource limits before deployment. No Linux run. |
 | v52 | REVIEW, 170, 171, 183 | Use companion help for locked headers. Review the original vehicle custody display and the exact handoff seconds 187 and 213. The earlier takes and all diagnostic records are retained. Check the historical input and image rights before distribution. |
 | v53 | REVIEW, 186, 190, 191, 194, 200, 202 | Review the placement cancellation, four-second E1 return convention, dependent change seeds and optional geometric tables. Do not treat the 230,000 attempts as independent trials. |
 | v54 | REVIEW, 206, 207 | Choose a mechanism only after checking the rear strip, centring, pallet exchange, reach at low height and the heavier third lane. Preserve the feed claim during any future transfer. |
@@ -193,10 +197,10 @@ The middle column gives all lines marked REVIEW in [the decision record](decisio
 
 ## Limitations and owner decisions
 
-1. Choose the interval convention before any decision to use reserved data. Inspect the [analysis plan](analysis_plan.md), the sensitivity to skew and the incomplete repair comparisons. The final run remains disabled and needs its own scope and authorization.
+1. Preserve the approved BCa convention. Inspect the [analysis plan](analysis_plan.md), the sensitivity to skew and the incomplete repair comparisons. The final run remains disabled and needs its own scope and authorization.
 2. Have an independent reviewer inspect the exception accounting, stop positions, cancellation rules and physical assumptions. In particular, the interpretation that deducts only order edits fails B16, B19 and B20 in both assessments. Do not overwrite the original evaluation.
 3. Check the Statistics and Machine Learning Toolbox and the intended execution environment. The missing function blocked the full environment test. The Linux comparison, hosted job limits, runtime licenses and any course or contest eligibility are unverified.
-4. Review [external sources](third_party.md), product terms, generated media, derived data and documentation rights. Choose a project license separately. Both missing distribution links remain unresolved. The templates under ci remain inactive.
+4. Review [external sources](third_party.md), product terms, generated media, derived data and documentation rights. The project uses MIT. Version 66 supplies the data address and rebuilds E7 histories in the job. The templates under ci remain inactive.
 5. Decide how to handle the six historical commits with private mail metadata and the separate non-domain alias. A clean current tree cannot resolve history. Keep any future replacement or publication decision separate from local verification.
 6. The local movies are unedited source material. The timing movie is based on previously recorded movements, unlike the synthetic rehearsal. Confirm the right to distribute those projections. Review the older side-aisle overlay before reusing it. No automatic claim of real-world safety, performance or absence of deadlock follows from a simulated test.
 7. The original planning documents, real order file, private evidence bundles and decoded-frame sheets remain outside the source archive. The available [quick start](walkthrough.md) requires none of them. Replaying the complete historical acceptance list requires the corresponding private inputs.

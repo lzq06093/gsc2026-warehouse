@@ -17,8 +17,8 @@
   "stages": {
     "S1": {
       "revision": 1,
-      "computeVersion": "c7cc8dbd8e6333a0d",
-      "sha256": "7cc8dbd8e6333a0d7287e31fab8588545ea2a7dcd832c5b8a86717665f4c42bf",
+      "computeVersion": "cde87f16f386c9321",
+      "sha256": "de87f16f386c9321b45279d4a43350ed732fbe2a723591d531f7e1956b9bfc85",
       "files": [
         "START_HERE.m",
         "config/analysis_plan.json",
@@ -466,6 +466,7 @@
         "tests/finalLockTest.m",
         "tests/fixtures/all_rules.json",
         "tests/fixtures/ample_storage.json",
+        "tests/fixtures/analysis_undecided.json",
         "tests/fixtures/arm_cell_expected.json",
         "tests/fixtures/arm_expected.json",
         "tests/fixtures/audit_expected.json",

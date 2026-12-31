@@ -126,7 +126,9 @@ classdef fairBaselineTest < matlab.unittest.TestCase
             tc.verifyEqual(numel(s.jobs),50);
             tc.verifyEqual(s.jobs([1 end]),["o001" "o050"]);
             tc.verifyError(@() rap.stageS13("formal"),'rap:FinalLocked');
-            tc.verifyError(@() rap.analysisPlan("formal"),'rap:UndecidedInterval');
+            cfg = rap.analysisPlan();
+            tc.verifyEqual(string(cfg.interval),"bca");
+            tc.verifyError(@() rap.analysisPlan("formal"),'rap:FinalLocked');
         end
     end
 end

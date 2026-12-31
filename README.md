@@ -45,7 +45,7 @@ Each gate is an internal decision under stated rules. All four decisions below a
 
 B0 packs in the baseline order. B1 can use at most one extra pallet per order under the loose rule and none under the tight rule. Each proposal receives the pallet count B1 actually used. Loose M1R used 481 pallets overall, B1 used 500 and B0 used 404. Tight M1 reduced the mean even though 125 orders had higher cost.
 
-The prescribed percentile interval for the loose M1R difference was [-0.344, -0.023] moves. Two later skew-sensitive intervals crossed zero. The statistical interpretation depends on that choice. [Gate 1 report](results/p1_gate.md) and [limitations](docs/limitations.md)
+The prescribed percentile interval for the loose M1R difference was [-0.344, -0.023] moves. Two later skew-sensitive intervals crossed zero. Gate 1 keeps its original percentile decision. For future formal comparisons, only BCa determines the conclusion. We report percentile alongside it and keep studentized intervals in the tables, even when they disagree. [Gate 1 report](results/p1_gate.md) and [limitations](docs/limitations.md)
 
 **Do extra choices explain the result?** We added two selection rules after seeing the 200 Gate 1 orders and the 50 tuning orders. Both start with B0 and the four frozen B1 plans. M1RB adds four M1R plans. B1B2 adds four B2 plans. Each side gets nine candidates and the same pallet limit.
 
@@ -93,8 +93,12 @@ From a full local checkout, run `python -B tools/transitions.py`, then `python -
 
 ### Verify the results
 
-The Gate 1 comparison command is `python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip`. It requires the original receipt and authorized data. For restricted historical replay, use the process-only setting in the [review record](docs/review_v66.md#acceptance). That record lists the independent references and the remaining historical checks. [Version changes](docs/computation_versions.md#updating-computation-versions) describe the computation manifests.
+The Gate 1 comparison command is `python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip`. It requires the original receipt and authorized data. For restricted historical replay, use the process-only setting in the [review record](docs/review_v67.md#acceptance). That record lists the independent references and the remaining historical checks. [Version changes](docs/computation_versions.md#updating-computation-versions) describe the computation manifests.
 
 - [Pilot evidence](docs/pilot_checks.md) is kept apart from the gate decisions. [Handoff](docs/handoff_v34_onward.md) gives the local release history.
 - [Generative AI record](docs/genai/log.md) describes assistance with implementation, tests and writing. [Scenario proposals](docs/genai/weak_spots.md) are fixed inputs. No model makes decisions during a simulation.
-- [Manual verification plan](docs/ci_plan.md) covers six inactive templates, verified input checks, reconstruction of the three E7 histories and the separate frozen and current pilot runs. Publication, license choice and external verification remain open.
+- [Manual verification plan](docs/ci_plan.md) covers six inactive templates, verified input checks, reconstruction of the three E7 histories and the separate frozen and current pilot runs. Publication and external verification remain pending.
+
+## License
+
+The project's code and documentation are available under the [MIT License](LICENSE). The original BED-BPP data are outside this repository and outside that license. See [third-party notices](THIRD_PARTY_NOTICES.md) for material from other sources.

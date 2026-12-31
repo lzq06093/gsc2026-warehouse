@@ -140,7 +140,9 @@ classdef poolChoiceTest < matlab.unittest.TestCase
             tc.verifyEqual([x.seed y.seed],[20275002 20275002]);
             tc.verifyEqual(string(p.descriptive.E2Bound.second),"B1");
             tc.verifyEqual(string(p.poolAmendment.otherConditions),"exploratory");
-            tc.verifyError(@()rap.analysisPlan("formal"),'rap:UndecidedInterval');
+            cfg = rap.analysisPlan("pilot");
+            tc.verifyEqual(string(cfg.interval),"bca");
+            tc.verifyError(@()rap.analysisPlan("formal"),'rap:FinalLocked');
         end
     end
 end

@@ -1,6 +1,6 @@
 {
   "schema": "rap-analysis/5",
-  "interval": "undecided",
+  "interval": "bca",
   "confidence": 0.95,
   "draws": 10000,
   "direction": "first-minus-second",

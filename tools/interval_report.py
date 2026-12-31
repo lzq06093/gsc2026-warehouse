@@ -93,6 +93,7 @@ def analyze(control=SOURCE,observed=REPLICA):
 
 
 def document(stats):
+    """Reconstruct the immutable v50 report, including the selection status recorded at that time."""
     lines = ["# Coverage of paired mean intervals | Synthetic study","",
         "Each row uses 2,000 independent outer seeds. Every sample has 10,000 paired bootstrap replicates. "
         "The nominal coverage is 95%. The experiment contains 24,000 synthetic samples. "
@@ -138,6 +139,7 @@ def main():
             f.write(raw)
     require(REPORT.read_bytes()==raw,"Coverage text changed")
     print("Matched 24000 samples, 72000 intervals and all 36 tail tallies. Max absolute discrepancy",delta)
+    print("Historical study retained. The 2027-01-01 JST plan selects BCa for future conclusions.")
 
 
 if __name__=="__main__":

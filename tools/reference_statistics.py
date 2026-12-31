@@ -35,14 +35,23 @@ HEADER = ("shape","n","trial","sampleSeed","bootstrapSeed","upper","truth",*SCAL
 
 
 def plan(mode="pilot",source=PLAN):
+    """Check the approved reporting convention and the independent access lock."""
+    a = _validated_plan(mode,source)
+    require(a["interval"]=="bca","Primary interval must be BCa")
+    require(mode=="pilot","Formal results remain locked after interval selection")
+    return a
+
+
+def _validated_plan(mode,source):
+    """Validate the method vocabulary and the original method-neutral commitment."""
     require(mode in ("pilot","formal"),"Analysis mode")
     require(source.resolve()==source and source.is_file(),"Analysis plan")
     data = source.read_bytes()
     a = read_json(data)
     method = a.get("interval")
+    require(method in (*METHODS,"undecided"),"Unknown interval")
     if mode=="formal":
         require(method in METHODS,"Choose the primary interval before formal analysis")
-    require(method in (*METHODS,"undecided"),"Unknown interval")
     canonical = data.replace(f'"interval": "{method}"'.encode("ascii"),b'"interval": "undecided"')
     require(sha256(canonical).hexdigest()==SHA,"Unapproved analysis plan")
     require(a["schema"]=="rap-analysis/5" and a["draws"]==DRAWS and

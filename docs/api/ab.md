@@ -19,10 +19,10 @@ Choose M1RB2 and B1B2M1 from the same recorded candidate table.
 
 Validate the prespecified comparisons before opening any result file.
 
-- **Inputs**  Pilot or formal mode.
-- **Outputs**  Locked contrasts, resampling settings and interval choice.
+- **Inputs**  Pilot mode by default. Formal mode is reserved and cannot authorize a read.
+- **Outputs**  Locked contrasts, resampling settings and the approved BCa selection in pilot mode.
 - **Units**  indices, rates and unit-specific contrasts.
-- **Errors**  Local identifiers include rap:AnalysisMode, rap:AnalysisPlan, rap:UndecidedInterval.
+- **Errors**  rap:AnalysisMode or rap:AnalysisPlan rejects malformed or altered inputs. rap:UndecidedInterval catches an unset formal choice. rap:PrimaryInterval enforces the BCa decision. rap:FinalLocked blocks formal access even with valid settings.
 
 ## rap.applyChange
 

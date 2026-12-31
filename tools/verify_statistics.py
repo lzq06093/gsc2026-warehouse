@@ -42,7 +42,7 @@ class StatisticsChecks(unittest.TestCase):
 
     def test_locked_contrasts(self):
         plan = stats.plan()
-        self.assertEqual(plan["interval"],"undecided")
+        self.assertEqual(plan["interval"],"bca")
         c = plan["primary"]
         # Pin every pre-amendment contrast, including the prior E4 reference.
         self.assertEqual([(p["first"],p["second"],p["metric"],p["seed"]) for p in
@@ -58,24 +58,72 @@ class StatisticsChecks(unittest.TestCase):
         self.assertEqual((c["E4"]["tier"],c["E4"]["requested"]),("lower",1))
         with self.assertRaisesRegex(ValueError,"Analysis mode"):
             stats.plan("auto")
+        unselected = stats.FIXTURE.with_name("analysis_undecided.json")
+        self.assertIn("tests/fixtures/"+unselected.name,pkg.FILES)
+        self.assertEqual(stats.sha256(unselected.read_bytes()).hexdigest(),stats.SHA)
+        self.assertEqual(stats.PLAN.read_bytes(),unselected.read_bytes().replace(b'"undecided"',b'"bca"'))
         with self.assertRaisesRegex(ValueError,"Choose the primary"):
+            stats.plan("formal",unselected)
+        with self.assertRaisesRegex(ValueError,"Formal results remain locked"):
             stats.plan("formal")
-        with patch.object(figs,"read",side_effect=AssertionError("No read permitted")):
-            with self.assertRaisesRegex(ValueError,"Choose the primary"):
-                figs.build(None,"formal")
         obj = Mock()
         obj.is_file.return_value = True
         obj.resolve.return_value = obj
         raw = stats.PLAN.read_bytes()
         for name in stats.METHODS:
-            obj.read_bytes.return_value=raw.replace(b"undecided",name.encode())
-            self.assertEqual(stats.plan("formal",obj)["interval"],name)
+            obj.read_bytes.return_value=unselected.read_bytes().replace(b"undecided",name.encode())
+            self.assertEqual(stats._validated_plan("formal",obj)["interval"],name)
+            if name!="bca":
+                with self.assertRaisesRegex(ValueError,"Primary interval must be BCa"):
+                    stats.plan("pilot",obj)
         for a,b,why in ((b'"E2"',b'"E7"',"Unapproved"),(b'"local"',b'"restore"',"Unapproved"),
                         (b'0.95',b'0.94',"Unapproved"),(b'0.03',b'0.05',"Unapproved"),
-                        (b'"undecided"',b'"best"',"Unknown"),(b'"interval":',b'"interval":1,"interval":',"Duplicate")):
+                        (b'"bca"',b'"best"',"Unknown"),(b'"interval":',b'"interval":1,"interval":',"Duplicate")):
             obj.read_bytes.return_value = raw.replace(a,b)
             with self.subTest(key=a),self.assertRaisesRegex(ValueError,why):
                 stats.plan("pilot",obj)
+
+    def test_block_before_open(self):
+        raw=stats.PLAN.read_bytes()
+        fake=stats.FIXTURE.with_name("analysis_undecided.json").read_bytes()
+        for plan,mode,why in [(raw,"formal","Formal results remain locked"),(fake,"formal","Choose the primary"),
+                (raw.replace(b'"bca"',b'"percentile"'),"pilot","Primary interval must be BCa"),
+                (raw.replace(b'"bca"',b'"best"'),"pilot","Unknown interval"),
+                (raw.replace(b'"draws": 10000',b'"draws": 9999'),"pilot","Unapproved analysis plan")]:
+            with self.subTest(reason=why),patch.object(type(stats.PLAN),"read_bytes",return_value=plan), \
+                 patch.object(figs,"read",side_effect=AssertionError("No read permitted")) as reader:
+                for action,args in ((figs.build,(None,mode)),(figs.check_e2,(None,None,mode)),
+                                    (tables.pair_tables,(None,mode)),(tables.pool_tables,(None,None,mode)),
+                                    (tables.documents,(None,None,None,mode)),(charts.verify,(None,mode,None))):
+                    with self.assertRaisesRegex(ValueError,why):
+                        action(*args)
+                reader.assert_not_called()
+        with patch.object(figs,"read",side_effect=AssertionError("No read permitted")) as reader:
+            with self.assertRaisesRegex(ValueError,"Formal results remain locked"):
+                figs.tagged(None,"mock","formal")
+            reader.assert_not_called()
+
+    def test_primary_labels_match_the_bounds(self):
+        pairs = {"E2":dict(percentile=[-2,0],bca=[-1,1],studentized=[-3,2]),
+                 "E2Pool":dict(percentile=[-4,-1],bca=[-3,-2],studentized=[-5,0])}
+        tree = charts.ET.Element(charts.NS+"svg")
+        for x,key in ((40,"E2"),(381,"E2Pool")):
+            for i,(label,name) in enumerate(zip(("Percentile","BCa","Studentized"),stats.METHODS,strict=True)):
+                a,b=pairs[key][name]
+                for offset,text in ((0,label),(301,f"[{a:.3f}, {b:.3f}]")):
+                    node=charts.ET.SubElement(tree,charts.NS+"text",{"x":str(x+offset),"y":str(358+16*i),
+                                             "font-weight":"bold" if i==1 else "normal"})
+                    node.text=text
+        charts.interval_labels(tree,pairs)
+        for i in (0,6):
+            bad=deepcopy(tree)
+            bad[i+1].text,bad[i+3].text=bad[i+3].text,bad[i+1].text
+            with self.assertRaisesRegex(ValueError,"Interval labels"):
+                charts.interval_labels(bad,pairs)
+            bad=deepcopy(tree)
+            bad[i+2].set("font-weight","normal")
+            with self.assertRaisesRegex(ValueError,"primary emphasis"):
+                charts.interval_labels(bad,pairs)
 
     def test_hand_pairs(self):
         self.assertEqual(stats.fixture(),stats.FIXTURE.read_bytes())

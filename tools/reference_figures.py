@@ -70,6 +70,7 @@ def block(x):
 
 
 def tagged(folder,name,mode):
+    require(mode=="pilot","Formal results remain locked before table access")
     data = read(folder,"p5_"+name+"_"+mode)
     require(all(row["label"]==mode for row in data),"Mixed analysis labels")
     if name.startswith(("e1_","e2_","e4")):

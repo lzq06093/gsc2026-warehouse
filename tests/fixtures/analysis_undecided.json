@@ -1,0 +1,385 @@
+{
+  "schema": "rap-analysis/5",
+  "interval": "undecided",
+  "confidence": 0.95,
+  "draws": 10000,
+  "direction": "first-minus-second",
+  "better": "negative",
+  "quantile": "linear-type-7",
+  "bias": "midrank",
+  "zeroVariance": "point-with-flag",
+  "zeroResampleSE": "omit-pivot-only-and-count",
+  "primary": {
+    "E2": {
+      "first": "M1R",
+      "second": "B1",
+      "metric": "ERC",
+      "rate": 0.03,
+      "cap": "plus1",
+      "pairedLimit": "B1_actual",
+      "unit": "order",
+      "seed": 20275002,
+      "confidence": 0.975
+    },
+    "E2Pool": {
+      "first": "M1RB",
+      "second": "B1B2",
+      "metric": "ERC",
+      "rate": 0.03,
+      "cap": "plus1",
+      "pairedLimit": "B1_actual",
+      "unit": "order",
+      "seed": 20275002,
+      "confidence": 0.975
+    },
+    "E3": {
+      "first": "twoway",
+      "second": "fixed",
+      "metric": "sealS",
+      "design": 5,
+      "robots": 7,
+      "maxS": 4,
+      "feedLimit": 6,
+      "mode": "through",
+      "unit": "warehouse-mean-of-three-draws",
+      "seed": 20275003,
+      "confidence": 0.975
+    },
+    "E3Feed3": {
+      "first": "twoway",
+      "second": "fixed",
+      "metric": "sealS",
+      "design": 10,
+      "robots": 7,
+      "maxS": 4,
+      "feedLimit": 3,
+      "mode": "through",
+      "unit": "warehouse-mean-of-three-draws",
+      "seed": 20275003,
+      "confidence": 0.975
+    },
+    "E4": {
+      "first": "local",
+      "second": "rebuildFree",
+      "metric": "seconds",
+      "tier": "lower",
+      "requested": 1,
+      "unit": "order",
+      "censoring": "report-availability-and-handoffs-use-complete-pairs-only",
+      "seed": 20275004,
+      "confidence": 0.975
+    },
+    "E4Moves": {
+      "first": "local",
+      "second": "fullRebuildBound",
+      "metric": "moves",
+      "tier": "lower",
+      "requested": 1,
+      "unit": "order",
+      "censoring": "keep-all-add-bound-to-sunk-moves-on-local-handoff",
+      "seed": 20275004,
+      "confidence": 0.975
+    }
+  },
+  "study": {
+    "sizes": [
+      50,
+      200,
+      500
+    ],
+    "trials": 2000,
+    "sampleBase": 2027500000,
+    "bootstrapBase": 2077500000,
+    "shapes": [
+      {
+        "name": "symmetric",
+        "lower": -1,
+        "upper": 1,
+        "pUpper": 0.5
+      },
+      {
+        "name": "skew85",
+        "lower": -0.52,
+        "upper": 1.83,
+        "pUpper": 0.15
+      },
+      {
+        "name": "skew97",
+        "lower": -0.52,
+        "upper": 1.83,
+        "pUpper": 0.03
+      },
+      {
+        "name": "zero",
+        "lower": 0,
+        "upper": 0,
+        "pUpper": 0
+      }
+    ]
+  },
+  "secondary": {
+    "E3Oneway": {
+      "first": "twoway",
+      "second": "oneway",
+      "metric": "sealS",
+      "design": 5,
+      "robots": 7,
+      "maxS": 4,
+      "feedLimit": 6,
+      "mode": "through",
+      "unit": "warehouse-mean-of-three-draws",
+      "seed": 20275003
+    },
+    "E3Feed3Oneway": {
+      "first": "twoway",
+      "second": "oneway",
+      "metric": "sealS",
+      "design": 10,
+      "robots": 7,
+      "maxS": 4,
+      "feedLimit": 3,
+      "mode": "through",
+      "unit": "warehouse-mean-of-three-draws",
+      "seed": 20275003
+    }
+  },
+  "reference": {
+    "E4TwoTables": {
+      "first": "local",
+      "second": "rebuild",
+      "metric": "seconds",
+      "tier": "lower",
+      "requested": 1,
+      "unit": "order",
+      "censoring": "report-availability-and-handoffs-use-complete-pairs-only",
+      "seed": 20275004
+    },
+    "E4Ample": {
+      "first": "local",
+      "second": "rebuildAmple",
+      "metric": "seconds",
+      "tier": "lower",
+      "requested": 1,
+      "unit": "order",
+      "censoring": "report-availability-and-handoffs-use-complete-pairs-only",
+      "seed": 20275004
+    }
+  },
+  "amendment": {
+    "version": "v62",
+    "timing": "after-pilot-before-final",
+    "pilotWarehouses": 10,
+    "priorSha256": "03ff8b0567d76c586887a0e7e602e3989bcf1fb4abbb98096993f767939c91f3",
+    "changes": [
+      "E3Feed3",
+      "E4"
+    ],
+    "e3Family": {
+      "method": "Bonferroni",
+      "contrasts": [
+        "E3",
+        "E3Feed3"
+      ],
+      "confidence": 0.95
+    }
+  },
+  "descriptive": {
+    "E2Bound": {
+      "first": "M1RB",
+      "second": "B1",
+      "metric": "ERC",
+      "rate": 0.03,
+      "cap": "plus1",
+      "pairedLimit": "B1_actual",
+      "unit": "order",
+      "seed": 20275002,
+      "confidence": 0.95
+    }
+  },
+  "poolAmendment": {
+    "version": "v63",
+    "timing": "after-gate-1-and-pilot-before-final",
+    "seenGateOrders": 200,
+    "seenTuningOrders": 50,
+    "priorSha256": "634e1f28095677142233a1b5b278f58978dd34b9cee9c21942a36f405c19467f",
+    "methods": {
+      "M1RB": [
+        "B0",
+        "B1",
+        "M1R"
+      ],
+      "B1B2": [
+        "B0",
+        "B1",
+        "B2"
+      ]
+    },
+    "candidatesPerSide": 9,
+    "e2Family": {
+      "method": "Bonferroni",
+      "contrasts": [
+        "E2",
+        "E2Pool"
+      ],
+      "confidence": 0.95
+    },
+    "otherConditions": "exploratory",
+    "boundInterpretation": "size-and-interval-only",
+    "gateInterpretation": "exploratory"
+  },
+  "rebuildAmendment": {
+    "number": 3,
+    "version": "v64",
+    "timing": "after-ample-pilot-before-final",
+    "priorSha256": "f92cf13078f7e92fc7a799e5d75a36bbb05477812a023109ae054cef7b36db1b",
+    "seenTuningOrders": 50,
+    "seenRequests": 297,
+    "seenAmpleHandoffs": 168,
+    "finalOrdersExamined": 0,
+    "e4Family": {
+      "method": "Bonferroni",
+      "contrasts": [
+        "E4",
+        "E4Moves"
+      ],
+      "confidence": 0.95
+    },
+    "references": [
+      "E4Ample",
+      "E4TwoTables"
+    ],
+    "otherConditions": "exploratory",
+    "bound": "2*n-r",
+    "transportCountOnly": true,
+    "pairedTime": "both-automatic-within-each-comparison",
+    "roles": [
+      "rebuild",
+      "restore",
+      "local",
+      "rebuildFree"
+    ]
+  },
+  "allRulesAmendment": {
+    "number": 4,
+    "version": "v65",
+    "timing": "after-gate-1-and-pilot-before-final",
+    "priorSha256": "ba9dc2016294f21a2f31731569c160bf487fa4ba83ef6baf8bafa37b10cf272c",
+    "seenGateOrders": 200,
+    "seenTuningOrders": 50,
+    "finalOrdersExamined": 0,
+    "unchangedPrimaries": [
+      "E2",
+      "E2Pool"
+    ],
+    "columns": {
+      "M1RB2": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        14,
+        15,
+        16,
+        17
+      ],
+      "B1B2M1": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ]
+    },
+    "M1": "earlier-project-method",
+    "pairedLimit": "actual-B1-when-finite",
+    "gateRatesPct": [
+      3
+    ],
+    "pilotRatesPct": [
+      1,
+      3,
+      5,
+      10
+    ],
+    "budgets": [
+      "minus1",
+      "base",
+      "plus1",
+      "free"
+    ],
+    "clockCycle": [
+      "M1R",
+      "M1RB",
+      "M1RB2"
+    ],
+    "clockOffset": "(rank + rateIndex - 2) mod 3",
+    "nestedReporting": "mean-difference-lower-count-intervals-only",
+    "contrasts": {
+      "E2AllRules": {
+        "first": "M1RB2",
+        "second": "B1B2",
+        "scope": "descriptive",
+        "counts": [
+          13,
+          9
+        ],
+        "metric": "ERC",
+        "unit": "order",
+        "seed": 20275002,
+        "confidence": 0.95
+      },
+      "E2AddB2": {
+        "first": "M1RB2",
+        "second": "M1RB",
+        "scope": "descriptive",
+        "counts": [
+          13,
+          9
+        ],
+        "metric": "ERC",
+        "unit": "order",
+        "seed": 20275002,
+        "confidence": 0.95
+      },
+      "E2VsB1": {
+        "first": "M1RB2",
+        "second": "B1",
+        "scope": "descriptive",
+        "counts": [
+          13,
+          5
+        ],
+        "metric": "ERC",
+        "unit": "order",
+        "seed": 20275002,
+        "confidence": 0.95
+      },
+      "E2Equal13": {
+        "first": "M1RB2",
+        "second": "B1B2M1",
+        "scope": "exploratory",
+        "counts": [
+          13,
+          13
+        ],
+        "metric": "ERC",
+        "unit": "order",
+        "seed": 20275002,
+        "confidence": 0.95
+      }
+    }
+  }
+}

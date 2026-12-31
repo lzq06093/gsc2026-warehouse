@@ -277,3 +277,7 @@
 
 - v66. Measure the complete six-part Windows E4 run in private tuning-only copies. Budget each hosted worker against both the paired historical timings and the slowest observed local worker plus a cold minute. Use the larger forecast because the first observed pair took longer than the older estimate. Preserve the 220-minute job cap, six workers and all tuning ranks.
 - v66. Keep the primary S1 package tied to its pre-calibration commit. Update the clock source and its checks after that run, and use a separate clean code package to rehearse the calibrated checkout. Both must have identical computation and framework digests.
+
+- v67. On 2027-01-01 JST the owner approved MIT for the project code and documentation. Exclude the original BED-BPP data. Preserve the supplied BSD-3-Clause text verbatim, including the absence of an attributed copyright holder. Recognize notices by exact path and digest so that the same text elsewhere still receives scrutiny.
+- v67. On the same date the owner chose BCa after viewing Gate 1 and the tuning pilot but before any reserved order. Only BCa controls future conclusions. Keep the other two intervals and all fixed coverage levels. Gate 1 stays percentile.
+- v67. Use the previous byte-exact plan as an undecided fixture. Validate the canonical digest, pin BCa separately and reject formal access independently of the method. Keep the v50 study as a historical document and export new pilot figures and tables in v67 folders to preserve all old outputs.

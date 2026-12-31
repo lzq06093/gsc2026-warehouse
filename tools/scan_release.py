@@ -14,6 +14,11 @@ from ci_inputs import ROOT,git,fresh
 from freeze_p1 import require
 import run_local as local
 
+# Exact root paths and reviewed bytes only. All unrelated risk checks still run.
+KNOWN_LICENSES = {
+    "LICENSE":"1588d828ae112aa19133d10a6c62d89c86ec763c43976c7319c3bf39429f1501",
+    "THIRD_PARTY_NOTICES.md":"b1dd2456576077159a3dde8f0f50ab22a9fa8587478d4bc8609299f5d6fd1cd5",
+}
 BIG = 5_000_000
 MAX_SCAN = 24*1024*1024
 MAIL=re.compile(rb"(?<![a-zA-Z0-9._+-])[a-zA-Z0-9._%+-]+@(?:[a-zA-Z0-9-]+[.])+[a-zA-Z]{2,63}(?![a-zA-Z0-9.-])")
@@ -56,8 +61,19 @@ def signatures(raw,user):
     return +result
 
 
+def known_license(label,data):
+    return label in KNOWN_LICENSES and hashlib.sha256(data).hexdigest()==KNOWN_LICENSES[label]
+
+
+def blob_name(labels):
+    # An identical blob used at a different path still needs provenance review.
+    return min(labels,key=lambda name:(name in KNOWN_LICENSES,name))
+
+
 def contents_flags(data,label,user):
     flags=signatures(data,user)
+    if known_license(label,data):
+        flags.pop("credit_or_license",None)
     if Path(label).suffix.lower() in CODE:
         credits=re.findall(rb"(?im)^\s*[#%/]+[^\n]{0,160}?(?:https?://|(?:translated|ported|derived|adapted|copied)\s+from\s+|from Universal Robots)",data)
         if credits:
@@ -221,12 +237,13 @@ def findings():
     analyzed=0
     for oid,data in contents(sorted((k,n) for k,n in sizes.items() if k not in unexamined)):
         analyzed+=1
-        name=sorted(registry[oid])[0]
+        name=blob_name(registry[oid])
         flags=contents_flags(data,name,user)
         if b"\0" in data:flags["binary_review"]+=1
         append("historicalBlobs",flags,name,oid.decode("ascii"))
     files=sorted(set(git("ls-files","--cached","--others","--exclude-standard","-z").split(b"\0"))-{b""})
     active=0
+    known=[]
     casefold={}
     for item in files:
         label=item.decode("utf8","strict")
@@ -246,6 +263,8 @@ def findings():
         casefold[label.casefold()]=label
         if not flags["oversize_unread"] and not flags["raw_file"]:
             raw=dest.read_bytes()
+            if known_license(label,raw):
+                known.append(label)
             flags+=contents_flags(raw,label,user)
             if b"\0" in raw:flags["binary_review"]+=1
             if b"\r" in raw and b"\0" not in raw:flags["non_lf_text"]+=1
@@ -259,7 +278,7 @@ def findings():
     return dict(head=before,scope="Checkout plus every commit reachable from local refs and reflogs",
                 identities=gross,trees=len(trees),uniqueBlobs=analyzed,unreadObjects=len(unexamined),
                 checkoutPaths=len(files),codeFiles=active,maximumBytes=maximum,checkoutMaximumBytes=checkout_maximum,
-                totals=dict(totals),
+                knownLicenses=known,totals=dict(totals),
                 samples=dict(examples),limitPerSection=120,
                 limitations="Paths and matching values are masked where sensitive. The scan cannot determine authorship, rights or absence of secrets.")
 
@@ -273,6 +292,7 @@ def main():
     values={k:v for k,v in r.items() if k not in ("identities","samples")}
     values["identities"]={k:v for k,v in r["identities"].items() if k!="affectedIds"}
     if args.compare:
+        require(set(r["knownLicenses"])==set(KNOWN_LICENSES),"Missing or changed reviewed license text")
         require(r["identities"]["commits"]==len(git("rev-list","--all","--reflog").splitlines()) and
                 r["trees"]>0 and r["uniqueBlobs"]>0 and r["checkoutPaths"]>0,"Incomplete release scan")
     serialized=(json.dumps(r,indent=2,sort_keys=True)+"\n").encode("ascii")

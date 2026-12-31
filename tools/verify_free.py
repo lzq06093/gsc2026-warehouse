@@ -76,6 +76,8 @@ class FreeChecks(unittest.TestCase):
         self.assertEqual((a["confidence"],b["confidence"]),(.975,.975))
         self.assertEqual([p["reference"][k]["second"] for k in ("E4Ample","E4TwoTables")],["rebuildAmple","rebuild"])
         with self.assertRaisesRegex(ValueError,"Choose the primary"):
+            stats.plan("formal",stats.FIXTURE.with_name("analysis_undecided.json"))
+        with self.assertRaisesRegex(ValueError,"Formal results remain locked"):
             stats.plan("formal")
 
     def test_complete_references(self):

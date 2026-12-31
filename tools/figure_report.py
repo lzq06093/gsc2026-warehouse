@@ -17,7 +17,7 @@ import reference_figures as ref
 from freeze_p1 import require
 
 ROOT = ref.ROOT
-FIGURES = ROOT/"out"/"figures-v65"
+FIGURES = ROOT/"out"/"figures-v67"
 NS = "{http://www.w3.org/2000/svg}"
 
 
@@ -106,6 +106,19 @@ def e2_headings(tree,old,new):
             "Displayed receipt 5 tight cap note")
 
 
+def interval_labels(tree,pairs):
+    """Bind each label to its own endpoints in the same panel and check the primary emphasis."""
+    labels=[(float(x.get("x")),float(x.get("y")),x.text,x.get("font-weight")) for x in tree.iter(NS+"text")]
+    for start,key in ((40,"E2"),(381,"E2Pool")):
+        rows=[(s,bold) for x,y,s,bold in labels if start<=x<=start+301 and 350<y<395]
+        wanted=[]
+        for name,method in (("Percentile","percentile"),("BCa","bca"),("Studentized","studentized")):
+            first,last=pairs[key][method]
+            weight="bold" if method=="bca" else "normal"
+            wanted.extend([(name,weight),(f"[{first:.3f}, {last:.3f}]",weight)])
+        require(rows==wanted,"Interval labels, bounds or primary emphasis "+key)
+
+
 def displayed(raw,caption,index,built):
     """Check displayed claims independently of the sidecars and the render routine."""
     tables,pairs = built
@@ -116,6 +129,9 @@ def displayed(raw,caption,index,built):
     expected = []
     snippets = []
     prose = []
+    if index in (5,6,7):
+        snippets.append("BCa primary")
+        prose.append("BCa is primary. Tables retain percentile and studentized intervals for sensitivity.")
     if index==1:
         expected.extend(q[0] for q in rows if q[1] not in ("direction","carrier"))
         count = sum(q[1] in ("intake","rack","outbound") for q in rows)
@@ -179,11 +195,13 @@ def displayed(raw,caption,index,built):
     elif index==5:
         old,new = ref.tight_means(tables)
         e2_headings(tree,old,new)
+        interval_labels(tree,pairs)
         snippets.extend(["Tight cap",f"M1RB minus B1B2 {old:+.6f} (exploratory)",
                          f"M1RB2 minus B1B2 {new:+.6f} (descriptive)"])
         prose.extend([f"{old:+.6f} (exploratory)",f"{new:+.6f} (descriptive)"])
         snippets.extend(["M1R minus B1","M1RB minus B1B2","Nine choices per side","same range",
-                         "95% Bonferroni family",ref.stats.plan()["interval"]])
+                         "95% Bonferroni family"])
+        require(labels.count("Paired mean / BCa primary")==2,"Primary method on both E2 panels")
         for key in ("E2","E2Pool"):
             r = pairs[key]
             require(r["confidence"]==.975,"Primary level")
@@ -418,6 +436,7 @@ def check_readme(text,built):
 
 
 def verify(folder,mode,built,source=ROOT/'results'):
+    ref.stats.plan(mode)
     peak = max(ref.check(folder,built),ref.check_e2(folder,source,mode))
     nr = details = 0
     for j,name in enumerate(ref.NAMES,1):

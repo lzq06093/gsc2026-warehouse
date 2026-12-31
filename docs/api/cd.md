@@ -583,7 +583,7 @@ Twelve charts with independent coordinates and publication-sized text.
 - **Inputs**  FigurePage object, panel index and figure data.
 - **Outputs**  Panel description after drawing into the supplied page.
 - **Units**  page points and axis-specific units.
-- **Errors**  No named project error is declared here.
+- **Errors**  rap:FinalLocked rejects non-pilot figures. rap:PrimaryInterval rejects inconsistent BCa labels.
 
 ## rap.drawIslands
 

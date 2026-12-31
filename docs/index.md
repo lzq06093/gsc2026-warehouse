@@ -73,7 +73,8 @@ Review records cite local commit IDs from before publication. Those IDs cannot b
 - [Matched candidate counts](review_v63.md) covers the v63 selection rules and the restricted historical replay.
 - [Flexible rebuilding](review_v64.md) covers the flexible rebuild, the movement bound and the v64 verification commands.
 - [All simple rules](review_v65.md) covers the two thirteen-candidate E2 selections and the v65 verification commands.
-- [Current review](review_v66.md) lists the local checks for the six inactive verification templates.
+- [Verification preparation](review_v66.md) lists the checks for the six inactive verification templates.
+- [Current review](review_v67.md) covers MIT, third-party notices and the BCa decision.
 - [History](history/index.md) indexes each earlier review in implementation order.
 - [Discovery report pointer](review_v49.md) preserves the original link from the frozen weak-spot report.
 - [Continuity report](handoff_v34_onward.md) records release outcomes, unresolved questions and the local evidence boundary.
@@ -84,7 +85,7 @@ Review records cite local commit IDs from before publication. Those IDs cannot b
 - [Pallet study](experiments_cell.md) compares expected and observed moves, budgets and recovery policies.
 - [Warehouse study](experiments_flow.md) defines common random inputs, matched disturbances and request times.
 - [Weakness search](weak_spots.md) defines offline adversarial scenarios and duplicate accounting.
-- [Analysis plan](analysis_plan.md) explains paired inference and the still-open interval choice.
+- [Analysis plan](analysis_plan.md) explains why BCa is primary, with percentile and studentized sensitivity intervals.
 - [Heavy-zone trial](../results/p3_heavy.md) records diverted orders and changes in departure.
 - [Oversize trial](../results/p3_oversize.md) records synthetic transfer and braking checks.
 - [Priority trial](../results/p4_priority.md) separates accelerated and delayed shipments.
@@ -103,6 +104,7 @@ Review records cite local commit IDs from before publication. Those IDs cannot b
 - [Code quality](quality.md) explains the release-specific refactoring, coverage gaps and profiling commands.
 - [Versioning and recovery](computation_versions.md) explains checkpoint identity and safe resume behavior.
 - [Inactive workflows](ci_plan.md) describes local rehearsal, expected storage and the public verification prerequisites.
+- [MIT License](../LICENSE) covers the project code and documentation. The [third-party notices](../THIRD_PARTY_NOTICES.md) include the BSD-3-Clause text for the robot parameters.
 - [External materials](third_party.md) lists the data, publications, equipment assumptions, tools and unresolved rights.
 - [AI work log](genai/log.md) and [continuation](genai/log_2.md) record requests, decisions and verification work.
 - [Proposal record](genai/weak_spots.md) explains the specific offline scenario contributions.

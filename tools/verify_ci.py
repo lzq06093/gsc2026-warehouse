@@ -393,6 +393,29 @@ class CiChecks(unittest.TestCase):
                 inputs.assemble(cfg,dest/"extra",incoming,proof)
             self.assertFalse((dest/"extra").exists())
 
+    def test_license_scope(self):
+        names={"LICENSE","THIRD_PARTY_NOTICES.md"}
+        self.assertEqual(set(scan.KNOWN_LICENSES),names)
+        self.assertTrue(names<=set(pkg.FILES))
+        for name in names:
+            raw=pkg.read_member(name)
+            self.assertTrue(scan.known_license(name,raw))
+            self.assertFalse(scan.contents_flags(raw,name,b"")["credit_or_license"])
+            for other in ("docs/"+name,name.lower(),"example.py",scan.blob_name({name,"x.md"})):
+                self.assertGreater(scan.contents_flags(raw,other,b"")["credit_or_license"],0)
+            altered=raw+b"\nfixture"+b"@example.invalid\n"
+            self.assertFalse(scan.known_license(name,altered))
+            flags=scan.contents_flags(altered,name,b"")
+            self.assertGreater(flags["credit_or_license"],0)
+            self.assertEqual(flags["other_email"],1)
+        self.assertEqual(sha256(pkg.read_member("LICENSE")).hexdigest(),"1588d828ae112aa19133d10a6c62d89c86ec763c43976c7319c3bf39429f1501")
+        notice=pkg.read_member("THIRD_PARTY_NOTICES.md")
+        self.assertEqual(sha256(notice[-1459:]).hexdigest(),
+                         "143077f9f6a8de5a99f78c2c2472801fb53cf240277ef661642f079b9acdfff8")
+        self.assertIn(b"upstream license file does not name a copyright holder",notice)
+        for value in (b"UR10e",b"UR20",b"176.2",b"39.3",b"260",b"43",b"armModel.m",b"check_arm_model.m"):
+            self.assertIn(value,notice)
+
     def test_scanner_preserves_privacy(self):
         name=b"private"+"person".encode()
         msg=name+b"@" + b"example.invalid"

@@ -3,9 +3,15 @@ function description = drawFigure(p,k,D)
 %   Inputs - FigurePage object, panel index and figure data.
 %   Outputs - Panel description after drawing into the supplied page.
 %   Units - page points and axis-specific units.
-%   Errors - No named project error is declared here.
+%   Errors - rap:FinalLocked or rap:PrimaryInterval for inconsistent figure settings.
+assert(p.mode=="pilot" && D.mode=="pilot",'rap:FinalLocked','Only pilot figures are available.');
+assert(p.interval=="bca" && string(D.plan.interval)=="bca", ...
+    'rap:PrimaryInterval','Figure and plan must both select BCa.');
 charts = {@layout,@cost,@sampling,@tradeoff,@delta,@supply,@repair,@stress,@withdraw,@discovery,@vehicle,@gates};
 description = charts{k}(p,D,D.F{k});
+if ismember(k,5:7)
+    description = description+" BCa is primary. Tables retain percentile and studentized intervals for sensitivity.";
+end
 end
 
 function description = layout(p,D,a)
@@ -306,13 +312,14 @@ for j = 1:2
     end
     p.rect(left-23,327,320,71,p.faint);
     p.t(left-14,339,"97.5% INTERVALS",8.7,p.muted,true);
-    p.t(left+287,339,"Paired mean",8.7,p.muted,false,"right");
+    p.t(left+287,339,"Paired mean / BCa primary",8.7,p.muted,false,"right");
     bounds = [s.percentile;s.bca;s.studentized];
     intervalNames = ["Percentile" "BCa" "Studentized"];
     for k = 1:3
         y0 = 339+16*k;
-        p.t(left-14,y0,intervalNames(k),8.9,p.ink);
-        p.t(left+287,y0,string(sprintf('[%.3f, %.3f]',bounds(k,:))),9,p.ink,false,"right");
+        primary = lower(intervalNames(k))==p.interval;
+        p.t(left-14,y0,intervalNames(k),8.9,p.ink,primary);
+        p.t(left+287,y0,string(sprintf('[%.3f, %.3f]',bounds(k,:))),9,p.ink,primary,"right");
     end
 end
 conditions = D.conditions;
@@ -320,8 +327,8 @@ tight = conditions(conditions(:,1)==3 & conditions(:,2)==find(D.caps=="base",1),
 oldMean = tight(tight(:,3)==2,6);
 newMean = tight(tight(:,3)==4,6);
 p.footer(compose("Tight cap    /    M1RB minus B1B2   %+.6f   (exploratory)         M1RB2 minus B1B2   %+.6f   (descriptive)",oldMean,newMean), ...
-    compose("%d paired orders   /   same range   /   seed %d   /   10,000 resamples   /   intervals %s   /   95%% Bonferroni family", ...
-    n,summaries(1).seed,p.interval));
+    compose("%d paired orders   /   same range   /   seed %d   /   10,000 resamples   /   95%% Bonferroni family", ...
+    n,summaries(1).seed));
 description = compose("M1R minus B1 has %d lower, %d tied and %d higher costs with mean %+.3f. ", ...
     summaries(1).better,summaries(1).tied,summaries(1).worse,summaries(1).mean)+ ...
     compose("M1RB minus B1B2 has %d lower, %d tied and %d higher with mean %+.3f. Both share one scale.", ...
@@ -386,7 +393,7 @@ end
 p.t(374,362,compose("6 slots    Two-way minus fixed    %+.2f s",D.pairs.E3.mean),10.5,p.red,true);
 p.t(374,383,compose("3 slots    Two-way minus fixed    %+.2f s",D.pairs.E3Feed3.mean),10.5,p.red,true);
 p.footer(compose("%d warehouses x 3 draws per design   /   %d trials per method and design   /   no intervals drawn", ...
-    D.pairs.E3.n,a(1,7)),"Seed base = 2027470000 + 100 x draw index. Tables show two 97.5% primary intervals. The 3-slot contrast was added after the pilot.");
+    D.pairs.E3.n,a(1,7)),"Seed base = 2027470000 + 100 x draw index. Tables show two 97.5% intervals, BCa primary. The 3-slot contrast followed the pilot.");
 description = compose("Two-way minus fixed is %+.2f s at six slots and %+.2f s at three. The secondary differences against one-way are %+.2f s and %+.2f s. The second primary design was added after observing the pilot.", ...
     D.pairs.E3.mean,D.pairs.E3Feed3.mean,D.pairs.E3Oneway.mean,D.pairs.E3Feed3Oneway.mean);
 end
@@ -439,7 +446,7 @@ p.t(408,372,compose("%d fewer     %d tied     %d more",q(13),q(14),q(15)),11.2,p
 p.t(408,388,"The move bound gives no time guarantee.",9,p.muted);
 p.footer(compose("Lower tier    Local minus Free    %+.2f s for %d complete pairs.    Local minus bound    %+.2f moves for all %d.", ...
     D.pairs.E4.mean,D.pairs.E4.n,D.pairs.E4Moves.mean,D.pairs.E4Moves.n), ...
-    "Request seed = 202746500 + 100 x rank + class.    Two 97.5% intervals in the tables.    Staff completion time unknown.");
+    "Request seed = 202746500 + 100 x rank + class.    Two 97.5% intervals, BCa primary.    Staff completion time unknown.");
 description = compose("All four methods completed %d lower, %d middle and %d upper cases in common. Free denotes rebuildFree. Across %d requests Free had %d handoffs (%s). The exploratory difference against the transport bound was %+.2f moves. The lower-tier time references were %+.2f s for %d ample pairs and %+.2f s for %d two-table pairs.", ...
     a(1,6),a(5,6),a(9,6),q(5),tally(8),D.e4.labels(tally(10)),q(11), ...
     D.pairs.E4Ample.mean,D.pairs.E4Ample.n,D.pairs.E4TwoTables.mean,D.pairs.E4TwoTables.n);

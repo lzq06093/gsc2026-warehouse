@@ -14,7 +14,7 @@ classdef statisticsTest < matlab.unittest.TestCase
     methods (Test)
         function primaryRules(tc)
             cfg = rap.analysisPlan("pilot");
-            tc.verifyEqual(string(cfg.interval),"undecided");
+            tc.verifyEqual(string(cfg.interval),"bca");
             tc.verifyEqual([cfg.confidence cfg.draws],[.95 10000]);
             tc.verifyEqual([cfg.primary.E2.rate cfg.primary.E3.design cfg.primary.E4.requested],[.03 5 1]);
             tc.verifyEqual(string(cfg.primary.E2.pairedLimit),"B1_actual");
@@ -22,9 +22,26 @@ classdef statisticsTest < matlab.unittest.TestCase
             tc.verifyEqual(string(cfg.primary.E3.metric),"sealS");
         end
         function formalBlock(tc)
+            tc.verifyError(@()rap.analysisPlan("unreviewed"),'rap:AnalysisMode');
+            tc.verifyError(@()rap.analysisPlan("formal"),'rap:FinalLocked');
+            tc.verifyError(@()rap.figureSources("absent","formal"),'rap:FinalLocked');
+            approved = rap.analysisPlan("pilot");
+            [file,raw] = privatePlan(tc);
             tc.verifyError(@()rap.analysisPlan("formal"),'rap:UndecidedInterval');
             tc.verifyError(@()rap.figureSources("absent","formal"),'rap:UndecidedInterval');
-            tc.verifyError(@()rap.analysisPlan("unreviewed"),'rap:AnalysisMode');
+            writePlan(file,strrep(raw,'"undecided"','"percentile"'));
+            tc.verifyError(@()rap.analysisPlan("pilot"),'rap:PrimaryInterval');
+            tc.verifyError(@()rap.figureSources("absent","pilot"),'rap:PrimaryInterval');
+            writePlan(file,strrep(raw,'"undecided"','"studentized"'));
+            tc.verifyError(@()rap.analysisPlan("pilot"),'rap:PrimaryInterval');
+            writePlan(file,strrep(raw,'"undecided"','"best"'));
+            tc.verifyError(@()rap.analysisPlan("pilot"),'rap:AnalysisPlan');
+            selected = strrep(raw,'"undecided"','"bca"');
+            writePlan(file,strrep(selected,'"draws": 10000','"draws": 9999'));
+            tc.verifyError(@()rap.analysisPlan("pilot"),'rap:AnalysisPlan');
+            writePlan(file,selected);
+            tc.verifyEqual(rap.analysisPlan("pilot"),approved);
+            tc.verifyError(@()rap.figureSources("absent","formal"),'rap:FinalLocked');
         end
         function exclusiveDirectory(tc)
             tmp = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture());
@@ -154,4 +171,27 @@ for i = 1:numel(cases)
         gap = max(gap,max(abs(double(a(:))-double(b(:)))));
     end
 end
+end
+
+function [file,raw] = privatePlan(tc)
+% Exercise the real reader against a temporary project. Never rewrite the checkout.
+here = fileparts(mfilename('fullpath'));
+tmp = tc.applyFixture(matlab.unittest.fixtures.TemporaryFolderFixture());
+src = fullfile(tmp.Folder,'src');
+mkdir(fullfile(src,'+rap'));
+mkdir(fullfile(tmp.Folder,'config'));
+reader = fullfile(src,'+rap','analysisPlan.m');
+copyfile(fullfile(fileparts(here),'src','+rap','analysisPlan.m'),reader);
+file = fullfile(tmp.Folder,'config','analysis_plan.json');
+raw = fileread(fullfile(here,'fixtures','analysis_undecided.json'),Encoding="UTF-8");
+writePlan(file,raw);
+tc.applyFixture(matlab.unittest.fixtures.PathFixture(src));
+tc.assertEqual(which('rap.analysisPlan'),reader);
+end
+
+function writePlan(file,raw)
+id = fopen(file,'wb');
+assert(id>0);
+cleanup = onCleanup(@()fclose(id));
+assert(fwrite(id,raw,'char')==numel(raw));
 end

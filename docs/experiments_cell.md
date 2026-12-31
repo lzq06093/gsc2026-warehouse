@@ -155,7 +155,7 @@ The completed sets overlap only partly. Across all request types the ample polic
 
 ### Matched lower-tier times | pilot
 
-Local minus the named baseline, in seconds. A negative value favors local. Faster, tied and slower refer to the observed automated times of local. Each interval uses 10,000 paired resamples at nominal 95% coverage. The interval method remains open. The two-table row is a descriptive reference.
+Local minus the named baseline, in seconds. A negative value favors local. Faster, tied and slower refer to the observed automated times of local. Each interval uses 10,000 paired resamples at nominal 95% coverage. BCa is the primary interval method for future comparisons. The two-table row is a descriptive reference.
 
 | Baseline | Available | Paired | Local staff | Baseline staff | Mean | Median | Faster | Tied | Slower | Percentile | BCa | Studentized | Local stops | Baseline stops (v64 replay) |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|---|---|
@@ -227,7 +227,7 @@ Use `python -B tools/reference_pools.py --export out/autopilot/v63-pool-referenc
 
 ### E2 portfolio estimates | pilot
 
-One local S12 run used all 50 tuning orders and all four rates. The two primary rows are the loose 3 percent contrasts. Each uses matched orders, 10,000 resamples with seed 20275002 and a nominal 97.5% interval. Together they target nominal 95% family coverage. No interval method has been selected. The third row gives a descriptive effect by construction. It supplies no independent test of superiority.
+One local S12 run used all 50 tuning orders and all four rates. The two primary rows are the loose 3 percent contrasts. Each uses matched orders, 10,000 resamples with seed 20275002 and a nominal 97.5% interval. Together they target nominal 95% family coverage. The [interval decision](analysis_plan.md#primary-interval) selects BCa and retains percentile and studentized bounds. The third row gives a descriptive effect by construction. It supplies no independent test of superiority.
 
 | Difference in ERC per order | Role | Orders | Mean | Lower | Level | Percentile | BCa | Studentized |
 |---|---|---:|---:|---:|---:|---|---|---|
@@ -343,7 +343,7 @@ Each difference below subtracts the named comparator from local. Seconds use eac
 | all | rebuildAmple | seconds | 297 | 129 | 0 | 168 | none | refill/approach=13 + refill/place=15 + unload/pick=140 | -432.630368 | -419.892066 | 129 | 0 | 0 |
 | all | rebuild | seconds | 297 | 73 | 0 | 224 | none | refill/buffer=1 + refill/pick=5 + refill/place=7 + unload/buffer=71 + unload/pick=140 | -429.061840 | -459.835446 | 73 | 0 | 0 |
 
-The paired intervals below use the lower-tier requests, with seed 20275004 and 10,000 replicates. In order, the comparators are rebuildFree, the full rebuild bound, rebuildAmple and rebuild. The two primary estimates target nominal 95% family coverage. The choice of method remains open.
+The paired intervals below use the lower-tier requests, with seed 20275004 and 10,000 replicates. In order, the comparators are rebuildFree, the full rebuild bound, rebuildAmple and rebuild. The two primary estimates target nominal 95% family coverage. Use BCa for inference even if the sensitivity intervals disagree.
 
 | ID | Unit | Role | Nominal | Available | Paired | Local staff | Other staff | Local stops | Other stops | Percentile | BCa | Studentized |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -463,4 +463,4 @@ All 3,400 candidates, 5,600 earlier selections, fills, density groups, frontier 
 
 Read the [1 percent](../results/p5_e2_all_01_pilot.csv), [3 percent](../results/p5_e2_all_03_pilot.csv), [5 percent](../results/p5_e2_all_05_pilot.csv) and [10 percent](../results/p5_e2_all_10_pilot.csv) pilot tables. The generated `pool_comparisons.md` table gives all 112 condition estimates including the original 48. The `gate_portfolios.md` table reports 16 historical contrasts separately.
 
-Means in the two 3 percent tables use full checkpoint precision. Pilot interval estimates and the generated tables use the published CSV precision. Across all 64 new pilot comparisons this changed no lower count. The largest absolute difference in means was below 4.45e-12 moves per order. The two comparisons labelled primary still use 97.5% intervals. The interval method remains undecided.
+Means in the two 3 percent tables use full checkpoint precision. Pilot interval estimates and the generated tables use the published CSV precision. Across all 64 new pilot comparisons this changed no lower count. The largest absolute difference in means was below 4.45e-12 moves per order. The two comparisons labelled primary still use 97.5% intervals. BCa is primary. Percentile and studentized intervals remain visible for sensitivity.

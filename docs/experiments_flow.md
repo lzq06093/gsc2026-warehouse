@@ -151,7 +151,7 @@ The combined projection is 269017.52 s or 74.73 serial hours. This is ten times 
 
 The new condition was chosen after inspecting the ten pilot warehouses. The final 500 orders were not examined. Design 5 stays first. Design 10 was already simulated in S14. The amended analysis reads the same final seal times without running that stage again. Both designs use seven vehicles, four seconds of maximum handling delay and through notice. Design 10 has three feed positions per lane. The [outbound study](outbound_station_study.md) found that six centers span 5 m. For the amendment's separate 0.9 m offset, a base opposite the middle of three one-metre-spaced positions is at most sqrt(1^2 + 0.9^2) = 1.345 m away in plan. The same calculation for four positions gives 1.749 m, leaving about 1 mm of the nominal 1.75 m reach. The three-slot motivation therefore assumes a centered bank. The S14 addresses and earlier base study are unchanged. This calculation does not validate a complete trajectory.
 
-Each of the ten units is a paired mean of three matched arrivals. The two primary differences allocate 0.025 error probability each for nominal 95% family coverage. Secondary contrasts against one-way supply use descriptive 95% intervals. The [analysis plan](analysis_plan.md) retains all three interval methods and no final selection. The results below are seconds on tuning data.
+Each of the ten units is a paired mean of three matched arrivals. The two primary differences allocate 0.025 error probability each for nominal 95% family coverage. Secondary contrasts against one-way supply use descriptive 95% intervals. The [analysis plan](analysis_plan.md#primary-interval) makes BCa primary and retains percentile and studentized intervals. The results below are seconds on tuning data.
 
 | Role | Design | Positions | Second method | Pairs | Two-way minus second | Marginal level | Percentile | BCa | Studentized |
 |---|---:|---:|---|---:|---:|---:|---|---|---|
@@ -160,4 +160,4 @@ Each of the ten units is a paired mean of three matched arrivals. The two primar
 | Secondary | 5 | 6 | One-way | 10 | +6.10 | 95% | [-7.00, 21.60] | [-5.39, 24.59] | [-7.08, 33.60] |
 | Secondary | 10 | 3 | One-way | 10 | -58.20 | 95% | [-98.60, -15.37] | [-96.73, -13.69] | [-105.62, 1.02] |
 
-The six-position mean against one-way is adverse. Its sign remains visible. At three positions the three secondary intervals do not all exclude zero. Neither subgroup choice nor interval sensitivity supports a general claim.
+The six-position mean against one-way is adverse. Its sign remains visible. At three positions the secondary BCa and percentile intervals exclude zero, while the studentized interval reaches +1.02 s. This difference remains visible under the BCa convention. Neither subgroup choice nor interval sensitivity supports a general claim.

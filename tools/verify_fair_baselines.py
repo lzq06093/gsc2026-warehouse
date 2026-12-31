@@ -43,6 +43,10 @@ class FairBaselineChecks(unittest.TestCase):
         self.assertEqual(cfg["amendment"]["timing"],"after-pilot-before-final")
         self.assertEqual(cfg["amendment"]["pilotWarehouses"],10)
         original = deepcopy(cfg)
+        self.assertEqual(original["interval"],"bca")
+        # Restore only the old decision slot before reversing each amendment.
+        original["interval"]="undecided"
+        self.assertEqual(sha256((json.dumps(original,indent=2)+"\n").encode("ascii")).hexdigest(),stats.SHA)
         v64 = original.pop("allRulesAmendment")["priorSha256"]
         original["schema"] = "rap-analysis/4"
         self.assertEqual(v64,"ba9dc2016294f21a2f31731569c160bf487fa4ba83ef6baf8bafa37b10cf272c")
@@ -82,7 +86,7 @@ class FairBaselineChecks(unittest.TestCase):
         self.assertEqual(plan["reference"]["E4Ample"]["second"],"rebuildAmple")
         self.assertEqual(plan["primary"]["E4"]["second"],"rebuildFree")
         self.assertEqual(plan["reference"]["E4TwoTables"]["second"],"rebuild")
-        self.assertEqual(stats.plan()["interval"],"undecided")
+        self.assertEqual(stats.plan()["interval"],"bca")
 
     def test_wider_limits(self):
         a,b = [7,1,8,23,4,10,19,0],[2,4,7,10,11,12,13,15]
