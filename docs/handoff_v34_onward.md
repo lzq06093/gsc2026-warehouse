@@ -15,6 +15,7 @@ The owner reported independent acceptance through v69 and publication on 2027-01
 | [v67](review_v67.md) on `p6-license` | Record MIT and the BSD notices. Lock the primary method to BCa and retain the separate access check. | 1000 synthetic pairs, 200 prior cases and 15 pilot CSVs matched. All 82 commands and 60 offline steps exited zero. | 757 in 811.433 s |
 | [v68](review_v68.md) on `p6-linux` | Compare six synthetic JSON files with typed numeric checks. Report each failed Python step. Verify both workflow directories. | 3453 Windows floats matched exactly. 1000 pairs, 6000 simulated timing decisions, 200 previous cases, 535 Python tests and 82 commands passed. | 757 in 882.898 s |
 | [v69](review_v69.md) on `p6-gate2` | Use the verified S7 archive from this run for S8. Keep failed exports separate and run UR20 independently. | 25 S8 checkpoints and 1231 segments replayed. 39 expected refusals, 1000 pairs, 6000 simulated clocks, 200 prior cases, 546 Python tests and 83 commands checked. | 757 in 933.378 s |
+| [v70](review_v70.md) on `p6-arm-image` | Export the UR20 image without UI controls. Add an independent display check, run S17 last and separate platform effects from S10 and pilot outcomes. | All 1000 poses passed. Zero changed pixels. Replayed 15 trial parts, 1000 paired cases and 200 earlier cases. 563 Python tests and 83 commands passed. | 757 in 851.6 s |
 
 Use v61 evidence commit `6704f9c91d73f87d99827c85597140950d39df8b`. For v62 the computation package comes from `4159db49b84d7d864a7ae738d29349afe9956124` and the checked reporting revision from `0aa7f9d12f8395842a5988a978fbd0d73888f199`. The private progress ledger records the final evidence commits. Both versions passed local checks and retained S1 ERROR because normcdf was missing. The first v62 attempt did not reach the Simulink probe. The repeat did, with the same ZIP and limits.
 
@@ -79,9 +80,15 @@ The [v69 review](review_v69.md) records the local checks. The [new handoff](ci_p
 
 Source `c0eadf13ee5177efdf80e20272c403b848945a88` and calibration `93ad63e852d262649de77b0b7412b50339bb451f` preserved all 17 computation digests. The two Windows runs took 933.378 and 960.162 s. Both kept the same 757 MATLAB tests and passed them all. Both S1 stages ended in ERROR because normcdf was unavailable. All 60 clean rehearsal steps exited zero. The extra S8 check reconstructed all 20 trajectories using relabelled v29 evidence without a local archive directory in the child. No fresh S7 or S8 computation took place. Both the earlier S8 verification failure and the subsequent UR20 printing failure remain visible.
 
-### Version 70 | UR20 image export
+### Version 70 | Image export and evidence checks
 
 The [graphics audit](ci_plan.md#ur20-export-and-graphics-audit) records the visible controls, image comparison and other export paths. The [v70 review](review_v70.md) separates local results from the earlier hosted runs.
+
+The final source `5d86298c25139d1db112a93f7462f1d7517950fc` retains the mandatory UR20 PNG and the limits on all three pose checks. The separate [display probe](ci_plan.md#simulink-display-check) wrote a 679 x 385 Simulink diagram on Windows. The frozen S17 solver and its s01 image requirement are unchanged. Only the MATLAB smoke and experiments workflows changed. Run smoke first. Require both S1 and the display job to pass before relying on the environment.
+
+The supplied records show a Gate 2 UR20 print failure after numerical success, a first-series S10 trial digest failure and a separate S17 trial print failure. The [offline S10 replay](ci_plan.md#s10-repeat-evidence-and-clearances) reproduced all 50 decisions with b06 still failing. The [pilot comparison](ci_plan.md#pilot-trace-fingerprints) isolated 720 S14 differences to negotiation timing. Ten S15 and S16 trace differences remain unexplained at the byte level.
+
+Use the [v70 review](review_v70.md) for the final clean package path. The primary dist retains the first run. Windows R2025a passed 757 tests in all three runs. The final clean S1 took 851.6 s and returned ERROR because normcdf was unavailable. The local development check passed. All 60 offline steps returned zero. Headless Linux, Xvfb and hosted v70 were not run. The reviewer controls dispatch.
 
 Earlier entries below describe the v60 checkpoint.
 
