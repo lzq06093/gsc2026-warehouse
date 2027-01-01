@@ -14,6 +14,7 @@ The owner reported independent acceptance through v68 and publication on 2027-01
 | [v66](review_v66.md) on `v0-ready` | Correct the historical trees, hosted S1 clock, direct input, cache and E7 reconstruction. Pin seven actions. Retain historical and current pilots. | 1000 synthetic pairs, 6000 timelines, 200 prior cases, 50 tuning ranks, 297 recovery requests and 180 synthetic E6 attempts. All 82 commands and 60 offline steps passed locally. | 757 in 888.918 s |
 | [v67](review_v67.md) on `p6-license` | Record MIT and the BSD notices. Lock the primary method to BCa and retain the separate access check. | 1000 synthetic pairs, 200 prior cases and 15 pilot CSVs matched. All 82 commands and 60 offline steps exited zero. | 757 in 811.433 s |
 | [v68](review_v68.md) on `p6-linux` | Compare six synthetic JSON files with typed numeric checks. Report each failed Python step. Verify both workflow directories. | 3453 Windows floats matched exactly. 1000 pairs, 6000 simulated timing decisions, 200 previous cases, 535 Python tests and 82 commands passed. | 757 in 882.898 s |
+| [v69](review_v69.md) on `p6-gate2` | Use the verified S7 archive from this run for S8. Keep failed exports separate and run UR20 independently. | 25 S8 checkpoints and 1231 segments replayed. 39 expected refusals, 1000 pairs, 6000 simulated clocks, 200 prior cases, 546 Python tests and 83 commands checked. | 757 in 933.378 s |
 
 Use v61 evidence commit `6704f9c91d73f87d99827c85597140950d39df8b`. For v62 the computation package comes from `4159db49b84d7d864a7ae738d29349afe9956124` and the checked reporting revision from `0aa7f9d12f8395842a5988a978fbd0d73888f199`. The private progress ledger records the final evidence commits. Both versions passed local checks and retained S1 ERROR because normcdf was missing. The first v62 attempt did not reach the Simulink probe. The repeat did, with the same ZIP and limits.
 
@@ -75,6 +76,8 @@ The reviewer accepted v68 at `c3ae7db8bd8e21f9fc87a54650f212ac415084e3`. Python,
 ### Version 69 | Gate 2 evidence
 
 The [v69 review](review_v69.md) records the local checks. The [new handoff](ci_plan.md#gate-2-evidence-and-failure-handling) requires the exact S7 archive from the current workflow before MATLAB and again at verification. UR20 has no upstream job. The reviewer handles GitHub dispatch. Linux and GitHub v69 checks remain pending.
+
+Source `c0eadf13ee5177efdf80e20272c403b848945a88` and calibration `93ad63e852d262649de77b0b7412b50339bb451f` preserved all 17 computation digests. The two Windows runs took 933.378 and 960.162 s. Both kept the same 757 MATLAB tests and passed them all. Both S1 stages ended in ERROR because normcdf was unavailable. All 60 clean rehearsal steps exited zero. The extra S8 check reconstructed all 20 trajectories using relabelled v29 evidence without a local archive directory in the child. No fresh S7 or S8 computation took place. The next formal check is a reviewer dispatch of Gate 2 on the same reviewed commit for all three jobs. Keep the earlier failed run visible.
 
 Earlier entries below describe the v60 checkpoint.
 

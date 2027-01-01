@@ -91,3 +91,22 @@ python -B tools/all_rules_report.py --compare out/autopilot/v65-selection
 python -B tools/reference_ready.py
 python -B tools/replay_cell_ci.py --compare
 ```
+
+## Windows results | 2027-01-01 JST
+
+Source `c0eadf13ee5177efdf80e20272c403b848945a88`, measured S1 budget `93ad63e852d262649de77b0b7412b50339bb451f`. See `git log -1 --format=%H p6-gate2 -- docs/review_v69.md` and `out/autopilot/progress.md` for the closing commit.
+
+- 83 commands exited zero in 1822.319 s. The offline clone passed 60 steps. Both suites kept all 535 Python tests and passed 11 more. Five protected checks matched 120 archived histories. Six workflow pairs matched byte for byte. All 17 stage digests, fixtures, settings and past results stayed fixed.
+- R2025a S1 `cde87f16f386c9321` passed all 757 prior tests twice. Total times 933.378 and 960.162 s, tests 891.062 and 920.724 s. Memory and Simulink passed. Both stages returned ERROR because normcdf was unavailable. Both MATLAB exits were 1, launcher exits 0, `local_dev_check=true` and `s1_complete=false`.
+- MATLAB and Python agreed on 1000 pairs (79074 events, 11309 jobs) and 6000 simulated clocks. Seeds 202749500+i, 202751000+i, 2027660000+i for i=1..1000. All 200 v33 cases 1:5:996 matched (77320 events, 13474 jobs).
+- The new offline check passed 5 controls, 20 routes and 1231 segments in a clean release copy. The existing local path matched v68. Hosted verification cannot fall back to dist. With no archives, 11 synthetic checks passed. No new S7 or S8 MATLAB run.
+- Missing or extra files failed inventory. Wrong run, commit, receipt, version, verdict, checksum and route changes failed before MATLAB. Later replacement failed the archive hash. A damaged last route failed at segment 1. Dropping the download or coupling UR20 caused workflow drift. Readers refused unverified evidence. Sanitized reasons reached the log and failure.json. Valid failed exports stayed byte-identical. Corrupt exports and exports exceeding 64 MiB left only the failure record and checksums.
+
+## Private evidence
+
+- `dist/p1_code_v69.zip` `ae4e633e654ffff54ea7aa76caa46b74aa2ea4f9863a7e0a2721eb685a6e9cb0`
+- `out/ci-r/20270101-215425-243661-JST/repo/dist/p1_code_v69.zip` `839552f835b127dbbb4356c1b6ea10fb69ae0d0639f8c184475c77a5d10776a8`
+- `dist/T2_v69_S1_local_results.zip` `e5d151e6c70c4cf9d5074cd877edafa81d92ba0738292b9b8cc97b0f0b813576`
+- `out/ci-r/20270101-215425-243661-JST/repo/dist/T2_v69_S1_local_results.zip` `be3ceeb68b2a8f2ee295a243a9dfc0cd8551d43db86e525e5cb05209201fe6c2`
+
+Under `out/autopilot/` see `v69-changed.txt` (51 files), `v69-acceptance.txt` (outputs), `v69-negative.json` (39 refusals) and `v69-summary.json` (receipts and decisions) with SHA-256 `68407dcd881a2fd6676577950d5f10023b9f86a8d2301e44ac91988ec85ea5da`. See [decisions](decisions.md). Independent review pending.
