@@ -71,7 +71,7 @@ class BatteryChecks(unittest.TestCase):
             self.assertEqual(sorted(pilot.charge(g,"mixed")),[4680,7020,9360,14040,23400,37440,46800])
 
     def test_scope(self):
-        self.assertTrue({"docs/review_v68.md","docs/battery.md","tools/battery_model.py","tools/reference_battery.py",
+        self.assertTrue({"docs/review_v69.md","docs/battery.md","tools/battery_model.py","tools/reference_battery.py",
                          "tools/battery_report.py","tools/verify_battery.py","src/+rap/auditBattery.m",
                          "tests/batteryTest.m","tests/fixtures/battery.json"}<=set(pkg.FILES))
         self.assertTrue({"tools/compare_battery.m","tools/check_battery.m"}<=set(pkg.MODEL_TOOLS))

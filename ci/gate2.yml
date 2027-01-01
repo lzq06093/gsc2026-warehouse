@@ -88,11 +88,11 @@ jobs:
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.13"
-      - name: "Select MATLAB R2026b"
-        uses: matlab-actions/setup-matlab@31e8a613854930ab264642ff7484d4461689f95c  # v3.2.1
+      - name: "Get the verified S7 result from this run"
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          release: "R2026b"
-          products: "Simulink"
+          name: "s7"
+          path: "out/ci/incoming"
       - name: "Restore the pinned input and retain it on a miss"
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
@@ -100,6 +100,11 @@ jobs:
           key: "bed-bpp-v1-6ecc91d92b9ce88de113ac66c45a450ac3eec303018f14cd73e4bd0eaf8eb3cc"
       - name: "Check inputs and prepare exact roster"
         run: "python -B tools/ci_job.py prepare s8 1"
+      - name: "Select MATLAB R2026b"
+        uses: matlab-actions/setup-matlab@31e8a613854930ab264642ff7484d4461689f95c  # v3.2.1
+        with:
+          release: "R2026b"
+          products: "Simulink"
       - name: "Run MATLAB verification"
         uses: matlab-actions/run-command@6ae2bf9f18a9a17cac2dea4f3b7c57b15ab36fde  # v3.4.1
         with:
@@ -120,7 +125,6 @@ jobs:
     runs-on: "ubuntu-latest"
     timeout-minutes: 90
     if: "${{ github.event.repository.private == false }}"
-    needs: "s8"
     steps:
       - name: "Check out reviewed files"
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 
+import ci_diagnostics as diagnostics
 import ci_inputs as inputs
 import ci_reports as reports
 import ci_workflows as plan
@@ -35,8 +36,8 @@ def test_roster():
 
 def check_smoke(summary,*,hosted):
     verdict=local.judge_s1(summary,pkg.RELEASE,local.expected_tests())
-    require(verdict["local_dev_check"] and not verdict["reasons"] and
-            summary["computeVersion"]==pkg.stage_versions()["S1"],"S1 mandatory checks failed")
+    diagnostics.require_verdict(verdict,"S1 mandatory checks failed")
+    require(summary["computeVersion"]==pkg.stage_versions()["S1"],"S1 mandatory checks failed")
     probes={p["name"]:p for p in summary["probes"]}
     names=probes["tests"]["details"]["names"]
     require(len(names)==len(set(names))==local.expected_tests() and probes["tests"]["details"]["allPassed"] is True,
@@ -91,9 +92,18 @@ def smoke(identity):
 
 def finish(key,part,identity):
     work=inputs.WORK
-    request=cross.read_json((work/"request.json").read_bytes())
+    path=work/"request.json"
+    if key=="s8" and not path.is_file():
+        # The always-run reporter also runs when the artifact download failed before prepare.
+        inputs.read_s7(work.parent/"incoming",identity)
+    require(path.is_file() and path.resolve()==path,"Missing or invalid prepared request")
+    request=cross.read_json(path.read_bytes())
     cfg=inputs.configuration(key,part)
     loaded=len(cfg["all"])-len(cfg["terminal"]) if part==0 else 0
+    if cfg["stage"]=="S8":
+        digest=request.get("s7Sha256")
+        require(isinstance(digest,str) and cross.HASH.fullmatch(digest),"Missing S7 preparation digest")
+        cfg["s7Sha256"]=digest
     require(request==dict(cfg,identity=identity,preloaded=loaded),"Request changed after input validation")
     files=(work/"result-name.txt").read_text(encoding="utf-8-sig").splitlines()
     require(files and len(files)==len(set(files)) and all(cross.ZIP_NAME.fullmatch(name)
@@ -107,6 +117,9 @@ def finish(key,part,identity):
         original=work/"p1_data"/local.DATA_NAME
         require(original.resolve()==original and original.stat().st_size==local.DATA_BYTES and
                 local.file_digest(original)==local.DATA_SHA256,"Input changed")
+        if cfg["stage"]=="S8":
+            # Keep the existing gate input check separate from reconstruction of the 20 trajectories.
+            require(len(local.preflight(original,"S8")["orders"])==200,"Expected the S8 gate partition")
     facts=reports.verify_worker(request,s,code,sessions)
     facts["sessions"]=sessions
     tag=key+"-part-"+str(part) if request["parts"]>1 and part else key
@@ -156,6 +169,7 @@ def standalone(kind,identity):
         if not status["passed"]:
             record=dict(identity=identity,step=kind,**status)
             store("unverified",reports.zip_items({"failure.json":json.dumps(record).encode("ascii")}))
+            print("Python verification failed",json.dumps(status),flush=True)
             raise ValueError("Python verification failed: "+json.dumps(status))
         commands=[s["run"] for s in plan.python_steps()]
         members={"commands.txt":("\n".join(commands)+"\n").encode("ascii")}
@@ -193,6 +207,25 @@ def local_step(action):
     print(json.dumps(facts))
 
 
+def hosted(args,identity):
+    if args.action=="cache":
+        payload=inputs.cached_input()
+        print("Authenticated input",len(payload),"bytes")
+    elif args.action=="history":
+        import ci_history
+        request=cross.read_json((inputs.WORK/"request.json").read_bytes())
+        require(request==dict(inputs.configuration("s17",1),identity=identity,preloaded=0),"Foreign E7 job")
+        ci_history.project(inputs.WORK)
+    elif args.action=="prepare":
+        inputs.prepare(args.key,args.part)
+    elif args.action=="finish":
+        finish(args.key,args.part,identity)
+    elif args.action=="smoke":
+        smoke(identity)
+    else:
+        standalone(args.action,identity)
+
+
 def main():
     cli=argparse.ArgumentParser(description=__doc__)
     sub=cli.add_subparsers(dest="action",required=True)
@@ -205,33 +238,23 @@ def main():
     if os.environ.get("WAREHOUSE_LOCAL_REHEARSAL")=="1":
         local_step(args.action)
         return
-    identity=inputs.live()
-    if args.action=="cache":
-        payload=inputs.cached_input()
-        print("Authenticated input",len(payload),"bytes")
-        return
-    if args.action=="history":
-        import ci_history
-        request=cross.read_json((inputs.WORK/"request.json").read_bytes())
-        require(request==dict(inputs.configuration("s17",1),identity=identity,preloaded=0),"Foreign E7 job")
-        ci_history.project(inputs.WORK)
-        return
-    if args.action=="prepare":
-        inputs.prepare(args.key,args.part)
-        return
+    identity={}
     try:
-        if args.action=="finish":
-            finish(args.key,args.part,identity)
-        elif args.action=="smoke":
-            smoke(identity)
-        else:
-            standalone(args.action,identity)
+        identity=inputs.live()
+        hosted(args,identity)
     except Exception as exc:
-        # An invalid or partial archive must never be labeled as a verified result.
+        stage={"smoke":"S1","history":"S17"}.get(args.action)
+        if args.action in ("prepare","finish"):
+            stage=args.key.split("-")[0].upper()
+        record=diagnostics.failure_record(identity,args.action,stage,exc)
+        print("Verification failed",json.dumps(record,ensure_ascii=True),flush=True)
         if not OUTPUT.exists():
-            record=dict(identity=identity,status="unverified",step=args.action,error=type(exc).__name__)
-            store("unverified",reports.zip_items({"failure.json":json.dumps(record).encode("ascii")}))
-        raise
+            try:
+                store("unverified",diagnostics.failure_bundle(record,ROOT,inputs.WORK,reports.zip_items))
+            except Exception:
+                print("Unable to store the unverified diagnostic record.",flush=True)
+        # Do not print a traceback containing local paths or exception arguments.
+        raise SystemExit(1) from None
 
 
 if __name__=="__main__":

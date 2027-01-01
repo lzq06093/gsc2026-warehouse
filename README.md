@@ -30,7 +30,7 @@ Use [the reading guide](docs/index.md) for the model, assumptions, research refe
 
 ## Local results and limits
 
-Each gate is an internal decision under stated rules. All four decisions below are local development evidence. Verification of the gates on GitHub is still pending. No result on the reserved evaluation group is available.
+Each gate is an internal decision under stated rules. All four decisions below are local development evidence. The [GitHub record](#github-verification-on-2027-01-01) covers a Gate 1 pass and a Gate 2 verification failure. No result on the reserved evaluation group is available.
 
 ### 1. Planned cost on mixed pallets
 
@@ -94,7 +94,20 @@ These results come from the GitHub run records for public commit `33e4ab0ea9531e
 
 The S1 evidence ZIP contained 70,144 bytes. Its SHA-256 was `0b41491a7c5394a6a82d34a4f2a6454b7a15d96a09c8a95293304fe489626276`. The separate Ubuntu 24.04 / Python 3.12 replay by the reviewer was a local diagnostic. It reproduced those six failures and identified five failing standalone references.
 
-The v68 Linux rerun is **not run**. Gates 1 through 4 and all pilots on GitHub are **not run**. The 500 reserved orders remain locked.
+The reviewer supplied these later GitHub results for public commit `fa14ad01bac0e0e39dfc10e425adb8fac850966a` on 2027-01-01 JST. The reported contents match local v68 commit `c3ae7db`.
+
+| Workflow and run | Outcome | Evidence and SHA-256 |
+|---|---|---|
+| Python `53125262049` | Passed all 57 commands and 535 tests. | `python.zip` `5e19610addb3916db53d347da5f213aa9556df03cd6a8e1c4a6c37b7b9dfbc1b` |
+| MATLAB `53125265053` | Passed all 7 probes and 757 tests on R2026b Update 4. Time through export was 1,280.3 s. | `s1.zip` `83d0f0823295e622ac81b9091e71a841199e6271ffc3030a472764634cb495c4` |
+| Gate 1 `53127790432` | Passed with 200 orders, 17 settings, 0 violations and bootstrap upper bound -0.0232589634. Maximum differences from the local S2, S4, S5 and S6 results were all 0. | `s6.zip` `5372f14678fb0fa37038f3ab30935a778578853b8a896b826139d0a84b43d4b9` |
+| Gate 2 `53130139903` | **Failed**. S7 passed all 27 checkpoints. Automatic completions were 7 lower, 7 middle and 6 upper. Maximum difference from local S7 was 0. S8 completed 25 MATLAB checkpoints but Python could not verify its evidence. UR20 did not run. | `s7.zip` `6b7e51eb11639f7ee9296f48bfa46fc7afd3f37b33279074cfd64b285162779e` |
+
+The reviewer reproduced the S8 failure in a clean Ubuntu checkout. The verifier expected local v29 archives under `dist`. Only S8 failed in the 90-job offline rehearsal using archived outputs in place of MATLAB. This was a diagnostic exercise, separate from formal verification.
+
+GitHub Gates 3 and 4 and the experiments are **not run**. Linux and GitHub verification of v69 are **not run**. The 500 reserved orders remain locked.
+
+In v69, [Gate 2](docs/ci_plan.md#gate-2-evidence-and-failure-handling) uses the verified S7 archive from the same run. UR20 runs independently. The local comparison still uses the original v29 evidence.
 
 ### Windows development run
 
@@ -106,7 +119,7 @@ From a full local checkout, run `python -B tools/transitions.py`, then `python -
 
 ### Verify the results
 
-The Gate 1 comparison command is `python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip`. It requires the original receipt and authorized data. For restricted historical replay, use the process-only setting in the [review record](docs/review_v68.md#acceptance). That record lists the independent references and the remaining historical checks. [Version changes](docs/computation_versions.md#updating-computation-versions) describe the computation manifests.
+The Gate 1 comparison command is `python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip`. It requires the original receipt and authorized data. For restricted historical replay, use the process-only setting in the [review record](docs/review_v69.md#acceptance). That record lists the independent references and the remaining historical checks. [Version changes](docs/computation_versions.md#updating-computation-versions) describe the computation manifests.
 
 - [Pilot evidence](docs/pilot_checks.md) is kept apart from the gate decisions. [Handoff](docs/handoff_v34_onward.md) gives the local release history.
 - [Generative AI record](docs/genai/log.md) describes assistance with implementation, tests and writing. [Scenario proposals](docs/genai/weak_spots.md) are fixed inputs. No model makes decisions during a simulation.

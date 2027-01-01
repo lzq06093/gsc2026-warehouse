@@ -1,8 +1,8 @@
 # Warehouse simulation handoff
 
-## Verification supplements | local checkpoint through v68
+## Verification supplements | local checkpoint through v69
 
-The owner reported independent acceptance through v67 and publication on 2027-01-01 JST. The table records Windows development checks. See [the initial GitHub runs](ci_plan.md#github-verification-on-2027-01-01) for the separate hosted results. Dates and times use JST (UTC+9).
+The owner reported independent acceptance through v68 and publication on 2027-01-01 JST. The table records Windows development checks. See [the GitHub runs](ci_plan.md#github-verification-on-2027-01-01) for the separate hosted results. Dates and times use JST (UTC+9).
 
 | Release and branch | What changed | Verified locally | S1 tests and total time |
 |---|---|---|---|
@@ -70,7 +70,11 @@ The owner supplied the [GitHub run records](ci_plan.md#github-verification-on-20
 
 The initial local copy commit `38ebe590bf5de5f7b0a498375e65b3624440ebbe` added the six active workflows without edits. Source `ba86fb9249afbfe8418f9f9358b7f2593c743083` and measured budget `96e157c855720c5433240ffc7795c1656ea562c4` share all computation versions with v67. The clean Windows rehearsal completed 60 steps. S1 passed 757 tests in both copies but returned ERROR because the statistics toolbox function normcdf was missing. The local development checks passed. The reviewed templates and active files are identical. See the [v68 checks](review_v68.md) for the local evidence.
 
-Independent review and the v68 Linux run remain pending. The owner assigned GitHub dispatch to the reviewer. The four hosted gates and pilot experiments have not run.
+The reviewer accepted v68 at `c3ae7db8bd8e21f9fc87a54650f212ac415084e3`. Python, S1 and Gate 1 passed on GitHub. Gate 2 failed on S8 evidence after S7 passed. Its UR20 job did not run. The [run history](ci_plan.md#github-verification-on-2027-01-01) includes the earlier Python failure.
+
+### Version 69 | Gate 2 evidence
+
+The [v69 review](review_v69.md) records the local checks. The [new handoff](ci_plan.md#gate-2-evidence-and-failure-handling) requires the exact S7 archive from the current workflow before MATLAB and again at verification. UR20 has no upstream job. The reviewer handles GitHub dispatch. Linux and GitHub v69 checks remain pending.
 
 Earlier entries below describe the v60 checkpoint.
 

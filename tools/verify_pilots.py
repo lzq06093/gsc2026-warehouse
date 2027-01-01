@@ -30,7 +30,7 @@ class PilotChecks(unittest.TestCase):
             self.assertEqual(local.JUDGES[stage],local.judge_pilot)
         self.assertTrue({"tests/repairTest.m","tests/finalLockTest.m","tests/ercExperimentTest.m",
                          "tools/pallet_report.py","tools/audit_pilots.py","tools/reference_pallet.py",
-                         "tools/reference_repair.py","docs/experiments_cell.md","docs/review_v68.md"}<=set(package.FILES))
+                         "tools/reference_repair.py","docs/experiments_cell.md","docs/review_v69.md"}<=set(package.FILES))
         self.assertNotIn("config/final_run.json",package.FILES)
         self.assertIn("tools/compare_pallet_pilots.m",package.MODEL_TOOLS)
 

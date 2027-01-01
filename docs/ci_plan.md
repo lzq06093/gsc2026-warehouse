@@ -1,6 +1,6 @@
 # Manual verification plan
 
-The six [manual workflows](../.github/workflows/) must match the [reviewed templates](../ci/) byte for byte. The repository was made public on 2027-01-01 JST. Windows development uses MATLAB R2025a and Python 3.13. The direct dataset download and actions/cache have not been run on GitHub. Input and action references come from the supplied 2026-12-31 JST review. There is no final-evaluation entry. The [MIT License](../LICENSE) covers project code and documentation. Rights to redistribute third-party material require separate review.
+The six [manual workflows](../.github/workflows/) must match the [reviewed templates](../ci/) byte for byte. The repository was made public on 2027-01-01 JST. Windows development uses MATLAB R2025a and Python 3.13. The supplied GitHub records include data jobs for Gates 1 and 2 without individual cache hit counts. Input and action references come from the supplied 2026-12-31 JST review. There is no final-evaluation entry. The [MIT License](../LICENSE) covers project code and documentation. Rights to redistribute third-party material require separate review.
 
 ## GitHub verification on 2027-01-01
 
@@ -13,11 +13,22 @@ These results come from the GitHub run records for public commit `33e4ab0ea9531e
 
 The S1 evidence ZIP contained 70,144 bytes. Its SHA-256 was `0b41491a7c5394a6a82d34a4f2a6454b7a15d96a09c8a95293304fe489626276`. The separate Ubuntu 24.04 / Python 3.12 replay by the reviewer was a local diagnostic. It reproduced those six failures and identified five failing standalone references.
 
-The v68 Linux rerun is **not run**. Gates 1 through 4 and all pilots on GitHub are **not run**. The 500 reserved orders remain locked.
+The reviewer supplied these later GitHub results for public commit `fa14ad01bac0e0e39dfc10e425adb8fac850966a` on 2027-01-01 JST. The reported contents match local v68 commit `c3ae7db`.
+
+| Workflow and run | Outcome | Evidence and SHA-256 |
+|---|---|---|
+| Python `53125262049` | Passed all 57 commands and 535 tests. | `python.zip` `5e19610addb3916db53d347da5f213aa9556df03cd6a8e1c4a6c37b7b9dfbc1b` |
+| MATLAB `53125265053` | Passed all 7 probes and 757 tests on R2026b Update 4. Time through export was 1,280.3 s. | `s1.zip` `83d0f0823295e622ac81b9091e71a841199e6271ffc3030a472764634cb495c4` |
+| Gate 1 `53127790432` | Passed with 200 orders, 17 settings, 0 violations and bootstrap upper bound -0.0232589634. Maximum differences from the local S2, S4, S5 and S6 results were all 0. | `s6.zip` `5372f14678fb0fa37038f3ab30935a778578853b8a896b826139d0a84b43d4b9` |
+| Gate 2 `53130139903` | **Failed**. S7 passed all 27 checkpoints. Automatic completions were 7 lower, 7 middle and 6 upper. Maximum difference from local S7 was 0. S8 completed 25 MATLAB checkpoints but Python could not verify its evidence. UR20 did not run. | `s7.zip` `6b7e51eb11639f7ee9296f48bfa46fc7afd3f37b33279074cfd64b285162779e` |
+
+The reviewer reproduced the S8 failure in a clean Ubuntu checkout. The verifier expected local v29 archives under `dist`. Only S8 failed in the 90-job offline rehearsal using archived outputs in place of MATLAB. This was a diagnostic exercise, separate from formal verification.
+
+GitHub Gates 3 and 4 and the experiments are **not run**. Linux and GitHub verification of v69 are **not run**. The 500 reserved orders remain locked.
 
 ## Python checks and failure evidence
 
-After checkout and Python setup, 57 checks run in order. They cover transitions, the test suite and 55 independent references. Each has a stable ID and runs if the job has not been cancelled. No check uses `continue-on-error`. A failure leaves the job failed even when later checks succeed. This policy is confined to Python. The four data workflows still require the previous calculation to succeed before running the next one.
+After checkout and Python setup, 57 checks run in order. They cover transitions, the test suite and 55 independent references. Each has a stable ID and runs if the job has not been cancelled. No check uses `continue-on-error`. A failure leaves the job failed even when later checks succeed. This policy is confined to Python. Dependent calculations still require their predecessors to succeed. UR20 has no data dependency.
 
 The reporting step receives the actual outcome of each check and the job status through environment variables. A successful job and 57 explicit successes are required for `python.zip` with the command list and receipt. Any failure, skipped step, missing or invalid outcome blocks that package. The reporter lists the affected commands in `unverified.zip` under `failure.json`, sets `passed` to false and exits unsuccessfully. A failure outside the checks also blocks success. The upload selects one file according to the job status. Cancellation can interrupt reporting.
 
@@ -76,9 +87,19 @@ The clone, receipts, command transcripts and smoke image stay in a new JST folde
 
 The [generator](../tools/ci_workflows.py) and [offline harness](../tools/rehearse_ci.py) check full 40-character action commits. The adjacent comments identify checkout v7.0.1, setup-python v7.1.0, upload-artifact v7.0.2, download-artifact v8.0.2, cache v6.1.0, setup-matlab v3.2.1 and run-command v3.4.1. A download digest mismatch retains its default error. Templates require public manual dispatch, read-only contents, no retained checkout credentials and no user secrets. Planning assumes six hours per job, twenty concurrent jobs, 256 entries per matrix, a four-core 16 GB host, 14 GB working storage and 500 MB shared artifact capacity. Check actual eligibility and capacity before dispatching data jobs.
 
+## Gate 2 evidence and failure handling
+
+S7 must succeed before S8. The independent UR20 job can start even if the source cache or S7 fails. A failure of S7, S8 or UR20 fails the workflow.
+
+1. Download the named `s7` artifact from this run using the same pinned action as the partition joins. Before MATLAB setup, require exactly `out/ci/incoming/s7.zip`. Verify the file list, checksums, inner ZIP digest, verified receipt, stage, versions, platform, 27 checkpoints, commit, run, gate decision and detailed route digest. The expected digest is `cb0e957f91934f5c1377c68f7cee8fbcc0da99be2d86a47ae738a4ee93320797`. It excludes only the two runtime fields.
+2. Record the entire archive SHA-256 in the prepared request. After MATLAB, repeat the validation and require this same SHA-256. Reconstruct 20 routes from the verified S7 details alongside five independent controls. Keep the session checks, authenticated input and gate partition size checks. A missing artifact always fails, even with local archives present. Local `cell_report.py` still uses the reviewed v29 files.
+3. Across stages the reporter prints sanitized reasons and writes them to `failure.json` inside `unverified.zip`. It includes the unchanged MATLAB export as `result.zip` with its SHA-256 when readable, structurally valid and within the 64 MiB attachment limit and 128 MiB unpacked limit. A missing, corrupt or oversized export leaves only the failure record and checksums. The evidence readers reject diagnostic packages. No retry can turn a failure into a verified report in that workspace.
+
+For a local regression run `python -B tools/replay_cell_ci.py --compare`. The parent checks both v29 archives against their published hashes and relabels the platform and release in memory. A fresh release copy starts without dist, out, data or results. It receives only a newly wrapped S7 and an S8 export. It checks the S7 handoff, S8 session and reconstructed trajectories. It does not fetch input, run MATLAB, validate the raw input again or retain simulated CI evidence. With no archives or on GitHub, the command runs synthetic checks and identifies that mode explicitly.
+
 ## Input contract
 
-Use the [direct BED-BPP file](https://floriankagerer.github.io/assets/bed-bpp/bed-bpp_v1.json) recorded in [benchmarks](../ci/benchmarks.json). The supplied metadata reports HTTP 200 without redirection and the expected length. The future reader accepts only this HTTPS address and a direct 200 response. Require exactly 78279099 bytes and SHA-256 `6ecc91d92b9ce88de113ac66c45a450ac3eec303018f14cd73e4bd0eaf8eb3cc` before use. See [dataset attribution and rights](third_party.md).
+Use the [direct BED-BPP file](https://floriankagerer.github.io/assets/bed-bpp/bed-bpp_v1.json) recorded in [benchmarks](../ci/benchmarks.json). The supplied metadata reports HTTP 200 without redirection and the expected length. The workflow accepts only this HTTPS address and a direct 200 response. Require exactly 78279099 bytes and SHA-256 `6ecc91d92b9ce88de113ac66c45a450ac3eec303018f14cd73e4bd0eaf8eb3cc` before use. See [dataset attribution and rights](third_party.md).
 
 Four data workflows start with a serialized source job to fill a cold cache before fan-out. They share the repository key `bed-bpp-v1-<full SHA-256>` and one path `out/ci/cache/bed-bpp_v1.json`. Only path and key are supplied. Every dependent worker and join restores the entry and rechecks the exact length and digest. A miss fetches the same file and verifies it before writing. A malformed hit fails. A single initial download suffices while the entry is visible in the same cache scope. Branch visibility, eviction or independent misses can require another download. Avoid concurrent dispatches during the initial fill. The source stays out of Git, ZIPs and artifacts. Only `out/ci/artifacts/*.zip` can be uploaded. Failure receipts carry no inputs.
 
@@ -146,7 +167,7 @@ The S1 timing reference is v68 `cde87f16f386c9321`. The seven recorded probe dur
 
 The artifact estimate counts one ZIP per stage plus one equivalent ZIP for the workers of each split stage. The total includes both E4 passes even though only a compact ample receipt travels with each partition. That gives 61954912 bytes. Twice this sum plus 524288 bytes for each of 93 uploads reserves 172668608 bytes (172.67 decimal MB) per full set. Two sets would use 345337216 bytes. Three would exceed 500 MB. Retention is 14 days. Verify actual capacity before dispatch. This estimate excludes the source cache and runner installations.
 
-The source job has 20 min, Python 150 min, UR20 90 min and joins 115 min. Each matrix has at most four concurrent workers. Stages are chained. The largest worker estimate is about 172 minutes for S14. The six current S13 workers each have a 220-minute limit. The hosted S1 time is recorded above. The data jobs have no hosted timing measurements.
+The source job has 20 min, Python 150 min, UR20 90 min and joins 115 min. Each matrix has at most four concurrent workers. Dependent stages are chained. UR20 runs independently. The largest worker estimate is about 172 minutes for S14. The six current S13 workers each have a 220-minute limit. The hosted S1 time is recorded above. The data jobs have no hosted timing measurements.
 
 The hosted S1 wrapper takes the normal seven probes in order and changes only the execution limits on a copy. One fresh session has 7200 seconds including the 120-second reserve. A result must have seven passes, the exact current test names, no interruption or reuse, and an export receipt for this run and commit below the deadline. A late export can leave a ZIP but cannot produce a success receipt. The Windows launcher retains its 1200-second session, 120-second reserve, 3600-second stage and 3600-second process timeout. A local development check with missing statistics never qualifies as a hosted pass.
 
@@ -165,6 +186,8 @@ These hand checks illustrate the rules.
 4. For the single-carton example, assign one second to each of six light probes and 767 to tests. The seven total 773 s. At twice the cost they take 1546 s. At six times the cost, tests end at 4632 s. Simulink takes another 6 s, finishing at 4638 s. The [clock fixture](../tests/fixtures/ci_smoke.json) fixes those values.
 5. Five one-second probes and 7074 seconds of tests leave the last probe eligible at 7079. A 120-second final probe reaches 7199. One more second of export reaches the deadline and fails. If tests take 7075 seconds, the last probe cannot start.
 6. For seven tuning ranks and six workers, worker one returns ranks 1 and 7. The other five return one each. Losing 7 cannot be repaired by duplicating 1. A missing ample receipt also blocks the join.
+7. An S7 archive from run 124 fails in run 123 even with the same commit. Changing only one recall time leaves the route digest unchanged but invalidates the prepared archive checksum.
+8. Twenty routes plus five controls give 25 S8 checkpoints. A modified segment in route 20 still fails after the 24 preceding checks succeed. A broken result ZIP cannot replace that reason in the diagnostic record.
 
 Run `compare_ready(inputs,1:500)` and `compare_ready(inputs,501:1000)` in MATLAB with tools on the path. Use the private v51 small synthetic pairs as inputs. Run `python -B tools/reference_ready.py --compare <inputs> --logs <first>/observed.jsonl <second>/observed.jsonl`. Each log has a sibling clock.csv. Seed 2027660000 + i selects six timelines for each matched pair, covering slowdown, last safe start, last probe overrun and late export. The paired traces retain their original v51 seeds and partition test.
 
@@ -183,10 +206,10 @@ Use `python -B tools/compare_platforms.py <left.zip> <right.zip>`. The reader ac
 | Stable ordering | Use explicit rank and partition order, exact chosen IDs and tie membership. Preserve the locked solver tie rules. |
 | Floating point | Compare the named measures by unit. Investigate a changed configuration before considering any threshold adjustment. |
 | Fonts and rendering | Verify the smoke PNG and its dimensions. Do not demand identical raster bytes across font installations. Inspect the actual hosted render. |
-| Version and platform | Windows uses R2025a. The public GLNXA64 R2026b Update 4 smoke check passed. The first public Python run failed. The data workflows remain untested on GitHub. |
+| Version and platform | Windows uses R2025a. The public GLNXA64 R2026b Update 4 smoke check passed. Python passed on the second run. Gate 1 passed. Gate 2 stopped at the S8 evidence check. |
 
 ## Release review
 
 `python -B tools/scan_release.py --report out/private-scan.json` writes an optional new local inventory. By default it only prints counts. Scan tracked and eligible untracked release files, reachable Git history, annotated tags and reflog commits. Private working trees, raw directories and ignored build caches are outside the release inventory. Detect address fields, drive and profile paths, local account markers, likely credential patterns, files over 5 MB, possible source fragments, code provenance and large or opaque files. The inventory masks sensitive findings and never reproduces an address in the report. Synthetic fixtures can resemble raw data. Only the exact reviewed contents of LICENSE and THIRD_PARTY_NOTICES.md at the repository root are recognized as known notices. Other paths and altered notices remain subject to the original scan. Inspect each class of finding. The scanner cannot establish authorship, rights, attribution completeness or absence of secrets.
 
-The owner handles publication and workflow dispatch. Review historical identity fields, data distribution rights, product entitlements and account capacity separately. See the [v68 review](review_v68.md), [v67 check](review_v67.md), [readiness evidence](review_v66.md) and [first rehearsal](history/review_v51.md) for separate measurements.
+The owner handles publication and workflow dispatch. Review historical identity fields, data distribution rights, product entitlements and account capacity separately. See the [v69 review](review_v69.md), [v68 review](review_v68.md), [v67 check](review_v67.md), [readiness evidence](review_v66.md) and [first rehearsal](history/review_v51.md) for separate measurements.

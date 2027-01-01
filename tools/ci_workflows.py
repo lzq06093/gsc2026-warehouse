@@ -244,12 +244,19 @@ def definition(group,spec=None):
             label = ident+"-part" if kind=="part" else ident
             artifact = label+"-"+PART if kind=="part" else label
             steps = setup(ident in HISTORY,PROFILES.get(ident,""))
+            if ident=="s8":
+                # A named artifact without a run override comes from this workflow run.
+                matlab=steps.pop()
+                steps.append(step("Get the verified S7 result from this run","download",
+                                  name="s7",path="out/ci/incoming"))
             if info["stage"]!="S18":
                 steps.append(cached_source())
             if kind=="join":
                 steps.append(step("Collect only this run's partitions","download",pattern=ident+"-part-*",
                                   path="out/ci/incoming",**{"merge-multiple":False}))
             steps.append(step("Check inputs and prepare exact roster",run=f"python -B tools/ci_job.py prepare {ident} {index}"))
+            if ident=="s8":
+                steps.append(matlab)
             if ident=="s17":
                 steps.append(step("Replay only f02 f05 f17 with v35","command",
                                   command="addpath('tools'); ci_history()"))
@@ -266,7 +273,7 @@ def definition(group,spec=None):
         steps.append(step("Check all UR20 pose paths","command",
                           command="addpath('tools'); [r,folder]=check_arm_model(); assert(isfield(r,'passed') && r.passed)"))
         steps.extend([step("Validate the 1000-pose report",run="python -B tools/ci_job.py arm"),upload("ur20")])
-        batch["arm"]=job(90,steps,previous)
+        batch["arm"]=job(90,steps)
     return data
 
 

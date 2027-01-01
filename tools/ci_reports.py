@@ -1,4 +1,4 @@
-"""Independent record checks for local rehearsal and future manual verification."""
+"""Independent record checks for local rehearsal and manual verification."""
 from __future__ import annotations
 
 from collections import Counter
@@ -7,8 +7,9 @@ import io
 import json
 import zipfile
 
-from ci_inputs import ROOT,configuration,validate_bytes
+from ci_inputs import ROOT,configuration,read_s7,validate_bytes
 import ci_workflows as plan
+from ci_diagnostics import require_verdict
 import compare_platforms as cross
 from freeze_p1 import require
 import package_t1 as pkg
@@ -254,6 +255,14 @@ def verify_worker(cfg,s,code,sessions):
     if partial:
         require(s["attempted"]+s["reused"]==len(cfg["selected"]),"Partition completeness")
         return dict(stage=stage,part=cfg["part"],parts=cfg["parts"],count=len(cfg["selected"]),partial=True,**checks)
+    if stage=="S8":
+        import cell_report
+        # The physical input was checked by finish. Only verified S7 can supply the trajectories.
+        digest,source=read_s7(code.parent.parent/"incoming",cfg["identity"])
+        require(cfg.get("s7Sha256")==digest,"S7 artifact changed after preparation")
+        cell_report.validate(s,s["codeVersion"],verified_s7=source)
+        require(all(p["details"]["matched"] is True for p in s["probes"][5:]),"S8 simulation outside limits")
+        return dict(stage=stage,checkpoints=len(s["probes"]),scope="verification",s7Sha256=digest)
     if stage in ("S9","S10"):
         expected=code/"out"/("flow-reference" if stage=="S9" else "exception-reference")
         return replay(cfg["key"],s,expected)
@@ -297,15 +306,13 @@ def verify_worker(cfg,s,code,sessions):
         continued_gate(s,expected,sessions)
     else:
         check=local.judge(s,s["codeVersion"],expected,stage)
-        require(check["local_dev_check"] and not check["reasons"],"Python stage check failed "+stage)
+        require_verdict(check,"Python stage check failed "+stage)
     if stage=="S5":
         verify_settings(s)
     if stage=="S6":
         verify_gate_costs(s,raw.read_bytes(),expected)
     if stage in ("S6","S7"):
         return replay(cfg["key"],s)
-    if stage=="S8":
-        require(check["allWithinLimits"],"S8 simulation outside limits")
     return dict(stage=stage,checkpoints=len(s["probes"]),scope="pilot" if stage in local.PILOTS else "verification",**checks)
 
 

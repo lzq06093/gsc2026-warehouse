@@ -6,6 +6,7 @@ import csv
 from concurrent.futures import ProcessPoolExecutor
 import io
 import json
+import os
 from pathlib import Path
 from statistics import median
 from zipfile import BadZipFile
@@ -55,11 +56,18 @@ def route_details(summary):
 
 
 def routes():
+    """Only local regression may open the original v29 bundles."""
+    require(os.environ.get("GITHUB_ACTIONS") != "true", "Hosted S8 requires the current S7 artifact.")
     payload = (ROOT/"dist"/ROUTES).read_bytes()
     require(local.sha(payload) == route_digest(), "Expected the reviewed second recall archive.")
     proof, summary = freeze_p1.verified_result(payload, "S7")
     require(proof["codeVersion"] == "v29" and summary["status"] == "COMPLETE"
             and proof["computeVersion"] == ROUTE_VERSION, "Wrong route release.")
+    return reviewed_routes(summary)
+
+
+def reviewed_routes(summary):
+    """Pin the reviewed content independently of any archive and its runtime measurements."""
     require(route_details(summary) == DETAILS_DIGEST, "Regression differs from reviewed S7 details.")
     selected = summary["probes"][6:-1]
     require(len(selected) == 20 and all(p["name"] == JOBS[5+i] and p["status"] == "passed"
@@ -124,7 +132,7 @@ def check(d, expected, name):
     test(d["matched"] is (control_job or within(r, expected)), "limit flags")
 
 
-def validate(summary, version, *, release=pkg.RELEASE):
+def validate(summary, version, *, release=pkg.RELEASE, verified_s7=None):
     m = pkg.load_manifest()
     require(isinstance(summary, dict) and set(summary) == local.SUMMARY_FIELDS
             and summary["codeVersion"] == version == release and summary["stage"] == "S8"
@@ -148,7 +156,7 @@ def validate(summary, version, *, release=pkg.RELEASE):
                 and isinstance(record["attemptId"], str) and record["attemptId"]
                 and record["attemptId"] not in seen, "Invalid checkpoint "+job)
         seen.add(record["attemptId"])
-    originals = routes()
+    originals = routes() if verified_s7 is None else reviewed_routes(verified_s7)
     with ProcessPoolExecutor(max_workers=8) as pool:
         jobs = [pool.submit(control, i) for i in range(5)]
         jobs.extend(pool.submit(reconstruct, d) for d in originals)

@@ -263,9 +263,46 @@ def assemble(cfg,folder,incoming,identity):
     return len(commits)
 
 
+def read_s7(incoming,identity):
+    """Authenticate one same-run S7 archive. Never consult a historical result or a code ZIP."""
+    import cell_report
+    path=incoming/"s7.zip"
+    require(incoming.is_dir() and incoming.resolve()==incoming and
+            [p.name for p in incoming.iterdir()]==["s7.zip"],"Expected only the s7.zip artifact")
+    blob=cross.safe_bytes(path)
+    cfg=configuration("s7",1)
+    summary,proof,_=cross.envelope(blob,roster=cfg["selected"],direct_ci=True)
+    require(proof.get("schema")=="warehouse-ci/1" and proof.get("verified") is True and
+            proof.get("key")=="s7" and proof.get("group")=="verification" and
+            all(type(proof.get(k)) is int and proof[k]==1 for k in ("part","parts")),"Expected verified S7 evidence")
+    require(type(identity) is dict and proof.get("identity")==identity and set(identity)=={"commit","run"} and
+            all(isinstance(v,str) for v in identity.values()) and re.fullmatch("[0-9a-f]{40}",identity["commit"]) and
+            re.fullmatch("[1-9][0-9]*",identity["run"]),
+            "S7 commit or workflow run differs")
+    require(all(proof.get(k)==summary[k]==cfg[k] for k in ("stage","frameworkVersion","computeVersion","codeVersion"))
+            and summary["computeVersion"]==cell_report.ROUTE_VERSION and summary["platform"]=="GLNXA64"
+            and "R2026b" in summary["matlabVersion"],"Wrong S7 stage, release, computation or platform")
+    gate=summary["probes"][-1]["details"]
+    decision=proof.get("decision")
+    require(type(decision) is dict and decision.get("qualified") is True and gate.get("qualified") is True,
+            "S7 did not qualify")
+    expected=dict(conditions=[True]*4,automatic=gate.get("done"),lowerRequired=7,checkpoints=27,observations=20)
+    require(gate.get("conditions")==expected["conditions"] and
+            all(json.dumps(decision.get(k))==json.dumps(v) for k,v in expected.items()),"Inconsistent S7 verdict")
+    cell_report.reviewed_routes(summary)
+    return sha256(blob).hexdigest(),summary
+
+
+def prepared_configuration(ident,part,token):
+    cfg=configuration(ident,part)
+    if cfg["stage"]=="S8":
+        cfg["s7Sha256"],_=read_s7(WORK.parent/"incoming",token)
+    return cfg
+
+
 def prepare(ident,part):
     token=live()
-    cfg=configuration(ident,part)
+    cfg=prepared_configuration(ident,part,token)
     stage=cfg["stage"]
     code=stage_source(cfg)
     if stage=="S18":

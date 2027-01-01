@@ -128,12 +128,16 @@ def inner(raw,*,roster=None,allow_local=False):
     return s,items
 
 
-def envelope(raw,*,roster=None,allow_local=False):
+def envelope(raw,*,roster=None,allow_local=False,direct_ci=False):
     outer=unpack(raw)
+    require("unverified.zip" not in outer and "failure.json" not in outer,"Unverified diagnostic evidence")
+    if direct_ci:
+        require("run-verified.json" in outer,"Expected a direct CI receipt")
     if len(outer)==1 and next(iter(outer)).endswith(".zip"):
         # A downloaded artifact may contain the single uploaded archive.
         raw=next(iter(outer.values()))
         outer=unpack(raw)
+    require("failure.json" not in outer,"Unverified diagnostic evidence")
     if "summary.json" in outer:
         q,_=inner(raw,roster=roster,allow_local=allow_local)
         return q,{},raw
@@ -144,9 +148,11 @@ def envelope(raw,*,roster=None,allow_local=False):
     proof=read_json(outer[key])
     selected=proof.get("result_zip")
     require(isinstance(selected,str) and selected in outer and selected.endswith(".zip"),"Missing stage ZIP")
+    if direct_ci:
+        require(proof.get("schema")=="warehouse-ci/1","Wrong CI receipt schema")
     if proof.get("schema")=="warehouse-ci/1":
-        require(set(outer)=={key,selected,"report.md","SHA256SUMS.txt"} and proof["verified"] is True and
-                proof["resultSha256"]==sha256(outer[selected]).hexdigest(),"Unverified CI receipt")
+        require(set(outer)=={key,selected,"report.md","SHA256SUMS.txt"} and proof.get("verified") is True and
+                proof.get("resultSha256")==sha256(outer[selected]).hexdigest(),"Unverified CI receipt")
     else:
         require(set(outer)=={key,selected,key.replace("run-","batch-")[:-4]+"log","SHA256SUMS.txt"} and
                 proof.get("local_dev_check") is True and proof.get("timed_out") is False and
@@ -237,6 +243,7 @@ def compare(a,b):
 
 
 def compare_files(left,right):
+    require(all(Path(path).name.lower()!="unverified.zip" for path in (left,right)),"Unverified diagnostic path")
     a,_,_=envelope(safe_bytes(left))
     b,_,_=envelope(safe_bytes(right))
     return compare(a,b)

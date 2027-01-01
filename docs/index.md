@@ -75,7 +75,8 @@ Review records cite local commit IDs from before publication. Those IDs cannot b
 - [All simple rules](review_v65.md) covers the two thirteen-candidate E2 selections and the v65 verification commands.
 - [Verification preparation](review_v66.md) lists the checks for the six verification templates before publication.
 - [Version 67](review_v67.md) covers MIT, third-party notices and the BCa decision.
-- [Current review](review_v68.md) covers portable Python comparisons and workflow reporting.
+- [v68 review](review_v68.md) covers portable Python comparisons and workflow reporting.
+- [Current review](review_v69.md) covers the S7 to S8 handoff, failure reports and UR20 independence.
 - [History](history/index.md) indexes each earlier review in implementation order.
 - [Discovery report pointer](review_v49.md) preserves the original link from the frozen weak-spot report.
 - [Continuity report](handoff_v34_onward.md) records release outcomes, unresolved questions and the local evidence boundary.

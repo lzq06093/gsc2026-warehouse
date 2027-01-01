@@ -60,6 +60,7 @@ from verify_execution import ExecutionChecks
 from verify_weak_spots import WeakSpotChecks
 from verify_statistics import StatisticsChecks
 from verify_ci import CiChecks
+from verify_gate2_ci import Gate2CiChecks
 from verify_release import ReleaseChecks
 from verify_stress import StressChecks
 from verify_capacity import CapacityChecks
@@ -425,7 +426,7 @@ class LocalReview(unittest.TestCase):
         self.assertIn("summary.platform", read("src/+rap/runStage.m"))
         self.assertIn("nargin == 0 && ispc", read("src/+rap/readMemory.m"))
         self.assertIn("tools/run_local.py", FILES)
-        self.assertIn("docs/review_v68.md", FILES)
+        self.assertIn("docs/review_v69.md", FILES)
         self.assertNotIn("docs/review_v66.md", FILES)
         self.assertNotIn("docs/review_v62.md", FILES)
         self.assertNotIn("docs/review_v61.md", FILES)
@@ -588,8 +589,9 @@ class LocalReview(unittest.TestCase):
         self.assertEqual(payload, build_bytes())
         verify(payload)
         with zipfile.ZipFile(io.BytesIO(payload)) as z:
-            self.assertEqual(RELEASE, "v68")
-            self.assertEqual(ZIP_TIME[RELEASE], (2027, 2, 22, 12, 0, 0))
+            self.assertEqual(RELEASE, "v69")
+            self.assertEqual(ZIP_TIME[RELEASE], (2027, 2, 23, 12, 0, 0))
+            self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v68"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v67"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v63"])
             self.assertGreater(ZIP_TIME[RELEASE], ZIP_TIME["v31"])
