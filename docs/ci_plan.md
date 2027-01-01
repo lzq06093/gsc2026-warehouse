@@ -28,15 +28,18 @@ The reviewer reproduced the S8 failure in a clean Ubuntu checkout. The verifier 
 
 The reviewer reported public commit `2a7cbc4` with the same contents as local `942e02a`. In Gate 2 run `53150670316`, the independent **UR20 job failed**. All three numerical comparisons over 1,000 poses passed before export. The reported maximum position difference was 4.025e-7 mm (limit 1e-6 mm) and the largest rotation element difference was about 6e-10 (limit 1e-9). MATLAB rejected printing a visible control on the headless host. The mandatory PNG was not saved.
 
-The subsequent review records and the locally supplied evidence give the following status as of 23:57 JST. The earlier runs above remain separate.
+#### Run status through 2027-01-02 00:34 JST
+
+The following results come from the review records and the supplied evidence. The earlier runs above remain separate.
 
 | Public commit and run | Outcome | Evidence and SHA-256 |
 |---|---|---|
 | `2a7cbc4` Python `53150613827` | Passed 57 commands, including 546 tests. | `python.zip` `6ae73f77e9b14aed58eaca0e0f17fab384cbb7a0cb27ab840263dfdc2ffac9ad` |
 | `2a7cbc4` MATLAB `53150627539` | Passed all 7 probes and 757 tests on R2026b Update 4. | `s1.zip` `473d641ae54ef50d55578aee70d464361770f3fce1a1189c9518cbc8b93de952` |
-| `2a7cbc4` Gate 1 `53150640897` | The reviewer confirmed a pass at 23:57 JST. 200 orders, 17 settings, 0 violations, bootstrap upper bound -0.0232589634. Maximum differences for S2, S4, S5 and S6 were all 0. | `s6.zip` `20294018d4e881456c3de8cacb2563d5065f77da717a518613eba26af65ae8fe` |
+| `2a7cbc4` Gate 1 `53150640897` | The reviewer confirmed a pass at 2027-01-01 23:57 JST. 200 orders, 17 settings, 0 violations, bootstrap upper bound -0.0232589634. Maximum differences for S2, S4, S5 and S6 were all 0. | `s6.zip` `20294018d4e881456c3de8cacb2563d5065f77da717a518613eba26af65ae8fe` |
 | `2a7cbc4` Gate 2 `53150670316` | **Failed** at UR20 export. S7 passed (7 lower, 7 middle, 6 upper, maximum difference 0). S8 passed all 25 checkpoints. | `s7.zip` `85902ab872bac4fb7b0cb566bd60355a189844522b933809ac121c06eea6cc1b` and `s8.zip` `1d035d50680c6639deb8de75e9063bf434d68367e1eeccc1dd27e481705d0fbc` |
 | `fa14ad0` Gates 3 and 4 trial `53136201986` | **Failed**. S9 passed 21 checkpoints. S10 finished the 15 parts and MATLAB join for the first series. Python rejected a cross-platform digest. | The second series did not run. |
+| `fa14ad0` experiments trial `53136205814` | **Failed**. S11 through S16 passed. Excluding host timings, maximum differences were 0 for S11, S12 and S14 through S16, and 1.1e-13 for S13. S17 failed to print the s01 model diagram. | S18, `s12-current`, `s13-current` and `s18-current` did not run. |
 
 On `2a7cbc4`, Gates 3 and 4 (`53150700649`) and experiments (`53150730638`) were still in progress in that report. Headless Linux and GitHub verification of v70 are **not run**. The 500 reserved orders remain locked.
 
@@ -93,11 +96,11 @@ The clone, receipts, command transcripts and smoke image stay in a new JST folde
 | File | Work and evidence |
 |---|---|
 | [Python](../ci/python-checks.yml) | Transition tables, verify_t1 and every reference module as a standalone command. Python 3.13 and its standard library. See the [failure policy](#python-checks-and-failure-evidence). |
-| [Smoke](../ci/matlab-smoke.yml) | MATLAB R2026b, Optimization, Statistics and Simulink. `ci_smoke` runs the full S1 roster once. Keep probe.png in the original result. Require a complete stage, working Simulink and successful checks. The known local exception to normcdf is excluded from hosted success. |
+| [Smoke](../ci/matlab-smoke.yml) | MATLAB R2026b, Optimization, Statistics and Simulink. `ci_smoke` runs the full S1 roster once. Keep probe.png in the original result. Require a complete stage, working Simulink and successful checks. The known local exception to normcdf is excluded from hosted success. The independent display job is also mandatory. |
 | [Gate 1](../ci/gate1.yml) | Separate S2, S4, S5 and S6 jobs. Reverify the frozen selection. On the hosted runner Python independently packs all 200 gate orders under each of 17 configurations. Check the paired outcomes and archived anonymous costs. No retuning on any gate sample. |
 | [Gate 2](../ci/gate2.yml) | S7, Simulink S8 and a separate Robotics System Toolbox job for the UR20. All three pose paths must pass at 1000 angles with the existing tolerances of 1e-6 mm and 1e-9 per rotation element. A skipped toolbox comparison fails this job. |
 | [Gates 3 and 4](../ci/gate3-4.yml) | Reproduce v35 and both v45 snapshots in their original order. Compare all 20 and 50 + 50 histories. Retain the unfavorable B06 and the separate repeat on observed ranks. |
-| [Experiments](../ci/experiments.yml) | S11 through S16 accept only the authenticated 50 tuning observations. S17 uses four synthetic and three regenerated inputs. S18 uses synthetic panels. Additional groups repeat current E2, E4 and E6. There is no input to enable an evaluation sample. |
+| [Experiments](../ci/experiments.yml) | S11 through S16 accept only the authenticated 50 tuning observations. S18 uses synthetic panels. Additional groups repeat current E2, E4 and E6. S17 runs last with four synthetic and three regenerated inputs. There is no input to enable an evaluation sample. |
 
 The [generator](../tools/ci_workflows.py) and [offline harness](../tools/rehearse_ci.py) check full 40-character action commits. The adjacent comments identify checkout v7.0.1, setup-python v7.1.0, upload-artifact v7.0.2, download-artifact v8.0.2, cache v6.1.0, setup-matlab v3.2.1 and run-command v3.4.1. A download digest mismatch retains its default error. Templates require public manual dispatch, read-only contents, no retained checkout credentials and no user secrets. Planning assumes six hours per job, twenty concurrent jobs, 256 entries per matrix, a four-core 16 GB host, 14 GB working storage and 500 MB shared artifact capacity. Check actual eligibility and capacity before dispatching data jobs.
 
@@ -124,9 +127,22 @@ The local comparison printed the same figure once with the former call and once 
 | S1, `armTest.m` via `drawCell.m` | PNG of geometry drawn on axes. No toolbox `show` or control constructors. |
 | S1, `sceneTest.m` and `islandSceneTest.m` | `print -RGBImage` then `imwrite` on warehouse figures. The local `show` in `drawWarehouse.m` changes object visibility. It creates no controls. |
 | S1, `recoveryTest.m` and `ciSmokeTest.m` | Direct `imwrite` of synthetic pixel arrays. No figure. |
-| Frozen S17, `probeS17.m` and `simWarehouse.m` | The first checkpoint's first variant prints the Simulink block diagram via `print -s`. No explicit figure controls, but the model renderer is platform-dependent. Left unchanged. Headless result pending. |
+| Frozen S17, `probeS17.m` and `simWarehouse.m` | The first checkpoint's first variant prints the Simulink block diagram via `print -s`. The trial failed without a display. Use Xvfb and keep the frozen code. |
+| Smoke `display`, `ci_display.m` | Simulink model diagram without UI controls. Use the same Xvfb startup and diagram export as S17. |
 
 The S1 simulation smoke calls `simWarehouse` without an image path. Example, film, figure-production and interactive inspection tools are outside these six workflows. The review included frozen stage sources. No other hosted export was found that invokes a control-producing viewer.
+
+### Simulink display check
+
+Run the manual MATLAB smoke workflow before starting the much longer experiments. Both jobs must succeed. The independent `display` job has a 30-minute limit, sets up only MATLAB R2026b and Simulink, and uses [ci_display](../tools/ci_display.m). It creates three blocks, connects them, runs the same `print -s` command at 115 dpi as frozen S17, reads back the PNG and closes the temporary model. Require 160 to 8192 pixels wide, 80 to 8192 high, and more than one pixel color. The job logs the dimensions. It has no separate upload or access to the data. A failed display check fails the workflow even if S1 passes.
+
+Only `display` and `s17` start the runner's existing Xvfb before MATLAB setup. Use screen :99 at 1920 x 1080 with 24-bit color and TCP disabled. Reject a pre-existing socket, check that the process stays alive and wait up to 100 polls of 0.1 s for its Unix socket. Only then publish `DISPLAY=:99` through `GITHUB_ENV`. Failure stops the job. The other jobs, including the UR20 viewer, need no virtual screen.
+
+On Windows R2025a with Simulink 25.1 the standalone check produced a nonblank 679 x 385 PNG. The three blocks and two connections were visible. The offline rehearsal checks the workflow definitions and runs S1 separately. Linux Xvfb and the hosted v70 workflow were **not run**. The probe tests the print path separately from the full simulation.
+
+The supplied S17 trial log shows a `-nodisplay` failure in `rap.simWarehouse` line 20 on s01. The other six cases produced 12 rows. Sample counts, minimum clearance, counts below 100 mm and errors matched v48 at the printed precision. All three regenerated input digests agreed. These rows do not establish an S17 pass. Preserve all seven cases and both variants, including the image requirement on s01.
+
+S17 now follows `s18-current`. Both S18 versions generate synthetic panels. Current S12 and S13 use tuning inputs and S13 joins its own parts. Their preparation and verification paths in `ci_inputs.py:303-327`, `ci_stage.m` and `ci_reports.py:302-365` consume no S17 output. S17 still regenerates its own three sealed inputs. A diagram failure can no longer prevent these four experiments from running.
 
 ## Input contract
 
@@ -194,7 +210,7 @@ Each unsplit estimate uses local seconds times six divided by sixty. Above 240 m
 | s13-current | v64 + v62 + v66 | 7943.003 | 794.3 | 6 | 148.9 | 220 | 8251095 |
 | s18-current | v65 | 633.654 | 63.4 | 1 | 63.4 | 165 | 3492962 |
 
-The v70 release keeps the approved S1 budget and the six workflows byte-for-byte unchanged. In the S1 record `source` binds the release and `measuredIn` identifies the timing observation. Actual v70 timings are in the [v70 review](review_v70.md). The S1 timing reference is v69 `cde87f16f386c9321`. The seven recorded probe durations sum to 897.872 s. Tests used 891.062 s. Scaling the seven probes by six gives 5387.232 s, below the 7080 s cutoff for the next probe. The table scales the larger launcher wall time, including setup and export. The hosted job allows 120 minutes for S1 and 40 additional minutes for runner setup and validation.
+The v70 release keeps the approved S1 budget and S1 job unchanged. The two revised workflows are MATLAB smoke and experiments. Each of the six templates matches its active copy byte for byte. In the S1 record `source` binds the release and `measuredIn` identifies the timing observation. Actual v70 timings are in the [v70 review](review_v70.md). The S1 timing reference is v69 `cde87f16f386c9321`. The seven recorded probe durations sum to 897.872 s. Tests used 891.062 s. Scaling the seven probes by six gives 5387.232 s, below the 7080 s cutoff for the next probe. The table scales the larger launcher wall time, including setup and export. The hosted job allows 120 minutes for S1 and 40 additional minutes for runner setup and validation.
 
 The artifact estimate counts one ZIP per stage plus one equivalent ZIP for the workers of each split stage. The total includes both E4 passes even though only a compact ample receipt travels with each partition. That gives 61954880 bytes. Twice this sum plus 524288 bytes for each of 93 uploads reserves 172668544 bytes (172.67 decimal MB) per full set. Two sets would use 345337088 bytes. Three would exceed 500 MB. Retention is 14 days. Verify actual capacity before dispatch. This estimate excludes the source cache and runner installations.
 
@@ -241,9 +257,17 @@ Offline replay read the 15 supplied first-series partitions of run `53136201986`
 
 For S8, segment columns 3 (length) and 4 (duration) have an absolute tolerance of 1e-9. Keep the row, motion type and action exact. The supplied S7, S8 and S13 archives matched the corresponding Windows records with maximum absolute differences 0, 5.6844e-14 and 1.1369e-13. S8 and S13 failed the former exact checks on continuous values. The downloaded archives stay outside the repository.
 
+### Pilot trace fingerprints
+
+In the optional two-file comparison, validate every available `traceSha` on both sides as 64 lowercase hexadecimal characters. With different platform labels, report the matching fraction as `traceMatches`. With equal labels require equality except for S14 oneway and twoway trials whose valid, measured `negotiationS` differs. Fixed S14 and all S15 and S16 traces must still match on the same platform. Only an unavailable S16 slot on both sides can have two empty digests. It does not enter the count. Compare every other field as before, including input and layout commitments.
+
+Offline comparison of trial `53136205814` with v47 found 360/1080, 276/280 and 214/220 equal digests in S14, S15 and S16. Maximum numerical differences excluding measured times were zero. In v47, `supplyRound.m:28,42` measures negotiation. The value enters `checks.computeS` via `flowPilotTrace.m:65` and the summary via `flowObservation.m:56,58`. The SHA-256 covers the full JSON history in `flowExperiment.m:41-42`. Replacing only the recorded `computeS` token in each affected Windows history in memory with the trial's `negotiationS` token reproduced all 720 differing S14 digests. The same clock can vary on repeated runs of one host.
+
+All ten differing S15 and S16 histories have joint samples in their Windows call records. Their negotiation clocks were zero on both sides. The hosted summaries contain no full histories, so the precise cause is unconfirmed. Retain the same-platform check for these stages.
+
 ### Audit of other platform-sensitive records
 
-The following line numbers refer to the v70 Python files and to the corresponding frozen MATLAB trees in `ci/benchmarks.json` where specified. CI verification and the optional two-file comparison have different roles. The latter compares strings exactly in `compare_platforms.py:216`. Identical computations can produce different text when that text encodes floating-point samples. No S16, S17 or S18 check was changed.
+The following line numbers refer to the v70 Python files and to the corresponding frozen MATLAB trees in `ci/benchmarks.json` where specified. CI verification and the optional two-file comparison have different roles. The latter compares strings exactly in `compare_platforms.py:216` except for the S10 repeat and S14 through S16 trace rules above. Identical computations can produce different text when that text encodes floating-point samples. The S17 and S18 verifiers are unchanged.
 
 | Stage and fields | Check and source | Effect of numerical or platform differences |
 |---|---|---|
@@ -252,13 +276,13 @@ The following line numbers refer to the v70 Python files and to the correspondin
 | S12 E2 and current variants | `pallet_report.py:65-75`, `ci_pilots.py:59-89,93-113` | The current comparison parses CSV numbers. Discrete choices and timed method names stay exact. Costs and densities use numeric tolerances. A changed selection would matter, not a difference in decimal formatting. |
 | S13 E4 and current variants | `pallet_report.py:76-95`, `ci_pilots.py:116-125,170-209` | No output hash of floating-point actions. Current CSV metrics are numeric. Stage, reason and availability labels reflect decisions. Exact tuning input hashes protect source bytes. See the S13 column rule above. |
 | S14, S15 and S16 `runs.inputSha`, `runs.metrics.layoutSha` | v47 `flowPilotInput.m:42`, `gate4Input.m:8-20`, `flowPilotCosts.m:12-21`, `flowPilotSummary.m:7-12`, `flow_pilot_report.py:59-81` | Input hashes include binary weight representations from fixed inputs, and layout hashes cover sorted identifiers and integer poses. No solved joint decimals. S14 checks shared input and layout locally. The hosted verifier does not require a Windows trace digest. |
-| S14, S15 and S16 `runs.traceSha` | v47 `flowExperiment.m:41-53`, `flowPilotTrace.m:42-84`, `flow_pilot_report.py:60-68,143-148` | **Possible drift** in direct file comparisons. This hashes the entire JSON history. S16 recall steps can include joint samples. Even a last-bit difference, or different JSON number formatting, changes the digest. Hosted checks require a valid receipt label when available. Local receipt loading checks the corresponding bytes. Neither checks that a Linux digest equals a Windows digest. |
+| S14, S15 and S16 `runs.traceSha` | v47 `flowExperiment.m:41-53`, `flowPilotTrace.m:42-84`, `flow_pilot_report.py:60-68,143-148`, `compare_platforms.py:251-309` | **Observed drift** in direct file comparisons. The full JSON includes measured negotiation in S14 and can include sampled joints in S15 and S16. See the clock comparison above. Hosted checks require a valid receipt label when available. Local receipt loading checks the corresponding bytes. Neither checks that a Linux digest equals a Windows digest. |
 | S17 historical inputs `g02`, `g05`, `g17` | `ci_history.py:18-32,55-81`, `reference_execution.py:40-45`, v48 `warehouseInput.m:8-11` | The projection must match sealed Windows field and byte hashes. It includes discrete events, jobs, positions, tracks, IDs, states and order summaries. Raw joints, measured clocks and simulated poses are excluded. Key order and numeric serialization still matter. |
 | S17 `nodeSha`, `edgeSha`, `eventSha`, `grantSha`, `whereSha` | v48 `executionHash.m:3-5`, `probeS17.m:10-11`, `auditWarehouseRun.m:79,224`, `reference_execution.py:472-496` | Recomputed independently from integers, event text or terminal custody labels. Platform rounding of simulated poses is outside these digests. |
-| S17 `variants.poseSha` | v48 `executionPoses.m:3-5`, `probeS17.m:64-85`, `ci_reports.py:221-233`, `reference_execution.py:547` | **Possible drift** in two-file comparison. Raw position and heading bytes include computed floating-point values. The hosted verifier checks digest syntax, matching discrete behavior and numeric bounds. The local binary read-back checks the same run's file. |
+| S17 `variants.poseSha` | v48 `executionPoses.m:3-5`, `probeS17.m:64-85`, `ci_reports.py:221-233`, `reference_execution.py:547` | **Possible drift** in two-file comparison. Raw position and heading bytes include computed floating-point values. The hosted verifier checks all 14 digest formats and independently verifies discrete behavior and numeric bounds. It does not compare poses to a saved Windows digest. The local binary read-back checks the same run's file. |
 | S18 frozen and current `inputSha`, proposal files, `rejection`, `problem`, `trace` | `reference_scenarios.py:217-221`, `weak_spot_report.py:40-95`, `weakRun.m:8-34`, `gate4Input.m:8-20` | Fixed panels and input data are hashed before simulation. No Windows digest of the solved trajectory is required. Admission reasons and grade labels are checked independently. Error identifiers or function and line text can vary between releases if a run fails. Ordinary arm samples remain numeric. |
 
-The trial had passed S9 and S11 through S15 at the supplied update. S16 through S18 and the second S10 series had no confirmed hosted result in that update.
+The trial passed S9 and S11 through S16. S17 failed at diagram export. S18 and the second S10 series did not run in those trials.
 
 | Risk | Local control and remaining review |
 |---|---|

@@ -44,6 +44,24 @@ DIRECT = "https://floriankagerer.github.io/assets/bed-bpp/bed-bpp_v1.json"
 CACHE_PATH = "out/ci/cache/"+run_local.DATA_NAME
 CACHE_KEY = "bed-bpp-v1-"+run_local.DATA_SHA256
 SMOKE = "addpath('tools'); ci_smoke()"
+DISPLAY_CHECK = "addpath('tools'); ci_display();"
+XVFB = """set -eu
+test ! -e /tmp/.X11-unix/X99
+Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp </dev/null >"$RUNNER_TEMP/warehouse-xvfb.log" 2>&1 &
+server=$!
+i=0
+while [ "$i" -lt 100 ]; do
+    kill -0 "$server" || break
+    if [ -S /tmp/.X11-unix/X99 ]; then
+        echo 'DISPLAY=:99' >> "$GITHUB_ENV"
+        exit 0
+    fi
+    i=$((i+1))
+    sleep 0.1
+done
+cat "$RUNNER_TEMP/warehouse-xvfb.log" >&2
+echo 'Virtual display :99 did not start' >&2
+exit 1"""
 NOT_CANCELLED = "$"+"{{ !cancelled() }}"
 PYTHON_ARTIFACT = "out/ci/artifacts/$"+"{{ job.status == 'success' && 'python' || 'unverified' }}.zip"
 PART = "$"+"{{ matrix.part }}"
@@ -194,6 +212,16 @@ def setup(history,products=None):
     return result
 
 
+def display_step():
+    return step("Start the virtual display and wait for its socket",run=XVFB)
+
+
+def display_job():
+    checkout,_,matlab=setup(False,"Simulink")
+    return job(30,[checkout,display_step(),matlab,
+                   step("Require a nonblank Simulink diagram","command",command=DISPLAY_CHECK)])
+
+
 def cached_source():
     return step("Restore the pinned input and retain it on a miss","cache",path=CACHE_PATH,key=CACHE_KEY)
 
@@ -228,7 +256,11 @@ def definition(group,spec=None):
         batch["source"]=job(20,steps)
         batch["source"]["concurrency"]={"group":CACHE_KEY,"cancel-in-progress":False}
         previous="source"
-    for ident in GROUPS[group]:
+    order=GROUPS[group]
+    if group=="experiments":
+        # S18 uses synthetic panels. The current pallet jobs use tuning inputs or their own parts.
+        order=tuple(key for key in order if key!="s17")+("s17",)
+    for ident in order:
         info=runs[ident]
         parts=info["parts"]
         if ident=="s1":
@@ -238,12 +270,15 @@ def definition(group,spec=None):
             finish["if"]="always()"
             steps.extend([finish,upload("s1")])
             batch["s1"]=job(info["timeout"],steps)
+            batch["display"]=display_job()
             continue
         for kind in (["part","join"] if parts>1 else ["full"]):
             index = PART if kind=="part" else "0" if kind=="join" else "1"
             label = ident+"-part" if kind=="part" else ident
             artifact = label+"-"+PART if kind=="part" else label
             steps = setup(ident in HISTORY,PROFILES.get(ident,""))
+            if ident=="s17":
+                steps.insert(-1,display_step())
             if ident=="s8":
                 # A named artifact without a run override comes from this workflow run.
                 matlab=steps.pop()

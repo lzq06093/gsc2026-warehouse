@@ -571,7 +571,7 @@ class LocalReview(unittest.TestCase):
                 if member in ("src/+rap/simCell.m","src/+rap/simWarehouse.m"):
                     self.assertEqual(code.count("out = sim(in);"), 1)
                     code = code.replace("out = sim(in);", "")
-                if member in ("src/+rap/buildCell.m","src/+rap/buildWarehouseModel.m"):
+                if member in ("src/+rap/buildCell.m","src/+rap/buildWarehouseModel.m","tools/ci_display.m"):
                     self.assertEqual(code.count("new_system(name);"), 1)
                     code = code.replace("new_system(name);", "")
                 self.assertNotRegex(boundary_code(member, code), r"\b(?:parfor|parpool|mex|codegen|system|webwrite|"
@@ -579,6 +579,10 @@ class LocalReview(unittest.TestCase):
                 if member not in ("src/+rap/probeS2.m", "src/+rap/tuningOrders.m", "src/+rap/gateOrders.m", "src/+rap/finalOrders.m"):
                     self.assertNotIn("bed-bpp_v1", code)
                 self.assertNotRegex(code, r"[A-Z]:[\\/]")
+                if member == "tools/ci_display.m":
+                    for call in ("bdIsLoaded(name)", "close_system(name,0)"):
+                        self.assertEqual(code.count(call), 1)
+                        code = code.replace(call, "")
                 if member not in ("src/+rap/probeS1.m", "src/+rap/buildCell.m", "src/+rap/simCell.m",
                                   "src/+rap/probeS8.m", "tools/show_cell.m",
                                   "src/+rap/buildWarehouseModel.m", "src/+rap/simWarehouse.m"):

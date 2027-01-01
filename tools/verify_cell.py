@@ -103,7 +103,7 @@ class CellChecks(unittest.TestCase):
         self.assertFalse(any(n.endswith(".slx") or n.startswith("results/") for n in pkg.FILES))
         allowed = {"src/+rap/"+name+".m" for name in ("probeS1", "buildCell", "simCell", "probeS8",
                                                              "buildWarehouseModel", "simWarehouse")}
-        allowed.add("tools/show_cell.m")
+        allowed.update({"tools/show_cell.m", "tools/ci_display.m"})
         for n in set(pkg.FILES)-allowed:
             if n.endswith(".m"):
                 self.assertNotRegex(pkg.read_member(n).decode(),

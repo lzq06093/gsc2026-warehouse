@@ -42,3 +42,24 @@ jobs:
           if-no-files-found: "error"
           compression-level: 0
         if: "always()"
+  display:
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 30
+    if: "${{ github.event.repository.private == false }}"
+    steps:
+      - name: "Check out reviewed files"
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: "Start the virtual display and wait for its socket"
+        run: "set -eu\ntest ! -e /tmp/.X11-unix/X99\nXvfb :99 -screen 0 1920x1080x24 -nolisten tcp </dev/null >\"$RUNNER_TEMP/warehouse-xvfb.log\" 2>&1 &\nserver=$!\ni=0\nwhile [ \"$i\" -lt 100 ]; do\n    kill -0 \"$server\" || break\n    if [ -S /tmp/.X11-unix/X99 ]; then\n        echo 'DISPLAY=:99' >> \"$GITHUB_ENV\"\n        exit 0\n    fi\n    i=$((i+1))\n    sleep 0.1\ndone\ncat \"$RUNNER_TEMP/warehouse-xvfb.log\" >&2\necho 'Virtual display :99 did not start' >&2\nexit 1"
+      - name: "Select MATLAB R2026b"
+        uses: matlab-actions/setup-matlab@31e8a613854930ab264642ff7484d4461689f95c  # v3.2.1
+        with:
+          release: "R2026b"
+          products: "Simulink"
+      - name: "Require a nonblank Simulink diagram"
+        uses: matlab-actions/run-command@6ae2bf9f18a9a17cac2dea4f3b7c57b15ab36fde  # v3.4.1
+        with:
+          command: "addpath('tools'); ci_display();"

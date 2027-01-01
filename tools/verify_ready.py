@@ -216,7 +216,7 @@ class ReadyChecks(unittest.TestCase):
             self.assertEqual("source" in jobs,ns not in ("python-checks","matlab-smoke"))
             for name,v in jobs.items():
                 hits=[x["with"] for x in v["steps"] if x.get("uses")==plan.PINS["cache"]]
-                needs_data=name not in {"checks","s1","arm","s18","s18-current"}
+                needs_data=name not in {"checks","s1","arm","display","s18","s18-current"}
                 self.assertEqual(hits,[expected] if needs_data else [])
                 for step in v["steps"]:
                     if step.get("uses")==plan.PINS["upload"]:
@@ -271,6 +271,96 @@ class ReadyChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"window boundary"):
                 windows.selected(blob,"history")
 
+    def test_mandatory_display_and_experiment_chain(self):
+        groups=plan.check()
+        smoke=groups["matlab-smoke"]["jobs"]
+        display=smoke["display"]
+        self.assertEqual(set(smoke),{"s1","display"})
+        self.assertEqual(set(display),{"runs-on","timeout-minutes","if","steps"})
+        self.assertEqual(display["if"],plan.PUBLIC)
+        self.assertNotIn("needs",smoke["s1"])
+        checkout,start,setup,probe=display["steps"]
+        self.assertEqual(checkout,plan.setup(False)[0])
+        self.assertEqual(setup["uses"],plan.PINS["matlab"])
+        self.assertEqual(setup["with"],{"release":"R2026b","products":"Simulink"})
+        self.assertEqual(probe,plan.step("Require a nonblank Simulink diagram","command",
+                                        command="addpath('tools'); ci_display();"))
+        self.check_display_chain(groups,start)
+
+    def check_display_chain(self,groups,start):
+        jobs=groups["experiments"]["jobs"]
+        expected=["source","s11","s12","s13-part","s13","s14-part","s14","s15-part","s15","s16-part",
+                  "s16","s18","s12-current","s13-current-part","s13-current","s18-current","s17"]
+        self.assertEqual(list(jobs),expected)
+        for left,right in zip(expected,expected[1:]):
+            self.assertEqual(jobs[right]["needs"],left)
+        active=[]
+        for group,flow in groups.items():
+            for key,job in flow["jobs"].items():
+                for index,step in enumerate(job["steps"]):
+                    if "Xvfb" in step.get("run",""):
+                        self.assertEqual(step,start)
+                        active.append((group,key))
+                        self.assertLess(index,next(i for i,v in enumerate(job["steps"])
+                                                  if v.get("uses") in (plan.PINS["matlab"],plan.PINS["command"])))
+                        self.assertNotIn("continue-on-error",step)
+        self.assertEqual(active,[("matlab-smoke","display"),("experiments","s17")])
+        shell=start["run"]
+        ordered=["Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp","server=$!",'while [ "$i" -lt 100 ]',
+                 'kill -0 "$server"','[ -S /tmp/.X11-unix/X99 ]',"echo 'DISPLAY=:99' >> \"$GITHUB_ENV\"",
+                 "exit 0","sleep 0.1","exit 1"]
+        points=[shell.index(k) for k in ordered]
+        self.assertEqual(points,sorted(points))
+        self.assertTrue(shell.endswith("exit 1"))
+
+    def test_display_script_is_outside_s1(self):
+        self.assertIn("tools/ci_display.m",pkg.MODEL_TOOLS)
+        self.assertFalse(any("tools/ci_display.m" in s["files"] for s in pkg.load_manifest()["stages"].values()))
+        text=pkg.read_member("tools/ci_display.m").decode("ascii")
+        self.assertIn("print(['-s' name],'-dpng','-r115',char(imageFile));",text)
+        self.assertIn("assert(isfile(imageFile)",text)
+        self.assertIn("info.Width>=160 && info.Height>=80",text)
+        self.assertIn("assert(any(pixels~=pixels(1,1,:),'all')",text)
+        self.assertIn("onCleanup(@() close_system(name,0))",text)
+        self.assertNotRegex(text,r"(?m)^\s*(?:try|catch|return)\b")
+
+    def test_damaged_display_workflows(self):
+        self.reject_display_changes("matlab-smoke","display")
+        self.reject_display_changes("experiments","s17")
+
+    def reject_display_changes(self,group,key):
+        spec=plan.benchmarks()
+        good=plan.definition(group,spec)
+        changes=["missing","late","environment","socket","ignore","step"]
+        changes+=["order"] if key=="s17" else ["dependency","skip"]
+        for label in changes:
+            doc=deepcopy(good)
+            task=doc["jobs"][key]
+            steps=task["steps"]
+            i=next(j for j,s in enumerate(steps) if "Xvfb" in s.get("run",""))
+            if label=="missing":
+                steps.pop(i)
+            elif label=="late":
+                steps.append(steps.pop(i))
+            elif label=="environment":
+                steps[i]["run"]=steps[i]["run"].replace("DISPLAY=:99","UNSET=1")
+            elif label=="socket":
+                steps[i]["run"]=steps[i]["run"].replace("-S /tmp/.X11-unix/X99","-d /tmp")
+            elif label=="ignore":
+                task["continue-on-error"]=True
+            elif label=="step":
+                steps[-1]["continue-on-error"]=True
+            elif label=="order":
+                task["needs"]="s16"
+                doc["jobs"]["s18"]["needs"]="s17"
+            elif label=="dependency":
+                task["needs"]="s1"
+            else:
+                task["if"]="false"
+            raw=("\n".join(plan.header(group,doc,spec["stages"])+plan.emit(doc))+"\n").encode("ascii")
+            with self.subTest(group=group,flaw=label),self.assertRaisesRegex(ValueError,"Workflow drift"):
+                plan.review(group,raw,spec)
+
     def test_e7_commitment_and_order(self):
         spec=plan.benchmarks()
         self.assertEqual(set(spec["history"]),{"cases"})
@@ -279,7 +369,7 @@ class ReadyChecks(unittest.TestCase):
         self.assertEqual([x["bytes"] for x in cases.values()],[149773,179766,138638])
         flow=plan.definition("experiments")["jobs"]["s17"]
         steps=[s.get("run",s.get("with",{}).get("command")) for s in flow["steps"]]
-        self.assertEqual([v for v in steps if v],["python -B tools/ci_job.py prepare s17 1",
+        self.assertEqual([v for v in steps if v],[plan.XVFB,"python -B tools/ci_job.py prepare s17 1",
                          "addpath('tools'); ci_history()","python -B tools/ci_job.py history",
                          "addpath('tools'); ci_stage('s17',1)","python -B tools/ci_job.py finish s17 1"])
         cases["g05"]["sha256"]="0"*64

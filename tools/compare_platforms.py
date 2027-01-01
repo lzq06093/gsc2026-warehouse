@@ -248,6 +248,37 @@ def without_repeat(row):
     return {k:v for k,v in row.items() if k!="repeat"}
 
 
+def pilot_traces(stage,left,right,same_platform,stats):
+    """Compare only the trace digests here. Leave all other fields for inspect_value."""
+    def detached(d):
+        runs=d.get("runs")
+        rows=runs if isinstance(runs,list) else [runs]
+        require(rows and all(isinstance(row,dict) for row in rows),"Missing pilot runs")
+        copies=[dict(row) for row in rows]
+        return dict(d,runs=copies if isinstance(runs,list) else copies[0]),copies
+
+    a,rows_a=detached(left)
+    b,rows_b=detached(right)
+    require(len(rows_a)==len(rows_b),"Pilot run count")
+    for x,y in zip(rows_a,rows_b,strict=True):
+        hx,hy=x.pop("traceSha",None),y.pop("traceSha",None)
+        if x.get("status")=="unavailable" or y.get("status")=="unavailable":
+            require(stage=="S16" and x.get("status")==y.get("status") and hx==hy=="",
+                    "Unexpected unavailable trace")
+            continue
+        require(all(isinstance(h,str) and HASH.fullmatch(h) for h in (hx,hy)),"Invalid pilot traceSha")
+        # v47 includes the measured negotiation time in checks.computeS inside the hashed history.
+        timed=False
+        if stage=="S14" and x.get("method")==y.get("method") and x.get("method") in ("oneway","twoway"):
+            require(all(isinstance(r.get("metrics"),dict) and valid_time(r["metrics"].get("negotiationS"))
+                        for r in (x,y)),"Invalid S14 metrics or invalid host timing")
+            timed=x["metrics"]["negotiationS"]!=y["metrics"]["negotiationS"]
+        require(not same_platform or timed or hx==hy,"Different same-platform traceSha")
+        stats["traces"]+=1
+        stats["traceMatches"]+=hx==hy
+    return a,b
+
+
 def compare(a,b):
     validate_summary(a)
     validate_summary(b)
@@ -266,11 +297,16 @@ def compare(a,b):
             repeat_digest(right,y["name"])
             if a["platform"]!=b["platform"] and x["name"].startswith("a"):
                 left,right=without_repeat(left),without_repeat(right)
+        if stage in ("S14","S15","S16"):
+            left,right=pilot_traces(stage,left,right,a["platform"]==b["platform"],stats)
         inspect_value(left,right,stage,prefix,stats)
-    return {"stage":stage,"compute":a["computeVersion"],"checkpoints":len(a["probes"]),
+    result={"stage":stage,"compute":a["computeVersion"],"checkpoints":len(a["probes"]),
             "sameHostLabel":all(a[k]==b[k] for k in ("platform","matlabVersion")),
             "exact":stats["exact"],"continuous":stats["continuous"],"hostTimings":stats["timings"],
             "maxAbsolute":stats["maximum"]}
+    if stage in ("S14","S15","S16"):
+        result["traceMatches"]=f"{stats['traceMatches']}/{stats['traces']}"
+    return result
 
 
 def compare_files(left,right):

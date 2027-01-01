@@ -109,19 +109,24 @@ The reviewer reproduced the S8 failure in a clean Ubuntu checkout. The verifier 
 
 The reviewer reported public commit `2a7cbc4` with the same contents as local `942e02a`. In Gate 2 run `53150670316`, the independent **UR20 job failed**. All three numerical comparisons over 1,000 poses passed before export. The reported maximum position difference was 4.025e-7 mm (limit 1e-6 mm) and the largest rotation element difference was about 6e-10 (limit 1e-9). MATLAB rejected printing a visible control on the headless host. The mandatory PNG was not saved.
 
-The subsequent review records and the locally supplied evidence give the following status as of 23:57 JST. The earlier runs above remain separate.
+#### Run status through 2027-01-02 00:34 JST
+
+The following results come from the review records and the supplied evidence. The earlier runs above remain separate.
 
 | Public commit and run | Outcome | Evidence and SHA-256 |
 |---|---|---|
 | `2a7cbc4` Python `53150613827` | Passed 57 commands, including 546 tests. | `python.zip` `6ae73f77e9b14aed58eaca0e0f17fab384cbb7a0cb27ab840263dfdc2ffac9ad` |
 | `2a7cbc4` MATLAB `53150627539` | Passed all 7 probes and 757 tests on R2026b Update 4. | `s1.zip` `473d641ae54ef50d55578aee70d464361770f3fce1a1189c9518cbc8b93de952` |
-| `2a7cbc4` Gate 1 `53150640897` | The reviewer confirmed a pass at 23:57 JST. 200 orders, 17 settings, 0 violations, bootstrap upper bound -0.0232589634. Maximum differences for S2, S4, S5 and S6 were all 0. | `s6.zip` `20294018d4e881456c3de8cacb2563d5065f77da717a518613eba26af65ae8fe` |
+| `2a7cbc4` Gate 1 `53150640897` | The reviewer confirmed a pass at 2027-01-01 23:57 JST. 200 orders, 17 settings, 0 violations, bootstrap upper bound -0.0232589634. Maximum differences for S2, S4, S5 and S6 were all 0. | `s6.zip` `20294018d4e881456c3de8cacb2563d5065f77da717a518613eba26af65ae8fe` |
 | `2a7cbc4` Gate 2 `53150670316` | **Failed** at UR20 export. S7 passed (7 lower, 7 middle, 6 upper, maximum difference 0). S8 passed all 25 checkpoints. | `s7.zip` `85902ab872bac4fb7b0cb566bd60355a189844522b933809ac121c06eea6cc1b` and `s8.zip` `1d035d50680c6639deb8de75e9063bf434d68367e1eeccc1dd27e481705d0fbc` |
 | `fa14ad0` Gates 3 and 4 trial `53136201986` | **Failed**. S9 passed 21 checkpoints. S10 finished the 15 parts and MATLAB join for the first series. Python rejected a cross-platform digest. | The second series did not run. |
+| `fa14ad0` experiments trial `53136205814` | **Failed**. S11 through S16 passed. Excluding host timings, maximum differences were 0 for S11, S12 and S14 through S16, and 1.1e-13 for S13. S17 failed to print the s01 model diagram. | S18, `s12-current`, `s13-current` and `s18-current` did not run. |
 
 On `2a7cbc4`, Gates 3 and 4 (`53150700649`) and experiments (`53150730638`) were still in progress in that report. Headless Linux and GitHub verification of v70 are **not run**. The 500 reserved orders remain locked.
 
 The [S10 replay](docs/ci_plan.md#s10-repeat-evidence-and-clearances) checked the 15 supplied trial partitions offline. All within-host repeat pairs agreed. Of those, 29/30 matched the Windows digest. The original b06 failure remains.
+
+In v70, [the separate Simulink display check](docs/ci_plan.md#simulink-display-check) must pass alongside S1. Run it before the experiments. S17 now runs last and still requires the s01 diagram. [Pilot trace checks](docs/ci_plan.md#pilot-trace-fingerprints) identified negotiation timing as the source of all 720 S14 digest differences.
 
 In v70, the [UR20 print option](docs/ci_plan.md#ur20-export-and-graphics-audit) omits UI controls while retaining the required 1600 x 1200 PNG. In v69, [Gate 2](docs/ci_plan.md#gate-2-evidence-and-failure-handling) uses the verified S7 archive from the same run. UR20 runs independently. The local comparison still uses the original v29 evidence.
 

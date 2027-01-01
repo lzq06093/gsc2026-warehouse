@@ -109,6 +109,11 @@ class CiChecks(unittest.TestCase):
                     self.assertEqual(q["steps"][:-1],work.setup(False)+[work.cached_source()])
                     self.assertEqual(q["concurrency"],{"group":work.CACHE_KEY,"cancel-in-progress":False})
                     continue
+                if k=="display":
+                    self.assertEqual(out["uses"],work.PINS["command"])
+                    self.assertEqual(out["with"],{"command":"addpath('tools'); ci_display();"})
+                    self.assertEqual(q,work.display_job())
+                    continue
                 self.assertEqual(out["uses"],work.PINS["upload"])
                 self.assertEqual(out["with"]["retention-days"],14)
                 expected=work.PYTHON_ARTIFACT if k=="checks" else "out/ci/artifacts/*.zip"
@@ -399,6 +404,76 @@ class CiChecks(unittest.TestCase):
         for path in (("data","report","battery","seconds"),("ranks",),("boxCount",),("choice",)):
             with self.assertRaisesRegex(ValueError,"exceeds"):
                 cross.inspect_value(12,12.0000000001,"S10","discrete",Counter(),path)
+
+    @staticmethod
+    def pilot_pair(stage,method):
+        before=summary(stage)
+        for p in before["probes"]:
+            run=dict(method=method,status="ok",traceSha="a"*64,inputSha="c"*64,seconds=1,
+                     metrics=dict(negotiationS=.5,simulationS=1,layoutSha="d"*64,events=10))
+            p["details"]=dict(runs=run if stage=="S15" else [run])
+        after=deepcopy(before)
+        for p in [after,*after["probes"]]:
+            p["platform"]="GLNXA64"
+        runs=after["probes"][0]["details"]["runs"]
+        return before,after,runs if isinstance(runs,dict) else runs[0]
+
+    def test_cross_platform_pilot_traces(self):
+        self.check_traces("S14","oneway")
+        self.check_traces("S14","twoway")
+        self.check_traces("S14","fixed")
+        self.check_traces("S15","fixed")
+        self.check_traces("S16","fixed")
+
+    def check_traces(self,stage,method):
+        a,b,row=self.pilot_pair(stage,method)
+        size=len(a["probes"])
+        self.assertEqual(cross.compare(a,b)["traceMatches"],f"{size}/{size}")
+        row["traceSha"]="b"*64
+        self.assertEqual(cross.compare(a,b)["traceMatches"],f"{size-1}/{size}")
+        self.assertEqual(cross.compare(b,a)["traceMatches"],f"{size-1}/{size}")
+        for malformed in ("","c"*63,"g"*64,False):
+            row["traceSha"]=malformed
+            with self.assertRaisesRegex(ValueError,"traceSha"):
+                cross.compare(a,b)
+        del row["traceSha"]
+        with self.assertRaisesRegex(ValueError,"traceSha"):
+            cross.compare(a,b)
+        row["traceSha"]="b"*64
+        for owner,key,change in ((row,"inputSha","e"*64),(row["metrics"],"layoutSha","f"*64),
+                                 (row["metrics"],"events",11)):
+            previous=owner[key]
+            owner[key]=change
+            with self.assertRaisesRegex(ValueError,key):
+                cross.compare(a,b)
+            owner[key]=previous
+        for item in [b,*b["probes"]]:
+            item["platform"]=a["platform"]
+        with self.assertRaisesRegex(ValueError,"same-platform traceSha"):
+            cross.compare(a,b)
+        row["metrics"]["negotiationS"]=.6
+        if stage=="S14" and method!="fixed":
+            self.assertEqual(cross.compare(a,b)["traceMatches"],f"{size-1}/{size}")
+            for invalid in (-1,True,None,float("inf")):
+                row["metrics"]["negotiationS"]=invalid
+                with self.assertRaisesRegex(ValueError,"invalid host timing"):
+                    cross.compare(a,b)
+            row["metrics"]=None
+            with self.assertRaisesRegex(ValueError,"Invalid S14 metrics"):
+                cross.compare(a,b)
+        else:
+            with self.assertRaisesRegex(ValueError,"same-platform traceSha"):
+                cross.compare(a,b)
+
+    def test_unavailable_s16_has_no_digest(self):
+        a,b,row=self.pilot_pair("S16","fixed")
+        first=a["probes"][0]["details"]["runs"][0]
+        first.update(status="unavailable",traceSha="")
+        row.update(status="unavailable",traceSha="")
+        self.assertEqual(cross.compare(a,b)["traceMatches"],"9/9")
+        row["traceSha"]="e"*64
+        with self.assertRaisesRegex(ValueError,"unavailable trace"):
+            cross.compare(a,b)
 
     def test_s8_segment_columns(self):
         self.check_segment([2,1,0.0,0.0,1],2)
