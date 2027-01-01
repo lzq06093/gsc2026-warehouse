@@ -1,4 +1,4 @@
-"""Run the approved offline subset of the dormant workflows in a fresh, private local clone."""
+"""Run the approved offline subset of the manual workflows in a fresh, private local clone."""
 from __future__ import annotations
 
 import argparse
@@ -21,7 +21,7 @@ from run_local import now
 
 ROOT=pkg.ROOT
 PARENT=ROOT/"out"/"ci-r"
-EMPTY=("out","dist","AGENTS.md","data","inbox",".team",".learnings",".github/workflows")
+EMPTY=("out","dist","AGENTS.md","data","inbox",".team",".learnings")
 FLAG=subprocess.CREATE_NO_WINDOW if os.name=="nt" else 0
 
 
@@ -62,6 +62,7 @@ def write_json(path,value):
 def clean(root):
     require(root.is_absolute() and root.resolve()==root and not any((root/k).exists() for k in EMPTY),
             "The clone is not clean")
+    spec.check_copies(root)
     require(not any((root/"ci").glob("*.zip")),"Unexpected CI payload")
 
 
@@ -83,6 +84,16 @@ def clone(dest,head):
     return repo
 
 
+def python_environment(entries):
+    """Derive local outcomes from the exact executed roster, never from planned command names alone."""
+    checks=spec.python_steps()
+    require([row["command"] for row in entries]==[s["run"] for s in checks],"Incomplete Python audit")
+    outcomes={check["id"]:"failure" if row["exit"] else "success"
+              for check,row in zip(checks,entries,strict=True)}
+    outcomes["warehouse_job_status"]="failure" if "failure" in outcomes.values() else "success"
+    return outcomes
+
+
 def execute(root,label,args,timer,commands):
     case=root.parent
     step=len(commands)+1
@@ -95,17 +106,27 @@ def execute(root,label,args,timer,commands):
              GIT_ALLOW_PROTOCOL="",GIT_TERMINAL_PROMPT="0")
     for k in ("PYTHONPATH","MATLABPATH","GITHUB_TOKEN","GH_TOKEN","MLM_LICENSE_TOKEN"):
         env.pop(k,None)
+    check=label in {s["run"] for s in spec.python_steps()}
+    if label=="python -B tools/ci_job.py python":
+        env.update(python_environment(commands))
     start=now()
     t=time.monotonic()
     with target.open("xb") as log:
-        process=subprocess.run(args,cwd=root,stdout=log,stderr=subprocess.STDOUT,creationflags=FLAG,
-                               env=env,timeout=timer)
-    entry=dict(command=label,exit=process.returncode,start=start.isoformat(),end=now().isoformat(),
+        try:
+            result=subprocess.run(args,cwd=root,stdout=log,stderr=subprocess.STDOUT,creationflags=FLAG,
+                                  env=env,timeout=timer)
+            code=result.returncode
+        except subprocess.TimeoutExpired:
+            if not check:
+                raise
+            log.write(b"\nPython check timed out.\n")
+            code=124
+    entry=dict(command=label,exit=code,start=start.isoformat(),end=now().isoformat(),
                seconds=round(time.monotonic()-t,3),log=target.name,sha256=sha256(target.read_bytes()).hexdigest())
     commands.append(entry)
     write_json(case/"logs"/f"{step:02d}.json",entry)
     print(step,label,entry["exit"],entry["seconds"],"s",flush=True)
-    require(not process.returncode,"Rehearsal step failed. Inspect its private log.")
+    require(check or not code,"Rehearsal step failed. Inspect its private log.")
 
 
 def collect(repo,names):
@@ -143,7 +164,6 @@ def run(exe,archives,only_python):
     require(os.environ.get("GITHUB_ACTIONS")!="true" and not os.environ.get("WAREHOUSE_LOCAL_REHEARSAL"),
             "Nested or hosted rehearsal disabled")
     require(not inputs.git("status","--porcelain","--untracked-files=all"),"Commit the source before rehearsing")
-    require(not any((ROOT/".github"/"workflows").glob("*.y*ml")),"The rehearsal requires inactive templates")
     require(sys.version_info[:2]==(3,13),"Use Python 3.13")
     jobs,matlab,last=read_steps()
     if not only_python:
@@ -160,10 +180,11 @@ def run(exe,archives,only_python):
     write_json(home/"rehearsal.json",meta)
     repo=clone(home,head)
     contents=inputs.check_snapshots()
-    print("Started with no private files, data, output, distribution, active workflows or team metadata.",flush=True)
+    print("Verified six active copies. Started without private files, data, output, distribution or team metadata.",flush=True)
     entries=[]
     for cmd in jobs:
         execute(repo,cmd,run_python(cmd),900,entries)
+    require(all(row["exit"]==0 for row in entries),"A Python check failed")
     collect(repo,("python.json",))
     smoke={}
     if not only_python:
@@ -178,7 +199,8 @@ def run(exe,archives,only_python):
         smoke=cross.read_json((home/"smoke.json").read_bytes())
         archive=repo/"dist"/f"T2_{pkg.RELEASE}_S1_local_results.zip"
         smoke.update(package=archive.name,sha256=sha256(archive.read_bytes()).hexdigest())
-    require(not any((repo/f).exists() for f in ("data","AGENTS.md","inbox",".team",".github/workflows")),
+    spec.check_copies(repo)
+    require(not any((repo/f).exists() for f in ("data","AGENTS.md","inbox",".team")),
             "Unexpected material in the clean clone")
     require(not subprocess.check_output(["git","-C",str(repo),"status","--porcelain","--untracked-files=all"],
                                       creationflags=FLAG),"Rehearsal modified release files")
@@ -190,6 +212,7 @@ def run(exe,archives,only_python):
 
 
 def check(home=None):
+    spec.check_copies(ROOT)
     if home is None:
         candidates=sorted(q.parent for q in PARENT.glob("*/receipt.json"))
         require(candidates,"No completed local rehearsal")
@@ -210,6 +233,7 @@ def check(home=None):
         name="ci/"+group+".yml"
         require((repo/name).read_bytes()==inputs.git("show",head+":"+name),"Rehearsal template differs")
     if record["release"]==pkg.RELEASE:
+        spec.check_copies(repo)
         jobs,stage,last=read_steps()
     else:
         old=spec.parse((repo/"ci"/"python-checks.yml").read_bytes())

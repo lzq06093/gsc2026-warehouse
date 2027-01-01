@@ -220,7 +220,11 @@ class ReadyChecks(unittest.TestCase):
                 self.assertEqual(hits,[expected] if needs_data else [])
                 for step in v["steps"]:
                     if step.get("uses")==plan.PINS["upload"]:
-                        self.assertEqual(step["with"]["path"],"out/ci/artifacts/*.zip")
+                        path=step["with"]["path"]
+                        if ns=="python-checks":
+                            self.assertEqual(path,"out/ci/artifacts/$"+"{{ job.status == 'success' && 'python' || 'unverified' }}.zip")
+                        else:
+                            self.assertEqual(path,"out/ci/artifacts/*.zip")
                     if step.get("uses")==plan.PINS["download"]:
                         self.assertNotIn("digest-mismatch",step["with"])
         with patch.object(source,"download") as get,patch.object(source,"live",side_effect=ValueError("offline")):

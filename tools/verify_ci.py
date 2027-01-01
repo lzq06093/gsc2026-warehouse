@@ -6,6 +6,7 @@ from copy import deepcopy
 from hashlib import sha256
 import io
 import json
+import subprocess
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -110,7 +111,8 @@ class CiChecks(unittest.TestCase):
                     continue
                 self.assertEqual(out["uses"],work.PINS["upload"])
                 self.assertEqual(out["with"]["retention-days"],14)
-                self.assertEqual(out["with"]["path"],"out/ci/artifacts/*.zip")
+                expected=work.PYTHON_ARTIFACT if k=="checks" else "out/ci/artifacts/*.zip"
+                self.assertEqual(out["with"]["path"],expected)
                 self.assertFalse(q["steps"][0]["with"]["persist-credentials"])
                 for v in q["steps"]:
                     if "uses" in v:
@@ -133,6 +135,156 @@ class CiChecks(unittest.TestCase):
         self.assertEqual(work.artifact_budget(original),(41467673,84,126975538))
         raw=41467673-73809+settings["s1"]["payload"]+486607+2*(4930032+3321063)+3492962
         self.assertEqual(work.artifact_budget(settings),(raw,93,2*raw+93*524288))
+
+    def test_workflow_copies(self):
+        base=pkg.ROOT/"out"
+        base.mkdir(exist_ok=True)
+        refs=work.references()
+        for flaw,reason in (("none",None),("no-directory","directory"),("missing","inventory"),
+                            ("missing-template","inventory"),("extra","inventory"),("hidden","inventory"),
+                            ("byte","differs")):
+            with self.subTest(flaw=flaw),TemporaryDirectory(dir=base) as temp:
+                root=Path(temp).resolve()
+                template=root/"ci"
+                active=root/".github"/"workflows"
+                for key in work.GROUPS:
+                    path=key+".yml"
+                    data=(work.CI/path).read_bytes()
+                    if key!="gate1" or flaw!="missing-template":
+                        inputs.fresh(template/path,data)
+                    if flaw=="no-directory" or (key=="gate1" and flaw=="missing"):
+                        continue
+                    if key=="gate1" and flaw=="byte":
+                        data=b"!"+data[1:]
+                    inputs.fresh(active/path,data)
+                if flaw in ("extra","hidden"):
+                    inputs.fresh(active/("other.yaml" if flaw=="extra" else ".extra"),b"extra")
+                with patch.object(work,"ROOT",root),patch.object(work,"CI",template), \
+                     patch.object(work,"references",return_value=refs):
+                    if reason:
+                        for action in (work.check,rehearsal.read_steps,lambda:rehearsal.clean(root)):
+                            with self.assertRaisesRegex(ValueError,reason):
+                                action()
+                    else:
+                        self.assertEqual(set(work.check()),set(work.GROUPS))
+                        rehearsal.clean(root)
+                        self.assertEqual(len(rehearsal.read_steps()[0]),len(refs)+3)
+
+    def test_check_outcomes(self):
+        docs=work.check()
+        steps=docs["python-checks"]["jobs"]["checks"]["steps"]
+        commands=steps[2:-2]
+        finish,archive=steps[-2:]
+        names=["transitions.py","verify_t1.py",*work.references()]
+        self.assertEqual([v["run"] for v in commands],["python -B tools/"+f for f in names])
+        ids=["check_"+Path(name).stem for name in names]
+        self.assertEqual(len(ids),len(set(ids)))
+        self.assertEqual([v["id"] for v in commands],ids)
+        for unit in steps[2:]:
+            self.assertEqual(unit["if"],"${{ !cancelled() }}")
+            self.assertNotIn("continue-on-error",unit)
+        self.assertNotIn("continue-on-error",docs["python-checks"]["jobs"]["checks"])
+        self.assertEqual(finish["run"],"python -B tools/ci_job.py python")
+        env={k:"${{ steps."+k+".outcome }}" for k in ids}
+        env["warehouse_job_status"]="${{ job.status }}"
+        self.assertEqual(finish["env"],env)
+        self.assertEqual(archive["with"]["path"],"out/ci/artifacts/${{ job.status == 'success' && 'python' || 'unverified' }}.zip")
+        for group,document in docs.items():
+            if group!="python-checks":
+                for job in document["jobs"].values():
+                    for unit in job["steps"]:
+                        self.assertNotIn("continue-on-error",unit)
+                        self.assertNotIn("cancelled",unit.get("if",""))
+                        if "if" in unit:
+                            self.assertEqual(unit["if"],"always()")
+                            self.assertTrue(unit.get("uses")==work.PINS["upload"] or
+                                            unit.get("run","").startswith(("python -B tools/ci_job.py finish ",
+                                                                           "python -B tools/ci_job.py smoke")))
+
+    def test_python_evidence(self):
+        identity={"commit":"b"*40,"run":"123"}
+        checks=work.python_steps()
+        good={x["id"]:"success" for x in checks}
+        good["warehouse_job_status"]="success"
+        base=pkg.ROOT/"out"
+        base.mkdir(exist_ok=True)
+        for issue in ("none","multiple","missing","skipped","cancelled","other","invalid"):
+            env=good.copy()
+            failures=[]
+            if issue=="multiple":
+                env["warehouse_job_status"]="failure"
+                for i in (1,2,-1):
+                    env[checks[i]["id"]]="failure"
+                    failures.append((checks[i]["run"],"failure"))
+            elif issue=="other":
+                env["warehouse_job_status"]="failure"
+            elif issue!="none":
+                key=checks[0]["id"]
+                if issue=="missing":
+                    del env[key]
+                else:
+                    env[key]="unknown" if issue=="invalid" else issue
+                failures=[(checks[0]["run"],issue)]
+            with self.subTest(issue=issue),TemporaryDirectory(dir=base) as temp:
+                target=Path(temp).resolve()/"artifacts"
+                with patch.object(worker,"OUTPUT",target),patch.object(worker,"os",SimpleNamespace(environ=env)), \
+                     patch("sys.stdout",new=io.StringIO()):
+                    if issue=="none":
+                        worker.standalone("python",identity)
+                    else:
+                        with self.assertRaisesRegex(ValueError,"Python verification failed"):
+                            worker.standalone("python",identity)
+                archive,=target.iterdir()
+                members=cross.unpack(archive.read_bytes())
+                cross.check_checksums(members)
+                if issue=="none":
+                    self.assertEqual(archive.name,"python.zip")
+                    self.assertEqual(set(members),{"commands.txt","receipt.json","SHA256SUMS.txt"})
+                    result=json.loads(members["receipt.json"])
+                    self.assertTrue(result["passed"])
+                    self.assertEqual(result["status"],"passed")
+                    self.assertEqual(members["commands.txt"].decode().splitlines(),[q["run"] for q in checks])
+                else:
+                    self.assertEqual(archive.name,"unverified.zip")
+                    self.assertEqual(set(members),{"failure.json","SHA256SUMS.txt"})
+                    result=json.loads(members["failure.json"])
+                    self.assertFalse(result["passed"])
+                    self.assertEqual(result["status"],"failed")
+                    self.assertEqual([(q["command"],q["outcome"]) for q in result["failedChecks"]],failures)
+                self.assertEqual(result["identity"],identity)
+
+    def test_local_failure_collection(self):
+        checks=work.python_steps()
+        entries=[dict(command=q["run"],exit=0) for q in checks]
+        for broken in (entries[:-1],entries[::-1],entries+[entries[0]]):
+            with self.assertRaisesRegex(ValueError,"Incomplete Python audit"):
+                rehearsal.python_environment(broken)
+        entries[1]["exit"]=1
+        entries[-1]["exit"]=124
+        env=rehearsal.python_environment(entries)
+        self.assertEqual(env["warehouse_job_status"],"failure")
+        base=pkg.ROOT/"out"
+        base.mkdir(exist_ok=True)
+        with TemporaryDirectory(dir=base) as tmp:
+            home=Path(tmp).resolve()/"ci-r"/"local"
+            repo=home/"repo"
+            repo.mkdir(parents=True)
+            inputs.fresh(home/"rehearsal.json",b'{"head":"test"}')
+            with patch.object(worker,"ROOT",repo),patch.object(inputs,"ROOT",repo), \
+                 patch.object(inputs,"git",return_value=b"test"),patch.object(worker,"os",SimpleNamespace(environ=env)):
+                with self.assertRaisesRegex(ValueError,"Local Python verification failed"):
+                    worker.local_step("python")
+            proof,=(repo/"out"/"ci-local").iterdir()
+            self.assertEqual(proof.name,"failure.json")
+            result=json.loads(proof.read_bytes())
+            self.assertFalse(result["passed"])
+            self.assertEqual([q["command"] for q in result["failedChecks"]],[checks[1]["run"],checks[-1]["run"]])
+            records=[]
+            outcomes=[SimpleNamespace(returncode=1),subprocess.TimeoutExpired("fake",900),SimpleNamespace(returncode=0)]
+            with patch.object(rehearsal.subprocess,"run",side_effect=outcomes),patch("sys.stdout",new=io.StringIO()):
+                for check in checks[:3]:
+                    rehearsal.execute(repo,check["run"],["unused"],900,records)
+            self.assertEqual([r["exit"] for r in records],[1,124,0])
 
     def test_yaml_rejections(self):
         spec=work.benchmarks()
@@ -160,8 +312,9 @@ class CiChecks(unittest.TestCase):
             repo.mkdir(parents=True)
             head="1"*40
             inputs.fresh(case/"rehearsal.json",json.dumps(dict(head=head)).encode("ascii"))
+            env=rehearsal.python_environment([dict(command=q["run"],exit=0) for q in work.python_steps()])
             with patch.object(worker,"ROOT",repo),patch.object(inputs,"ROOT",repo), \
-                 patch.object(inputs,"git",return_value=head.encode()),patch.object(worker,"os",SimpleNamespace(environ={})), \
+                 patch.object(inputs,"git",return_value=head.encode()),patch.object(worker,"os",SimpleNamespace(environ=env)), \
                  patch("sys.stdout",new=io.StringIO()):
                 with self.assertRaisesRegex(ValueError,"external destination"):
                     inputs.fresh(case/"outside.txt",b"forbidden")

@@ -1,6 +1,6 @@
 # Reproduce the frozen S9 and both S10 assessments without replacing either verdict.
 # Approx. 112 min for the longest measured worker. Per-job timeout at most 225 min. See docs/ci_plan.md.
-# Manual workflow_dispatch only. After public review use Actions > Run workflow. Inactive under ci/.
+# Manual workflow_dispatch only. Keep ci/ and .github/workflows/ byte-identical.
 name: "Reproduce the frozen S9 and both S10 assessments without replacing either verdict"
 on:
   workflow_dispatch: {}

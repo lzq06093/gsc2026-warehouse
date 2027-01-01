@@ -1,6 +1,6 @@
 # Frozen and current tuning pilots, rebuilt S17 inputs and synthetic S18.
 # Approx. 172 min for the longest measured worker. Per-job timeout at most 260 min. See docs/ci_plan.md.
-# Manual workflow_dispatch only. After public review use Actions > Run workflow. Inactive under ci/.
+# Manual workflow_dispatch only. Keep ci/ and .github/workflows/ byte-identical.
 name: "Frozen and current tuning pilots, rebuilt S17 inputs and synthetic S18"
 on:
   workflow_dispatch: {}

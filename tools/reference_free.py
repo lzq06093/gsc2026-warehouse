@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 from freeze_p1 import require
+import fixture_check
 import reference_repair as repair
 
 pallet = repair.pallet
@@ -213,7 +214,7 @@ def main():
         import audit_free
         audit_free.compare(args.compare[0],args.compare[1:])
     else:
-        require(fixture()==FIXTURE.read_bytes(),"Flexible rebuild controls differ")
+        fixture_check.check(FIXTURE.name, FIXTURE.read_bytes(), fixture())
         print("Ten synthetic free rebuild and fallback controls matched.")
 
 

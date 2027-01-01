@@ -1,4 +1,4 @@
-"""Separate Python steps for the dormant public workflows. Never launch MATLAB from here."""
+"""Separate Python steps for the manual public workflows. Never launch MATLAB from here."""
 from __future__ import annotations
 
 import argparse
@@ -124,6 +124,25 @@ def check_arm(raw):
     return q
 
 
+def python_status(env):
+    """Require every expected check, including commands after the first failure."""
+    def outcome(key):
+        value=env.get(key)
+        if not value:
+            return "missing"
+        return value if value in ("success","failure","skipped","cancelled") else "invalid"
+
+    failed=[]
+    for check in plan.python_steps():
+        status=outcome(check["id"])
+        if status!="success":
+            failed.append(dict(command=check["run"],outcome=status))
+    job=outcome("warehouse_job_status")
+    if failed or job!="success":
+        return dict(status="failed",passed=False,jobStatus=job,failedChecks=failed)
+    return dict(status="passed",passed=True,jobStatus=job,failedChecks=[])
+
+
 def standalone(kind,identity):
     if kind=="arm":
         candidates=list((ROOT/"out").glob("arm-*-JST/check_arm_model.json"))
@@ -132,9 +151,18 @@ def standalone(kind,identity):
         require("R2026b" in check_arm(raw)["matlab"],"Wrong toolbox release")
         members={"check_arm_model.json":raw}
     else:
+        require(kind=="python","Unknown independent job")
+        status=python_status(os.environ)
+        if not status["passed"]:
+            record=dict(identity=identity,step=kind,**status)
+            store("unverified",reports.zip_items({"failure.json":json.dumps(record).encode("ascii")}))
+            raise ValueError("Python verification failed: "+json.dumps(status))
         commands=[s["run"] for s in plan.python_steps()]
         members={"commands.txt":("\n".join(commands)+"\n").encode("ascii")}
-    members["receipt.json"]=json.dumps(dict(identity=identity,kind=kind)).encode("ascii")
+    receipt=dict(identity=identity,kind=kind)
+    if kind=="python":
+        receipt.update(status)
+    members["receipt.json"]=json.dumps(receipt).encode("ascii")
     store(kind,reports.zip_items(members))
 
 
@@ -147,6 +175,10 @@ def local_step(action):
     require(meta["head"]==inputs.git("rev-parse","HEAD").decode().strip(),"Not the rehearsal checkout")
     directory=ROOT/"out"/"ci-local"
     if action=="python":
+        status=python_status(os.environ)
+        if not status["passed"]:
+            inputs.fresh(directory/"failure.json",json.dumps(status).encode("ascii"))
+            raise ValueError("Local Python verification failed: "+json.dumps(status))
         inputs.fresh(directory/"python.json",json.dumps([step["run"] for step in plan.python_steps()]).encode("ascii"))
         print("Rehearsal completed the Python list without publishing an artifact.")
         return

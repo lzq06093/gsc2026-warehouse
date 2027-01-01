@@ -172,7 +172,7 @@ All 2,357 deletion identities and decisions agreed. The first report stopped bec
 
 ### Local reproduction
 
-Use the archived v62 computation source for S1 and S13 and the subsequent v62 reporting revision for readback. Reuse the existing S13 ZIP. The inactive historical workflow retains the earlier v46 S13 source and time budget.
+Use the archived v62 computation source for S1 and S13 and the subsequent v62 reporting revision for readback. Reuse the existing S13 ZIP. The historical job in the manual workflow retains the earlier v46 S13 source and time budget.
 
 1. On fresh output, run `python -B tools/reference_ample.py --export out/autopilot/v62-ample-reference` for the tuning-only controls. Reuse those files when available.
 2. To reproduce the two private force receipts, use two isolated v62 copies of the reporting revision. Include the authenticated tuning manifest as `out/pilot_tuning.json` in each copy, from the S13 working directory. Supply the full v62 source and the frozen settings. Run `addpath('tools'), compare_ample('balance')` in each copy with the observed 16 and eight computation threads. The function checks the tuning digest and prints the thread count. Keep each resulting `balance.csv` in the sibling folder `out/autopilot/v62-ample-reference-balance` as `v46.csv` and `v62.csv` respectively. The independent receipts are required for this pair of archives.

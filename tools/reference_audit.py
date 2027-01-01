@@ -5,6 +5,7 @@ import json
 import math
 from pathlib import Path
 
+import fixture_check
 import reference_arm as arm
 import reference_move as geom
 import reference_safety as static
@@ -212,12 +213,18 @@ def control_source(examples):
     return "\n".join(lines+["end", "ref = jsondecode(data);", "end", ""])
 
 
-def generate_examples():
+def example_set():
+    """Recompute all 17 cases, including the six control projections, without writing files."""
     from concurrent.futures import ProcessPoolExecutor
     with ProcessPoolExecutor(max_workers=8) as pool:
         results = dict(zip(LABELS, pool.map(example, LABELS), strict=True))
     data = (json.dumps(results, separators=(",", ":"), allow_nan=False)+"\n").encode("ascii")
     assert len(data) <= 128*1024
+    return results, data
+
+
+def generate_examples():
+    results, data = example_set()
     NEW.write_bytes(data)
     probe = FILE.parents[2]/"src"/"+rap"/"probeS7.m"
     before, cut, _ = probe.read_text(encoding="ascii").partition("function ref = control(index)")
@@ -261,4 +268,4 @@ if __name__ == "__main__":
     if args.write:
         FILE.write_bytes(content)
     else:
-        assert FILE.read_bytes() == content
+        fixture_check.check(FILE.name, FILE.read_bytes(), content)

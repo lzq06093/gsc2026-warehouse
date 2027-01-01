@@ -44,6 +44,8 @@ DIRECT = "https://floriankagerer.github.io/assets/bed-bpp/bed-bpp_v1.json"
 CACHE_PATH = "out/ci/cache/"+run_local.DATA_NAME
 CACHE_KEY = "bed-bpp-v1-"+run_local.DATA_SHA256
 SMOKE = "addpath('tools'); ci_smoke()"
+NOT_CANCELLED = "$"+"{{ !cancelled() }}"
+PYTHON_ARTIFACT = "out/ci/artifacts/$"+"{{ job.status == 'success' && 'python' || 'unverified' }}.zip"
 PART = "$"+"{{ matrix.part }}"
 PUBLIC = "$"+"{{ github.event.repository.private == false }}"
 HISTORY = {"s9","s10-first","s10-repeat","s12","s13","s14","s15","s16","s17","s18"}
@@ -157,8 +159,28 @@ def step(title,action=None,run=None,**options):
 
 
 def python_steps():
-    return [step(f"Check {name}",run="python -B tools/"+name)
-            for name in ["transitions.py","verify_t1.py",*references()]]
+    checks=[]
+    for name in ["transitions.py","verify_t1.py",*references()]:
+        item=step(f"Check {name}",run="python -B tools/"+name)
+        item["id"]="check_"+Path(name).stem
+        item["if"]=NOT_CANCELLED
+        checks.append(item)
+    return checks
+
+
+def python_job():
+    checks=python_steps()
+    finish=step("Report every Python check",run="python -B tools/ci_job.py python")
+    finish["if"]=NOT_CANCELLED
+    # Only the reviewed outcome strings enter the process. Never interpolate them into shell code.
+    finish["env"]={"warehouse_job_status":"$"+"{{ job.status }}"}
+    for check in checks:
+        key=check["id"]
+        finish["env"][key]="$"+"{{ steps."+key+".outcome }}"
+    archive=upload("python-checks")
+    archive["if"]=NOT_CANCELLED
+    archive["with"]["path"]=PYTHON_ARTIFACT
+    return job(150,setup(False)+checks+[finish,archive])
 
 
 def setup(history,products=None):
@@ -198,9 +220,7 @@ def definition(group,spec=None):
     data={"name":TITLES[group],"on":{"workflow_dispatch":{}},"permissions":{"contents":"read"},"jobs":{}}
     batch=data["jobs"]
     if group=="python-checks":
-        steps=setup(False)+python_steps()
-        steps.extend([step("Record completed checks",run="python -B tools/ci_job.py python"),upload("python-checks")])
-        batch["checks"]=job(150,steps)
+        batch["checks"]=python_job()
         return data
     previous=None
     if group in ("gate1","gate2","gate3-4","experiments"):
@@ -275,7 +295,7 @@ def header(group,doc,runs):
     note=f"Approx. {max(timings)} min for the longest measured worker" if timings else "Allow 150 min for Python checks"
     maximum=max(x["timeout-minutes"] for x in doc["jobs"].values())
     return [f"# {TITLES[group]}.",f"# {note}. Per-job timeout at most {maximum} min. See docs/ci_plan.md.",
-            "# Manual workflow_dispatch only. After public review use Actions > Run workflow. Inactive under ci/."]
+            "# Manual workflow_dispatch only. Keep ci/ and .github/workflows/ byte-identical."]
 
 
 def serialized(group,spec):
@@ -335,19 +355,26 @@ def review(group,raw,spec):
     return actual
 
 
+def check_copies(root):
+    """Check the entire active directory, including missing, extra and redirected entries."""
+    templates=root/"ci"
+    active=root/".github"/"workflows"
+    for folder in (templates,active):
+        require(folder.is_dir() and folder.resolve()==folder,"Missing or redirected workflow directory")
+    expected={k+".yml" for k in GROUPS}
+    files={p.name for p in templates.iterdir() if p.suffix.lower() in {".yml",".yaml"}}
+    require(files==expected,"Workflow inventory")
+    require({p.name for p in active.iterdir()}==expected,"Active workflow inventory")
+    for name in sorted(expected):
+        source,target=templates/name,active/name
+        require(all(p.is_file() and p.resolve()==p for p in (source,target)),"Redirected workflow")
+        require(source.read_bytes()==target.read_bytes(),"Active workflow differs from the reviewed template: "+name)
+
+
 def check():
     spec=benchmarks()
-    files={q.name for q in CI.iterdir() if q.suffix.lower() in {".yml",".yaml"}}
-    require(files=={k+".yml" for k in GROUPS},"Workflow inventory")
-    for active in (ROOT/".github"/"workflows").glob("*.y*ml"):
-        require(active.name in files and active.resolve()==active and active.read_bytes()==(CI/active.name).read_bytes(),
-                "Active workflow differs from the reviewed template")
-    docs={}
-    for group in GROUPS:
-        source=CI/(group+".yml")
-        require(source.resolve()==source,"Redirected workflow")
-        docs[group]=review(group,source.read_bytes(),spec)
-    return docs
+    check_copies(ROOT)
+    return {group:review(group,(CI/(group+".yml")).read_bytes(),spec) for group in GROUPS}
 
 
 def main():

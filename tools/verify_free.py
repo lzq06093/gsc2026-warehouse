@@ -4,6 +4,7 @@ import json
 import unittest
 from unittest.mock import patch
 
+import fixture_check
 import audit_free as audit
 import figure_report
 import free_report as report
@@ -82,7 +83,7 @@ class FreeChecks(unittest.TestCase):
 
     def test_complete_references(self):
         self.assertEqual(len(self.bank),10)
-        self.assertEqual(free.FIXTURE.read_bytes(),free.fixture())
+        fixture_check.check(free.FIXTURE.name, free.FIXTURE.read_bytes(), free.fixture())
         for row in self.bank:
             audit.replay(row["rows"],row["ids"],row["free"])
             v = row["local"]

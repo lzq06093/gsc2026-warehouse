@@ -4,6 +4,7 @@ from math import inf
 import re
 import unittest
 
+import fixture_check
 import package_t1 as pkg
 import reference_run as oracle
 
@@ -49,7 +50,7 @@ class RunChecks(unittest.TestCase):
         added = members | {"tests/runTest.m", FIXTURE}
         manifest = pkg.load_manifest()["stages"]
         self.assertTrue(added <= set(manifest["S1"]["files"]))
-        self.assertTrue(added | {"docs/recall_run.md", "docs/review_v67.md",
+        self.assertTrue(added | {"docs/recall_run.md", "docs/review_v68.md",
                                 "tools/reference_run.py", "tools/verify_run.py"} <= set(pkg.FILES))
         for k in ("S2", "S4", "S5", "S6"):
             self.assertFalse(added & set(manifest[k]["files"]))
@@ -65,7 +66,7 @@ class RunChecks(unittest.TestCase):
     def test_run_reproduction(self):
         data = pkg.read_member(FIXTURE)
         self.assertLessEqual(len(data), 128*1024)
-        self.assertEqual(data, oracle.expected_bytes())
+        fixture_check.check(oracle.FILE.name, data, oracle.expected_bytes())
         ref = json.loads(data)
         self.assertEqual(ref["seed"], 20270108)
         self.assertEqual(ref["graph"], [125, 442, 3352, 125])

@@ -8,6 +8,7 @@ import argparse
 import json
 import re
 
+import fixture_check
 import reference_move as arm
 import reference_run as recall
 
@@ -203,5 +204,5 @@ if __name__ == "__main__":
     if args.write:
         FIXTURE.write_bytes(data)
     else:
-        assert FIXTURE.read_bytes() == data
+        fixture_check.check(FIXTURE.name, FIXTURE.read_bytes(), data)
     print("Reconstructed five synthetic timing examples.")

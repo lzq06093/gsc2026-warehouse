@@ -3,6 +3,7 @@ from hashlib import sha256
 import json
 import unittest
 
+import fixture_check
 import package_t1 as pkg
 import reference_audit as audit
 import reference_run as run
@@ -14,8 +15,7 @@ def synthetic(index):
     history, final = [], {}
     result, _ = run.run(*args, trace=history, snapshot=final)
     result.update(name=label, audit=audit.replay(args[0], history, final))
-    if json.loads(json.dumps(result)) != json.loads(audit.NEW.read_bytes())[label]:
-        raise ValueError(f"Independent control {label} changed.")
+    fixture_check.check_control(audit.NEW.read_bytes(), label, result)
     return result, history
 
 
@@ -38,10 +38,11 @@ class NewPalletChecks(unittest.TestCase):
         self.assertEqual(sha256(data).hexdigest(), "8d371a9f8e42a6c5b6528a5185a529a056d17227683d43d3fb29e6b3669e3445")
 
     def test_synthetic_projection(self):
-        data = json.loads(audit.NEW.read_bytes())
+        raw = audit.NEW.read_bytes()
+        data = json.loads(raw)
         self.assertEqual("".join(data), audit.LABELS)
-        for label in "ABCDEFGHIJNR":
-            self.assertEqual(json.loads(json.dumps(audit.example(label))), data[label])
+        _, observed = audit.example_set()
+        fixture_check.check(audit.NEW.name, raw, observed)
         for a, n in zip(data.values(), [636, 2218, 3431, 4404, 4800, 0, 3409, 2010, 1654, 3916,
                                         22031, 29069, 25743, 8108, 28348, 33026, 3182], strict=True):
             self.assertEqual(a["audit"]["poses"], n)

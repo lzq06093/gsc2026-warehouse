@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import random
 
+import fixture_check
 import reference_safety as gate
 import reference_move as motion
 import reference_packing as grid
@@ -523,7 +524,7 @@ if __name__ == "__main__":
     if args.write:
         FILE.write_bytes(data)
     else:
-        assert data == FILE.read_bytes()
+        fixture_check.check(FILE.name, FILE.read_bytes(), data)
     for i, a in enumerate(json.loads(data)["samples"], 1):
         print(i, len(a["rows"]), a["requests"], a["status"], Counter(t["kind"] for t in a["steps"]))
     print("bytes", len(data))

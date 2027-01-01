@@ -10,6 +10,7 @@ import io
 import tempfile
 
 import cell_report as reports
+import fixture_check
 import package_t1 as pkg
 import reference_cell as ref
 import run_local as local
@@ -64,7 +65,7 @@ class CellChecks(unittest.TestCase):
 
     def test_synthetic_timing(self):
         data = ref.FIXTURE.read_bytes()
-        self.assertEqual(data, ref.expected_bytes())
+        fixture_check.check(ref.FIXTURE.name, data, ref.expected_bytes())
         cases = json.loads(data)
         self.assertEqual([a["samples"] for a in cases], [7044, 20027, 41439, 8044, 2516])
         self.assertEqual([a["rows"] for a in cases], [9, 24, 38, 9, 9])
@@ -116,7 +117,7 @@ class CellChecks(unittest.TestCase):
         self.assertNotRegex(build, r"Stateflow|Simscape|Robotics|simtest")
         self.assertEqual(build.count("functionBlock(name,"), 2)
         self.assertTrue({"tools/show_cell.m", "tools/verify_cell.py", "tools/cell_report.py",
-                         "tools/reference_cell.py", "docs/review_v67.md", "docs/cell_model.md"} <= set(pkg.FILES))
+                         "tools/reference_cell.py", "docs/review_v68.md", "docs/cell_model.md"} <= set(pkg.FILES))
 
     def test_evidence_damage(self):
         d, expected = example(0)

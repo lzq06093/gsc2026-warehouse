@@ -10,6 +10,7 @@ import unittest
 from unittest.mock import patch
 
 import freeze_p1
+import fixture_check
 import package_t1 as pkg
 import recall_report as report
 import reference_audit as audit
@@ -122,7 +123,7 @@ class Gate2Checks(unittest.TestCase):
 
     def test_audit_values(self):
         content = pkg.read_member("tests/fixtures/audit_expected.json")
-        self.assertEqual(content, audit.expected_bytes())
+        fixture_check.check(audit.FILE.name, content, audit.expected_bytes())
         values = json.loads(content)
         plan = values["boundary"]
         self.assertEqual(plan["route"], [0, 1])

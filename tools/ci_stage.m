@@ -1,5 +1,5 @@
 function ci_stage(key,part)
-%CI_STAGE Inactive public verification entry. Keep outputs separate from historical runs.
+%CI_STAGE Manual public verification entry. Keep outputs separate from historical runs.
 assert(isunix && ~ismac && strcmp(getenv('GITHUB_ACTIONS'),'true') && ...
     strcmp(getenv('GITHUB_EVENT_NAME'),'workflow_dispatch'),'rap:CiContext','Manual verification only.');
 here = fileparts(fileparts(mfilename('fullpath')));

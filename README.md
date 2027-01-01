@@ -30,7 +30,7 @@ Use [the reading guide](docs/index.md) for the model, assumptions, research refe
 
 ## Local results and limits
 
-Each gate is an internal decision under stated rules. All four decisions below are local development evidence. External verification remains pending. No result on the reserved evaluation group is available.
+Each gate is an internal decision under stated rules. All four decisions below are local development evidence. Verification of the gates on GitHub is still pending. No result on the reserved evaluation group is available.
 
 ### 1. Planned cost on mixed pallets
 
@@ -83,6 +83,19 @@ The first E4 comparison measures time only when both local repair and flexible r
 
 [Order and geometry definitions](docs/data_model.md) describe the BED-BPP fields and the simulated recall probabilities. The source is attributed to [Kagerer et al.](https://doi.org/10.1177/02783649231193048). The JSON is excluded from the source, the examples and S1. S2 is a separate, data-dependent operation. Its historical launcher uses an explicit `--stage S2` on an authorized research copy.
 
+### GitHub verification on 2027-01-01
+
+These results come from the GitHub run records for public commit `33e4ab0ea9531ee5fbf788a95a5a83e50b1f982f`, as supplied for review.
+
+| Run | Environment | Outcome |
+|---|---|---|
+| `53086903999` | GLNXA64, MATLAB R2026b Update 4 | S1 passed all 7 probes and all 757 tests. Time before export was 911.2 s. |
+| `53086900654` | Linux, Python 3.13 | Failed. Six of 526 tests failed on last-digit differences. The 55 standalone reference commands were skipped. |
+
+The S1 evidence ZIP contained 70,144 bytes. Its SHA-256 was `0b41491a7c5394a6a82d34a4f2a6454b7a15d96a09c8a95293304fe489626276`. The separate Ubuntu 24.04 / Python 3.12 replay by the reviewer was a local diagnostic. It reproduced those six failures and identified five failing standalone references.
+
+The v68 Linux rerun is **not run**. Gates 1 through 4 and all pilots on GitHub are **not run**. The 500 reserved orders remain locked.
+
 ### Windows development run
 
 Use the [local instructions](docs/walkthrough.md#full-checks) for MATLAB, Simulink, Python 3.13 and the required toolboxes. For a first check select S1 explicitly. The local launcher can confirm development checks even if a toolbox probe is incomplete.
@@ -93,11 +106,11 @@ From a full local checkout, run `python -B tools/transitions.py`, then `python -
 
 ### Verify the results
 
-The Gate 1 comparison command is `python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip`. It requires the original receipt and authorized data. For restricted historical replay, use the process-only setting in the [review record](docs/review_v67.md#acceptance). That record lists the independent references and the remaining historical checks. [Version changes](docs/computation_versions.md#updating-computation-versions) describe the computation manifests.
+The Gate 1 comparison command is `python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip`. It requires the original receipt and authorized data. For restricted historical replay, use the process-only setting in the [review record](docs/review_v68.md#acceptance). That record lists the independent references and the remaining historical checks. [Version changes](docs/computation_versions.md#updating-computation-versions) describe the computation manifests.
 
 - [Pilot evidence](docs/pilot_checks.md) is kept apart from the gate decisions. [Handoff](docs/handoff_v34_onward.md) gives the local release history.
 - [Generative AI record](docs/genai/log.md) describes assistance with implementation, tests and writing. [Scenario proposals](docs/genai/weak_spots.md) are fixed inputs. No model makes decisions during a simulation.
-- [Manual verification plan](docs/ci_plan.md) covers six inactive templates, verified input checks, reconstruction of the three E7 histories and the separate frozen and current pilot runs. Publication and external verification remain pending.
+- [Manual verification plan](docs/ci_plan.md) covers the six manually dispatched workflows, the [Python checks](docs/ci_plan.md#python-checks-and-failure-evidence), reconstruction of three E7 histories and separate frozen and current pilots.
 
 ## License
 

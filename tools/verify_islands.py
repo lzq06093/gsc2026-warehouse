@@ -31,7 +31,9 @@ class IslandChecks(unittest.TestCase):
         self.assertEqual({c["robots"] for c in self.cases}, {1, 2, 3, 4, 5, 6, 7})
 
     def test_external_mode(self):
-        with tempfile.TemporaryDirectory(dir=pkg.ROOT/"out") as d:
+        folder = pkg.ROOT/"out"
+        folder.mkdir(exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=folder) as d:
             a, b = Path(d)/"a.json", Path(d)/"b.json"
             sample = {"cases": [{key: c[key] for key in ref.INPUTS} for c in self.cases[::4]]}
             a.write_bytes(ref.json_bytes(sample))
@@ -141,7 +143,7 @@ class IslandChecks(unittest.TestCase):
             self.assertNotIn(tool, entry["files"])
             if name not in ("S1", "S9", "S10", "S14", "S15", "S16", "S17", "S18"):
                 self.assertTrue(files.isdisjoint(entry["files"]))
-        self.assertTrue(files | {tool, "docs/rack_islands.md", "docs/review_v67.md",
+        self.assertTrue(files | {tool, "docs/rack_islands.md", "docs/review_v68.md",
                                  "tools/verify_islands.py", "tools/reference_islands.py"} <= set(pkg.FILES))
         for path in files | {tool, "tools/reference_islands.py"}:
             self.assertNotRegex(pkg.read_member(path).decode(),

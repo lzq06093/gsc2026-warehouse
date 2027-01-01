@@ -1,8 +1,8 @@
 # Warehouse simulation handoff
 
-## Verification supplements | local checkpoint through v67
+## Verification supplements | local checkpoint through v68
 
-The owner reported independent acceptance through v65. Versions 66 and 67 await joint review. These are local development results. Dates and times use JST (UTC+9).
+The owner reported independent acceptance through v67 and publication on 2027-01-01 JST. The table records Windows development checks. See [the initial GitHub runs](ci_plan.md#github-verification-on-2027-01-01) for the separate hosted results. Dates and times use JST (UTC+9).
 
 | Release and branch | What changed | Verified locally | S1 tests and total time |
 |---|---|---|---|
@@ -53,7 +53,7 @@ The owner reported v64 and v65 accepted. The local v66 computation source is `79
 
 The [current verification plan](ci_plan.md) supersedes the historical v51 notes about missing links, action tags and capacity. Use the reviewed direct address with a checked one-file cache. Regenerate the three E7 projections inside the job. The original sizes and SHA-256 values matched locally. Keep the data and derived histories private. The v46 S12 and S13 tree is available in local history. The working checkout has separate E2, E4 and E6 groups. The 50 tuning orders and artificial panels are pilot evidence only. Full S13 reassembly reused 50 verified checkpoints with zero additional attempts.
 
-There are six inactive templates under ci and an estimated 172.67 MB per set of 93 uploads. Linux, R2026b, hosted execution, the direct download and actions/cache were not run. Review permissions, data rights, public access, software entitlements and actual resources before activation. The owner subsequently selected MIT. No network or repository publication step was performed. No final cohort was opened.
+At v66 the six templates under ci were awaiting activation. The budget was 172.67 MB per set of 93 uploads. That revision was rehearsed only on Windows. The owner subsequently selected MIT and published the project. No final cohort was opened.
 
 ### Version 67 | License and interval decision
 
@@ -61,7 +61,11 @@ On 2027-01-01 JST the owner selected [MIT](../LICENSE) for project code and docu
 
 The v66 handoff is `2522be8463a2a204009b9d7fcbac0f3b30b99204`. The v67 source is `798c5de7b0115a30c35c27692196418a268a69e3`. The measured budget at `824ddfcde533064e4db0a10e26ac7b37a6dec325` changes only the S1 timing record, its estimate comment and the verification plan. Rehearsal in a clean local copy repeated all 757 tests in 819.213 s overall. Both S1 runs retained ERROR because normcdf was unavailable. The local development checks passed. No hosted run took place.
 
-Use `out/figures-v67` and `out/tables-v67/index.md` for the new pilot displays. The three-slot secondary comparison with one-way supply still has a studentized interval spanning zero. The earlier assets remain intact. No final orders were read or evaluated. Versions 66 and 67 await joint review.
+Use `out/figures-v67` and `out/tables-v67/index.md` for the new pilot displays. The three-slot secondary comparison with one-way supply still has a studentized interval spanning zero. The earlier assets remain intact. No final orders were read or evaluated. The owner subsequently confirmed joint acceptance of versions 66 and 67.
+
+### Version 68 | Portable comparisons and manual workflows
+
+The owner supplied the [GitHub run records](ci_plan.md#github-verification-on-2027-01-01) from before the fix. S1 passed on MATLAB R2026b Update 4. The Python job failed six of 526 tests. The reviewer reproduced them in a separate Ubuntu diagnostic. The active workflows now have matching templates in the local branch. Only six JSON fixtures and the S7 projection use the new comparison. The 500 final orders stay locked.
 
 Earlier entries below describe the v60 checkpoint.
 
@@ -109,7 +113,7 @@ The tables below link each implementation to its evidence. The [decision record]
 | [v48](history/review_v48.md) | Discrete warehouse model | S17 covered four synthetic and three archived cases twice. All 1,483,337 samples matched. The closest sampled gap was 88.197209 mm. Timing rose by 21.76% to 61.60% in the archived cases. | 566 | 728.007 |
 | [v49](history/review_v49.md) | Weakness search | Each pass used 180 slots and rejected nine, with 49 low-severity duration alerts among the 171 valid proposals. All 342 histories per pass matched. Of 46 distinct signatures, random found 21, fixed rules 10 and Codex 16. Counts overlap. | 579 | 878.1 |
 | [v50](history/review_v50.md) | Paired statistics and figures | All 72000 intervals from 24000 artificial samples agreed. The 12 plots, 5 Markdown pages, 19 README claims and 1000 auxiliary comparisons were verified. The original shared-path attempt was rejected and retained. | 593 | 745.274 |
-| [v51](history/review_v51.md) | Manual verification preparation | The clean clone ran 48 commands, including 356 Python and 601 MATLAB checks. Five archived decisions were recovered. All 81 worker and join rosters agreed. Six templates remain inactive. | 601 | 804.74 |
+| [v51](history/review_v51.md) | Manual verification preparation | The clean clone ran 48 commands, including 356 Python and 601 MATLAB checks. Five archived decisions were recovered. All 81 worker and join rosters agreed. Six templates awaited activation at v51. | 601 | 804.74 |
 | [v52](review_v52.md) | Local release walkthrough | All four synthetic examples ran in 31.094 s on a clean project. After fixing the presentation clock, 200 legacy cases, 1000 synthetic pairs, 9000 sampled observations and the 5040-frame floor grid agreed. Six silent source clips contain 7555 frames. All 614 registered tests passed locally. | 614 | 781.841 |
 | [v53](review_v53.md) | Expanded stall search | Four interrupted placements reached the horizon and one disrupted return lost its final approach. After repair, 202,000 bases and 28,000 directed trials showed no further stall. All 2,200 MATLAB comparisons agreed. The offline rehearsal recovered eight solver snapshots and five historical decisions. | 624 | 1025.056 |
 | [v54](review_v54.md) | Outbound station study | The six centres span 5 m. Proposal B adds an estimated 5.03 s per carton on average and 7.2 s at worst under the stated assumptions. Neither transfers nor rates have been adopted. | 624 | 894.228 |
@@ -207,7 +211,7 @@ The middle column gives all lines marked REVIEW in [the decision record](decisio
 1. Preserve the approved BCa convention. Inspect the [analysis plan](analysis_plan.md), the sensitivity to skew and the incomplete repair comparisons. The final run remains disabled and needs its own scope and authorization.
 2. Have an independent reviewer inspect the exception accounting, stop positions, cancellation rules and physical assumptions. In particular, the interpretation that deducts only order edits fails B16, B19 and B20 in both assessments. Do not overwrite the original evaluation.
 3. Check the Statistics and Machine Learning Toolbox and the intended execution environment. The missing function blocked the full environment test. The Linux comparison, hosted job limits, runtime licenses and any course or contest eligibility are unverified.
-4. Review [external sources](third_party.md), product terms, generated media, derived data and documentation rights. The project uses MIT. Version 66 supplies the data address and rebuilds E7 histories in the job. The templates under ci remain inactive.
+4. Review [external sources](third_party.md), product terms, generated media, derived data and documentation rights. The project uses MIT. Version 66 supplies the data address and rebuilds E7 histories in the job. Version 68 pairs the templates with the active manual workflows.
 5. Decide how to handle the six historical commits with private mail metadata and the separate non-domain alias. A clean current tree cannot resolve history. Keep any future replacement or publication decision separate from local verification.
 6. The local movies are unedited source material. The timing movie is based on previously recorded movements, unlike the synthetic rehearsal. Confirm the right to distribute those projections. Review the older side-aisle overlay before reusing it. No automatic claim of real-world safety, performance or absence of deadlock follows from a simulated test.
 7. The original planning documents, real order file, private evidence bundles and decoded-frame sheets remain outside the source archive. The available [quick start](walkthrough.md) requires none of them. Replaying the complete historical acceptance list requires the corresponding private inputs.

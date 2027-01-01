@@ -11,6 +11,7 @@ import math
 from pathlib import Path
 import time
 
+import fixture_check
 import reference_pallet as pallet
 import reference_run as episode
 import reference_cell as clock
@@ -374,7 +375,7 @@ def main():
     elif args.batch:
         batch(args.batch)
     else:
-        require(fixture()==FIXTURE.read_bytes(),"Synthetic repair controls")
+        fixture_check.check(FIXTURE.name, FIXTURE.read_bytes(), fixture())
         print("pilot repair motion and stability examples matched.")
 
 

@@ -73,8 +73,9 @@ Review records cite local commit IDs from before publication. Those IDs cannot b
 - [Matched candidate counts](review_v63.md) covers the v63 selection rules and the restricted historical replay.
 - [Flexible rebuilding](review_v64.md) covers the flexible rebuild, the movement bound and the v64 verification commands.
 - [All simple rules](review_v65.md) covers the two thirteen-candidate E2 selections and the v65 verification commands.
-- [Verification preparation](review_v66.md) lists the checks for the six inactive verification templates.
-- [Current review](review_v67.md) covers MIT, third-party notices and the BCa decision.
+- [Verification preparation](review_v66.md) lists the checks for the six verification templates before publication.
+- [Version 67](review_v67.md) covers MIT, third-party notices and the BCa decision.
+- [Current review](review_v68.md) covers portable Python comparisons and workflow reporting.
 - [History](history/index.md) indexes each earlier review in implementation order.
 - [Discovery report pointer](review_v49.md) preserves the original link from the frozen weak-spot report.
 - [Continuity report](handoff_v34_onward.md) records release outcomes, unresolved questions and the local evidence boundary.
@@ -103,7 +104,7 @@ Review records cite local commit IDs from before publication. Those IDs cannot b
 - [API index](api/index.md) gives function signatures, units, return values and errors, including locked dependencies.
 - [Code quality](quality.md) explains the release-specific refactoring, coverage gaps and profiling commands.
 - [Versioning and recovery](computation_versions.md) explains checkpoint identity and safe resume behavior.
-- [Inactive workflows](ci_plan.md) describes local rehearsal, expected storage and the public verification prerequisites.
+- [Manual workflows](ci_plan.md) lists GitHub results, offline checks and the remaining verification work.
 - [MIT License](../LICENSE) covers the project code and documentation. The [third-party notices](../THIRD_PARTY_NOTICES.md) include the BSD-3-Clause text for the robot parameters.
 - [External materials](third_party.md) lists the data, publications, equipment assumptions, tools and unresolved rights.
 - [AI work log](genai/log.md) and [continuation](genai/log_2.md) record requests, decisions and verification work.

@@ -1,6 +1,6 @@
 # S7, S8 and UR20 verification using Robotics System Toolbox.
 # Approx. 106 min for the longest measured worker. Per-job timeout at most 200 min. See docs/ci_plan.md.
-# Manual workflow_dispatch only. After public review use Actions > Run workflow. Inactive under ci/.
+# Manual workflow_dispatch only. Keep ci/ and .github/workflows/ byte-identical.
 name: "S7, S8 and UR20 verification using Robotics System Toolbox"
 on:
   workflow_dispatch: {}

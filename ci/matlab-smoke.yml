@@ -1,6 +1,6 @@
 # R2026b environment, S1 test suite and image.
 # Approx. 82 min for the longest measured worker. Per-job timeout at most 160 min. See docs/ci_plan.md.
-# Manual workflow_dispatch only. After public review use Actions > Run workflow. Inactive under ci/.
+# Manual workflow_dispatch only. Keep ci/ and .github/workflows/ byte-identical.
 name: "R2026b environment, S1 test suite and image"
 on:
   workflow_dispatch: {}

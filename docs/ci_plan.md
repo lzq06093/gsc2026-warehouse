@@ -1,6 +1,46 @@
 # Manual verification plan
 
-All six [workflow files](../ci/) are inactive. The work uses Windows MATLAB R2025a and Python 3.13 locally. Linux, R2026b, public setup, the direct download and actions/cache are **not run**. Input and action references come from the supplied 2026-12-31 JST review. There is no final-evaluation entry. The [MIT License](../LICENSE) covers project code and documentation. Publication and rights to third-party materials require separate review.
+The six [manual workflows](../.github/workflows/) must match the [reviewed templates](../ci/) byte for byte. The repository was made public on 2027-01-01 JST. Windows development uses MATLAB R2025a and Python 3.13. The direct dataset download and actions/cache have not been run on GitHub. Input and action references come from the supplied 2026-12-31 JST review. There is no final-evaluation entry. The [MIT License](../LICENSE) covers project code and documentation. Rights to redistribute third-party material require separate review.
+
+## GitHub verification on 2027-01-01
+
+These results come from the GitHub run records for public commit `33e4ab0ea9531ee5fbf788a95a5a83e50b1f982f`, as supplied for review.
+
+| Run | Environment | Outcome |
+|---|---|---|
+| `53086903999` | GLNXA64, MATLAB R2026b Update 4 | S1 passed all 7 probes and all 757 tests. Time before export was 911.2 s. |
+| `53086900654` | Linux, Python 3.13 | Failed. Six of 526 tests failed on last-digit differences. The 55 standalone reference commands were skipped. |
+
+The S1 evidence ZIP contained 70,144 bytes. Its SHA-256 was `0b41491a7c5394a6a82d34a4f2a6454b7a15d96a09c8a95293304fe489626276`. The separate Ubuntu 24.04 / Python 3.12 replay by the reviewer was a local diagnostic. It reproduced those six failures and identified five failing standalone references.
+
+The v68 Linux rerun is **not run**. Gates 1 through 4 and all pilots on GitHub are **not run**. The 500 reserved orders remain locked.
+
+## Python checks and failure evidence
+
+After checkout and Python setup, 57 checks run in order. They cover transitions, the test suite and 55 independent references. Each has a stable ID and runs if the job has not been cancelled. No check uses `continue-on-error`. A failure leaves the job failed even when later checks succeed. This policy is confined to Python. The four data workflows still require the previous calculation to succeed before running the next one.
+
+The reporting step receives the actual outcome of each check and the job status through environment variables. A successful job and 57 explicit successes are required for `python.zip` with the command list and receipt. Any failure, skipped step, missing or invalid outcome blocks that package. The reporter lists the affected commands in `unverified.zip` under `failure.json`, sets `passed` to false and exits unsuccessfully. A failure outside the checks also blocks success. The upload selects one file according to the job status. Cancellation can interrupt reporting.
+
+### Synthetic fixture comparison
+
+The [comparison helper](../tools/fixture_check.py) applies to the six files below and to individual S7 control projections from the last file. The differences in the table are the reviewer's approximate maxima on Ubuntu, in the fields' original units. The public Python run stopped before the standalone reference commands. The local Ubuntu replay also stopped at control L in the historical recall report.
+
+| Fixture | Test | Ubuntu maximum absolute difference |
+|---|---|---:|
+| audit_expected.json | test_audit_values | 4.6e-13 |
+| cell_expected.json | test_synthetic_timing | 8.9e-13 |
+| rebuild_free.json | test_complete_references | 1.5e-14 |
+| repair_pilots.json | test_risk_stream | 1.8e-15 |
+| run_expected.json | test_run_reproduction | 2.9e-14 |
+| new_pallet_expected.json | test_synthetic_projection | 4.6e-13 |
+
+The same rule applies on every host. A pair of finite JSON floats may differ by at most `1e-9` in the original unit, with zero relative allowance. Keys, their order, sequence lengths and positions, all types, integers, strings, Booleans and nulls must agree exactly. Duplicate keys, NaN and infinities fail, even with matching bytes. The test log reports the float count, maximum absolute difference and byte equality separately for each fixture. The single-control replay keeps its original transcript. All other fixture and historical checks keep their previous rules. Stage ZIP comparisons have their own rules [below](#cross-machine-comparison).
+
+Three hand checks exercise these boundaries.
+
+1. A one-box record with height `1.0` mm and its next larger binary64 value differ by about 2.22e-16 mm. This passes. Changing the height to `1.000001` mm fails.
+2. Comparing `0.0` s with `1e-9` s passes at the limit. The next larger binary64 value fails.
+3. A count of `3` must remain an integer. A value of `3.0`, a fourth box or reversing the two move records fails even when every distance is unchanged.
 
 ## Offline first
 
@@ -19,7 +59,7 @@ python -B tools/rehearse_ci.py --run --exe "<installed-matlab>" --evidence dist
 python -B tools/rehearse_ci.py --compare
 ```
 
-The harness parses the checked-in YAML subset. It rejects aliases, duplicate keys, new commands, unknown actions, changed triggers, scope or timeout drift. It runs a fixed argument list without a shell in a fresh local Git clone with no hard links, remote contact or submodule fetch. A complete local history containing the frozen trees is needed for their audit. The initial tree must lack private folders, data, out, dist, AGENTS.md and active workflows. Every Python check runs in the listed order. The child checkout writes only to its own ignored output directory. The parent collects just python.json, probe.png and smoke.json into its private run directory and compares the copies during read-back. The smoke command maps to the installed Windows launcher using its existing hidden process and a fresh code ZIP. The rehearsal sets no second timer around that launcher. Its own limit remains 3600 seconds. Python verification has its original 900-second timeout.
+The harness parses the checked-in YAML subset. It rejects aliases, duplicate keys, new commands, unknown actions, changed triggers, scope or timeout drift. It runs a fixed argument list without a shell in a fresh local Git clone with no hard links, remote contact or submodule fetch. A complete local history containing the frozen trees is needed for their audit. The initial tree must lack private folders, data, out, dist and AGENTS.md. The active workflow directory must contain exactly the six reviewed files, with identical names and bytes in the source and the clone. The code ZIP includes only the templates. The local harness attempts every Python check in order and derives the report from the actual exit codes. A failed check blocks the success receipt and any MATLAB run in that rehearsal. The child checkout writes only to its own ignored output directory. On success the parent collects just python.json, probe.png and smoke.json into its private run directory and compares the copies during read-back. The smoke command maps to the installed Windows launcher using its existing hidden process and a fresh code ZIP. The rehearsal sets no second timer around that launcher. Its own limit remains 3600 seconds. Python verification has its original 900-second timeout.
 
 The clone, receipts, command transcripts and smoke image stay in a new JST folder under `out/ci-r`. If local evidence was requested, download means an exclusive local copy of the archived ZIP after the Python checks and S1. These copies stay outside the clone. Validate the pinned size and SHA-256, manifest, inner summary and ordered jobs. Recompute the original decision from saved records, check it against the released tables and write a separate local report. The S6 replay checks 3400 costs and four paired comparisons. S7 checks the automatic counts and audit totals. S9 and both S10 records go through independent event replay. No original data file is needed in this clean checkout. These checks cannot establish a Linux outcome.
 
@@ -27,14 +67,14 @@ The clone, receipts, command transcripts and smoke image stay in a new JST folde
 
 | File | Work and evidence |
 |---|---|
-| [Python](../ci/python-checks.yml) | Transition tables, verify_t1 and every reference module as a standalone command. Python 3.13 and its standard library. |
+| [Python](../ci/python-checks.yml) | Transition tables, verify_t1 and every reference module as a standalone command. Python 3.13 and its standard library. See the [failure policy](#python-checks-and-failure-evidence). |
 | [Smoke](../ci/matlab-smoke.yml) | MATLAB R2026b, Optimization, Statistics and Simulink. `ci_smoke` runs the full S1 roster once. Keep probe.png in the original result. Require a complete stage, working Simulink and successful checks. The known local exception to normcdf is excluded from hosted success. |
-| [Gate 1](../ci/gate1.yml) | Separate S2, S4, S5 and S6 jobs. Reverify the frozen selection. On the future runner Python independently packs all 200 gate orders under each of 17 configurations. Check the paired outcomes and archived anonymous costs. No retuning on any gate sample. |
+| [Gate 1](../ci/gate1.yml) | Separate S2, S4, S5 and S6 jobs. Reverify the frozen selection. On the hosted runner Python independently packs all 200 gate orders under each of 17 configurations. Check the paired outcomes and archived anonymous costs. No retuning on any gate sample. |
 | [Gate 2](../ci/gate2.yml) | S7, Simulink S8 and a separate Robotics System Toolbox job for the UR20. All three pose paths must pass at 1000 angles with the existing tolerances of 1e-6 mm and 1e-9 per rotation element. A skipped toolbox comparison fails this job. |
 | [Gates 3 and 4](../ci/gate3-4.yml) | Reproduce v35 and both v45 snapshots in their original order. Compare all 20 and 50 + 50 histories. Retain the unfavorable B06 and the separate repeat on observed ranks. |
 | [Experiments](../ci/experiments.yml) | S11 through S16 accept only the authenticated 50 tuning observations. S17 uses four synthetic and three regenerated inputs. S18 uses synthetic panels. Additional groups repeat current E2, E4 and E6. There is no input to enable an evaluation sample. |
 
-The [generator](../tools/ci_workflows.py) and [offline harness](../tools/rehearse_ci.py) check full 40-character action commits. The adjacent comments identify checkout v7.0.1, setup-python v7.1.0, upload-artifact v7.0.2, download-artifact v8.0.2, cache v6.1.0, setup-matlab v3.2.1 and run-command v3.4.1. A download digest mismatch retains its default error. Templates require public manual dispatch, read-only contents, no retained checkout credentials and no user secrets. Planning assumes six hours per job, twenty concurrent jobs, 256 entries per matrix, a four-core 16 GB host, 14 GB working storage and 500 MB shared artifact capacity. Check actual eligibility and capacity before activation.
+The [generator](../tools/ci_workflows.py) and [offline harness](../tools/rehearse_ci.py) check full 40-character action commits. The adjacent comments identify checkout v7.0.1, setup-python v7.1.0, upload-artifact v7.0.2, download-artifact v8.0.2, cache v6.1.0, setup-matlab v3.2.1 and run-command v3.4.1. A download digest mismatch retains its default error. Templates require public manual dispatch, read-only contents, no retained checkout credentials and no user secrets. Planning assumes six hours per job, twenty concurrent jobs, 256 entries per matrix, a four-core 16 GB host, 14 GB working storage and 500 MB shared artifact capacity. Check actual eligibility and capacity before dispatching data jobs.
 
 ## Input contract
 
@@ -106,7 +146,7 @@ The S1 timing reference is v67 `cde87f16f386c9321`. The seven recorded probe dur
 
 The artifact estimate counts one ZIP per stage plus one equivalent ZIP for the workers of each split stage. The total includes both E4 passes even though only a compact ample receipt travels with each partition. That gives 61954786 bytes. Twice this sum plus 524288 bytes for each of 93 uploads reserves 172668356 bytes (172.67 decimal MB) per full set. Two sets would use 345336712 bytes. Three would exceed 500 MB. Retention is 14 days. Verify actual capacity before dispatch. This estimate excludes the source cache and runner installations.
 
-The source job has 20 min, Python 150 min, UR20 90 min and joins 115 min. Each matrix has at most four concurrent workers. Stages are chained. The largest worker estimate is about 172 minutes for S14. The six current S13 workers each have a 220-minute limit. Resource use and throughput on a hosted runner remain unknown.
+The source job has 20 min, Python 150 min, UR20 90 min and joins 115 min. Each matrix has at most four concurrent workers. Stages are chained. The largest worker estimate is about 172 minutes for S14. The six current S13 workers each have a 220-minute limit. The hosted S1 time is recorded above. The data jobs have no hosted timing measurements.
 
 The hosted S1 wrapper takes the normal seven probes in order and changes only the execution limits on a copy. One fresh session has 7200 seconds including the 120-second reserve. A result must have seven passes, the exact current test names, no interruption or reuse, and an export receipt for this run and commit below the deadline. A late export can leave a ZIP but cannot produce a success receipt. The Windows launcher retains its 1200-second session, 120-second reserve, 3600-second stage and 3600-second process timeout. A local development check with missing statistics never qualifies as a hosted pass.
 
@@ -143,10 +183,10 @@ Use `python -B tools/compare_platforms.py <left.zip> <right.zip>`. The reader ac
 | Stable ordering | Use explicit rank and partition order, exact chosen IDs and tie membership. Preserve the locked solver tie rules. |
 | Floating point | Compare the named measures by unit. Investigate a changed configuration before considering any threshold adjustment. |
 | Fonts and rendering | Verify the smoke PNG and its dimensions. Do not demand identical raster bytes across font installations. Inspect the actual hosted render. |
-| Version and platform | The local rehearsal runs Windows R2025a. Linux R2026b, the seven pinned actions, wall times and credential-free public setup remain unverified. |
+| Version and platform | Windows uses R2025a. The public GLNXA64 R2026b Update 4 smoke check passed. The first public Python run failed. The data workflows remain untested on GitHub. |
 
 ## Release review
 
 `python -B tools/scan_release.py --report out/private-scan.json` writes an optional new local inventory. By default it only prints counts. Scan tracked and eligible untracked release files, reachable Git history, annotated tags and reflog commits. Private working trees, raw directories and ignored build caches are outside the release inventory. Detect address fields, drive and profile paths, local account markers, likely credential patterns, files over 5 MB, possible source fragments, code provenance and large or opaque files. The inventory masks sensitive findings and never reproduces an address in the report. Synthetic fixtures can resemble raw data. Only the exact reviewed contents of LICENSE and THIRD_PARTY_NOTICES.md at the repository root are recognized as known notices. Other paths and altered notices remain subject to the original scan. Inspect each class of finding. The scanner cannot establish authorship, rights, attribution completeness or absence of secrets.
 
-Before any public work, the user must decide how to handle prior personal author metadata, review data distribution rights and links, approve a source and output inventory, confirm the public MATLAB plan and account capacity, and authorize moving reviewed templates. No template enters the active workflow folder here. See the [v67 check](review_v67.md), [readiness evidence](review_v66.md) and [first rehearsal](history/review_v51.md) for separate measurements.
+The owner handles publication and workflow dispatch. Review historical identity fields, data distribution rights, product entitlements and account capacity separately. See the [v68 review](review_v68.md), [v67 check](review_v67.md), [readiness evidence](review_v66.md) and [first rehearsal](history/review_v51.md) for separate measurements.

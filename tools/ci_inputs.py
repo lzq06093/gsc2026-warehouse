@@ -1,4 +1,4 @@
-"""Cold input validation for a future manual public verification. No network in a rehearsal."""
+"""Cold input validation for manual public verification. No network in a rehearsal."""
 from __future__ import annotations
 
 import argparse
@@ -25,7 +25,7 @@ WALL = "fb74aeca1d133477c"
 
 
 def live():
-    """The future workflow also guards the repository visibility before any job step."""
+    """The manual workflow also guards the repository visibility before any job step."""
     require(os.environ.get("GITHUB_ACTIONS")=="true" and os.environ.get("GITHUB_EVENT_NAME")=="workflow_dispatch"
             and os.environ.get("RUNNER_OS")=="Linux" and os.name=="posix","Only manual Linux verification")
     event = Path(os.environ.get("GITHUB_EVENT_PATH",""))

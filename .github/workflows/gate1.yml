@@ -1,6 +1,6 @@
 # S2, S4, S5 and S6 with independent checks of every gate order.
 # Approx. 32 min for the longest measured worker. Per-job timeout at most 180 min. See docs/ci_plan.md.
-# Manual workflow_dispatch only. After public review use Actions > Run workflow. Inactive under ci/.
+# Manual workflow_dispatch only. Keep ci/ and .github/workflows/ byte-identical.
 name: "S2, S4, S5 and S6 with independent checks of every gate order"
 on:
   workflow_dispatch: {}

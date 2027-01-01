@@ -5,6 +5,7 @@ import math
 import unittest
 from unittest.mock import patch
 
+import fixture_check
 import audit_pilots as audit
 import package_t1 as package
 import pallet_report as report
@@ -29,7 +30,7 @@ class PilotChecks(unittest.TestCase):
             self.assertEqual(local.JUDGES[stage],local.judge_pilot)
         self.assertTrue({"tests/repairTest.m","tests/finalLockTest.m","tests/ercExperimentTest.m",
                          "tools/pallet_report.py","tools/audit_pilots.py","tools/reference_pallet.py",
-                         "tools/reference_repair.py","docs/experiments_cell.md","docs/review_v67.md"}<=set(package.FILES))
+                         "tools/reference_repair.py","docs/experiments_cell.md","docs/review_v68.md"}<=set(package.FILES))
         self.assertNotIn("config/final_run.json",package.FILES)
         self.assertIn("tools/compare_pallet_pilots.m",package.MODEL_TOOLS)
 
@@ -54,7 +55,7 @@ class PilotChecks(unittest.TestCase):
 
     def test_risk_stream(self):
         self.assertEqual(pallet.fixture(),pallet.FIXTURE.read_bytes())
-        self.assertEqual(repair.fixture(),repair.FIXTURE.read_bytes())
+        fixture_check.check(repair.FIXTURE.name, repair.FIXTURE.read_bytes(), repair.fixture())
         for n,seed in ((1,1),(7,202746),(120,4294944442)):
             oracle = pallet.orders.seeded_order(n,seed)
             pool = list(range(1,n+1))
