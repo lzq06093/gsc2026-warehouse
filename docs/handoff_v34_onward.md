@@ -13,6 +13,7 @@ The owner reported independent acceptance through v67 and publication on 2027-01
 | [v65](review_v65.md) on `p5-all-rules` | Add frozen B2 to the E2 selection and a 13-against-13 exploratory control. | 1000 synthetic orders, 1000 tables, 1872 boundary cases, 200 prior histories and all 1600 historical and pilot order-cap combinations agreed. One S12 run. All 81 commands and 59 clean steps exited zero. | 745 in 803.036 s |
 | [v66](review_v66.md) on `v0-ready` | Correct the historical trees, hosted S1 clock, direct input, cache and E7 reconstruction. Pin seven actions. Retain historical and current pilots. | 1000 synthetic pairs, 6000 timelines, 200 prior cases, 50 tuning ranks, 297 recovery requests and 180 synthetic E6 attempts. All 82 commands and 60 offline steps passed locally. | 757 in 888.918 s |
 | [v67](review_v67.md) on `p6-license` | Record MIT and the BSD notices. Lock the primary method to BCa and retain the separate access check. | 1000 synthetic pairs, 200 prior cases and 15 pilot CSVs matched. All 82 commands and 60 offline steps exited zero. | 757 in 811.433 s |
+| [v68](review_v68.md) on `p6-linux` | Compare six synthetic JSON files with typed numeric checks. Report each failed Python step. Verify both workflow directories. | 3453 Windows floats matched exactly. 1000 pairs, 6000 simulated timing decisions, 200 previous cases, 535 Python tests and 82 commands passed. | 757 in 882.898 s |
 
 Use v61 evidence commit `6704f9c91d73f87d99827c85597140950d39df8b`. For v62 the computation package comes from `4159db49b84d7d864a7ae738d29349afe9956124` and the checked reporting revision from `0aa7f9d12f8395842a5988a978fbd0d73888f199`. The private progress ledger records the final evidence commits. Both versions passed local checks and retained S1 ERROR because normcdf was missing. The first v62 attempt did not reach the Simulink probe. The repeat did, with the same ZIP and limits.
 
@@ -66,6 +67,10 @@ Use `out/figures-v67` and `out/tables-v67/index.md` for the new pilot displays. 
 ### Version 68 | Portable comparisons and manual workflows
 
 The owner supplied the [GitHub run records](ci_plan.md#github-verification-on-2027-01-01) from before the fix. S1 passed on MATLAB R2026b Update 4. The Python job failed six of 526 tests. The reviewer reproduced them in a separate Ubuntu diagnostic. The active workflows now have matching templates in the local branch. Only six JSON fixtures and the S7 projection use the new comparison. The 500 final orders stay locked.
+
+The initial local copy commit `38ebe590bf5de5f7b0a498375e65b3624440ebbe` added the six active workflows without edits. Source `ba86fb9249afbfe8418f9f9358b7f2593c743083` and measured budget `96e157c855720c5433240ffc7795c1656ea562c4` share all computation versions with v67. The clean Windows rehearsal completed 60 steps. S1 passed 757 tests in both copies but returned ERROR because the statistics toolbox function normcdf was missing. The local development checks passed. The reviewed templates and active files are identical. See the [v68 checks](review_v68.md) for the local evidence.
+
+Independent review and the v68 Linux run remain pending. The owner assigned GitHub dispatch to the reviewer. The four hosted gates and pilot experiments have not run.
 
 Earlier entries below describe the v60 checkpoint.
 

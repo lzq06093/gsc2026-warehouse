@@ -90,3 +90,35 @@ python -B tools/reference_all_rules.py
 python -B tools/all_rules_report.py --compare out/autopilot/v65-selection
 python -B tools/reference_ready.py
 ```
+
+## Windows results | 2027-01-01 JST
+
+Source `ba86fb9249afbfe8418f9f9358b7f2593c743083`, measured budget `96e157c855720c5433240ffc7795c1656ea562c4`. Resolve the closing commit with `git log -1 --format=%H p6-linux -- docs/review_v68.md` or see `out/autopilot/progress.md`.
+
+All six regenerated Windows files matched v67 byte for byte (3453 floats, Python 3.13.15). Counts include all 17 new-pallet cases. The individual L comparison is a subset.
+
+| File or control | Floats | Max abs | Same bytes |
+|---|---:|---:|---|
+| audit_expected.json | 39 | 0 | yes |
+| cell_expected.json | 2040 | 0 | yes |
+| rebuild_free.json | 160 | 0 | yes |
+| repair_pilots.json | 138 | 0 | yes |
+| run_expected.json | 431 | 0 | yes |
+| new_pallet_expected.json | 645 | 0 | yes |
+| S7 L | 72 | 0 | yes |
+
+- All 82 commands exited zero in 1771.155 s. All 526 prior Python tests and nine new ones passed. The clean local clone passed 60 steps including all 55 references. Five historical checks matched 120 retained histories.
+- Windows MATLAB R2025a S1 `cde87f16f386c9321` kept all 757 tests. All passed twice. Overall 882.898 and 862.760 s. Tests 844.019 and 822.630 s. Memory and Simulink passed. Both S1 stages returned ERROR because normcdf is missing. `local_dev_check=true`, `s1_complete=false`. Both MATLAB exits were 1 and both local launcher exits were 0.
+- MATLAB and Python matched 1000 synthetic pairs, 79074 events and 11309 jobs. All 6000 simulated clocks agreed. Seeds 202749500+i, 202751000+i, 2027660000+i for i=1..1000. The 200 fixed v33 cases 1:5:996 matched 77320 events and 13474 jobs.
+- L accepted nextafter and a simulated 4.55e-13 mm shift. A 1e-6 shift failed on magnitude, +1 on value, swapped or missing keys on structure, 3.0 for 3 on type, NaN and infinity on finiteness. No relative allowance. Caught 21 code faults and eight template changes.
+- All 57 steps ran despite three simulated failures. Only unverified.zip remained, listing each failed command. Missing, extra and one-byte workflow changes blocked rehearsal. The other five workflow bodies match v67. The island check passed on its own without an existing out directory. Linux, hosted v68, download, cache and final evaluation were not run.
+
+## Private evidence
+
+- `dist/p1_code_v68.zip` `f549a3f0856d08ab4dd83657d29b16a4ddf675e5a751f41e630a47a40f75d23f`
+- `dist/T2_v68_S1_local_results.zip` `091d8c9a9736e388e8993fad063daa3cc3b1ac6dc6b3ccd4c4abcaa0562e08b0`
+- `out/ci-r/20270101-143415-520539-JST/repo/dist/T2_v68_S1_local_results.zip` `8671b7970f773a0e738c363456a0ed2f65d5b6bef765a0aeb675ad32054fcd7f`
+
+Under `out/autopilot/` see `v68-changed.txt` (69 paths), `v68-acceptance.txt` (outputs) and `v68-summary.json` (checks, hashes and failures).
+
+Summary SHA-256 `fe0d34bfe4d0196c315d7c7c5c195e6eba6ad4fb4e01ef913ed413a7be3d65c9`. Independent review pending.
