@@ -28,7 +28,17 @@ The reviewer reproduced the S8 failure in a clean Ubuntu checkout. The verifier 
 
 The reviewer reported public commit `2a7cbc4` with the same contents as local `942e02a`. In Gate 2 run `53150670316`, the independent **UR20 job failed**. All three numerical comparisons over 1,000 poses passed before export. The reported maximum position difference was 4.025e-7 mm (limit 1e-6 mm) and the largest rotation element difference was about 6e-10 (limit 1e-9). MATLAB rejected printing a visible control on the headless host. The mandatory PNG was not saved.
 
-At the time of that update S7 and S8 were still running. The other five workflows (Python, MATLAB smoke, Gate 1, Gates 3 and 4 together, and experiments) were also running. Their results will be recorded separately. Earlier outcomes above belong to earlier commits. Headless Linux and GitHub verification of v70 are **not run**. The 500 reserved orders remain locked.
+The subsequent review records and the locally supplied evidence give the following status as of 23:57 JST. The earlier runs above remain separate.
+
+| Public commit and run | Outcome | Evidence and SHA-256 |
+|---|---|---|
+| `2a7cbc4` Python `53150613827` | Passed 57 commands, including 546 tests. | `python.zip` `6ae73f77e9b14aed58eaca0e0f17fab384cbb7a0cb27ab840263dfdc2ffac9ad` |
+| `2a7cbc4` MATLAB `53150627539` | Passed all 7 probes and 757 tests on R2026b Update 4. | `s1.zip` `473d641ae54ef50d55578aee70d464361770f3fce1a1189c9518cbc8b93de952` |
+| `2a7cbc4` Gate 1 `53150640897` | The reviewer confirmed a pass at 23:57 JST. 200 orders, 17 settings, 0 violations, bootstrap upper bound -0.0232589634. Maximum differences for S2, S4, S5 and S6 were all 0. | `s6.zip` `20294018d4e881456c3de8cacb2563d5065f77da717a518613eba26af65ae8fe` |
+| `2a7cbc4` Gate 2 `53150670316` | **Failed** at UR20 export. S7 passed (7 lower, 7 middle, 6 upper, maximum difference 0). S8 passed all 25 checkpoints. | `s7.zip` `85902ab872bac4fb7b0cb566bd60355a189844522b933809ac121c06eea6cc1b` and `s8.zip` `1d035d50680c6639deb8de75e9063bf434d68367e1eeccc1dd27e481705d0fbc` |
+| `fa14ad0` Gates 3 and 4 trial `53136201986` | **Failed**. S9 passed 21 checkpoints. S10 finished the 15 parts and MATLAB join for the first series. Python rejected a cross-platform digest. | The second series did not run. |
+
+On `2a7cbc4`, Gates 3 and 4 (`53150700649`) and experiments (`53150730638`) were still in progress in that report. Headless Linux and GitHub verification of v70 are **not run**. The 500 reserved orders remain locked.
 
 ## Python checks and failure evidence
 
@@ -221,6 +231,35 @@ Use `python -B tools/compare_platforms.py <left.zip> <right.zip>`. The reader ac
 - In S13 only, apply absolute tolerance 1e-9 to column 7 of `survey` (force balance residual), column 3 of `segments` (length) and column 8 of `trace` (action duration). Count columns from 1 for a row vector or a matrix. All other columns of those tables remain exact. A residual changing from zero to 1.1e-13 is within tolerance. A change of 1e-6 exceeds the bound by a factor of 1000. A step count changing from 2 to 3 fails regardless of the other fields. The reviewer reported a maximum difference of 1.1e-13 across 561,761 values.
 - Separate measured host runtime, attempt labels, installation inventories, memory availability, test transcript text and absolute run dates from modeled results. Preserve tick and order times, battery seconds and physical recovery cost. A changed pose hash remains a difference even if nearby displayed digits round to the same value.
 
+### S10 repeat evidence and clearances
+
+In both S10 series the 30 A scenarios have two executions per host. Require `equal=true` and two matching 64-character lowercase hexadecimal digests for each. The 20 B scenarios run once and have no digest pair. In CI compare every other projected field with the saved report. The decision receipt and report show `repeatMatches` against Windows for information. The two-file comparison still checks identical digest text on the same platform, even across MATLAB releases. Changing only the platform label never excuses disagreement within a pair.
+
+[The clearance reference](../ci/gate4_distances.json) comes from the two original, hash-checked v45 Windows archives. Check the scenario and one-based call index in the original order. Compare `linkMm`, `linkHeldMm`, `linkLinkMm` and `carryMm` to within 1e-7 mm. The first series has six arm calls and two top-down calls. The repeat has nine arm calls and one top-down call. Top-down calls have no such distances. Retain their positions with name and ordinal alone. For example, the first series has a top-down call at b15 position 1 and four distances at position 2. Dropping the first entry must fail.
+
+Offline replay read the 15 supplied first-series partitions of run `53136201986`, verified their checksums, workflow identity and exact roster, and derived the terminal verdict from the 50 records. The original comparison failed at `s10-first[23].repeat[0]`. All 30 within-host pairs agreed. Windows matched 29/30. Only `a08_twoway` differed, with maximum numeric difference 5.6844e-14 degrees. All other saved fields and the clearance checks agreed. The original **b06 failure remains**. Both Windows series matched 30/30 against their own records. There was no hosted second-series result in that trial. The offline replay did not rerun MATLAB or change the failed GitHub outcome.
+
+For S8, segment columns 3 (length) and 4 (duration) have an absolute tolerance of 1e-9. Keep the row, motion type and action exact. The supplied S7, S8 and S13 archives matched the corresponding Windows records with maximum absolute differences 0, 5.6844e-14 and 1.1369e-13. S8 and S13 failed the former exact checks on continuous values. The downloaded archives stay outside the repository.
+
+### Audit of other platform-sensitive records
+
+The following line numbers refer to the v70 Python files and to the corresponding frozen MATLAB trees in `ci/benchmarks.json` where specified. CI verification and the optional two-file comparison have different roles. The latter compares strings exactly in `compare_platforms.py:216`. Identical computations can produce different text when that text encodes floating-point samples. No S16, S17 or S18 check was changed.
+
+| Stage and fields | Check and source | Effect of numerical or platform differences |
+|---|---|---|
+| S9 `eventsSha256`, `jobsSha256`, `decksSha256`, `tracksSha256` | `flow_report.py:169-195`, `ci_reports.py:135-150`, v35 `flowEvidence.m:8-45` | Compared to the saved Windows rows. These cover discrete event text, grid jobs, carton poses in integer mm and degrees, and run-length tracks. A dot in a track is a wait symbol. Arm joint samples are separate. Utilization is numeric. No last-bit joint error enters these digests. |
+| S11 E1 | `pallet_report.py:58-65`, `audit_pilots.py:29-60` | Numeric observations and exact rank, group and experiment labels. No computed trajectory hash or decimal string is compared to a Windows output. |
+| S12 E2 and current variants | `pallet_report.py:65-75`, `ci_pilots.py:59-89,93-113` | The current comparison parses CSV numbers. Discrete choices and timed method names stay exact. Costs and densities use numeric tolerances. A changed selection would matter, not a difference in decimal formatting. |
+| S13 E4 and current variants | `pallet_report.py:76-95`, `ci_pilots.py:116-125,170-209` | No output hash of floating-point actions. Current CSV metrics are numeric. Stage, reason and availability labels reflect decisions. Exact tuning input hashes protect source bytes. See the S13 column rule above. |
+| S14, S15 and S16 `runs.inputSha`, `runs.metrics.layoutSha` | v47 `flowPilotInput.m:42`, `gate4Input.m:8-20`, `flowPilotCosts.m:12-21`, `flowPilotSummary.m:7-12`, `flow_pilot_report.py:59-81` | Input hashes include binary weight representations from fixed inputs, and layout hashes cover sorted identifiers and integer poses. No solved joint decimals. S14 checks shared input and layout locally. The hosted verifier does not require a Windows trace digest. |
+| S14, S15 and S16 `runs.traceSha` | v47 `flowExperiment.m:41-53`, `flowPilotTrace.m:42-84`, `flow_pilot_report.py:60-68,143-148` | **Possible drift** in direct file comparisons. This hashes the entire JSON history. S16 recall steps can include joint samples. Even a last-bit difference, or different JSON number formatting, changes the digest. Hosted checks require a valid receipt label when available. Local receipt loading checks the corresponding bytes. Neither checks that a Linux digest equals a Windows digest. |
+| S17 historical inputs `g02`, `g05`, `g17` | `ci_history.py:18-32,55-81`, `reference_execution.py:40-45`, v48 `warehouseInput.m:8-11` | The projection must match sealed Windows field and byte hashes. It includes discrete events, jobs, positions, tracks, IDs, states and order summaries. Raw joints, measured clocks and simulated poses are excluded. Key order and numeric serialization still matter. |
+| S17 `nodeSha`, `edgeSha`, `eventSha`, `grantSha`, `whereSha` | v48 `executionHash.m:3-5`, `probeS17.m:10-11`, `auditWarehouseRun.m:79,224`, `reference_execution.py:472-496` | Recomputed independently from integers, event text or terminal custody labels. Platform rounding of simulated poses is outside these digests. |
+| S17 `variants.poseSha` | v48 `executionPoses.m:3-5`, `probeS17.m:64-85`, `ci_reports.py:221-233`, `reference_execution.py:547` | **Possible drift** in two-file comparison. Raw position and heading bytes include computed floating-point values. The hosted verifier checks digest syntax, matching discrete behavior and numeric bounds. The local binary read-back checks the same run's file. |
+| S18 frozen and current `inputSha`, proposal files, `rejection`, `problem`, `trace` | `reference_scenarios.py:217-221`, `weak_spot_report.py:40-95`, `weakRun.m:8-34`, `gate4Input.m:8-20` | Fixed panels and input data are hashed before simulation. No Windows digest of the solved trajectory is required. Admission reasons and grade labels are checked independently. Error identifiers or function and line text can vary between releases if a run fails. Ordinary arm samples remain numeric. |
+
+The trial had passed S9 and S11 through S15 at the supplied update. S16 through S18 and the second S10 series had no confirmed hosted result in that update.
+
 | Risk | Local control and remaining review |
 |---|---|
 | Filename case and separators | Match exact member names, reject case aliases, path segments, backslashes and redirects. Use portable path joins and LF sources. |
@@ -228,7 +267,7 @@ Use `python -B tools/compare_platforms.py <left.zip> <right.zip>`. The reader ac
 | Stable ordering | Use explicit rank and partition order, exact chosen IDs and tie membership. Preserve the locked solver tie rules. |
 | Floating point | Compare the named measures by unit. Investigate a changed configuration before considering any threshold adjustment. |
 | Fonts and rendering | Verify the smoke PNG and its dimensions. Do not demand identical raster bytes across font installations. Inspect the actual hosted render. |
-| Version and platform | Windows uses R2025a. Public v68 passed smoke, Python and Gate 1. Its Gate 2 stopped at S8. The v69 UR20 export failed separately. See the dated reports above. |
+| Version and platform | Windows uses R2025a. Public v68 passed smoke, Python and Gate 1. Its Gate 2 stopped at S8. The v69 UR20 export failed separately after numeric success. See the dated reports above. |
 
 ## Release review
 

@@ -179,6 +179,8 @@ def tolerance(stage,keys,indices):
         return 1e-9
     if stage=="S13" and key=="seconds" and "plans" in keys:
         return 1e-7
+    if stage=="S8" and key=="segments" and len(indices) in (1,2) and indices[-1] in (2,3):
+        return 1e-9
     if stage=="S8" and key=="trace" and len(indices)>=2 and 4<=indices[-1]<=9:
         return 1e-9
     if stage=="S17" and key in ("close","closest") and indices and indices[-1]==3:
@@ -230,6 +232,22 @@ def details(p,stage):
     return d
 
 
+def repeat_digest(row,name):
+    """A trials require two equal hashes on their own host. B trials run only once."""
+    pair=row.get("repeat")
+    require(row.get("equal") is True and type(pair) is list,"Invalid S10 repeat flag or list "+name)
+    if name.startswith("b"):
+        require(not pair,"Unexpected S10 B repeats "+name)
+        return None
+    require(name.startswith("a") and len(pair)==2 and all(isinstance(h,str) and HASH.fullmatch(h) for h in pair)
+            and pair[0]==pair[1],"Invalid S10 repeat pair "+name)
+    return pair[0]
+
+
+def without_repeat(row):
+    return {k:v for k,v in row.items() if k!="repeat"}
+
+
 def compare(a,b):
     validate_summary(a)
     validate_summary(b)
@@ -242,7 +260,13 @@ def compare(a,b):
         if stage=="S1" and x["name"]=="memory":
             continue
         require(x["status"]==y["status"],prefix+" status")
-        inspect_value(details(x,stage),details(y,stage),stage,prefix,stats)
+        left,right=details(x,stage),details(y,stage)
+        if stage=="S10" and x["name"]!="gate":
+            repeat_digest(left,x["name"])
+            repeat_digest(right,y["name"])
+            if a["platform"]!=b["platform"] and x["name"].startswith("a"):
+                left,right=without_repeat(left),without_repeat(right)
+        inspect_value(left,right,stage,prefix,stats)
     return {"stage":stage,"compute":a["computeVersion"],"checkpoints":len(a["probes"]),
             "sameHostLabel":all(a[k]==b[k] for k in ("platform","matlabVersion")),
             "exact":stats["exact"],"continuous":stats["continuous"],"hostTimings":stats["timings"],

@@ -719,6 +719,7 @@ FILES = (
     "tools/reference_statistics.py",
     "tools/verify_statistics.py",
     "ci/benchmarks.json",
+    "ci/gate4_distances.json",
     "ci/experiments.yml",
     "ci/gate1.yml",
     "ci/gate2.yml",

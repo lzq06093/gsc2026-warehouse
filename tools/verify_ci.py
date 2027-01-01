@@ -400,6 +400,186 @@ class CiChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"exceeds"):
                 cross.inspect_value(12,12.0000000001,"S10","discrete",Counter(),path)
 
+    def test_s8_segment_columns(self):
+        self.check_segment([2,1,0.0,0.0,1],2)
+        self.check_segment([2,1,0.0,0.0,1],3)
+
+    def check_segment(self,row,column):
+        for matrix in (True,False):
+            def inspect(index,change):
+                copy=row.copy()
+                copy[index]+=change
+                a,b=([row,row],[row,copy]) if matrix else (row,copy)
+                metrics=Counter()
+                cross.inspect_value(a,b,"S8","S8 segments",metrics,("segments",))
+                return metrics
+            with self.subTest(matrix=matrix,column=column):
+                self.assertEqual(inspect(column,5.7e-14)["maximum"],5.7e-14)
+                self.assertEqual(inspect(column,1e-9)["maximum"],1e-9)
+                for delta in (1.00001e-9,1e-6):
+                    with self.assertRaisesRegex(ValueError,"exceeds"):
+                        inspect(column,delta)
+                for discrete in (0,1,4):
+                    with self.assertRaisesRegex(ValueError,"exceeds"):
+                        inspect(discrete,1e-12)
+
+    @staticmethod
+    def gate4_sample(key="s10-first"):
+        cfg=inputs.configuration(key,0)
+        data=summary("S10")
+        for record in [data,*data["probes"]]:
+            record.update(codeVersion=cfg["codeVersion"],computeVersion=cfg["computeVersion"])
+        for p in data["probes"][:-1]:
+            name=p["name"]
+            p["details"]=dict(name=name,repeat=["a"*64]*2 if name.startswith("a") else [],equal=True,
+                              data=dict(calls=[]),count=1)
+        return data
+
+    def test_s10_same_platform_requires_identical_repeats(self):
+        self.check_platforms(self.gate4_sample())
+
+    def check_platforms(self,original):
+        other=deepcopy(original)
+        other["probes"][0]["details"]["repeat"]=["b"*64]*2
+        for item in [other,*other["probes"]]:
+            item["matlabVersion"]="different-release-on-same-platform"
+        with self.assertRaisesRegex(ValueError,"repeat.*discrete value"):
+            cross.compare(original,other)
+        for item in [other,*other["probes"]]:
+            item["platform"]="GLNXA64"
+        self.assertFalse(cross.compare(original,other)["sameHostLabel"])
+        other["probes"][0]["details"]["count"]=2
+        with self.assertRaisesRegex(ValueError,"count exceeds"):
+            cross.compare(original,other)
+
+    def test_s10_pairs_checked_on_both_hosts(self):
+        self.bad_gate4_pairs()
+
+    def bad_gate4_pairs(self):
+        original=self.gate4_sample()
+        for update in (dict(repeat=["a"*64,"b"*64]),dict(repeat=["a"*64]),dict(repeat=["g"*64]*2),
+                       dict(repeat=["1"*63]*2),dict(repeat=["2"*65]*2),dict(repeat=[]),
+                       dict(equal=False),dict(equal=1)):
+            other=deepcopy(original)
+            for item in [other,*other["probes"]]:
+                item["platform"]="GLNXA64"
+            other["probes"][0]["details"].update(update)
+            with self.subTest(update=update):
+                for left,right in ((original,other),(other,original)):
+                    with self.assertRaisesRegex(ValueError,"S10 repeat"):
+                        cross.compare(left,right)
+        other=deepcopy(original)
+        other["probes"][30]["details"]["repeat"]=["a"*64]*2
+        with self.assertRaisesRegex(ValueError,"B repeats"):
+            cross.compare(original,other)
+
+    @staticmethod
+    def calls_with_distances():
+        audit=dict(linkMm=1.,linkHeldMm=2.,linkLinkMm=3.,carryMm=-4.)
+        row=dict(name="b15",data=dict(calls=[dict(topDown=True,audit={}),dict(audit=audit)]))
+        expected=[dict(name="b15",call=1),dict(name="b15",call=2,**audit)]
+        return row,expected
+
+    def test_s10_clearance_values_and_roster(self):
+        row,expected=self.calls_with_distances()
+        reports.check_clearances([row],expected)
+        self.bad_clearances(row,expected)
+        expected[1]["linkMm"]=0.0
+        row["data"]["calls"][1]["audit"]["linkMm"]=1e-7
+        reports.check_clearances([row],expected)
+        row["data"]["calls"][0]["audit"]["carryMm"]=0
+        with self.assertRaisesRegex(ValueError,"top-down"):
+            reports.check_clearances([row],expected)
+
+    def bad_clearances(self,row,expected):
+        for field in ("linkMm","linkHeldMm","linkLinkMm","carryMm"):
+            damaged=deepcopy(row)
+            audit=damaged["data"]["calls"][1]["audit"]
+            audit[field]+=5e-8
+            reports.check_clearances([damaged],expected)
+            audit[field]=expected[1][field]+1e-6
+            with self.subTest(field=field),self.assertRaisesRegex(ValueError,field):
+                reports.check_clearances([damaged],expected)
+            del audit[field]
+            with self.assertRaisesRegex(ValueError,field):
+                reports.check_clearances([damaged],expected)
+        for wrong in (expected[:1],expected+[expected[-1]],expected[::-1],
+                      [expected[0],dict(expected[1],call=1)],[expected[0],dict(expected[1],name="b14")],
+                      [expected[0],dict(expected[1],carryMm=False)]):
+            with self.subTest(table=wrong),self.assertRaises(ValueError):
+                reports.check_clearances([row],wrong)
+
+    def test_s10_replay_both_series(self):
+        self.check_s10_replay("s10-first",False)
+        self.check_s10_replay("s10-repeat",True)
+
+    def check_s10_replay(self,key,qualified):
+        import exception_report as fault
+        data=self.gate4_sample(key)
+        row,expected=self.calls_with_distances()
+        records=[p["details"] for p in data["probes"][:-1]]
+        records[44]["data"]=row["data"]
+        gate=dict(qualified=qualified,series=key,failed=[] if qualified else ["b06"],a=[[]]*30,b=[[]]*20)
+        def compact(r,_):
+            return {k:r[k] for k in ("name","count","repeat")}
+        saved=dict(rows=deepcopy([compact(r,None) for r in records]),gate=gate)
+        tables={"s10-first":[],"s10-repeat":[]}
+        tables[key]=expected
+        original_read=pkg.read_member
+        def read(name):
+            return json.dumps(tables).encode() if name=="ci/gate4_distances.json" else original_read(name)
+        with patch.object(fault,"validate",return_value=gate),patch.object(fault,"compact",side_effect=compact), \
+                patch.object(reports,"saved",return_value=saved),patch.object(pkg,"read_member",side_effect=read):
+            records[23]["repeat"]=["b"*64]*2
+            decision=reports.replay(key,data)
+            self.assertEqual(decision["repeatMatches"],"29/30")
+            self.assertEqual(decision["qualified"],qualified)
+            self.assertEqual(decision["failed"],gate["failed"])
+            cfg=dict(inputs.configuration(key,0),identity={"commit":"d"*40,"run":"1"})
+            packet=cross.unpack(reports.stage_bundle(data,synthetic_blob(data),cfg,decision))
+            self.assertIn(b"29/30",packet["report.md"])
+            self.assertEqual(cross.read_json(packet["run-verified.json"])["decision"],decision)
+            self.assertEqual(saved["rows"][23]["repeat"],["a"*64]*2)
+            self.assertEqual(records[23]["repeat"],["b"*64]*2)
+            records[23]["equal"]=False
+            with self.assertRaisesRegex(ValueError,"S10 repeat"):
+                reports.replay(key,data)
+            records[23]["equal"]=True
+            records[23]["repeat"][1]="c"*64
+            with self.assertRaisesRegex(ValueError,"S10 repeat"):
+                reports.replay(key,data)
+            records[23]["repeat"][1]="b"*64
+            records[23]["count"]+=1
+            with self.assertRaisesRegex(ValueError,"count exceeds"):
+                reports.replay(key,data)
+            records[23]["count"]-=1
+            del saved["rows"][23]["count"]
+            with self.assertRaisesRegex(ValueError,"fields"):
+                reports.replay(key,data)
+            saved["rows"][23]["count"]=1
+            tables[key]=expected[:1]
+            with self.assertRaisesRegex(ValueError,"Missing S10 clearance"):
+                reports.replay(key,data)
+
+    def test_earlier_rehearsal_requires_all_windows_pairs(self):
+        head="a"*40
+        facts=dict(failed=["b06"],qualified=False,repeatMatches="30/30")
+        with patch.object(inputs,"git",return_value=b"") as tree:
+            saved=rehearsal.archived_format(head,"s10-first",facts)
+            tree.assert_called_once_with("ls-tree","--name-only",head,"--","ci/gate4_distances.json")
+            self.assertEqual(saved,dict(failed=["b06"],qualified=False))
+            with self.assertRaisesRegex(ValueError,"historical Windows repeats"):
+                rehearsal.archived_format(head,"s10-repeat",dict(facts,repeatMatches="29/30"))
+        with patch.object(inputs,"git",return_value=b"ci/gate4_distances.json"):
+            self.assertEqual(rehearsal.archived_format(head,"s10-first",facts)["repeatMatches"],"30/30")
+
+    def test_registered_s10_distances(self):
+        self.assertIn("ci/gate4_distances.json",pkg.FILES)
+        raw=pkg.read_member("ci/gate4_distances.json")
+        self.assertEqual(sha256(raw).hexdigest(),"49a2d1d9b3abc7b1989ccf55f337caee781170faac0c9bc19eb151517e42ff58")
+        tables=cross.read_json(raw)
+        self.assertEqual([len(tables[k]) for k in ("s10-first","s10-repeat")],[8,10])
+
     def test_s13_numeric_columns(self):
         self.check_s13_table("survey",7,7)
         self.check_s13_table("segments",4,3)

@@ -211,6 +211,15 @@ def run(exe,archives,only_python):
     return home
 
 
+def archived_format(head,key,facts):
+    """Reproduce the earlier local Windows report only for a checkout predating the new reference."""
+    if key in ("s10-first","s10-repeat") and not inputs.git(
+            "ls-tree","--name-only",head,"--","ci/gate4_distances.json"):
+        require(facts["repeatMatches"]=="30/30","Changed historical Windows repeats")
+        return {name:value for name,value in facts.items() if name!="repeatMatches"}
+    return facts
+
+
 def check(home=None):
     spec.check_copies(ROOT)
     if home is None:
@@ -267,6 +276,7 @@ def check(home=None):
     for key in reports.KEYS:
         info=spec.benchmarks()["stages"][key]["evidence"]
         facts=reports.replay_archive(key,cross.safe_bytes(home/"downloads"/info["file"]))
+        facts=archived_format(head,key,facts)
         require(facts==record["archives"][key] and (home/"reports"/(key+".md")).read_bytes()==
                 reports.public_note(key,facts,"Local archived replay"),"Rehearsal outcome changed")
     require(record["sourceCounts"]==inputs.check_snapshots(),"Historical solver files changed")

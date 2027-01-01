@@ -54,6 +54,57 @@ def gate_one(s,old):
     return local.gate_conditions(results,0)
 
 
+CLEARANCES=("linkMm","linkHeldMm","linkLinkMm","carryMm")
+
+
+def check_clearances(rows,reference):
+    """Match every recall by scenario and one-based call index, including top-down calls."""
+    import gate4_audit as audit
+    require(isinstance(reference,list),"Missing S10 clearance table")
+    index=0
+    for row in rows:
+        require(type(row.get("data")) is dict and "calls" in row["data"],"Missing S10 recall list")
+        for ordinal,call in enumerate(audit.seq(row["data"]["calls"]),1):
+            require(index<len(reference),"Missing S10 clearance row")
+            saved=reference[index]
+            index+=1
+            require(type(saved) is dict and saved.get("name")==row["name"] and
+                    type(saved.get("call")) is int and saved["call"]==ordinal,"S10 clearance order")
+            require(type(call) is dict and type(call.get("audit")) is dict,"Missing S10 recall audit")
+            values=call["audit"]
+            if call.get("topDown") is True:
+                # Top-down recalls have no arm trajectory or corresponding distances.
+                require(set(saved)=={"name","call"} and not set(CLEARANCES).intersection(values),
+                        "Unexpected top-down clearance")
+                continue
+            require(set(saved)=={"name","call",*CLEARANCES},"S10 clearance fields")
+            for field in CLEARANCES:
+                require(cross.finite(values.get(field)) and cross.finite(saved[field]) and
+                        abs(values[field]-saved[field])<=1e-7,
+                        f"S10 {row['name']} call {ordinal} {field} differs")
+    require(index==len(reference),"Extra S10 clearance row")
+
+
+def s10_rows(key,rows,actual,known):
+    """Check the local pair separately from the cross-platform projection."""
+    tables=cross.read_json(pkg.read_member("ci/gate4_distances.json"))
+    require(set(tables)=={"s10-first","s10-repeat"},"S10 clearance inventory")
+    check_clearances(rows,tables[key])
+    matches=total=0
+    for i,(row,current,saved_row) in enumerate(zip(rows,actual,known,strict=True)):
+        name=row["name"]
+        digest=cross.repeat_digest(row,name)
+        if digest is not None:
+            require(current.get("repeat")==row["repeat"],"S10 repeat projection "+name)
+            historical=cross.repeat_digest(dict(equal=True,repeat=saved_row.get("repeat")),name)
+            matches+=digest==historical
+            total+=1
+            current,saved_row=cross.without_repeat(current),cross.without_repeat(saved_row)
+        cross.inspect_value(current,saved_row,"S10",f"{key}[{i}]",Counter())
+    require(total==30,"S10 repeat coverage")
+    return f"{matches}/{total}"
+
+
 def replay(key,summary,expected=None):
     """Rebuild the decision, compare it against the saved ledger and retain failed conditions."""
     import recall_report as recall
@@ -89,9 +140,15 @@ def replay(key,summary,expected=None):
                 zip(summary["probes"][:-1],gate["a"]+gate["b"],strict=True)]
     require(gate==old["gate"],"Different gate result")
     # JSON round-trip normalizes tuples from the report projections, preserving order.
-    cross.inspect_value(json.loads(json.dumps(actual,allow_nan=False)),old["rows"],summary["stage"],key,Counter())
-    return dict(checkpoints=len(summary["probes"]),observations=len(actual),qualified=gate["qualified"],
-                series=gate["series"],failed=gate["failed"])
+    actual=json.loads(json.dumps(actual,allow_nan=False))
+    decision=dict(checkpoints=len(summary["probes"]),observations=len(actual),qualified=gate["qualified"],
+                  series=gate["series"],failed=gate["failed"])
+    if summary["stage"]=="S10":
+        rows=[p["details"] for p in summary["probes"][:-1]]
+        decision["repeatMatches"]=s10_rows(key,rows,actual,old["rows"])
+    else:
+        cross.inspect_value(actual,old["rows"],summary["stage"],key,Counter())
+    return decision
 
 
 def public_note(key,judgement,where):
@@ -105,6 +162,9 @@ def public_note(key,judgement,where):
         lines.append(f"| {name} | {display} |")
     if key=="s6":
         lines.extend(["","The recorded numerical gate covers conditions 2 through 4. The other gate review remains separate."])
+    if "repeatMatches" in judgement:
+        lines.extend(["","repeatMatches counts A trials whose digest matches the saved Windows digest.",
+                      "Both executions on this host must agree. The cross-platform count is informational."])
     if key=="s10-first":
         lines.extend(["","Keep the first assessment, including its failed B06."])
     if key=="s10-repeat":
