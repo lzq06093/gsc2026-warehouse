@@ -131,6 +131,14 @@ class Gate2CiChecks(unittest.TestCase):
         self.path.write_bytes(broken.getvalue())
         self.reject_before_matlab("Checksum")
 
+    def test_receipt_verdict_agrees_with_inner_gate(self):
+        self.incoming.mkdir(parents=True)
+        decision=cross.read_json(cross.unpack(bundle(self.s7))["run-verified.json"])["decision"]
+        self.path.write_bytes(bundle(self.s7,decision=dict(decision,checkpoints=26)))
+        self.reject_before_matlab("Inconsistent S7 verdict")
+        self.path.write_bytes(bundle(self.s7,decision=dict(decision,conditions=[True,True,True,False])))
+        self.reject_before_matlab("Inconsistent S7 verdict")
+
     def test_wrong_inner_or_gate_before_matlab(self):
         self.incoming.mkdir(parents=True)
         for changes in (dict(codeVersion="v27"),dict(computeVersion="c"+"0"*16),
@@ -249,6 +257,31 @@ class Gate2CiChecks(unittest.TestCase):
         with patch.object(local,"preflight",return_value={}),patch.object(local,"judge",return_value=failed), \
                 self.assertRaisesRegex(diagnostics.StageFailure,"Missing probe.*Invalid cost"):
             reports.verify_worker(cfg,host("S2"),self.work/"p1",[])
+
+    def test_bare_ids_and_decimals(self):
+        message="Missing 00100234 in row 3 at 0.123456789"
+        self.assertEqual(diagnostics.public_reason(message),"Missing [redacted] in row 3 at 0.123456789")
+        self.assertEqual(diagnostics.public_reason("1234 12345 00456789."),"1234 [redacted] [redacted].")
+        text="difference -0.000000123456, error 1.1000001e-13 and .123456"
+        self.assertEqual(diagnostics.public_reason(text),text)
+
+    def test_unexpected_error_location_without_directories(self):
+        def failed_export(args,identity):
+            raise FileNotFoundError("Missing 00100234",str(self.root/"private"/"file"))
+        output=self.work.parent/"artifacts"
+        with patch.object(worker,"ROOT",self.root),patch.object(worker,"OUTPUT",output), \
+                patch.object(worker,"os",SimpleNamespace(environ={})),patch.object(inputs,"live",return_value=TOKEN), \
+                patch.object(worker,"hosted",failed_export),patch.object(sys,"argv",["ci_job.py","finish","s8","1"]), \
+                redirect_stdout(StringIO()) as log,self.assertRaises(SystemExit) as stop:
+            worker.main()
+        self.assertEqual(stop.exception.code,1)
+        items=cross.unpack((output/"unverified.zip").read_bytes())
+        record=cross.read_json(items["failure.json"])
+        line=failed_export.__code__.co_firstlineno+1
+        expected=f"FileNotFoundError at verify_gate2_ci.py:{line} in failed_export"
+        self.assertEqual(record["reasons"],[expected])
+        self.assertIn(expected,log.getvalue())
+        self.assertNotRegex(log.getvalue()+items["failure.json"].decode(),r"[/\\]|private|00100234")
 
     def test_quarantine_and_redacted_output(self):
         raw=synthetic_blob(host("S8"))

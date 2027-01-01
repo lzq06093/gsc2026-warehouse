@@ -2,7 +2,9 @@
 from __future__ import annotations
 
 import json
+from pathlib import PureWindowsPath
 import re
+from traceback import walk_tb
 
 import compare_platforms as cross
 import reference_ci as ref
@@ -20,7 +22,9 @@ def public_reason(value):
     text=re.sub(r"(?i)\border[\s_-]*(?:id|number|key)\b\s*[:=#]?\s*['\x22]?[^\s,;]+",
                 "order [redacted]",text)
     text=re.sub(r"(?i)\border\s*[#:=]?\s*\d+\b","order [redacted]",text)
-    text=re.sub(r"\d{5,}","[redacted]",text)
+    # Consume a whole decimal first. Bare long digit runs still include zero-padded identifiers.
+    text=re.sub(r"(?<![\w.])(?:0|[1-9]\d*)?\.\d+(?:[eE][+-]?\d+)?(?!\w)|\d{5,}",
+                lambda m:m[0] if "." in m[0] else "[redacted]",text)
     return text.replace("::",": ")[:400]
 
 
@@ -36,6 +40,23 @@ def require_verdict(verdict,message):
         raise StageFailure(message,verdict["reasons"])
 
 
+def error_location(exc):
+    """Prefer the deepest verifier call over a standard library file operation."""
+    if exc.__traceback__ is None:
+        return ""
+    here=PureWindowsPath(__file__).parent
+    own=None
+    for frame,line in walk_tb(exc.__traceback__):
+        code=frame.f_code
+        # Parse both slash styles even when a diagnostic is processed on Linux.
+        path=PureWindowsPath(code.co_filename)
+        last=path.name,line,code.co_name
+        if path.parent==here:
+            own=last
+    name,line,function=own or last
+    return f" at {public_reason(name)}:{line} in {public_reason(function)}"
+
+
 def failure_record(identity,step,stage,exc):
     if isinstance(exc,StageFailure):
         reasons=exc.reasons
@@ -43,7 +64,7 @@ def failure_record(identity,step,stage,exc):
         reasons=[public_reason(str(exc))]
     else:
         # File-system and process exceptions frequently include absolute paths.
-        reasons=[type(exc).__name__]
+        reasons=[type(exc).__name__+error_location(exc)]
     return dict(identity=identity,step=step,stage=stage,status="unverified",verified=False,
                 error=type(exc).__name__,reasons=reasons)
 

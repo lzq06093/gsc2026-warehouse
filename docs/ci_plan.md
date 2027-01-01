@@ -24,7 +24,11 @@ The reviewer supplied these later GitHub results for public commit `fa14ad01bac0
 
 The reviewer reproduced the S8 failure in a clean Ubuntu checkout. The verifier expected local v29 archives under `dist`. Only S8 failed in the 90-job offline rehearsal using archived outputs in place of MATLAB. This was a diagnostic exercise, separate from formal verification.
 
-GitHub Gates 3 and 4 and the experiments are **not run**. Linux and GitHub verification of v69 are **not run**. The 500 reserved orders remain locked.
+### Public v69 update on 2027-01-01 JST
+
+The reviewer reported public commit `2a7cbc4` with the same contents as local `942e02a`. In Gate 2 run `53150670316`, the independent **UR20 job failed**. All three numerical comparisons over 1,000 poses passed before export. The reported maximum position difference was 4.025e-7 mm (limit 1e-6 mm) and the largest rotation element difference was about 6e-10 (limit 1e-9). MATLAB rejected printing a visible control on the headless host. The mandatory PNG was not saved.
+
+At the time of that update S7 and S8 were still running. The other five workflows (Python, MATLAB smoke, Gate 1, Gates 3 and 4 together, and experiments) were also running. Their results will be recorded separately. Earlier outcomes above belong to earlier commits. Headless Linux and GitHub verification of v70 are **not run**. The 500 reserved orders remain locked.
 
 ## Python checks and failure evidence
 
@@ -93,9 +97,26 @@ S7 must succeed before S8. The independent UR20 job can start even if the source
 
 1. Download the named `s7` artifact from this run using the same pinned action as the partition joins. Before MATLAB setup, require exactly `out/ci/incoming/s7.zip`. Verify the file list, checksums, inner ZIP digest, verified receipt, stage, versions, platform, 27 checkpoints, commit, run, gate decision and detailed route digest. The expected digest is `cb0e957f91934f5c1377c68f7cee8fbcc0da99be2d86a47ae738a4ee93320797`. It excludes only the two runtime fields.
 2. Record the entire archive SHA-256 in the prepared request. After MATLAB, repeat the validation and require this same SHA-256. Reconstruct 20 routes from the verified S7 details alongside five independent controls. Keep the session checks, authenticated input and gate partition size checks. A missing artifact always fails, even with local archives present. Local `cell_report.py` still uses the reviewed v29 files.
-3. Across stages the reporter prints sanitized reasons and writes them to `failure.json` inside `unverified.zip`. It includes the unchanged MATLAB export as `result.zip` with its SHA-256 when readable, structurally valid and within the 64 MiB attachment limit and 128 MiB unpacked limit. A missing, corrupt or oversized export leaves only the failure record and checksums. The evidence readers reject diagnostic packages. No retry can turn a failure into a verified report in that workspace.
+3. Across stages the reporter prints sanitized reasons and writes them to `failure.json` inside `unverified.zip`. An unexpected system error includes the program basename, line and function, with no directory or exception arguments. For example, a missing file can be traced to a verifier call without disclosing the file path. A bare eight-digit key in row 3 is hidden while row 3 and a residual of 0.123456789 remain legible. The archive includes the unchanged MATLAB export as `result.zip` with its SHA-256 when readable, structurally valid and within the 64 MiB attachment limit and 128 MiB unpacked limit. A missing, corrupt or oversized export leaves only the failure record and checksums. The evidence readers reject diagnostic packages. No retry can turn a failure into a verified report in that workspace.
 
 For a local regression run `python -B tools/replay_cell_ci.py --compare`. The parent checks both v29 archives against their published hashes and relabels the platform and release in memory. A fresh release copy starts without dist, out, data or results. It receives only a newly wrapped S7 and an S8 export. It checks the S7 handoff, S8 session and reconstructed trajectories. It does not fetch input, run MATLAB, validate the raw input again or retain simulated CI evidence. With no archives or on GitHub, the command runs synthetic checks and identifies that mode explicitly.
+
+## UR20 export and graphics audit
+
+Only the UR20 check calls Robotics System Toolbox `show`. For the same hidden figure and pose on Windows MATLAB R2025a (25.1.0.2943329) with Robotics System Toolbox 25.1, the visible-object search used by `validateFindControls` found **one** `matlab.ui.control.UIControl` immediately after `show` and again before printing. It was an empty text control with pixel position [1, 1, 1, 1]. There were zero Table and zero JavaWrapper objects. Hiding the figure leaves this child visible to the print check.
+
+The local comparison printed the same figure once with the former call and once with `-noui`. Both PNG files were 1600 x 1200 RGB, 128867 bytes, SHA-256 `ce2bafe05ce0336fc82974307738c791a5fe07b6003f9cf12447187106b2c57d`. Zero of 1920000 pixels changed. The model, coordinate axes, title, labels and caption were identical. The actual check still calls `print` unconditionally and checks the output dimensions. An export error fails the job. This local comparison does not reproduce a headless Linux runner.
+
+| Hosted path | Output and control risk |
+|---|---|
+| UR20, `tools/check_arm_model.m` | The toolbox adds a visible control. Use `print -dpng -r100 -noui` and require the original size. |
+| S1, `probeS1.m` | `exportgraphics` on ordinary plot axes. No UI controls are constructed. |
+| S1, `armTest.m` via `drawCell.m` | PNG of geometry drawn on axes. No toolbox `show` or control constructors. |
+| S1, `sceneTest.m` and `islandSceneTest.m` | `print -RGBImage` then `imwrite` on warehouse figures. The local `show` in `drawWarehouse.m` changes object visibility. It creates no controls. |
+| S1, `recoveryTest.m` and `ciSmokeTest.m` | Direct `imwrite` of synthetic pixel arrays. No figure. |
+| Frozen S17, `probeS17.m` and `simWarehouse.m` | The first checkpoint's first variant prints the Simulink block diagram via `print -s`. No explicit figure controls, but the model renderer is platform-dependent. Left unchanged. Headless result pending. |
+
+The S1 simulation smoke calls `simWarehouse` without an image path. Example, film, figure-production and interactive inspection tools are outside these six workflows. The review included frozen stage sources. No other hosted export was found that invokes a control-producing viewer.
 
 ## Input contract
 
@@ -163,7 +184,7 @@ Each unsplit estimate uses local seconds times six divided by sixty. Above 240 m
 | s13-current | v64 + v62 + v66 | 7943.003 | 794.3 | 6 | 148.9 | 220 | 8251095 |
 | s18-current | v65 | 633.654 | 63.4 | 1 | 63.4 | 165 | 3492962 |
 
-The S1 timing reference is v69 `cde87f16f386c9321`. The seven recorded probe durations sum to 897.872 s. Tests used 891.062 s. Scaling the seven probes by six gives 5387.232 s, below the 7080 s cutoff for the next probe. The table scales the larger launcher wall time, including setup and export. The hosted job allows 120 minutes for S1 and 40 additional minutes for runner setup and validation.
+The v70 release keeps the approved S1 budget and the six workflows byte-for-byte unchanged. In the S1 record `source` binds the release and `measuredIn` identifies the timing observation. Actual v70 timings are in the [v70 review](review_v70.md). The S1 timing reference is v69 `cde87f16f386c9321`. The seven recorded probe durations sum to 897.872 s. Tests used 891.062 s. Scaling the seven probes by six gives 5387.232 s, below the 7080 s cutoff for the next probe. The table scales the larger launcher wall time, including setup and export. The hosted job allows 120 minutes for S1 and 40 additional minutes for runner setup and validation.
 
 The artifact estimate counts one ZIP per stage plus one equivalent ZIP for the workers of each split stage. The total includes both E4 passes even though only a compact ample receipt travels with each partition. That gives 61954880 bytes. Twice this sum plus 524288 bytes for each of 93 uploads reserves 172668544 bytes (172.67 decimal MB) per full set. Two sets would use 345337088 bytes. Three would exceed 500 MB. Retention is 14 days. Verify actual capacity before dispatch. This estimate excludes the source cache and runner installations.
 
@@ -197,6 +218,7 @@ Use `python -B tools/compare_platforms.py <left.zip> <right.zip>`. The reader ac
 
 - Require exact discrete identifiers, selected methods, order, count, logged actions, assignments, schedules, event text, paths in the model, input commitments, verdicts and all non-listed numbers. Preserve compact mixed records exactly unless a column is explicitly classified.
 - Use absolute error at most 1e-9 for named costs, means, interval endpoints, continuous clock totals and control-signal residuals. Named angle and length measurements allow 1e-7 degrees or mm, below the geometric clearance scale. Use 1e-9 degrees for the six continuous trace columns of S8. The sample, row, phase and grip columns are discrete. Use 1e-7 mm for the gap column of the closest sample or proximity list. The sampled identities remain exact. These are comparison tolerances. No solver threshold, ranking or gate is changed.
+- In S13 only, apply absolute tolerance 1e-9 to column 7 of `survey` (force balance residual), column 3 of `segments` (length) and column 8 of `trace` (action duration). Count columns from 1 for a row vector or a matrix. All other columns of those tables remain exact. A residual changing from zero to 1.1e-13 is within tolerance. A change of 1e-6 exceeds the bound by a factor of 1000. A step count changing from 2 to 3 fails regardless of the other fields. The reviewer reported a maximum difference of 1.1e-13 across 561,761 values.
 - Separate measured host runtime, attempt labels, installation inventories, memory availability, test transcript text and absolute run dates from modeled results. Preserve tick and order times, battery seconds and physical recovery cost. A changed pose hash remains a difference even if nearby displayed digits round to the same value.
 
 | Risk | Local control and remaining review |
@@ -206,10 +228,10 @@ Use `python -B tools/compare_platforms.py <left.zip> <right.zip>`. The reader ac
 | Stable ordering | Use explicit rank and partition order, exact chosen IDs and tie membership. Preserve the locked solver tie rules. |
 | Floating point | Compare the named measures by unit. Investigate a changed configuration before considering any threshold adjustment. |
 | Fonts and rendering | Verify the smoke PNG and its dimensions. Do not demand identical raster bytes across font installations. Inspect the actual hosted render. |
-| Version and platform | Windows uses R2025a. The public GLNXA64 R2026b Update 4 smoke check passed. Python passed on the second run. Gate 1 passed. Gate 2 stopped at the S8 evidence check. |
+| Version and platform | Windows uses R2025a. Public v68 passed smoke, Python and Gate 1. Its Gate 2 stopped at S8. The v69 UR20 export failed separately. See the dated reports above. |
 
 ## Release review
 
 `python -B tools/scan_release.py --report out/private-scan.json` writes an optional new local inventory. By default it only prints counts. Scan tracked and eligible untracked release files, reachable Git history, annotated tags and reflog commits. Private working trees, raw directories and ignored build caches are outside the release inventory. Detect address fields, drive and profile paths, local account markers, likely credential patterns, files over 5 MB, possible source fragments, code provenance and large or opaque files. The inventory masks sensitive findings and never reproduces an address in the report. Synthetic fixtures can resemble raw data. Only the exact reviewed contents of LICENSE and THIRD_PARTY_NOTICES.md at the repository root are recognized as known notices. Other paths and altered notices remain subject to the original scan. Inspect each class of finding. The scanner cannot establish authorship, rights, attribution completeness or absence of secrets.
 
-The owner handles publication and workflow dispatch. Review historical identity fields, data distribution rights, product entitlements and account capacity separately. See the [v69 review](review_v69.md), [v68 review](review_v68.md), [v67 check](review_v67.md), [readiness evidence](review_v66.md) and [first rehearsal](history/review_v51.md) for separate measurements.
+The owner handles publication and workflow dispatch. Review historical identity fields, data distribution rights, product entitlements and account capacity separately. See the [v70 review](review_v70.md), [v69 review](review_v69.md), [v68 review](review_v68.md), [v67 check](review_v67.md), [readiness evidence](review_v66.md) and [first rehearsal](history/review_v51.md) for separate measurements.

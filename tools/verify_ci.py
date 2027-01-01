@@ -400,6 +400,39 @@ class CiChecks(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"exceeds"):
                 cross.inspect_value(12,12.0000000001,"S10","discrete",Counter(),path)
 
+    def test_s13_numeric_columns(self):
+        self.check_s13_table("survey",7,7)
+        self.check_s13_table("segments",4,3)
+        self.check_s13_table("trace",8,8)
+
+    def check_s13_table(self,key,width,column):
+        # MATLAB writes a single row as a vector. The last index is the column in either shape.
+        keys=("result",key) if key=="survey" else ("result","cases","plans","local",key)
+        row=list(range(1,width+1))
+        row[column-1]=0.0
+        for matrix in (False,True):
+            def inspect(index,delta):
+                other=row.copy()
+                other[index]+=delta
+                a,b=([row,row],[row,other]) if matrix else (row,other)
+                metrics=Counter()
+                cross.inspect_value(a,b,"S13",key,metrics,keys)
+                return metrics
+            with self.subTest(field=key,matrix=matrix):
+                self.assertEqual(inspect(column-1,1.1e-13)["maximum"],1.1e-13)
+                limit=inspect(column-1,1e-9)
+                self.assertEqual(limit["continuous"],2 if matrix else 1)
+                self.assertEqual(limit["exact"],(width-1)*(2 if matrix else 1))
+                for delta in (1.00001e-9,1e-6):
+                    with self.assertRaisesRegex(ValueError,"exceeds"):
+                        inspect(column-1,delta)
+                for j in range(width):
+                    if j!=column-1:
+                        for delta in (1e-13,1):
+                            with self.assertRaisesRegex(ValueError,"exceeds"):
+                                inspect(j,delta)
+        self.assertEqual(cross.tolerance("S12",keys,(1,column-1)),0)
+
     def test_invalid_records(self):
         original=summary("S9")
         for key,value,why in [("remaining",1,"Incomplete"),("status","CONTINUE","Incomplete"),

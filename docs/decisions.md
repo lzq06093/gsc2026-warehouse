@@ -291,3 +291,8 @@
 - v69. Preserve the original failed verification and the reviewer-supplied GitHub run records. Separate the UR20 job from the S7 and S8 dependency without allowing any job to fail silently.
 - v69. Keep a readable MATLAB result with its checksum only in the unverified diagnostic archive. Use the existing reader's 64 MiB per-member ceiling. A bad or oversized attachment cannot replace the sanitized reason. The local replay uses a temporary release copy and synthetic labels and never saves a hosted receipt.
 - v69. Retain the v68 calibration method. Measure S1 on the source commit, update its timing reference, then repeat on a fresh checkout. Keep every stage digest and limit unchanged.
+
+- v70. Omit UI controls only from the UR20 print call. Preserve the unconditional PNG export, 1600 x 1200 size assertion, pose checks and frozen Simulink print. Keep the two comparison images private.
+- v70. Use the last index for the three continuous S13 columns. MATLAB can serialize a single row as a vector. Other table columns, thresholds and calculation versions stay fixed.
+- v70. Select the deepest verifier call for unexpected errors, falling back to the final frame. Use the basename only, parse both directory separators and withhold exception arguments. Recognize decimal tokens before masking long digit strings.
+- v70. The six workflows must not change. Bind the S1 budget to v70, mark v69 as its measurement source and retain every duration, timeout and byte estimate. Report the separate v70 run times in the review.

@@ -1,8 +1,8 @@
 # Warehouse simulation handoff
 
-## Verification supplements | local checkpoint through v69
+## Verification supplements | local checkpoint through v70
 
-The owner reported independent acceptance through v68 and publication on 2027-01-01 JST. The table records Windows development checks. See [the GitHub runs](ci_plan.md#github-verification-on-2027-01-01) for the separate hosted results. Dates and times use JST (UTC+9).
+The owner reported independent acceptance through v69 and publication on 2027-01-01 JST. The table records Windows development checks. See [the GitHub runs](ci_plan.md#github-verification-on-2027-01-01) for the separate hosted results. Dates and times use JST (UTC+9).
 
 | Release and branch | What changed | Verified locally | S1 tests and total time |
 |---|---|---|---|
@@ -75,9 +75,13 @@ The reviewer accepted v68 at `c3ae7db8bd8e21f9fc87a54650f212ac415084e3`. Python,
 
 ### Version 69 | Gate 2 evidence
 
-The [v69 review](review_v69.md) records the local checks. The [new handoff](ci_plan.md#gate-2-evidence-and-failure-handling) requires the exact S7 archive from the current workflow before MATLAB and again at verification. UR20 has no upstream job. The reviewer handles GitHub dispatch. Linux and GitHub v69 checks remain pending.
+The [v69 review](review_v69.md) records the local checks. The [new handoff](ci_plan.md#gate-2-evidence-and-failure-handling) requires the exact S7 archive from the current workflow before MATLAB and again at verification. UR20 has no upstream job. The reviewer accepted v69 and reported a separate UR20 export failure on the public checkout. See the [dated update](ci_plan.md#public-v69-update-on-2027-01-01-jst).
 
-Source `c0eadf13ee5177efdf80e20272c403b848945a88` and calibration `93ad63e852d262649de77b0b7412b50339bb451f` preserved all 17 computation digests. The two Windows runs took 933.378 and 960.162 s. Both kept the same 757 MATLAB tests and passed them all. Both S1 stages ended in ERROR because normcdf was unavailable. All 60 clean rehearsal steps exited zero. The extra S8 check reconstructed all 20 trajectories using relabelled v29 evidence without a local archive directory in the child. No fresh S7 or S8 computation took place. The next formal check is a reviewer dispatch of Gate 2 on the same reviewed commit for all three jobs. Keep the earlier failed run visible.
+Source `c0eadf13ee5177efdf80e20272c403b848945a88` and calibration `93ad63e852d262649de77b0b7412b50339bb451f` preserved all 17 computation digests. The two Windows runs took 933.378 and 960.162 s. Both kept the same 757 MATLAB tests and passed them all. Both S1 stages ended in ERROR because normcdf was unavailable. All 60 clean rehearsal steps exited zero. The extra S8 check reconstructed all 20 trajectories using relabelled v29 evidence without a local archive directory in the child. No fresh S7 or S8 computation took place. Both the earlier S8 verification failure and the subsequent UR20 printing failure remain visible.
+
+### Version 70 | UR20 image export
+
+The [graphics audit](ci_plan.md#ur20-export-and-graphics-audit) records the visible controls, image comparison and other export paths. The [v70 review](review_v70.md) separates local results from the earlier hosted runs.
 
 Earlier entries below describe the v60 checkpoint.
 

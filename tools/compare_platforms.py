@@ -163,6 +163,10 @@ def envelope(raw,*,roster=None,allow_local=False,direct_ci=False):
     return summary,proof,outer[selected]
 
 
+# One-based S13 columns for force balance residual, segment length and action duration.
+S13_COLUMNS = {"survey":7,"segments":3,"trace":8}
+
+
 def tolerance(stage,keys,indices):
     """Use the physical unit of a field. Never infer continuity from the JSON type."""
     key=keys[-1] if keys else ""
@@ -170,6 +174,9 @@ def tolerance(stage,keys,indices):
         return 1e-9
     if key in CONTINUOUS:
         return 1e-7
+    # MATLAB encodes a one-row matrix as a vector. In both cases the column comes last.
+    if stage=="S13" and len(indices) in (1,2) and indices[-1]+1==S13_COLUMNS.get(key):
+        return 1e-9
     if stage=="S13" and key=="seconds" and "plans" in keys:
         return 1e-7
     if stage=="S8" and key=="trace" and len(indices)>=2 and 4<=indices[-1]<=9:

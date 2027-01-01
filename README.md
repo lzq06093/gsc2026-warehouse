@@ -105,9 +105,13 @@ The reviewer supplied these later GitHub results for public commit `fa14ad01bac0
 
 The reviewer reproduced the S8 failure in a clean Ubuntu checkout. The verifier expected local v29 archives under `dist`. Only S8 failed in the 90-job offline rehearsal using archived outputs in place of MATLAB. This was a diagnostic exercise, separate from formal verification.
 
-GitHub Gates 3 and 4 and the experiments are **not run**. Linux and GitHub verification of v69 are **not run**. The 500 reserved orders remain locked.
+### Public v69 update on 2027-01-01 JST
 
-In v69, [Gate 2](docs/ci_plan.md#gate-2-evidence-and-failure-handling) uses the verified S7 archive from the same run. UR20 runs independently. The local comparison still uses the original v29 evidence.
+The reviewer reported public commit `2a7cbc4` with the same contents as local `942e02a`. In Gate 2 run `53150670316`, the independent **UR20 job failed**. All three numerical comparisons over 1,000 poses passed before export. The reported maximum position difference was 4.025e-7 mm (limit 1e-6 mm) and the largest rotation element difference was about 6e-10 (limit 1e-9). MATLAB rejected printing a visible control on the headless host. The mandatory PNG was not saved.
+
+At the time of that update S7 and S8 were still running. The other five workflows (Python, MATLAB smoke, Gate 1, Gates 3 and 4 together, and experiments) were also running. Their results will be recorded separately. Earlier outcomes above belong to earlier commits. Headless Linux and GitHub verification of v70 are **not run**. The 500 reserved orders remain locked.
+
+In v70, the [UR20 print option](docs/ci_plan.md#ur20-export-and-graphics-audit) omits UI controls while retaining the required 1600 x 1200 PNG. In v69, [Gate 2](docs/ci_plan.md#gate-2-evidence-and-failure-handling) uses the verified S7 archive from the same run. UR20 runs independently. The local comparison still uses the original v29 evidence.
 
 ### Windows development run
 
@@ -119,7 +123,7 @@ From a full local checkout, run `python -B tools/transitions.py`, then `python -
 
 ### Verify the results
 
-The Gate 1 comparison command is `python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip`. It requires the original receipt and authorized data. For restricted historical replay, use the process-only setting in the [review record](docs/review_v69.md#acceptance). That record lists the independent references and the remaining historical checks. [Version changes](docs/computation_versions.md#updating-computation-versions) describe the computation manifests.
+The Gate 1 comparison command is `python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip`. It requires the original receipt and authorized data. For restricted historical replay, use the process-only setting in the [review record](docs/review_v70.md#acceptance). That record lists the independent references and the remaining historical checks. [Version changes](docs/computation_versions.md#updating-computation-versions) describe the computation manifests.
 
 - [Pilot evidence](docs/pilot_checks.md) is kept apart from the gate decisions. [Handoff](docs/handoff_v34_onward.md) gives the local release history.
 - [Generative AI record](docs/genai/log.md) describes assistance with implementation, tests and writing. [Scenario proposals](docs/genai/weak_spots.md) are fixed inputs. No model makes decisions during a simulation.

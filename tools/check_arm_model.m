@@ -194,7 +194,7 @@ annotation(fig,'textbox',[0.055 0.02 0.91 0.045],'String', ...
     'DH frames   /   0, -90, -90, -90, 90, 0 deg       |       Eight approximate capsules', ...
     'FontName','Arial','FontSize',13,'Color',[0.15 0.30 0.42],'EdgeColor','none');
 set(fig,'PaperUnits','inches','PaperPosition',[0 0 16 12],'PaperSize',[16 12]);
-print(fig,file,'-dpng','-r100');
+print(fig,file,'-dpng','-r100','-noui');
 info = imfinfo(file);
 assert(info.Width == 1600 && info.Height == 1200);
 end
