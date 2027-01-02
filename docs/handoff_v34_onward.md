@@ -1,8 +1,8 @@
 # Warehouse simulation handoff
 
-## Verification supplements | local checkpoint through v70
+## Verification supplements | local checkpoint through v71
 
-The owner reported independent acceptance through v69 and publication on 2027-01-01 JST. The table records Windows development checks. See [the GitHub runs](ci_plan.md#github-verification-on-2027-01-01) for the separate hosted results. Dates and times use JST (UTC+9).
+The owner reported publication on 2027-01-01 JST and independent acceptance through v70 on 2027-01-02 JST. Gates 1 through 4 passed on GitHub. The first failed Gate 4 series and its separate repeat both remain documented. The table records Windows development checks. See [the GitHub runs](ci_plan.md#github-verification-on-2027-01-01) for the separate hosted results. Dates and times use JST (UTC+9).
 
 | Release and branch | What changed | Verified locally | S1 tests and total time |
 |---|---|---|---|
@@ -16,6 +16,7 @@ The owner reported independent acceptance through v69 and publication on 2027-01
 | [v68](review_v68.md) on `p6-linux` | Compare six synthetic JSON files with typed numeric checks. Report each failed Python step. Verify both workflow directories. | 3453 Windows floats matched exactly. 1000 pairs, 6000 simulated timing decisions, 200 previous cases, 535 Python tests and 82 commands passed. | 757 in 882.898 s |
 | [v69](review_v69.md) on `p6-gate2` | Use the verified S7 archive from this run for S8. Keep failed exports separate and run UR20 independently. | 25 S8 checkpoints and 1231 segments replayed. 39 expected refusals, 1000 pairs, 6000 simulated clocks, 200 prior cases, 546 Python tests and 83 commands checked. | 757 in 933.378 s |
 | [v70](review_v70.md) on `p6-arm-image` | Export the UR20 image without UI controls. Add an independent display check, run S17 last and separate platform effects from S10 and pilot outcomes. | All 1000 poses passed. Zero changed pixels. Replayed 15 trial parts, 1000 paired cases and 200 earlier cases. 563 Python tests and 83 commands passed. | 757 in 851.6 s |
+| [v71](review_v71.md) on `p7-pack-search` | Compare two sequence searches and record two reserved ID ranges. Separate exported digests from repeat decisions. | 80000 synthetic and 20000 pilot proposals, 200 v33 cases and 120 historical traces matched. All 581 Python tests, 86 commands and 60 clean steps passed. | 779 in 814.493 s |
 
 Use v61 evidence commit `6704f9c91d73f87d99827c85597140950d39df8b`. For v62 the computation package comes from `4159db49b84d7d864a7ae738d29349afe9956124` and the checked reporting revision from `0aa7f9d12f8395842a5988a978fbd0d73888f199`. The private progress ledger records the final evidence commits. Both versions passed local checks and retained S1 ERROR because normcdf was missing. The first v62 attempt did not reach the Simulink probe. The repeat did, with the same ZIP and limits.
 
@@ -89,6 +90,14 @@ The final source `5d86298c25139d1db112a93f7462f1d7517950fc` retains the mandator
 The supplied records show a Gate 2 UR20 print failure after numerical success, a first-series S10 trial digest failure and a separate S17 trial print failure. The [offline S10 replay](ci_plan.md#s10-repeat-evidence-and-clearances) reproduced all 50 decisions with b06 still failing. The [pilot comparison](ci_plan.md#pilot-trace-fingerprints) isolated 720 S14 differences to negotiation timing. Ten S15 and S16 trace differences remain unexplained at the byte level.
 
 Use the [v70 review](review_v70.md) for the final clean package path. The primary dist retains the first run. Windows R2025a passed 757 tests in all three runs. The final clean S1 took 851.6 s and returned ERROR because normcdf was unavailable. The local development check passed. All 60 offline steps returned zero. Headless Linux, Xvfb and hosted v70 were not run. The reviewer controls dispatch.
+
+### Version 71 | Pallet sequence pilot
+
+Use the [tested revision](review_v71.md) `20549e7edc6e95f6da956830f57eda9e00d74933` for local replay. S19 completed 50 checkpoints with both methods and both effective B1 limits. Python verified all 20000 proposals and 400 selected plans. The [GitHub results](ci_plan.md#public-v70-results-on-2027-01-02-jst) predate v71. The first S10 series still includes the b06 failure. Within each reported pair equality is mandatory. Across two complete exports, report matching S10 and S14 to S16 fingerprints and compare the other observations as before.
+
+The [paired pilot](experiments_cell.md#s19-pilot-results-on-the-original-tuning-orders) gave M1RS minus B1B2S of -0.482323 and -0.479736 expected moves at B0 and -0.385377 and -0.326126 at B0 plus one, in 30 and 100 attempts respectively. The control uses ERC in its search. The two readouts come from one walk per method and cap. These observations on reused tuning orders do not select a budget or authorize adoption.
+
+Windows R2025a passed all 779 tests in the primary and clean checkouts. The clean S1 lasted 638.435 s. Both development checks passed with S1 ERROR because normcdf was unavailable. Only S1 and the new local S19 have changed calculation labels. The six hosted workflows, all prior gates and E1 through E8 are unaffected. The two new groups were checked by ID hash only. Choose a budget later with tuning2, specify the adoption criteria before opening check2 and keep the final 500 orders locked. No new REVIEW issue. Stop here for independent review.
 
 Earlier entries below describe the v60 checkpoint.
 

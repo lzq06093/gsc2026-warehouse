@@ -524,3 +524,48 @@ python -B tools/search_report.py --compare dist/T2_v71_S19_local_results.zip
 ```
 
 In MATLAB, add the tools directory and use `compare_pack_search("hashes")` to check the same identifiers. For synthetic cross-checks generate the bank with `python -B tools/reference_pack_search.py --generate out/cases.jsonl`, then call `compare_pack_search("out/cases.jsonl",1:1000)`. Supply the resulting `observed.jsonl` to `python -B tools/search_report.py --synthetic`. Disjoint files can be passed in case order. Each of the 1000 cases runs 20 proposals for each method and cap. Synthetic index i uses rank 60000 + i, giving seed 2027750000 + i.
+
+### S19 pilot results on the original tuning orders
+
+Windows MATLAB R2025a, 2027-01-02 JST. All 50 checkpoints used the same original tuning ranks and a mean synthetic recall rate of 3 percent. No holdout observations enter these pilot tables. ERC is the mean expected number of additional moves per order. Pallet counts are totals over the 50 orders. The frozen row uses B1B2 for the control and M1RB2 for the recall-aware placement menu. The other rows use B1B2S and M1RS respectively.
+
+| Request | Attempts | Control ERC | Pallets | Recall-aware ERC | Pallets |
+|---|---:|---:|---:|---:|---:|
+| B0 | Frozen | 1.961989276453 | 101 | 1.625119817323 | 101 |
+| B0 | 30 | 1.707096663196 | 101 | 1.224773556029 | 101 |
+| B0 | 100 | 1.494991164800 | 101 | 1.015255263011 | 101 |
+| B0+1 | Frozen | 1.426454446480 | 124 | 0.969472425279 | 119 |
+| B0+1 | 30 | 1.186151567234 | 124 | 0.800774728777 | 121 |
+| B0+1 | 100 | 1.035941889463 | 124 | 0.709816227678 | 124 |
+
+B1 used the full B0 allowance on all 50 orders. When one extra pallet was allowed, B1 tightened the cap on 27 orders. At B0+1, M1RS used 121 pallets after 30 attempts and 124 after 100. The extra attempts therefore changed both cost and pallet use. Every selected plan met its cap and matched or improved its own fallback. None of the 100-attempt answers was worse in ERC than its 30-attempt reading.
+
+#### Paired pilot differences
+
+Subtract B1B2S from M1RS for each rank at the same request and attempt count. Negative values favor M1RS. Differences within 1e-9 count as ties.
+
+| Request | Attempts | Mean difference | Better | Tied | Worse |
+|---|---:|---:|---:|---:|---:|
+| B0 | 30 | -0.482323107167 | 44 | 3 | 3 |
+| B0 | 100 | -0.479735901789 | 47 | 0 | 3 |
+| B0+1 | 30 | -0.385376838457 | 46 | 1 | 3 |
+| B0+1 | 100 | -0.326125661785 | 49 | 0 | 1 |
+
+#### Search cost and choice of plan
+
+Mean seconds per order include building the candidate menu. Both readings come from the same 100-attempt walk. Do not add their clocks or counts. Accepted and over-limit counts cover 1500 proposals per row at 30 and 5000 at 100. Other rejections exceed the current cost tolerance. The last three columns split the 50 answers by whether the best proposal improved on the fallback, tied it, or lost to it. The fallback wins ties.
+
+| Request | Method | Attempts | Mean s | Accepted | Over limit | Search wins | Ties | Fallback strictly better |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| B0 | B1B2S | 30 | 1.308162 | 311 | 339 | 36 | 2 | 12 |
+| B0 | M1RS | 30 | 1.577984 | 354 | 361 | 46 | 3 | 1 |
+| B0 | B1B2S | 100 | 3.379633 | 898 | 1379 | 45 | 0 | 5 |
+| B0 | M1RS | 100 | 3.869844 | 1013 | 1314 | 49 | 1 | 0 |
+| B0+1 | B1B2S | 30 | 1.297646 | 304 | 159 | 46 | 4 | 0 |
+| B0+1 | M1RS | 30 | 1.570068 | 329 | 137 | 43 | 7 | 0 |
+| B0+1 | B1B2S | 100 | 3.366487 | 918 | 624 | 50 | 0 | 0 |
+| B0+1 | M1RS | 100 | 3.858177 | 997 | 523 | 49 | 1 | 0 |
+
+At B0 after 30 attempts the fallback was strictly better on rank 15 for M1RS and ranks 9, 13, 15, 19, 25, 28, 30, 31, 36, 40, 41 and 42 for B1B2S. The independent check covered all 400 selected layouts and 200 fallback plans. See the [local evidence](review_v71.md) for numerical differences, seeds and paths.
+
+The improvement over M1RB2 can partly reflect the extra search attempts. Only the paired comparison addresses the role of recall in placement. B1B2S uses recall information to propose and select sequences, while its trial placement weights stay zero. The starting and fallback menus differ. Sequence search is a standard technique. These repeatedly inspected pilot ranks cannot decide adoption. The trial count remains open for tuning2. Set the adoption test before opening check2. Neither group has been opened.
