@@ -464,3 +464,63 @@ All 3,400 candidates, 5,600 earlier selections, fills, density groups, frontier 
 Read the [1 percent](../results/p5_e2_all_01_pilot.csv), [3 percent](../results/p5_e2_all_03_pilot.csv), [5 percent](../results/p5_e2_all_05_pilot.csv) and [10 percent](../results/p5_e2_all_10_pilot.csv) pilot tables. The generated `pool_comparisons.md` table gives all 112 condition estimates including the original 48. The `gate_portfolios.md` table reports 16 historical contrasts separately.
 
 Means in the two 3 percent tables use full checkpoint precision. Pilot interval estimates and the generated tables use the published CSV precision. Across all 64 new pilot comparisons this changed no lower count. The largest absolute difference in means was below 4.45e-12 moves per order. The two comparisons labelled primary still use 97.5% intervals. BCa is primary. Percentile and studentized intervals remain visible for sensitivity.
+
+## S19 pallet sequence search
+
+**Pilot only.** We use the original 50 tuning ranks at a 3 percent mean synthetic recall probability. The new methods are isolated from E1 through E8, all four gates, the frozen candidate table and the warehouse. Nothing in the analysis plan changes.
+
+### Two unopened groups
+
+Take the 2467 sorted identifiers from `uniqueIds` in the original S2 summary. Use the existing shuffle with seed 20261230. Reserve the next two ranges after rank 750. Both implementations check uniqueness and disjointness against the earlier ranks and each other. Hash the ASCII identifiers in shuffled order, separated by a single LF, with no final LF. No carton data, individual keys or new order files are required.
+
+| Group | Inclusive ranks | Count | SHA-256 of identifiers |
+|---|---|---:|---|
+| tuning2 | 751 to 850 | 100 | `f03f350529f6006540074f137a441c31ea8a1e35e7d075ecd71f7c7271dc2dfa` |
+| check2 | 851 to 1050 | 200 | `6cd5b17fdb7a66fd4ee99921d05ae4c5ddd7d9b55f5c235de1f0bfbd27098b6a` |
+
+The checks read the original v09 S2 archive and decode only that array. The MATLAB and Python interfaces return counts, rank ranges and digests. Requests for contents are rejected. This release does not use either group or the 500 reserved evaluation orders.
+
+### Search and comparison
+
+For each order and each requested limit (B0 or B0 plus one), run both methods. Use the number of pallets actually selected by B1, including B0 as its fallback, as the common cap. The first method is M1RS on odd ranks and B1B2S on even ranks. Repeat that order within both caps. Each timed run starts before loading settings and recomputes its full candidate menu without borrowing measurements from another run.
+
+| Method | Start columns | Fallback columns | Weights while proposing |
+|---|---|---|---|
+| B1B2S | 1 to 5 | 1 to 9 | Both zero |
+| M1RS | 1 to 5 and 14 to 17 | 1 to 9 and 14 to 17 | Variable lambda and zero mu |
+
+Use `pickPlan` for the start and fallback. Keep the prescribed input permutation, which can differ from the final placement sequence if a carton is deferred to the next pallet. B2 can win the fallback and retain its original nonzero mu. The search never uses B2 as a starting plan. All candidates and proposals use the existing geometry and cost functions.
+
+For rank r, take 500 consecutive draws from `seededUniform` with seed 2027690000 + r. All four walks use the same 100 blocks of five draws (a, b, c, d, l), including unused values. Indices below start at zero.
+
+1. If a is below 0.5, move one carton to gap floor(c n) after removal. If b is below 0.5, select position floor(2 b H) among the H high-risk cartons in current sequence order. Otherwise select position floor((2 b - 1) n) among all cartons.
+2. For a from 0.5 up to 0.8 exclusive, swap positions floor(b n) and floor(c n). Equal positions still consume a trial.
+3. Otherwise remove up to 2 + floor(4 d) cartons from floor(b n), stopping at the end. Insert the intact block into gap floor(c (m + 1)) with m cartons left.
+4. Only M1RS changes the current placement weight when l is below 0.3. Use index floor(20 l) in [0, 100, 200, 500, 1500, 2000] mm. Carry the previous weight in all other cases.
+
+Pack the proposal from scratch and compute its ERC even if it exceeds the cap. Accept only feasible plans within 1e-9 moves above current cost. Rejection preserves both the input sequence and lambda. Replace the best search record only on an improvement greater than 1e-9. At attempts 30 and 100 choose the search result only if it beats the fallback by more than 1e-9. A tie retains the candidate, including its original plan. This readout never resets the walk.
+
+Each checkpoint contains four walks. Trace rows store acceptance (0 or 1), pallets, ERC, lambda and the complete proposed permutation, including rejected moves. Each readout includes elapsed wall seconds since candidate generation began, accepted and over-cap counts, the search minimum and its discovery trial. `selected` contains the full placement and pallet records, input sequence, weights, count, cost and origin. A frozen candidate has a positive column and trial 0. A search winner has column 0 and the one-based trial. Compare starts, caps, proposals, readouts and full layouts. Only ERC admits an absolute difference up to 1e-9. Clocks must increase but need not agree across runs.
+
+The separate Python audit reconstructs the inventory and pallet loading order, horizontal extents, load, height, overlap, 80 percent contact and inherited support polygons. It computes lift ancestry in placement order and sums disjoint first-recall probabilities to reprice each selected plan. It checks the common cap, both dominance relations and the later result against the earlier one. A separate Python search replays every proposal from the input alone.
+
+### Search hand checks
+
+- A single 600 x 450 x 240 mm carton uses one pallet. No other carton blocks it, so ERC is zero. A request for two pallets still gives a one-pallet B1 cap. All five equal-cost trials are accepted and the fallback wins.
+- Two 850 x 650 x 780 mm cartons fit neither side by side nor stacked (1560 mm exceeds 1500 mm). Two pallets give ERC zero. For two 1000 x 610 x 180 mm cartons stacked with the high-risk carton above, the cost is (1/350)(33/35). Only recall of the lower carton without recall of the upper carton forces an additional move.
+- For two stacked cartons at rank 5, hold the flags constant and set probabilities to 0.03 minus and plus half a chosen gap. The first move reverses the two cartons. The cost change is exactly that gap because the product term cancels. A rise of 5e-10 is accepted and a rise of 2e-9 refused. A fall of 5e-10 leaves the best unchanged and a fall of 2e-9 replaces it.
+- With cartons 1 to 10 and high-risk cartons 3 and 7, draw block 2 of seed 2027690001 takes the final two cartons and inserts them after carton 5. Block 5 moves carton 7 to the end. Block 20 gives floor(20 x 0.0450648867) = 0, hence zero lambda. The fixture checks blocks 1 to 5, 9 and 20 from the same initial sequence.
+- Synthetic case 630 has four cartons. At the B0 limit both searches need column 8 after 30 trials (0.108994 versus 0.207607 moves). In case 146 the control's second attempt ties column 6. The returned plan must keep the fallback's origin.
+
+### Local S19 reproduction
+
+Use the same authenticated `pilot_tuning.json` produced for earlier pilots. Place a copy under `out/` in the project root. The launcher requires 52471 bytes and SHA-256 `0db69266a5478cefa91c632895a8700d3cbc92e8f69671f8ae22e1560f2a99f9`. It copies only this projection into a fresh job, with no raw-data fallback. Keep outputs local. Before running, use `python -B tools/package_t1.py` on the tested source identified in the [review](review_v71.md). No changes to the six workflows are needed.
+
+```text
+python -B tools/reference_pack_search.py --s2
+python -B tools/reference_pack_search.py
+python -B tools/run_local.py --stage S19 --timeout-seconds 21600 --exe <matlab.exe>
+python -B tools/search_report.py --compare dist/T2_v71_S19_local_results.zip
+```
+
+In MATLAB, add the tools directory and use `compare_pack_search("hashes")` to check the same identifiers. For synthetic cross-checks generate the bank with `python -B tools/reference_pack_search.py --generate out/cases.jsonl`, then call `compare_pack_search("out/cases.jsonl",1:1000)`. Supply the resulting `observed.jsonl` to `python -B tools/search_report.py --synthetic`. Disjoint files can be passed in case order. Each of the 1000 cases runs 20 proposals for each method and cap. Synthetic index i uses rank 60000 + i, giving seed 2027750000 + i.

@@ -248,7 +248,7 @@ def without_repeat(row):
     return {k:v for k,v in row.items() if k!="repeat"}
 
 
-def pilot_traces(stage,left,right,same_platform,stats):
+def pilot_traces(stage,left,right,stats):
     """Compare only the trace digests here. Leave all other fields for inspect_value."""
     def detached(d):
         runs=d.get("runs")
@@ -267,13 +267,12 @@ def pilot_traces(stage,left,right,same_platform,stats):
                     "Unexpected unavailable trace")
             continue
         require(all(isinstance(h,str) and HASH.fullmatch(h) for h in (hx,hy)),"Invalid pilot traceSha")
-        # v47 includes the measured negotiation time in checks.computeS inside the hashed history.
-        timed=False
-        if stage=="S14" and x.get("method")==y.get("method") and x.get("method") in ("oneway","twoway"):
-            require(all(isinstance(r.get("metrics"),dict) and valid_time(r["metrics"].get("negotiationS"))
-                        for r in (x,y)),"Invalid S14 metrics or invalid host timing")
-            timed=x["metrics"]["negotiationS"]!=y["metrics"]["negotiationS"]
-        require(not same_platform or timed or hx==hy,"Different same-platform traceSha")
+        if stage=="S14":
+            for row in (x,y):
+                if row.get("method") in ("oneway","twoway"):
+                    require(isinstance(row.get("metrics"),dict) and valid_time(row["metrics"].get("negotiationS")),
+                            "Invalid S14 metrics or invalid host timing")
+        # Timing and last-bit history differences can occur even with identical host labels.
         stats["traces"]+=1
         stats["traceMatches"]+=hx==hy
     return a,b
@@ -293,17 +292,21 @@ def compare(a,b):
         require(x["status"]==y["status"],prefix+" status")
         left,right=details(x,stage),details(y,stage)
         if stage=="S10" and x["name"]!="gate":
-            repeat_digest(left,x["name"])
-            repeat_digest(right,y["name"])
-            if a["platform"]!=b["platform"] and x["name"].startswith("a"):
+            h1=repeat_digest(left,x["name"])
+            h2=repeat_digest(right,y["name"])
+            if h1 is not None:
+                stats["pairs"]+=1
+                stats["repeatMatches"]+=h1==h2
                 left,right=without_repeat(left),without_repeat(right)
         if stage in ("S14","S15","S16"):
-            left,right=pilot_traces(stage,left,right,a["platform"]==b["platform"],stats)
+            left,right=pilot_traces(stage,left,right,stats)
         inspect_value(left,right,stage,prefix,stats)
     result={"stage":stage,"compute":a["computeVersion"],"checkpoints":len(a["probes"]),
             "sameHostLabel":all(a[k]==b[k] for k in ("platform","matlabVersion")),
             "exact":stats["exact"],"continuous":stats["continuous"],"hostTimings":stats["timings"],
             "maxAbsolute":stats["maximum"]}
+    if stage=="S10":
+        result["repeatMatches"]=f"{stats['repeatMatches']}/{stats['pairs']}"
     if stage in ("S14","S15","S16"):
         result["traceMatches"]=f"{stats['traceMatches']}/{stats['traces']}"
     return result

@@ -453,6 +453,17 @@ Load one empty pallet in input order, deferring individual misses.
 - **Units**  mm for lengths, degrees for joints or yaw and kg for masses.
 - **Errors**  Local identifiers include rap:ScoreWeights.
 
+## rap.packSearch
+
+`result = packSearch(order,rank,extra,method,steps)`
+
+Compare a single permutation walk with its frozen fallback menu.
+
+- **Inputs**  One risk-labelled order, rank, extra pallets (0 or 1), method and trial count.
+- **Outputs**  Candidate, trace and selected full plan at trial 30 and at the end.
+- **Units**  Millimetres, pallet counts, expected moves and cumulative wall seconds.
+- **Errors**  rap:SearchInput, rap:SearchMenu or rap:SearchPlan.
+
 ## rap.pairedSummary
 
 `r = pairedSummary(a,b,seed,confidence)`
@@ -826,6 +837,17 @@ Preserve even an adverse observation. A scheduler failure is distinct.
 - **Outputs**  Validation, rejection or weak-spot observation.
 - **Units**  grid cells for positions and model seconds for times.
 - **Errors**  Inspect the recorded status. No named project error is declared here.
+
+## rap.probeS19
+
+`record = probeS19(name,~)`
+
+%PROBES19 Record both readouts from each walk in one tuning checkpoint.
+
+- **Inputs**  Local tuning job name and unused checkpoint folder.
+- **Outputs**  Pilot observations with all proposals and full selected plans.
+- **Units**  Expected moves, seconds, millimetres and pallet counts.
+- **Errors**  A failed input, plan or audit is recorded as a failed job.
 
 ## rap.probeS2
 

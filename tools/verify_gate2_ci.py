@@ -265,6 +265,24 @@ class Gate2CiChecks(unittest.TestCase):
         text="difference -0.000000123456, error 1.1000001e-13 and .123456"
         self.assertEqual(diagnostics.public_reason(text),text)
 
+    def test_zero_padded_id_before_decimal(self):
+        self.assertEqual(diagnostics.public_reason("Missing 00100234.5 at 0.123456"),
+                         "Missing [redacted].5 at 0.123456")
+        self.assertEqual(diagnostics.public_reason("row 3: 00001.0, 0.123456"),
+                         "row 3: [redacted].0, 0.123456")
+
+    def test_library_exception_reports_project_caller(self):
+        def read_missing():
+            return (self.root/"private"/"00100234").read_bytes()
+        try:
+            read_missing()
+        except FileNotFoundError as exc:
+            reason=diagnostics.failure_record(TOKEN,"finish","S8",exc)["reasons"]
+        else:
+            self.fail("The file must not exist")
+        line=read_missing.__code__.co_firstlineno+1
+        self.assertEqual(reason,[f"FileNotFoundError at verify_gate2_ci.py:{line} in read_missing"])
+
     def test_unexpected_error_location_without_directories(self):
         def failed_export(args,identity):
             raise FileNotFoundError("Missing 00100234",str(self.root/"private"/"file"))

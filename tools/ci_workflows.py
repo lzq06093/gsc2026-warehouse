@@ -161,7 +161,9 @@ def artifact_budget(runs):
 
 
 def references():
-    nameset = sorted(p.name for p in (ROOT/"tools").glob("reference_*.py"))
+    # S19 is explicitly local. Keep the existing hosted reference roster intact.
+    nameset = sorted(p.name for p in (ROOT/"tools").glob("reference_*.py")
+                     if p.name!="reference_pack_search.py")
     require(nameset and all(re.fullmatch("reference_[a-z0-9_]+[.]py",s) for s in nameset),"Python inventory")
     return nameset
 

@@ -157,3 +157,11 @@ At a common limit M1RB2 includes every candidate in B1B2 and in M1RB. Taking the
 B1B2M1 offers the same number of choices. Its last four plans come from M1, an earlier project method. Only B0, B1 and B2 are simple rules. This exploratory control does not establish equal compute cost. The three clocks rotate order but reuse the same tuning cases and computer. The timing of 13 candidates covers M1RB2 only.
 
 At 3 percent recall M1RB2 had higher ERC than B1B2M1 on 45 of 200 prior orders and seven of 50 tuning orders at the tight cap. Lower means can therefore coexist with individual losses even when both lists have 13 entries. The [per-order comparison](experiments_cell.md#e2-readback-at-3-percent) is retrospective. The clock comparison repeats each pilot order at four rates, giving 200 observations on 50 distinct orders.
+
+## Limits of sequence search
+
+The [S19 pilot](experiments_cell.md#s19-pallet-sequence-search) reuses the 50 original tuning orders at a synthetic recall rate of 3 percent. Trying local changes to an ordering is a standard search strategy. M1RS also tests more orders than the frozen M1RB2 menu. A reduction relative to that menu can reflect the additional trials alone.
+
+The paired contrast for the role of recall in placement is M1RS minus B1B2S at the same trial count and effective limit. B1B2S uses ERC to select orders and accept moves, including risk-directed proposals. Only its trial placement weights are zero. The starting plans and available fallback menus differ. Equal proposal counts do not imply equal execution time.
+
+Results at 30 and 100 attempts are dependent observations from one walk. Neither budget is adopted. A future choice would use tuning2 and require a decision rule fixed before examining check2. Both groups remain sealed at the identifier level. S19 has no effect on the warehouse, Gates 1 through 4, E1 through E8, the analysis plan or formal evaluation.

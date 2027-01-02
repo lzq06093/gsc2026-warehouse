@@ -28,9 +28,9 @@
   "stages": {
     "s1": {
       "stage": "S1",
-      "source": "v70",
+      "source": "v71",
       "measuredIn": "v69",
-      "calculation": "cde87f16f386c9321",
+      "calculation": "c9b09541d68c41061",
       "parts": 1,
       "timeout": 160,
       "seconds": 933.378,

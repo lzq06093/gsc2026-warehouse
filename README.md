@@ -30,7 +30,7 @@ Use [the reading guide](docs/index.md) for the model, assumptions, research refe
 
 ## Local results and limits
 
-Each gate is an internal decision under stated rules. All four decisions below are local development evidence. The [GitHub record](#github-verification-on-2027-01-01) covers a Gate 1 pass and a Gate 2 verification failure. No result on the reserved evaluation group is available.
+Each gate is an internal decision under stated rules. All four decisions below are local development evidence. The [GitHub run history](docs/ci_plan.md#public-v70-results-on-2027-01-02-jst) records the earlier failures and subsequent verification of all four gates. No result on the reserved evaluation group is available.
 
 ### 1. Planned cost on mixed pallets
 
@@ -54,6 +54,8 @@ In the exploratory Gate 1 comparison, M1RB minus B1B2 averaged -0.450183 moves p
 **What changes if we keep every simple rule?** M1RB2 has 13 candidates, including all nine B1B2 candidates. Four frozen M1R plans complete the list. At the same pallet limit, its expected cost equals the lower of the M1RB and B1B2 costs within the tie tolerance. The difference measures the extra saving available from a larger menu. It cannot establish that one packing method is stronger.
 
 We added M1RB2 after seeing the 200 Gate 1 orders and the 50 tuning orders. The 500 final orders remain unseen. For an exploratory comparison with the same number of choices, B1B2M1 replaces the four M1R plans with four frozen M1 plans. M1 is an earlier project method. The [E2 guide](docs/experiments_cell.md#e2-all-simple-rules) explains the limits and the cost of evaluating each menu.
+
+**Under study.** The local [S19 pilot](docs/experiments_cell.md#s19-pallet-sequence-search) tests more loading orders on the original 50 tuning cases. M1RS can adjust the placement weight. B1B2S keeps it at zero during search. Both use ERC to choose orders. The warehouse, existing gates and E1 through E8 still use their original methods.
 
 ### 2. Retrieving a carton
 
@@ -122,7 +124,7 @@ The following results come from the review records and the supplied evidence. Th
 | `fa14ad0` Gates 3 and 4 trial `53136201986` | **Failed**. S9 passed 21 checkpoints. S10 finished the 15 parts and MATLAB join for the first series. Python rejected a cross-platform digest. | The second series did not run. |
 | `fa14ad0` experiments trial `53136205814` | **Failed**. S11 through S16 passed. Excluding host timings, maximum differences were 0 for S11, S12 and S14 through S16, and 1.1e-13 for S13. S17 failed to print the s01 model diagram. | S18, `s12-current`, `s13-current` and `s18-current` did not run. |
 
-On `2a7cbc4`, Gates 3 and 4 (`53150700649`) and experiments (`53150730638`) were still in progress in that report. Headless Linux and GitHub verification of v70 are **not run**. The 500 reserved orders remain locked.
+On `2a7cbc4`, Gates 3 and 4 (`53150700649`) and experiments (`53150730638`) were still in progress in that report. That snapshot preceded v70. For the later results see [the January 2 update](docs/ci_plan.md#public-v70-results-on-2027-01-02-jst). Hosted v71 verification was **not run**. The 500 reserved orders remain locked.
 
 The [S10 replay](docs/ci_plan.md#s10-repeat-evidence-and-clearances) checked the 15 supplied trial partitions offline. All within-host repeat pairs agreed. Of those, 29/30 matched the Windows digest. The original b06 failure remains.
 
@@ -140,7 +142,7 @@ From a full local checkout, run `python -B tools/transitions.py`, then `python -
 
 ### Verify the results
 
-The Gate 1 comparison command is `python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip`. It requires the original receipt and authorized data. For restricted historical replay, use the process-only setting in the [review record](docs/review_v70.md#acceptance). That record lists the independent references and the remaining historical checks. [Version changes](docs/computation_versions.md#updating-computation-versions) describe the computation manifests.
+The Gate 1 comparison command is `python -B tools/gate_report.py --compare dist/T2_v17_S6_local_results.zip`. It requires the original receipt and authorized data. For restricted historical replay, use the process-only setting in the [review record](docs/review_v71.md#acceptance). That record lists the independent references and the remaining historical checks. [Version changes](docs/computation_versions.md#updating-computation-versions) describe the computation manifests.
 
 - [Pilot evidence](docs/pilot_checks.md) is kept apart from the gate decisions. [Handoff](docs/handoff_v34_onward.md) gives the local release history.
 - [Generative AI record](docs/genai/log.md) describes assistance with implementation, tests and writing. [Scenario proposals](docs/genai/weak_spots.md) are fixed inputs. No model makes decisions during a simulation.

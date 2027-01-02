@@ -126,3 +126,7 @@ v44 adds the progress and exchange tests to S1. The shared dispatch change also 
 S10 adds 30 repeatable supply jobs, 20 exception jobs and one verdict. S1 adds the synthetic controls and option checks. Evaluations use the original v45 code, version manifest and result archives. Read-only verification uses the archived computation fingerprint after the warehouse changes.
 
 S11 through S13 retain the v46 pallet pilot archives. S14 through S16 add the v47 warehouse pilots with authenticated tuning input only. Two new S1 suites cover handling clocks, available feed positions, the stress roster, controlled risk exchanges and matched windows. S9 and S10 change when their shared scheduler gains optional features. The original decision bundles and historical comparisons remain fixed.
+
+## Local search in v71
+
+The [S19 pilot](experiments_cell.md#s19-pallet-sequence-search) uses `c107612e409d45ce2` for the new local stage. It covers 32 dependencies, including the frozen selection. S1 now uses `c9b09541d68c41061` and includes the sixtieth test suite, the new search fixture and the identifier helper. Only the release and registry labels changed outside the S1 computation inputs in the MATLAB package. The nine framework files and all earlier non-S1 manifests retain their exact bytes. The standalone MATLAB comparison tool has no effect on any calculation digest.

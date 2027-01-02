@@ -530,6 +530,39 @@ Keep singleton rows and variable-length FIFO entries as JSON arrays.
 - **Units**  JSON text.
 - **Errors**  No named project error is declared here.
 
+## rap.searchExperiment
+
+`runs = searchExperiment(order,rank,steps)`
+
+Alternate method order by rank within each requested cap.
+
+- **Inputs**  One prepared order, its shuffled rank and a trial count.
+- **Outputs**  Four timed walks, ordered by cap and execution order.
+- **Units**  One-based ranks, seconds, millimetres, expected moves and pallets.
+- **Errors**  rap:SearchDominance if a returned plan exceeds a reference or cap.
+
+## rap.searchGroups
+
+`result = searchGroups(uniqueIds,request)`
+
+Reserve two disjoint shuffled ranges by identifier digest only.
+
+- **Inputs**  The sorted S2 uniqueIds column and optional "hashes" request.
+- **Outputs**  Counts, inclusive ranks and SHA-256 values. No identifiers.
+- **Units**  One-based shuffled ranks.
+- **Errors**  rap:FinalLocked, rap:SearchIds or rap:SearchOverlap.
+
+## rap.searchMove
+
+`[candidate,lambda] = searchMove(current,high,lambda,method,draw)`
+
+Perturb one permutation using exactly one five-value block.
+
+- **Inputs**  Row permutation, logical high-risk flags by box, weight, method and draws.
+- **Outputs**  Proposed permutation and placement weight. No acceptance decision.
+- **Units**  One-based box indices, millimetres and unit-interval draws.
+- **Errors**  rap:SearchMove for an invalid move request.
+
 ## rap.seededOrder
 
 `order = seededOrder(n, seed)`
@@ -804,6 +837,17 @@ Offline problem discovery, one paired case or rejection per attempt.
 - **Outputs**  Frozen weak-spot panel jobs and limits.
 - **Units**  job counts and seconds.
 - **Errors**  No named project error is declared here.
+
+## rap.stageS19
+
+`stage = stageS19(group)`
+
+%STAGES19 Register the local 50-order search pilot.
+
+- **Inputs**  Optional group. Only "tuning" is accepted.
+- **Outputs**  Local stage with one checkpoint per original tuning order.
+- **Units**  Orders and seconds.
+- **Errors**  rap:FinalLocked for any other input group.
 
 ## rap.stageS2
 

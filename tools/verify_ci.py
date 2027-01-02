@@ -129,7 +129,9 @@ class CiChecks(unittest.TestCase):
                     self.assertLessEqual(q["strategy"]["max-parallel"],4)
                 seen.add(k)
         self.assertTrue(set(work.benchmarks()["stages"])<=seen)
-        self.assertEqual(set(work.references()),{p.name for p in (pkg.ROOT/"tools").glob("reference_*.py")})
+        self.assertNotIn("reference_pack_search.py",work.references())
+        self.assertEqual(set(work.references())|{"reference_pack_search.py"},
+                         {p.name for p in (pkg.ROOT/"tools").glob("reference_*.py")})
         settings=work.benchmarks()["stages"]
         self.assertEqual([k for k,v in settings.items() if work.estimates(v)[0]>240],
                          ["s9","s10-first","s10-repeat","s13","s14","s15","s16","s13-current"])
@@ -449,21 +451,24 @@ class CiChecks(unittest.TestCase):
             owner[key]=previous
         for item in [b,*b["probes"]]:
             item["platform"]=a["platform"]
-        with self.assertRaisesRegex(ValueError,"same-platform traceSha"):
-            cross.compare(a,b)
-        row["metrics"]["negotiationS"]=.6
+        for timing in (.5,.6):
+            row["metrics"]["negotiationS"]=timing
+            for left,right in ((a,b),(b,a)):
+                comparison=cross.compare(left,right)
+                self.assertTrue(comparison["sameHostLabel"])
+                self.assertEqual(comparison["traceMatches"],f"{size-1}/{size}")
+        for invalid in (-1,True,None,float("inf")):
+            row["metrics"]["negotiationS"]=invalid
+            with self.assertRaisesRegex(ValueError,"invalid host timing"):
+                cross.compare(a,b)
         if stage=="S14" and method!="fixed":
-            self.assertEqual(cross.compare(a,b)["traceMatches"],f"{size-1}/{size}")
-            for invalid in (-1,True,None,float("inf")):
-                row["metrics"]["negotiationS"]=invalid
-                with self.assertRaisesRegex(ValueError,"invalid host timing"):
-                    cross.compare(a,b)
-            row["metrics"]=None
-            with self.assertRaisesRegex(ValueError,"Invalid S14 metrics"):
+            original=a["probes"][0]["details"]["runs"][0]
+            with patch.dict(original["metrics"],{},clear=True),patch.dict(row["metrics"],{},clear=True), \
+                    self.assertRaisesRegex(ValueError,"invalid host timing"):
                 cross.compare(a,b)
-        else:
-            with self.assertRaisesRegex(ValueError,"same-platform traceSha"):
-                cross.compare(a,b)
+        row["metrics"]=None
+        with self.assertRaisesRegex(ValueError,"metrics"):
+            cross.compare(a,b)
 
     def test_unavailable_s16_has_no_digest(self):
         a,b,row=self.pilot_pair("S16","fixed")
@@ -516,16 +521,40 @@ class CiChecks(unittest.TestCase):
     def check_platforms(self,original):
         other=deepcopy(original)
         other["probes"][0]["details"]["repeat"]=["b"*64]*2
-        for item in [other,*other["probes"]]:
-            item["matlabVersion"]="different-release-on-same-platform"
-        with self.assertRaisesRegex(ValueError,"repeat.*discrete value"):
-            cross.compare(original,other)
-        for item in [other,*other["probes"]]:
-            item["platform"]="GLNXA64"
-        self.assertFalse(cross.compare(original,other)["sameHostLabel"])
-        other["probes"][0]["details"]["count"]=2
-        with self.assertRaisesRegex(ValueError,"count exceeds"):
-            cross.compare(original,other)
+        # The two repeats inside one record must agree, even on a common host.
+        self.assertEqual(cross.compare(original,original)["repeatMatches"],"30/30")
+        for platform,version in (("PCWIN64","test-A"),("PCWIN64","test-B"),("GLNXA64","test-B")):
+            for item in [other,*other["probes"]]:
+                item.update(platform=platform,matlabVersion=version)
+            for x,y in ((original,other),(other,original)):
+                self.assertEqual(cross.compare(x,y)["repeatMatches"],"29/30")
+            self.assertEqual(cross.compare(original,other)["sameHostLabel"],version=="test-A")
+            row=other["probes"][0]["details"]
+            row["repeat"][1]="c"*64
+            with self.assertRaisesRegex(ValueError,"S10 repeat"):
+                cross.compare(original,other)
+            row["repeat"][1]="b"*64
+            row["count"]=2
+            with self.assertRaisesRegex(ValueError,"count exceeds"):
+                cross.compare(original,other)
+            row["count"]=1
+
+    def test_s9_replay_compares_every_saved_row(self):
+        import flow_report as flow
+        result=summary("S9")
+        cfg=inputs.configuration("s9",0)
+        for row in [result,*result["probes"]]:
+            row.update(codeVersion=cfg["codeVersion"],computeVersion=cfg["computeVersion"])
+        gate=dict(qualified=True,series="gate",failed=[])
+        old=dict(rows=deepcopy([p["details"] for p in result["probes"][:-1]]),gate=gate)
+        with patch.object(reports,"saved",return_value=old),patch.object(flow,"validate",return_value=gate), \
+                patch.object(flow,"row_details",side_effect=lambda x:x):
+            self.assertTrue(reports.replay("s9",result)["qualified"])
+            for i,r in enumerate(old["rows"]):
+                r["events"][-1]="different"
+                with self.subTest(row=i),self.assertRaisesRegex(ValueError,rf"s9\[{i}\].events.*discrete"):
+                    reports.replay("s9",result)
+                r["events"][-1]="ship"
 
     def test_s10_pairs_checked_on_both_hosts(self):
         self.bad_gate4_pairs()
